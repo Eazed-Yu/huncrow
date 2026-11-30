@@ -163,6 +163,7 @@ func (w *Workbench) runSearch() {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel, s.running = cancel, true
 	root, q := w.ws.Root(), w.searchQuery()
+	q.Overlay = w.unsavedTexts()
 	go func() {
 		var mu sync.Mutex
 		var batch []search.FileResult
@@ -210,6 +211,24 @@ func (w *Workbench) runSearch() {
 			}
 		})
 	}()
+}
+
+// unsavedTexts is the text of the tabs with unsaved changes, by their
+// files' paths, for the search to find what the editor shows rather than
+// what is on disk; nil for none. The strings are the buffers' copies, which
+// the search may read while the editor changes.
+func (w *Workbench) unsavedTexts() map[string]string {
+	var texts map[string]string
+	for _, t := range w.tabs {
+		if t.kind != kindText || t.st == nil || !t.dirty() {
+			continue
+		}
+		if texts == nil {
+			texts = map[string]string{}
+		}
+		texts[t.path] = t.st.Buffer.String()
+	}
+	return texts
 }
 
 // stopSearch cancels the search under way, whose results are dropped.
@@ -613,7 +632,7 @@ func (w *Workbench) replaceResults(f *searchFile) {
 	inBuffers, count := 0, 0
 	for _, t := range buffers {
 		text := t.st.Buffer.String()
-		out, n, err := replaceText(q, repl, text)
+		out, n, err := search.ReplaceText(q, repl, text)
 		if err != nil || n == 0 {
 			continue
 		}

@@ -8,45 +8,6 @@ import (
 	"github.com/Licoy/huncrow/internal/settings"
 )
 
-func TestReplaceText(t *testing.T) {
-	tests := []struct {
-		name  string
-		q     search.Query
-		repl  string
-		text  string
-		want  string
-		count int
-	}{
-		{"literal ignores case", search.Query{Pattern: "foo"}, "bar", "Foo foo\nFOO", "bar bar\nbar", 3},
-		{"case sensitive", search.Query{Pattern: "foo", CaseSensitive: true}, "bar", "Foo foo", "Foo bar", 1},
-		{"literal quotes meta", search.Query{Pattern: "a.b"}, "x", "a.b axb", "x axb", 1},
-		{"literal keeps dollar", search.Query{Pattern: "a"}, "$1", "a", "$1", 1},
-		{"regex expands groups", search.Query{Pattern: `(\w+)=(\d+)`, Regex: true}, "$2=$1", "k=1\nv=22", "1=k\n22=v", 2},
-		{"whole word", search.Query{Pattern: "id", WholeWord: true}, "key", "id idx _id id", "key idx _id key", 2},
-		{"whole word unicode", search.Query{Pattern: "名", WholeWord: true}, "x", "名字 名", "名字 x", 1},
-		{"no match", search.Query{Pattern: "zzz"}, "y", "abc", "abc", 0},
-		{"empty pattern", search.Query{}, "y", "abc", "abc", 0},
-		{"per line anchors", search.Query{Pattern: "^a", Regex: true}, "b", "a1\na2", "b1\nb2", 2},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, n, err := replaceText(tt.q, tt.repl, tt.text)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got != tt.want || n != tt.count {
-				t.Fatalf("replaceText = %q, %d; want %q, %d", got, n, tt.want, tt.count)
-			}
-		})
-	}
-}
-
-func TestReplaceTextBadRegex(t *testing.T) {
-	if _, _, err := replaceText(search.Query{Pattern: "(", Regex: true}, "x", "("); err == nil {
-		t.Fatal("replaceText accepted a bad regular expression")
-	}
-}
-
 func TestTextEdit(t *testing.T) {
 	tests := []struct{ old, new string }{
 		{"abc", "abc"},
