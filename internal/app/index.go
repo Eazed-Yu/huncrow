@@ -53,6 +53,7 @@ func (w *Workbench) detectGit() {
 			if w.ws != nil {
 				w.startIndex()
 				w.openRepo()
+				w.startLSP()
 			}
 			w.startWaitingTerminals()
 		})

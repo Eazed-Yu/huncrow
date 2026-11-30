@@ -35,6 +35,10 @@ func main() {
 			// development and automation.
 			Open: os.Getenv("HUNCROW_OPEN"),
 		})
+		devTools := mygo.DevToolsDisabled
+		if os.Getenv("HUNCROW_DEVTOOLS") != "" {
+			devTools = mygo.DevToolsEnabled
+		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:                locales.AppName(),
 			Width:                1280,
@@ -46,6 +50,7 @@ func main() {
 			TrafficLightPosition: &mygo.Point{X: int(theme.Space14), Y: int(theme.Space14)},
 			BackgroundColor:      theme.WindowBackground(),
 			Content:              ui.View(wb.View),
+			Page:                 mygo.PageOptions{DevTools: devTools},
 		})
 		wb.Attach(win)
 	})

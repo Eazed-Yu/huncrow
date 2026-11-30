@@ -1,0 +1,553 @@
+package app
+
+import (
+	"cmp"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/fileicons"
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/lsp"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// problemEntry is one diagnostic shown in the Problems panel.
+type problemEntry struct {
+	path     string
+	severity editor.Severity
+	message  string
+	source   string
+	code     string
+	line     int // 0-based line
+	col      int // 0-based byte column
+	col1     int // 1-based rune column for display
+	start    int // UTF-8 byte offset
+	end      int // UTF-8 byte offset
+}
+
+// problemsState holds all active workspace diagnostics grouped by file.
+type problemsState struct {
+	byFile    map[string][]problemEntry
+	collapsed map[string]bool
+	errors    int
+	warnings  int
+	total     int
+	list      ui.ListState
+}
+
+// problemRow is one flattened row in the Problems panel list (either a file
+// group header or a diagnostic item).
+type problemRow struct {
+	isFile bool
+	path   string
+	rel    string
+	count  int
+	entry  problemEntry
+}
+
+// problemCount returns the total number of diagnostics for the Problems pill.
+func (w *Workbench) problemCount() int {
+	return w.problems.total
+}
+
+func (w *Workbench) clearAllProblems() {
+	w.problems.byFile = nil
+	w.problems.collapsed = nil
+	w.problems.errors = 0
+	w.problems.warnings = 0
+	w.problems.total = 0
+}
+
+func (w *Workbench) clearFileProblems(path string) {
+	if path == "" || len(w.problems.byFile) == 0 {
+		return
+	}
+	key := w.problemFileKey(path)
+	if _, ok := w.problems.byFile[key]; !ok {
+		return
+	}
+	delete(w.problems.byFile, key)
+	delete(w.problems.collapsed, key)
+	w.recountProblems()
+}
+
+func (w *Workbench) problemFileKey(path string) string {
+	for existing := range w.problems.byFile {
+		if fsutil.EqualPath(existing, path) {
+			return existing
+		}
+	}
+	return filepath.Clean(path)
+}
+
+func (w *Workbench) recountProblems() {
+	errs, warns, total := 0, 0, 0
+	for _, entries := range w.problems.byFile {
+		for _, e := range entries {
+			total++
+			switch e.severity {
+			case editor.SeverityError:
+				errs++
+			case editor.SeverityWarning:
+				warns++
+			}
+		}
+	}
+	w.problems.errors = errs
+	w.problems.warnings = warns
+	w.problems.total = total
+}
+
+// onDiagnostics applies diagnostics published by lsp.Manager on the UI thread.
+func (w *Workbench) onDiagnostics(path string, version int, diags []lsp.Diagnostic) {
+	t := w.tabForPath(path)
+	if t != nil && t.st != nil {
+		if version > 0 && version < t.diagVer {
+			return
+		}
+		bufVer := t.st.Buffer.Version()
+		diagBufVer := bufVer
+		if version > 0 {
+			v := uint64(version - 1)
+			if v > bufVer {
+				v = bufVer
+			}
+			diagBufVer = v
+			t.diagVer = version
+		}
+
+		edDiags := make([]editor.Diagnostic, 0, len(diags))
+		bufLen := t.st.Buffer.Len()
+		for _, d := range diags {
+			start := max(0, min(d.Range.Start, bufLen))
+			end := max(start, min(d.Range.End, bufLen))
+			edDiags = append(edDiags, editor.Diagnostic{
+				Start:    start,
+				End:      end,
+				Severity: mapDiagnosticSeverity(d.Severity),
+				Message:  d.Message,
+				Source:   formatDiagSource(d.Source, d.Code),
+			})
+		}
+		t.st.SetDiagnostics(diagBufVer, edDiags)
+		moved := t.st.Diagnostics()
+		t.st.SetInlays(buildInlineDiagnostics(t.st.Buffer, moved))
+		// LineBackgrounds depend on the active palette and are synced in configure;
+		// invalidate cached version so the next frame refreshes them immediately.
+		t.diagBgVer = ^uint64(0)
+
+		w.setFileProblems(t.path, buildProblemEntries(t.path, t.st.Buffer, diags, moved))
+		return
+	}
+
+	// Diagnostics for a file that is not currently open as a tab: remove if
+	// empty, or keep minimal entries with line 0 fallback.
+	if len(diags) == 0 {
+		w.clearFileProblems(path)
+		return
+	}
+	entries := make([]problemEntry, 0, len(diags))
+	for _, d := range diags {
+		entries = append(entries, problemEntry{
+			path:     path,
+			severity: mapDiagnosticSeverity(d.Severity),
+			message:  d.Message,
+			source:   d.Source,
+			code:     d.Code,
+			col1:     1,
+			start:    max(0, d.Range.Start),
+			end:      max(max(0, d.Range.Start), d.Range.End),
+		})
+	}
+	w.setFileProblems(path, entries)
+}
+
+func (w *Workbench) setFileProblems(path string, entries []problemEntry) {
+	if path == "" {
+		return
+	}
+	key := w.problemFileKey(path)
+	if len(entries) == 0 {
+		if w.problems.byFile != nil {
+			delete(w.problems.byFile, key)
+			delete(w.problems.collapsed, key)
+		}
+		w.recountProblems()
+		return
+	}
+	if w.problems.byFile == nil {
+		w.problems.byFile = make(map[string][]problemEntry)
+	}
+	slices.SortFunc(entries, compareProblemEntry)
+	w.problems.byFile[key] = entries
+	w.recountProblems()
+}
+
+func compareProblemEntry(a, b problemEntry) int {
+	if c := cmp.Compare(a.line, b.line); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(a.col, b.col); c != 0 {
+		return c
+	}
+	if c := cmp.Compare(a.severity, b.severity); c != 0 {
+		return c
+	}
+	return strings.Compare(a.message, b.message)
+}
+
+func buildProblemEntries(path string, buf *editor.Buffer, raw []lsp.Diagnostic, moved []editor.Diagnostic) []problemEntry {
+	if len(raw) == 0 {
+		return nil
+	}
+	// Map raw source/code alongside moved ranges (when counts align; fall back
+	// to raw clamped offsets otherwise).
+	entries := make([]problemEntry, 0, len(raw))
+	bufLen := buf.Len()
+	for i, d := range raw {
+		start := max(0, min(d.Range.Start, bufLen))
+		end := max(start, min(d.Range.End, bufLen))
+		if i < len(moved) && moved[i].Message == d.Message {
+			start, end = moved[i].Start, moved[i].End
+		}
+		pos := buf.Pos(start)
+		lineText := buf.Line(pos.Line)
+		col1 := utf8.RuneCountInString(lineText[:min(pos.Col, len(lineText))]) + 1
+		entries = append(entries, problemEntry{
+			path:     path,
+			severity: mapDiagnosticSeverity(d.Severity),
+			message:  d.Message,
+			source:   d.Source,
+			code:     d.Code,
+			line:     pos.Line,
+			col:      pos.Col,
+			col1:     col1,
+			start:    start,
+			end:      end,
+		})
+	}
+	return entries
+}
+
+func mapDiagnosticSeverity(s lsp.Severity) editor.Severity {
+	switch s {
+	case 2:
+		return editor.SeverityWarning
+	case 3:
+		return editor.SeverityInfo
+	case 4:
+		return editor.SeverityHint
+	default:
+		return editor.SeverityError
+	}
+}
+
+func formatDiagSource(source, code string) string {
+	source = strings.TrimSpace(source)
+	code = strings.TrimSpace(code)
+	switch {
+	case source != "" && code != "":
+		return source + " [" + code + "]"
+	case source != "":
+		return source
+	default:
+		return code
+	}
+}
+
+// firstDiagLine returns the first non-empty trimmed line of a diagnostic
+// message for single-line inline hints and Problems list rows.
+func firstDiagLine(msg string) string {
+	for line := range strings.SplitSeq(msg, "\n") {
+		if s := strings.TrimSpace(line); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// inlineDiagSummary is the highest-severity diagnostic chosen for one line.
+type inlineDiagSummary struct {
+	line     int
+	severity editor.Severity
+	message  string
+}
+
+// summarizeLineDiagnostics selects the highest-severity first diagnostic for
+// each line that has at least one diagnostic.
+func summarizeLineDiagnostics(buf *editor.Buffer, diags []editor.Diagnostic) []inlineDiagSummary {
+	if buf == nil || len(diags) == 0 {
+		return nil
+	}
+	byLine := make(map[int]inlineDiagSummary)
+	for _, d := range diags {
+		line := buf.Pos(max(0, min(d.Start, buf.Len()))).Line
+		msg := firstDiagLine(d.Message)
+		if msg == "" {
+			continue
+		}
+		if cur, ok := byLine[line]; !ok || d.Severity < cur.severity {
+			byLine[line] = inlineDiagSummary{line: line, severity: d.Severity, message: msg}
+		}
+	}
+	out := make([]inlineDiagSummary, 0, len(byLine))
+	for _, s := range byLine {
+		out = append(out, s)
+	}
+	slices.SortFunc(out, func(a, b inlineDiagSummary) int { return cmp.Compare(a.line, b.line) })
+	return out
+}
+
+func inlineSeverityGlyph(s editor.Severity) string {
+	switch s {
+	case editor.SeverityWarning:
+		return "▲"
+	case editor.SeverityInfo:
+		return "●"
+	case editor.SeverityHint:
+		return "○"
+	default:
+		return "✕"
+	}
+}
+
+// buildInlineDiagnostics builds end-of-line trailing inlays showing the
+// highest-severity diagnostic on each diagnosed line.
+func buildInlineDiagnostics(buf *editor.Buffer, diags []editor.Diagnostic) []editor.Inlay {
+	summaries := summarizeLineDiagnostics(buf, diags)
+	if len(summaries) == 0 {
+		return nil
+	}
+	inlays := make([]editor.Inlay, 0, len(summaries))
+	lineCount := buf.LineCount()
+	for _, s := range summaries {
+		if s.line < 0 || s.line >= lineCount {
+			continue
+		}
+		end := buf.Offset(editor.Pos{Line: s.line, Col: len(buf.Line(s.line))})
+		inlays = append(inlays, editor.Inlay{
+			Offset:   end,
+			Text:     "   " + inlineSeverityGlyph(s.severity) + " " + s.message,
+			Trailing: true,
+			Ellipsis: "…",
+		})
+	}
+	return inlays
+}
+
+// buildDiagLineBackgrounds returns soft tinted line backgrounds for diagnosed
+// lines matching the active palette's ErrSoft/WarnSoft/InfoSoft/HintSoft tokens.
+func buildDiagLineBackgrounds(buf *editor.Buffer, diags []editor.Diagnostic, p *theme.Palette) []editor.LineBackground {
+	summaries := summarizeLineDiagnostics(buf, diags)
+	if len(summaries) == 0 {
+		return nil
+	}
+	bgs := make([]editor.LineBackground, 0, len(summaries))
+	for _, s := range summaries {
+		bgs = append(bgs, editor.LineBackground{
+			First: s.line,
+			Last:  s.line,
+			Color: diagSeveritySoftColor(s.severity, p),
+		})
+	}
+	return bgs
+}
+
+// syncEditorDiagBackgrounds updates t.st.LineBackgrounds whenever diagnostics,
+// buffer version, or the light/dark palette changes.
+func (w *Workbench) syncEditorDiagBackgrounds(t *docTab, p *theme.Palette) {
+	if t == nil || t.st == nil {
+		return
+	}
+	ver := t.st.Buffer.Version()
+	if t.diagBgVer == ver && t.diagBgDark == p.Dark {
+		return
+	}
+	t.diagBgVer = ver
+	t.diagBgDark = p.Dark
+	t.st.LineBackgrounds = buildDiagLineBackgrounds(t.st.Buffer, t.st.Diagnostics(), p)
+}
+
+func diagSeverityColor(s editor.Severity, p *theme.Palette) ui.Color {
+	switch s {
+	case editor.SeverityWarning:
+		return p.Warning
+	case editor.SeverityInfo:
+		return p.Info
+	case editor.SeverityHint:
+		return p.Hint
+	default:
+		return p.Deleted
+	}
+}
+
+func diagSeveritySoftColor(s editor.Severity, p *theme.Palette) ui.Color {
+	switch s {
+	case editor.SeverityWarning:
+		return p.WarnSoft
+	case editor.SeverityInfo:
+		return p.InfoSoft
+	case editor.SeverityHint:
+		return p.HintSoft
+	default:
+		return p.ErrSoft
+	}
+}
+
+func diagSeverityIcon(s editor.Severity) (*ui.SVG, string) {
+	switch s {
+	case editor.SeverityWarning:
+		return icons.Warning, locales.ProblemsSeverityWarning()
+	case editor.SeverityInfo:
+		return icons.Info, locales.ProblemsSeverityInfo()
+	case editor.SeverityHint:
+		return icons.Info, locales.ProblemsSeverityHint()
+	default:
+		return icons.Error, locales.ProblemsSeverityError()
+	}
+}
+
+// buildProblemRows flattens per-file diagnostics into ordered group headers
+// and child rows for virtualized list rendering.
+func buildProblemRows(byFile map[string][]problemEntry, collapsed map[string]bool, rel func(string) string) []problemRow {
+	if len(byFile) == 0 {
+		return nil
+	}
+	type group struct {
+		path    string
+		rel     string
+		entries []problemEntry
+	}
+	groups := make([]group, 0, len(byFile))
+	for path, entries := range byFile {
+		if len(entries) == 0 {
+			continue
+		}
+		groups = append(groups, group{path: path, rel: rel(path), entries: entries})
+	}
+	slices.SortFunc(groups, func(a, b group) int {
+		return strings.Compare(a.rel, b.rel)
+	})
+
+	rows := make([]problemRow, 0, len(groups)*2)
+	for _, g := range groups {
+		rows = append(rows, problemRow{
+			isFile: true,
+			path:   g.path,
+			rel:    g.rel,
+			count:  len(g.entries),
+		})
+		if collapsed != nil && collapsed[g.path] {
+			continue
+		}
+		for _, e := range g.entries {
+			rows = append(rows, problemRow{entry: e})
+		}
+	}
+	return rows
+}
+
+// problemsView renders the bottom panel's Problems section grouped by file.
+func (w *Workbench) problemsView(c *ui.Context, p *theme.Palette) {
+	if w.problems.total == 0 {
+		emptyState(c, p, icons.Check, locales.ProblemsEmptyTitle(), locales.ProblemsEmpty())
+		return
+	}
+	rows := buildProblemRows(w.problems.byFile, w.problems.collapsed, w.relPath)
+	w.problems.list.Label = func(i int) string {
+		if i < 0 || i >= len(rows) {
+			return ""
+		}
+		if rows[i].isFile {
+			return rows[i].rel
+		}
+		return firstDiagLine(rows[i].entry.message)
+	}
+	ui.List(c.Key("problems-list"), &w.problems.list, len(rows)).Grow(1).MinHeight(0).
+		Padding(theme.Space4, theme.Space6).Label(locales.PanelProblems()).Rows(func(row ui.ListRow) {
+		r := rows[row.Index]
+		rc := row.Context
+		if r.isFile {
+			w.problemFileRow(rc, p, r, row.Hovered())
+			return
+		}
+		w.problemItemRow(rc, p, r.entry, row.Hovered())
+	})
+}
+
+func (w *Workbench) problemFileRow(c *ui.Context, p *theme.Palette, r problemRow, hovered bool) {
+	collapsed := w.problems.collapsed[r.path]
+	chev := icons.ChevronDown
+	if collapsed {
+		chev = icons.ChevronRight
+	}
+	name := filepath.Base(r.path)
+	dir := ""
+	if idx := strings.LastIndexByte(r.rel, '/'); idx > 0 {
+		dir = r.rel[:idx]
+	}
+
+	b := ui.ButtonBase(c).Justify(ui.Start).Height(theme.ProblemFileRow).Padding(0, theme.Space8).Gap(theme.Space6).
+		Radius(theme.RadiusS).AlignItems(ui.Center).Label(r.rel)
+	if hovered || b.Hovered() {
+		b.Background(p.Hover)
+	}
+	b.Children(func() {
+		ui.Icon(c, chev).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+		ui.Text(c, name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text).SingleLine().Shrink(0)
+		if dir != "" {
+			ui.Text(c, dir).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
+		}
+		ui.Spacer(c)
+		ui.Row(c).Height(theme.CountHeight).MinWidth(theme.CountHeight).Padding(0, theme.Space5).
+			Radius(theme.RadiusFull).Background(p.Hover).Center().Shrink(0).Children(func() {
+			ui.Text(c, strconv.Itoa(r.count)).FontSize(theme.FontCount).FontWeight(theme.WeightSemibold).
+				TextColor(p.Text2)
+		})
+	})
+	if b.Clicked() {
+		if w.problems.collapsed == nil {
+			w.problems.collapsed = make(map[string]bool)
+		}
+		w.problems.collapsed[r.path] = !collapsed
+	}
+}
+
+func (w *Workbench) problemItemRow(c *ui.Context, p *theme.Palette, e problemEntry, hovered bool) {
+	icon, sevLabel := diagSeverityIcon(e.severity)
+	sevColor := diagSeverityColor(e.severity, p)
+	msg := firstDiagLine(e.message)
+	src := formatDiagSource(e.source, e.code)
+	loc := fmt.Sprintf("%d:%d", e.line+1, max(1, e.col1))
+
+	b := ui.ButtonBase(c).Justify(ui.Start).Height(theme.ProblemItemRow).Padding(0, theme.Space8, 0, theme.Space24).
+		Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Label(sevLabel + ": " + msg)
+	if hovered || b.Hovered() {
+		b.Background(p.Hover)
+	}
+	b.Children(func() {
+		ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(sevColor).Shrink(0)
+		ui.Text(c, msg).FontSize(theme.FontUI).TextColor(p.Text).SingleLine().Grow(1).MinWidth(0)
+		if src != "" {
+			ui.Text(c, src).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine().Shrink(0)
+		}
+		ui.Text(c, loc).Font(theme.CodeFont).FontSize(theme.FontSmall).TextColor(p.Text3).
+			MinWidth(theme.ProblemLocWidth).TextAlign(ui.End).SingleLine().Shrink(0)
+	})
+	if b.Clicked() {
+		w.jumpToLocation(lsp.Location{
+			Path:  e.path,
+			Range: lsp.Range{Start: e.start, End: e.end},
+		})
+	}
+}

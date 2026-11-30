@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -107,6 +108,7 @@ type Workbench struct {
 	termHasFocus bool
 	output       outputState
 	problems     problemsState
+	lsp          lspState
 
 	// saver debounces workspace state writes; sessionReady guards against
 	// saving before a workspace's initial session has been restored.
@@ -188,6 +190,8 @@ func New(o Options) *Workbench {
 		bottomHeight: theme.BottomPanelHeight,
 		nextID:       1,
 	}
+	w.lsp.words = completion.NewWords()
+	w.lsp.wordIdx = newWordIndexer(w.lsp.words)
 	if dir := w.stateDir(); dir != "" {
 		w.saver = session.NewSaver(dir, 0)
 	}
@@ -288,6 +292,8 @@ func (w *Workbench) View(c *ui.Context) {
 	})
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
+	w.lspInstallDialogView(c, p)
+	w.syncOpenDocuments()
 	w.syncSession()
 }
 

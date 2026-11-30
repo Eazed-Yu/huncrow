@@ -126,7 +126,11 @@ func (w *Workbench) refreshOmni() {
 	case strings.HasPrefix(text, prefixCommands):
 		items = w.commandItems(strings.TrimSpace(text[len(prefixCommands):]))
 	case strings.HasPrefix(text, prefixSymbols):
-		items = []omniItem{{title: locales.OmniSymbolsNeedLSP(), icon: icons.Info, disabled: true}}
+		title := locales.OmniSymbolsNeedLSP()
+		if w.activeHasLSP() {
+			title = locales.OmniSymbolsComingSoon()
+		}
+		items = []omniItem{{title: title, icon: icons.Info, disabled: true}}
 	case strings.HasPrefix(text, prefixLine):
 		items = w.lineItems(strings.TrimSpace(text[len(prefixLine):]))
 	case strings.HasPrefix(text, prefixSearch):

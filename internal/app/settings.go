@@ -206,6 +206,13 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if !slices.Equal(s.SearchExclude, old.SearchExclude) || s.SearchUseIgnore != old.SearchUseIgnore {
 		w.startIndex()
 	}
+	if s.LSPEnabled != old.LSPEnabled || !reflect.DeepEqual(s.LSPServers, old.LSPServers) {
+		if s.LSPEnabled {
+			w.startLSP()
+		} else {
+			w.stopLSP()
+		}
+	}
 }
 
 // setLocaleSetting shows the app in the language of tag, "" for the

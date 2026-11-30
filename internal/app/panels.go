@@ -103,7 +103,8 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 			w.tabBar(c, p)
 			w.pathBar(c, p)
 			if !(w.bottomOpen && w.bottomMax) {
-				ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { w.editorArea(c, p) })
+				area := ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { w.editorArea(c, p) })
+				w.defPickerView(c, p, area)
 			}
 			if w.bottomOpen {
 				if w.bottomMax {

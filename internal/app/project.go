@@ -113,6 +113,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	w.lastSession = w.sessionState()
 	w.startIndex()
 	w.openRepo()
+	w.startLSP()
 	if ws.Root() != "" {
 		w.listDir(ws.Root())
 		for dir := range w.tree.state.Open.All() {
@@ -139,6 +140,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 
 // closeWorkspace stops the workspace open, if any.
 func (w *Workbench) closeWorkspace() {
+	w.stopLSP()
 	w.stopIndex()
 	w.dropResults()
 	w.closeRepo()

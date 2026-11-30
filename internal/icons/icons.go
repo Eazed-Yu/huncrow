@@ -105,3 +105,18 @@ var (
 	NewBranch = load("add-line")
 	Diff      = load("file-transfer-line")
 )
+
+// LSP and completion kinds.
+var (
+	LSPReady      = load("checkbox-circle-line")
+	KindFunction  = load("function-line")
+	KindVariable  = load("brackets-line")
+	KindField     = load("price-tag-3-line")
+	KindKeyword   = load("key-2-line")
+	KindSnippet   = load("code-box-line")
+	KindModule    = load("box-3-line")
+	KindType      = load("braces-line")
+	KindInterface = load("node-tree")
+	KindConstant  = load("hashtag")
+	KindText      = load("text")
+)

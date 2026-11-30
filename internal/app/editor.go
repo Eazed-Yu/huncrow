@@ -113,13 +113,16 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	switch doc.Kind {
 	case document.Text:
 	case document.Image:
+		w.lspCloseTab(t)
 		t.kind, t.img, t.st = kindImage, img, nil
 		t.imgW, t.imgH = doc.Width, doc.Height
 		return
 	case document.TooLarge:
+		w.lspCloseTab(t)
 		t.kind, t.st = kindTooLarge, nil
 		return
 	default:
+		w.lspCloseTab(t)
 		t.kind, t.st = kindBinary, nil
 		return
 	}
@@ -156,8 +159,21 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	}
 	t.st.ReadOnly = doc.ReadOnly || long
 	t.kind = kindText
+	w.attachEditorLSP(t)
+	if lspEligible(t) {
+		if keep && t.lspOpen {
+			w.syncTabDocument(t)
+		} else {
+			w.lspOpenTab(t)
+		}
+	} else {
+		w.lspCloseTab(t)
+	}
 	w.loadBase(t)
-	if t.goTo != nil {
+	if t.goRange != nil {
+		applyByteRange(t.st, *t.goRange)
+		t.goRange = nil
+	} else if t.goTo != nil {
 		if t.goLen > 0 {
 			selectRange(t.st, *t.goTo, t.goLen)
 		} else {
@@ -275,6 +291,7 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver uint64, sta
 		}
 		t.st.Buffer.MarkSaved()
 	}
+	w.lspSaveTab(t, written)
 	if t.recheck {
 		t.recheck = false
 		w.check(t)
@@ -308,6 +325,7 @@ func (w *Workbench) configure(t *docTab, p *theme.Palette) {
 	if p.Dark {
 		st.Theme = editorThemes[1]
 	}
+	w.syncEditorDiagBackgrounds(t, p)
 }
 
 // codeFont is the editor's font, from the settings.
@@ -368,6 +386,7 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 			t.preview = false
 		}
 		editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Grow(1).MinHeight(0)
+		w.syncTabDocument(t)
 		if t.hasScroll {
 			t.st.SetScrollY(float64(t.goScroll))
 			t.hasScroll, t.goScroll = false, 0

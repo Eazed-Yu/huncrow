@@ -30,12 +30,11 @@ func (w *Workbench) commands() map[string]func() {
 		"editor.find":     func() { w.runEditor(editor.Find) },
 		"editor.replace":  func() { w.runEditor(editor.FindReplace) },
 		// Splitting the editor lands with M2.
-		"editor.split":   w.comingSoon,
-		"nav.back":       w.goBack,
-		"nav.forward":    w.goForward,
-		"editor.suggest": func() { w.runEditor(editor.ShowCompletions) },
-		// Definitions wait for the language servers (M5).
-		"editor.definition": w.comingSoon,
+		"editor.split":      w.comingSoon,
+		"nav.back":          w.goBack,
+		"nav.forward":       w.goForward,
+		"editor.suggest":    func() { w.runEditor(editor.ShowCompletions) },
+		"editor.definition": func() { w.runEditor(editor.GoToDefinition) },
 		// The commit box lands with M3.
 		"git.commit":       func() { w.commit(commitPlain) },
 		"settings.open":    w.openSettingsPage,

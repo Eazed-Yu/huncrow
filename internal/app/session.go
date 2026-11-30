@@ -208,6 +208,8 @@ func (w *Workbench) shutdown() {
 	}
 	w.closeAllSessions()
 	w.closeWorkspace()
+	w.stopLSP()
+	w.lsp.wordIdx.stop()
 }
 
 // restoreSession applies a loaded session.State to the freshly opened

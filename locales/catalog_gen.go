@@ -5813,3 +5813,493 @@ func MenuView() string { return In(i18n.Locale()).MenuView() }
 func (msgs Messages) MenuView() string {
 	return Catalog.Format(msgs.locale, "menuView", nil)
 }
+
+// OutputChannelLSP says "LSP"
+// in the language the app shows.
+//
+// The language server log channel in the output panel.
+func OutputChannelLSP() string { return In(i18n.Locale()).OutputChannelLSP() }
+
+// OutputChannelLSP says "LSP"
+// in the language of msgs.
+//
+// The language server log channel in the output panel.
+func (msgs Messages) OutputChannelLSP() string {
+	return Catalog.Format(msgs.locale, "outputChannelLSP", nil)
+}
+
+// CompletionFooterHint says "Tab to accept · Esc to dismiss"
+// in the language the app shows.
+//
+// Shortcut hint at the bottom of the completion popover.
+func CompletionFooterHint() string { return In(i18n.Locale()).CompletionFooterHint() }
+
+// CompletionFooterHint says "Tab to accept · Esc to dismiss"
+// in the language of msgs.
+//
+// Shortcut hint at the bottom of the completion popover.
+func (msgs Messages) CompletionFooterHint() string {
+	return Catalog.Format(msgs.locale, "completionFooterHint", nil)
+}
+
+// CompletionWordInFile says "word in file"
+// in the language the app shows.
+//
+// Detail text shown for a completion item sourced from words in open
+// documents.
+func CompletionWordInFile() string { return In(i18n.Locale()).CompletionWordInFile() }
+
+// CompletionWordInFile says "word in file"
+// in the language of msgs.
+//
+// Detail text shown for a completion item sourced from words in open
+// documents.
+func (msgs Messages) CompletionWordInFile() string {
+	return Catalog.Format(msgs.locale, "completionWordInFile", nil)
+}
+
+// CompletionSourceBuiltin says "Built-in"
+// in the language the app shows.
+//
+// Source label in the completion footer when showing built-in completions.
+func CompletionSourceBuiltin() string { return In(i18n.Locale()).CompletionSourceBuiltin() }
+
+// CompletionSourceBuiltin says "Built-in"
+// in the language of msgs.
+//
+// Source label in the completion footer when showing built-in completions.
+func (msgs Messages) CompletionSourceBuiltin() string {
+	return Catalog.Format(msgs.locale, "completionSourceBuiltin", nil)
+}
+
+// CompletionDocLabel says "Documentation"
+// in the language the app shows.
+//
+// Accessible label for the inline documentation pane beside the completion
+// list.
+func CompletionDocLabel() string { return In(i18n.Locale()).CompletionDocLabel() }
+
+// CompletionDocLabel says "Documentation"
+// in the language of msgs.
+//
+// Accessible label for the inline documentation pane beside the completion
+// list.
+func (msgs Messages) CompletionDocLabel() string {
+	return Catalog.Format(msgs.locale, "completionDocLabel", nil)
+}
+
+// StatusLSPStarting says "{name} starting…"
+// in the language the app shows.
+//
+// Status bar label while a language server is starting.
+func StatusLSPStarting(name string) string { return In(i18n.Locale()).StatusLSPStarting(name) }
+
+// StatusLSPStarting says "{name} starting…"
+// in the language of msgs.
+//
+// Status bar label while a language server is starting.
+func (msgs Messages) StatusLSPStarting(name string) string {
+	return Catalog.Format(msgs.locale, "statusLSPStarting", map[string]any{"name": name})
+}
+
+// StatusLSPRestarting says "{name} restarting ({attempt})…"
+// in the language the app shows.
+//
+// Status bar label while a language server is automatically restarting
+// after a crash.
+func StatusLSPRestarting(name string, attempt int) string {
+	return In(i18n.Locale()).StatusLSPRestarting(name, attempt)
+}
+
+// StatusLSPRestarting says "{name} restarting ({attempt})…"
+// in the language of msgs.
+//
+// Status bar label while a language server is automatically restarting
+// after a crash.
+func (msgs Messages) StatusLSPRestarting(name string, attempt int) string {
+	return Catalog.Format(msgs.locale, "statusLSPRestarting", map[string]any{"name": name, "attempt": attempt})
+}
+
+// StatusLSPReadyVersion says "{name} {version}"
+// in the language the app shows.
+//
+// Status bar label for a ready language server with its version.
+func StatusLSPReadyVersion(name string, version string) string {
+	return In(i18n.Locale()).StatusLSPReadyVersion(name, version)
+}
+
+// StatusLSPReadyVersion says "{name} {version}"
+// in the language of msgs.
+//
+// Status bar label for a ready language server with its version.
+func (msgs Messages) StatusLSPReadyVersion(name string, version string) string {
+	return Catalog.Format(msgs.locale, "statusLSPReadyVersion", map[string]any{"name": name, "version": version})
+}
+
+// StatusLSPCrashed says "{name} crashed · Restart"
+// in the language the app shows.
+//
+// Status bar action shown in red when a language server has crashed.
+func StatusLSPCrashed(name string) string { return In(i18n.Locale()).StatusLSPCrashed(name) }
+
+// StatusLSPCrashed says "{name} crashed · Restart"
+// in the language of msgs.
+//
+// Status bar action shown in red when a language server has crashed.
+func (msgs Messages) StatusLSPCrashed(name string) string {
+	return Catalog.Format(msgs.locale, "statusLSPCrashed", map[string]any{"name": name})
+}
+
+// StatusLSPMissing says "{name} not installed"
+// in the language the app shows.
+//
+// Status bar label shown when a language server executable is not
+// installed.
+func StatusLSPMissing(name string) string { return In(i18n.Locale()).StatusLSPMissing(name) }
+
+// StatusLSPMissing says "{name} not installed"
+// in the language of msgs.
+//
+// Status bar label shown when a language server executable is not
+// installed.
+func (msgs Messages) StatusLSPMissing(name string) string {
+	return Catalog.Format(msgs.locale, "statusLSPMissing", map[string]any{"name": name})
+}
+
+// StatusLSPTooltip says "Language server: {name}"
+// in the language the app shows.
+//
+// Tooltip for the language server status item in the status bar.
+func StatusLSPTooltip(name string) string { return In(i18n.Locale()).StatusLSPTooltip(name) }
+
+// StatusLSPTooltip says "Language server: {name}"
+// in the language of msgs.
+//
+// Tooltip for the language server status item in the status bar.
+func (msgs Messages) StatusLSPTooltip(name string) string {
+	return Catalog.Format(msgs.locale, "statusLSPTooltip", map[string]any{"name": name})
+}
+
+// ActionRestartLSP says "Restart Language Server"
+// in the language the app shows.
+//
+// Menu item restarting the active language server.
+func ActionRestartLSP() string { return In(i18n.Locale()).ActionRestartLSP() }
+
+// ActionRestartLSP says "Restart Language Server"
+// in the language of msgs.
+//
+// Menu item restarting the active language server.
+func (msgs Messages) ActionRestartLSP() string {
+	return Catalog.Format(msgs.locale, "actionRestartLSP", nil)
+}
+
+// ActionOpenLSPOutput says "Show LSP Output"
+// in the language the app shows.
+//
+// Menu item opening the LSP log channel in the bottom Output panel.
+func ActionOpenLSPOutput() string { return In(i18n.Locale()).ActionOpenLSPOutput() }
+
+// ActionOpenLSPOutput says "Show LSP Output"
+// in the language of msgs.
+//
+// Menu item opening the LSP log channel in the bottom Output panel.
+func (msgs Messages) ActionOpenLSPOutput() string {
+	return Catalog.Format(msgs.locale, "actionOpenLSPOutput", nil)
+}
+
+// LspStatusVersion says "Version {version}"
+// in the language the app shows.
+//
+// Disabled header line in the LSP status menu showing the server version.
+func LspStatusVersion(version string) string { return In(i18n.Locale()).LspStatusVersion(version) }
+
+// LspStatusVersion says "Version {version}"
+// in the language of msgs.
+//
+// Disabled header line in the LSP status menu showing the server version.
+func (msgs Messages) LspStatusVersion(version string) string {
+	return Catalog.Format(msgs.locale, "lspStatusVersion", map[string]any{"version": version})
+}
+
+// LspMissingTitle says "{name} is not installed"
+// in the language the app shows.
+//
+// Title of the dialog explaining how to install a missing language server.
+func LspMissingTitle(name string) string { return In(i18n.Locale()).LspMissingTitle(name) }
+
+// LspMissingTitle says "{name} is not installed"
+// in the language of msgs.
+//
+// Title of the dialog explaining how to install a missing language server.
+func (msgs Messages) LspMissingTitle(name string) string {
+	return Catalog.Format(msgs.locale, "lspMissingTitle", map[string]any{"name": name})
+}
+
+// LspMissingHint says "Install {name} to enable code completion, diagnostics, hover information, and go to definition."
+// in the language the app shows.
+//
+// Description in the missing language server dialog when an install command
+// is available.
+func LspMissingHint(name string) string { return In(i18n.Locale()).LspMissingHint(name) }
+
+// LspMissingHint says "Install {name} to enable code completion, diagnostics, hover information, and go to definition."
+// in the language of msgs.
+//
+// Description in the missing language server dialog when an install command
+// is available.
+func (msgs Messages) LspMissingHint(name string) string {
+	return Catalog.Format(msgs.locale, "lspMissingHint", map[string]any{"name": name})
+}
+
+// LspMissingNoHint says "{name} was not found on your PATH. Install it or configure its command in lsp.servers."
+// in the language the app shows.
+//
+// Description in the missing language server dialog when no install command
+// is provided.
+func LspMissingNoHint(name string) string { return In(i18n.Locale()).LspMissingNoHint(name) }
+
+// LspMissingNoHint says "{name} was not found on your PATH. Install it or configure its command in lsp.servers."
+// in the language of msgs.
+//
+// Description in the missing language server dialog when no install command
+// is provided.
+func (msgs Messages) LspMissingNoHint(name string) string {
+	return Catalog.Format(msgs.locale, "lspMissingNoHint", map[string]any{"name": name})
+}
+
+// ActionCopyCommand says "Copy Command"
+// in the language the app shows.
+//
+// Button copying an install command to the clipboard.
+func ActionCopyCommand() string { return In(i18n.Locale()).ActionCopyCommand() }
+
+// ActionCopyCommand says "Copy Command"
+// in the language of msgs.
+//
+// Button copying an install command to the clipboard.
+func (msgs Messages) ActionCopyCommand() string {
+	return Catalog.Format(msgs.locale, "actionCopyCommand", nil)
+}
+
+// ActionClose says "Close"
+// in the language the app shows.
+//
+// Button closing an informational dialog.
+func ActionClose() string { return In(i18n.Locale()).ActionClose() }
+
+// ActionClose says "Close"
+// in the language of msgs.
+//
+// Button closing an informational dialog.
+func (msgs Messages) ActionClose() string {
+	return Catalog.Format(msgs.locale, "actionClose", nil)
+}
+
+// LspCommandCopied says "Install command copied"
+// in the language the app shows.
+//
+// Toast shown after copying a language server install command.
+func LspCommandCopied() string { return In(i18n.Locale()).LspCommandCopied() }
+
+// LspCommandCopied says "Install command copied"
+// in the language of msgs.
+//
+// Toast shown after copying a language server install command.
+func (msgs Messages) LspCommandCopied() string {
+	return Catalog.Format(msgs.locale, "lspCommandCopied", nil)
+}
+
+// LspNoDefinition says "No definition found"
+// in the language the app shows.
+//
+// Toast shown when go to definition returns no target locations.
+func LspNoDefinition() string { return In(i18n.Locale()).LspNoDefinition() }
+
+// LspNoDefinition says "No definition found"
+// in the language of msgs.
+//
+// Toast shown when go to definition returns no target locations.
+func (msgs Messages) LspNoDefinition() string {
+	return Catalog.Format(msgs.locale, "lspNoDefinition", nil)
+}
+
+// LspDefinitionsTitle says "Definitions ({count})"
+// in the language the app shows.
+//
+// Header of the popover listing multiple definition targets.
+func LspDefinitionsTitle(count int) string { return In(i18n.Locale()).LspDefinitionsTitle(count) }
+
+// LspDefinitionsTitle says "Definitions ({count})"
+// in the language of msgs.
+//
+// Header of the popover listing multiple definition targets.
+func (msgs Messages) LspDefinitionsTitle(count int) string {
+	return Catalog.Format(msgs.locale, "lspDefinitionsTitle", map[string]any{"count": count})
+}
+
+// OmniSymbolsComingSoon says "Document symbols coming soon"
+// in the language the app shows.
+//
+// Placeholder in the omnibar @ symbol mode when a language server is
+// active.
+func OmniSymbolsComingSoon() string { return In(i18n.Locale()).OmniSymbolsComingSoon() }
+
+// OmniSymbolsComingSoon says "Document symbols coming soon"
+// in the language of msgs.
+//
+// Placeholder in the omnibar @ symbol mode when a language server is
+// active.
+func (msgs Messages) OmniSymbolsComingSoon() string {
+	return Catalog.Format(msgs.locale, "omniSymbolsComingSoon", nil)
+}
+
+// OutputLSPStarting says "Starting {name}…"
+// in the language the app shows.
+//
+// LSP output log line when a language server starts.
+func OutputLSPStarting(name string) string { return In(i18n.Locale()).OutputLSPStarting(name) }
+
+// OutputLSPStarting says "Starting {name}…"
+// in the language of msgs.
+//
+// LSP output log line when a language server starts.
+func (msgs Messages) OutputLSPStarting(name string) string {
+	return Catalog.Format(msgs.locale, "outputLSPStarting", map[string]any{"name": name})
+}
+
+// OutputLSPReady says "{name} ready"
+// in the language the app shows.
+//
+// LSP output log line when a language server becomes ready without a
+// version.
+func OutputLSPReady(name string) string { return In(i18n.Locale()).OutputLSPReady(name) }
+
+// OutputLSPReady says "{name} ready"
+// in the language of msgs.
+//
+// LSP output log line when a language server becomes ready without a
+// version.
+func (msgs Messages) OutputLSPReady(name string) string {
+	return Catalog.Format(msgs.locale, "outputLSPReady", map[string]any{"name": name})
+}
+
+// OutputLSPReadyVersion says "{name} {version} ready"
+// in the language the app shows.
+//
+// LSP output log line when a language server becomes ready with its
+// version.
+func OutputLSPReadyVersion(name string, version string) string {
+	return In(i18n.Locale()).OutputLSPReadyVersion(name, version)
+}
+
+// OutputLSPReadyVersion says "{name} {version} ready"
+// in the language of msgs.
+//
+// LSP output log line when a language server becomes ready with its
+// version.
+func (msgs Messages) OutputLSPReadyVersion(name string, version string) string {
+	return Catalog.Format(msgs.locale, "outputLSPReadyVersion", map[string]any{"name": name, "version": version})
+}
+
+// OutputLSPCrashed says "{name} crashed: {error}"
+// in the language the app shows.
+//
+// LSP output log line when a language server crashes.
+func OutputLSPCrashed(name string, error string) string {
+	return In(i18n.Locale()).OutputLSPCrashed(name, error)
+}
+
+// OutputLSPCrashed says "{name} crashed: {error}"
+// in the language of msgs.
+//
+// LSP output log line when a language server crashes.
+func (msgs Messages) OutputLSPCrashed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "outputLSPCrashed", map[string]any{"name": name, "error": error})
+}
+
+// OutputLSPMissing says "{name} not installed: {error}"
+// in the language the app shows.
+//
+// LSP output log line when a language server executable cannot be found.
+func OutputLSPMissing(name string, error string) string {
+	return In(i18n.Locale()).OutputLSPMissing(name, error)
+}
+
+// OutputLSPMissing says "{name} not installed: {error}"
+// in the language of msgs.
+//
+// LSP output log line when a language server executable cannot be found.
+func (msgs Messages) OutputLSPMissing(name string, error string) string {
+	return Catalog.Format(msgs.locale, "outputLSPMissing", map[string]any{"name": name, "error": error})
+}
+
+// OutputLSPRestarting says "Restarting {name}…"
+// in the language the app shows.
+//
+// LSP output log line when restarting a language server.
+func OutputLSPRestarting(name string) string { return In(i18n.Locale()).OutputLSPRestarting(name) }
+
+// OutputLSPRestarting says "Restarting {name}…"
+// in the language of msgs.
+//
+// LSP output log line when restarting a language server.
+func (msgs Messages) OutputLSPRestarting(name string) string {
+	return Catalog.Format(msgs.locale, "outputLSPRestarting", map[string]any{"name": name})
+}
+
+// ProblemsSeverityError says "Error"
+// in the language the app shows.
+//
+// Accessible label for an error diagnostic.
+func ProblemsSeverityError() string { return In(i18n.Locale()).ProblemsSeverityError() }
+
+// ProblemsSeverityError says "Error"
+// in the language of msgs.
+//
+// Accessible label for an error diagnostic.
+func (msgs Messages) ProblemsSeverityError() string {
+	return Catalog.Format(msgs.locale, "problemsSeverityError", nil)
+}
+
+// ProblemsSeverityWarning says "Warning"
+// in the language the app shows.
+//
+// Accessible label for a warning diagnostic.
+func ProblemsSeverityWarning() string { return In(i18n.Locale()).ProblemsSeverityWarning() }
+
+// ProblemsSeverityWarning says "Warning"
+// in the language of msgs.
+//
+// Accessible label for a warning diagnostic.
+func (msgs Messages) ProblemsSeverityWarning() string {
+	return Catalog.Format(msgs.locale, "problemsSeverityWarning", nil)
+}
+
+// ProblemsSeverityInfo says "Info"
+// in the language the app shows.
+//
+// Accessible label for an informational diagnostic.
+func ProblemsSeverityInfo() string { return In(i18n.Locale()).ProblemsSeverityInfo() }
+
+// ProblemsSeverityInfo says "Info"
+// in the language of msgs.
+//
+// Accessible label for an informational diagnostic.
+func (msgs Messages) ProblemsSeverityInfo() string {
+	return Catalog.Format(msgs.locale, "problemsSeverityInfo", nil)
+}
+
+// ProblemsSeverityHint says "Hint"
+// in the language the app shows.
+//
+// Accessible label for a hint diagnostic.
+func ProblemsSeverityHint() string { return In(i18n.Locale()).ProblemsSeverityHint() }
+
+// ProblemsSeverityHint says "Hint"
+// in the language of msgs.
+//
+// Accessible label for a hint diagnostic.
+func (msgs Messages) ProblemsSeverityHint() string {
+	return Catalog.Format(msgs.locale, "problemsSeverityHint", nil)
+}

@@ -2145,5 +2145,259 @@
   "menuView": "View",
   "@menuView": {
     "description": "The View menu in the macOS application menu bar."
+  },
+  "outputChannelLSP": "LSP",
+  "@outputChannelLSP": {
+    "description": "The language server log channel in the output panel."
+  },
+  "completionFooterHint": "Tab to accept · Esc to dismiss",
+  "@completionFooterHint": {
+    "description": "Shortcut hint at the bottom of the completion popover."
+  },
+  "completionWordInFile": "word in file",
+  "@completionWordInFile": {
+    "description": "Detail text shown for a completion item sourced from words in open documents."
+  },
+  "completionSourceBuiltin": "Built-in",
+  "@completionSourceBuiltin": {
+    "description": "Source label in the completion footer when showing built-in completions."
+  },
+  "completionDocLabel": "Documentation",
+  "@completionDocLabel": {
+    "description": "Accessible label for the inline documentation pane beside the completion list."
+  },
+  "statusLSPStarting": "{name} starting…",
+  "@statusLSPStarting": {
+    "description": "Status bar label while a language server is starting.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "statusLSPRestarting": "{name} restarting ({attempt})…",
+  "@statusLSPRestarting": {
+    "description": "Status bar label while a language server is automatically restarting after a crash.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      },
+      "attempt": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "statusLSPReadyVersion": "{name} {version}",
+  "@statusLSPReadyVersion": {
+    "description": "Status bar label for a ready language server with its version.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      },
+      "version": {
+        "type": "String",
+        "example": "v0.21.1"
+      }
+    }
+  },
+  "statusLSPCrashed": "{name} crashed · Restart",
+  "@statusLSPCrashed": {
+    "description": "Status bar action shown in red when a language server has crashed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "statusLSPMissing": "{name} not installed",
+  "@statusLSPMissing": {
+    "description": "Status bar label shown when a language server executable is not installed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "statusLSPTooltip": "Language server: {name}",
+  "@statusLSPTooltip": {
+    "description": "Tooltip for the language server status item in the status bar.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "actionRestartLSP": "Restart Language Server",
+  "@actionRestartLSP": {
+    "description": "Menu item restarting the active language server."
+  },
+  "actionOpenLSPOutput": "Show LSP Output",
+  "@actionOpenLSPOutput": {
+    "description": "Menu item opening the LSP log channel in the bottom Output panel."
+  },
+  "lspStatusVersion": "Version {version}",
+  "@lspStatusVersion": {
+    "description": "Disabled header line in the LSP status menu showing the server version.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "v0.21.1"
+      }
+    }
+  },
+  "lspMissingTitle": "{name} is not installed",
+  "@lspMissingTitle": {
+    "description": "Title of the dialog explaining how to install a missing language server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "lspMissingHint": "Install {name} to enable code completion, diagnostics, hover information, and go to definition.",
+  "@lspMissingHint": {
+    "description": "Description in the missing language server dialog when an install command is available.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "lspMissingNoHint": "{name} was not found on your PATH. Install it or configure its command in lsp.servers.",
+  "@lspMissingNoHint": {
+    "description": "Description in the missing language server dialog when no install command is provided.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "my-lsp"
+      }
+    }
+  },
+  "actionCopyCommand": "Copy Command",
+  "@actionCopyCommand": {
+    "description": "Button copying an install command to the clipboard."
+  },
+  "actionClose": "Close",
+  "@actionClose": {
+    "description": "Button closing an informational dialog."
+  },
+  "lspCommandCopied": "Install command copied",
+  "@lspCommandCopied": {
+    "description": "Toast shown after copying a language server install command."
+  },
+  "lspNoDefinition": "No definition found",
+  "@lspNoDefinition": {
+    "description": "Toast shown when go to definition returns no target locations."
+  },
+  "lspDefinitionsTitle": "Definitions ({count})",
+  "@lspDefinitionsTitle": {
+    "description": "Header of the popover listing multiple definition targets.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "omniSymbolsComingSoon": "Document symbols coming soon",
+  "@omniSymbolsComingSoon": {
+    "description": "Placeholder in the omnibar @ symbol mode when a language server is active."
+  },
+  "outputLSPStarting": "Starting {name}…",
+  "@outputLSPStarting": {
+    "description": "LSP output log line when a language server starts.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "outputLSPReady": "{name} ready",
+  "@outputLSPReady": {
+    "description": "LSP output log line when a language server becomes ready without a version.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "outputLSPReadyVersion": "{name} {version} ready",
+  "@outputLSPReadyVersion": {
+    "description": "LSP output log line when a language server becomes ready with its version.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      },
+      "version": {
+        "type": "String",
+        "example": "v0.21.1"
+      }
+    }
+  },
+  "outputLSPCrashed": "{name} crashed: {error}",
+  "@outputLSPCrashed": {
+    "description": "LSP output log line when a language server crashes.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      },
+      "error": {
+        "type": "String",
+        "example": "exit status 1"
+      }
+    }
+  },
+  "outputLSPMissing": "{name} not installed: {error}",
+  "@outputLSPMissing": {
+    "description": "LSP output log line when a language server executable cannot be found.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      },
+      "error": {
+        "type": "String",
+        "example": "executable file not found"
+      }
+    }
+  },
+  "outputLSPRestarting": "Restarting {name}…",
+  "@outputLSPRestarting": {
+    "description": "LSP output log line when restarting a language server.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "gopls"
+      }
+    }
+  },
+  "problemsSeverityError": "Error",
+  "@problemsSeverityError": {
+    "description": "Accessible label for an error diagnostic."
+  },
+  "problemsSeverityWarning": "Warning",
+  "@problemsSeverityWarning": {
+    "description": "Accessible label for a warning diagnostic."
+  },
+  "problemsSeverityInfo": "Info",
+  "@problemsSeverityInfo": {
+    "description": "Accessible label for an informational diagnostic."
+  },
+  "problemsSeverityHint": "Hint",
+  "@problemsSeverityHint": {
+    "description": "Accessible label for a hint diagnostic."
   }
 }

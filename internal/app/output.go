@@ -16,6 +16,7 @@ type outputChannel int
 const (
 	outputApp outputChannel = iota
 	outputGit
+	outputLSP
 	outputChannelCount
 )
 
@@ -70,10 +71,14 @@ func (o *outputState) clear(ch outputChannel) {
 }
 
 func outputChannelName(ch outputChannel) string {
-	if ch == outputGit {
+	switch ch {
+	case outputGit:
 		return locales.OutputChannelGit()
+	case outputLSP:
+		return locales.OutputChannelLSP()
+	default:
+		return locales.OutputChannelApp()
 	}
-	return locales.OutputChannelApp()
 }
 
 // logf records a log entry in ch's output channel.
@@ -144,20 +149,4 @@ func (w *Workbench) outputView(c *ui.Context, p *theme.Palette) {
 			ui.Text(rc, l.text).Grow(1).MinWidth(0).TextColor(color).SingleLine()
 		})
 	})
-}
-
-// problemsState holds diagnostic summary counts for M5 integration.
-type problemsState struct {
-	errors   int
-	warnings int
-}
-
-// problemCount returns the total number of diagnostics for the Problems pill.
-func (w *Workbench) problemCount() int {
-	return w.problems.errors + w.problems.warnings
-}
-
-// problemsView renders the Problems section (empty until LSP diagnostics land in M5).
-func (w *Workbench) problemsView(c *ui.Context, p *theme.Palette) {
-	emptyState(c, p, icons.Check, locales.ProblemsEmptyTitle(), locales.ProblemsEmpty())
 }

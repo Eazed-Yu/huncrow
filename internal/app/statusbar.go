@@ -10,6 +10,7 @@ import (
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -21,13 +22,18 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 		Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
 		FontSize(theme.FontCaption).TextColor(p.Text2).Role(ui.RoleStatus).Children(func() {
 		diag := statusButton(c.Key("status-diagnostics"), p,
-			locales.StatusErrors(w.problems.errors)+", "+locales.StatusWarnings(w.problems.warnings), func() {
+			locales.StatusErrors(w.problems.errors)+", "+locales.StatusWarnings(w.problems.warnings),
+			locales.PanelProblems(), func() {
 				ui.Icon(c, icons.Error).FontSize(theme.IconSmall).TextColor(p.Deleted)
 				ui.Text(c, strconv.Itoa(w.problems.errors))
-				ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).Margin(0, 0, 0, theme.Space4)
+				warnIcon := ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).Margin(0, 0, 0, theme.Space4)
+				if w.problems.warnings > 0 {
+					warnIcon.TextColor(p.Warning)
+				}
 				ui.Text(c, strconv.Itoa(w.problems.warnings))
 			})
 		diag.OnClick(func() { w.bottomOpen, w.section = true, sectionProblems })
+		w.statusLSPItem(c, p)
 		if len(w.pending) > 0 && !w.chordExpired() {
 			statusItem(c.Key("status-chord"), p, "", func() {
 				ui.Text(c, locales.StatusChordPending(keymap.Format(w.pending, w.goos))).TextColor(p.Text)
@@ -80,10 +86,71 @@ func encodingName(e document.Encoding) string {
 	return locales.StatusEncoding(key)
 }
 
+// statusLSPItem renders the active file's language server status in the status bar.
+func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
+	st, ok := w.activeLSPStatus()
+	if !ok {
+		return
+	}
+	tip := locales.StatusLSPTooltip(st.Name)
+	ver := shortLSPVersion(st.Version)
+	switch st.State {
+	case lsp.Starting:
+		label := locales.StatusLSPStarting(st.Name)
+		if st.Restarts > 0 {
+			label = locales.StatusLSPRestarting(st.Name, st.Restarts)
+		}
+		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
+			ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.Text2).Label(label)
+			ui.Text(c, label).TextColor(p.Text2)
+		})
+		btn.PopoverMenuButton(func(m *ui.Menu) { w.lspStatusMenu(m, st, ver) },
+			ui.PopoverMenuButtonOptions{At: ui.AnchorTopStart, Self: ui.AnchorBottomStart})
+	case lsp.Ready:
+		label := st.Name
+		if ver != "" {
+			label = locales.StatusLSPReadyVersion(st.Name, ver)
+		}
+		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
+			ui.Icon(c, icons.LSPReady).FontSize(theme.IconSmall).TextColor(p.Added)
+			ui.Text(c, label)
+		})
+		btn.PopoverMenuButton(func(m *ui.Menu) { w.lspStatusMenu(m, st, ver) },
+			ui.PopoverMenuButtonOptions{At: ui.AnchorTopStart, Self: ui.AnchorBottomStart})
+	case lsp.Crashed:
+		label := locales.StatusLSPCrashed(st.Name)
+		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
+			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Deleted)
+			ui.Text(c, label).TextColor(p.Deleted)
+		})
+		btn.OnClick(func() { w.restartLSPServer(st.Name) })
+	case lsp.Missing:
+		label := locales.StatusLSPMissing(st.Name)
+		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
+			ui.Icon(c, icons.Info).FontSize(theme.IconSmall).TextColor(p.Text3)
+			ui.Text(c, label).TextColor(p.Text3)
+		})
+		btn.OnClick(func() { w.openLSPInstallDialog(st) })
+	}
+}
+
+func (w *Workbench) lspStatusMenu(m *ui.Menu, st lsp.ServerStatus, ver string) {
+	if ver != "" {
+		m.Item(locales.LspStatusVersion(ver)).Disabled(true)
+		m.Separator()
+	}
+	if m.Item(locales.ActionRestartLSP()).Chosen() {
+		w.restartLSPServer(st.Name)
+	}
+	if m.Item(locales.ActionOpenLSPOutput()).Chosen() {
+		w.openLSPOutput()
+	}
+}
+
 // statusButton is a clickable entry of the status bar.
-func statusButton(c *ui.Context, p *theme.Palette, label string, content func()) ui.Element {
+func statusButton(c *ui.Context, p *theme.Palette, label, tooltip string, content func()) ui.Element {
 	e := ui.ButtonBase(c).Height(theme.StatusItemH).Padding(0, theme.Space7).Gap(theme.Space4).Radius(theme.RadiusS).
-		Label(label).Tooltip(locales.PanelProblems())
+		Label(label).Tooltip(tooltip)
 	if e.Hovered() || e.Pressed() {
 		e.Background(p.Hover).TextColor(p.Text)
 	}

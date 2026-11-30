@@ -24,6 +24,8 @@ func Editor(p *Palette) *editor.Theme {
 		Whitespace:        p.Text3.Alpha(0.5),
 		Error:             p.Deleted,
 		Warning:           p.Warning,
+		Info:              p.Info,
+		Hint:              p.Hint,
 		Added:             p.Added,
 		Deleted:           p.Deleted,
 		Modified:          p.Modified,

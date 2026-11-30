@@ -10,7 +10,9 @@ import (
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fileicons"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -83,6 +85,8 @@ type docTab struct {
 	// goLen is how many bytes after goTo get selected, as a match of the
 	// search opens.
 	goLen int
+	// goRange selects a byte range once the file finishes loading (e.g. LSP definition).
+	goRange *lsp.Range
 	// goScroll is the vertical scroll position restored from a session, applied
 	// after the editor's first layout frame when hasScroll is true.
 	goScroll  float32
@@ -92,6 +96,19 @@ type docTab struct {
 	baseGen uint64
 	// diff is what a diff tab compares.
 	diff *diffDoc
+
+	// LSP document sync, word indexing, diagnostic backgrounds, and request state.
+	lspOpen    bool
+	lspLang    string
+	lspVer     uint64
+	lspText    string
+	diagVer    int
+	diagBgVer  uint64
+	diagBgDark bool
+	wordsReady bool
+	wordsVer   uint64
+	comp       completionTabState
+	hover      hoverTabState
 }
 
 func (t *docTab) dirty() bool { return t.st != nil && t.st.Buffer.Modified() }
@@ -133,6 +150,18 @@ func (w *Workbench) activeTab() *docTab { return w.tab(w.active) }
 func (w *Workbench) tabFor(path string) *docTab {
 	for _, t := range w.tabs {
 		if t.path == path {
+			return t
+		}
+	}
+	return nil
+}
+
+func (w *Workbench) tabForPath(path string) *docTab {
+	if path == "" {
+		return nil
+	}
+	for _, t := range w.tabs {
+		if t.path != "" && fsutil.EqualPath(t.path, path) {
 			return t
 		}
 	}
@@ -190,6 +219,7 @@ func (w *Workbench) openFile(path string, preview bool) {
 	if preview {
 		for _, t := range w.tabs {
 			if t.preview && !t.dirty() && !t.saving {
+				w.lspCloseTab(t)
 				*t = docTab{id: t.id, path: path, preview: true}
 				w.active = t.id
 				w.load(t, false)
@@ -273,6 +303,11 @@ func (w *Workbench) closeActive() {
 // the active one becomes active when it closes.
 func (w *Workbench) dropTabs(ids []int) {
 	at := slices.Index(w.tabIDs(), w.active)
+	for _, t := range w.tabs {
+		if slices.Contains(ids, t.id) {
+			w.lspCloseTab(t)
+		}
+	}
 	w.tabs = slices.DeleteFunc(w.tabs, func(t *docTab) bool { return slices.Contains(ids, t.id) })
 	if w.tab(w.active) != nil {
 		return

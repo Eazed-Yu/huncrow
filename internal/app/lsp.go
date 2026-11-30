@@ -1,0 +1,675 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/completion"
+	"github.com/Licoy/huncrow/internal/lsp"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+const lspShutdownTimeout = 3 * time.Second
+
+// lspState owns the workspace's language server manager, document word index,
+// multi-definition picker, and missing-server install dialog.
+type lspState struct {
+	mgr           *lsp.Manager
+	gen           uint64
+	statuses      []lsp.ServerStatus
+	words         *completion.Words
+	wordIdx       *wordIndexer
+	installDialog *lspInstallDialog
+	defPicker     defPicker
+	defGen        uint64
+	defCancel     context.CancelFunc
+}
+
+// lspInstallDialog shows installation instructions for a missing language server.
+type lspInstallDialog struct {
+	status lsp.ServerStatus
+	open   bool
+}
+
+// wordJob describes a pending background update or removal for a document's words.
+type wordJob struct {
+	remove bool
+	text   string
+}
+
+// wordIndexer coalesces rapid document edits and updates completion.Words on a
+// single background worker so older snapshots never overwrite newer ones.
+type wordIndexer struct {
+	words   *completion.Words
+	mu      sync.Mutex
+	pending map[string]wordJob
+	closed  bool
+	wake    chan struct{}
+}
+
+func newWordIndexer(words *completion.Words) *wordIndexer {
+	wi := &wordIndexer{
+		words:   words,
+		pending: make(map[string]wordJob),
+		wake:    make(chan struct{}, 1),
+	}
+	go wi.run()
+	return wi
+}
+
+func (wi *wordIndexer) update(path, text string) {
+	if wi == nil || path == "" {
+		return
+	}
+	wi.mu.Lock()
+	if !wi.closed {
+		wi.pending[path] = wordJob{text: text}
+	}
+	wi.mu.Unlock()
+	wi.signal()
+}
+
+func (wi *wordIndexer) remove(path string) {
+	if wi == nil || path == "" {
+		return
+	}
+	wi.mu.Lock()
+	if !wi.closed {
+		wi.pending[path] = wordJob{remove: true}
+	}
+	wi.mu.Unlock()
+	wi.signal()
+}
+
+func (wi *wordIndexer) stop() {
+	if wi == nil {
+		return
+	}
+	wi.mu.Lock()
+	if wi.closed {
+		wi.mu.Unlock()
+		return
+	}
+	wi.closed = true
+	clear(wi.pending)
+	wi.mu.Unlock()
+	wi.signal()
+}
+
+func (wi *wordIndexer) signal() {
+	select {
+	case wi.wake <- struct{}{}:
+	default:
+	}
+}
+
+func (wi *wordIndexer) run() {
+	for range wi.wake {
+		wi.mu.Lock()
+		closed := wi.closed
+		jobs := wi.pending
+		wi.pending = make(map[string]wordJob)
+		wi.mu.Unlock()
+		if closed {
+			return
+		}
+		for path, job := range jobs {
+			if job.remove {
+				wi.words.Remove(path)
+			} else {
+				wi.words.Update(path, job.text)
+			}
+		}
+	}
+}
+
+// lspLogWriter forwards line-delimited server stderr and protocol errors to
+// the Output panel's LSP channel on the UI thread.
+type lspLogWriter struct {
+	w   *Workbench
+	gen uint64
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func newLSPLogWriter(w *Workbench, gen uint64) *lspLogWriter {
+	return &lspLogWriter{w: w, gen: gen}
+}
+
+func (l *lspLogWriter) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	_, _ = l.buf.Write(p)
+	var lines []string
+	for {
+		data := l.buf.Bytes()
+		i := bytes.IndexByte(data, '\n')
+		if i < 0 {
+			break
+		}
+		line := strings.TrimSpace(strings.TrimSuffix(string(data[:i]), "\r"))
+		l.buf.Next(i + 1)
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	l.mu.Unlock()
+
+	if len(lines) > 0 {
+		l.w.update(func() {
+			if l.gen != l.w.lsp.gen {
+				return
+			}
+			for _, line := range lines {
+				l.w.logf(outputLSP, true, line)
+			}
+		})
+	}
+	return len(p), nil
+}
+
+// lspSpecs builds the language server specifications from lsp.Builtin(),
+// applying command overrides from settings.LSPServers keyed by server name or
+// language ID, and adding custom language overrides not covered by built-ins.
+func lspSpecs(overrides map[string][]string) []lsp.ServerSpec {
+	specs := lsp.Builtin()
+	if len(overrides) == 0 {
+		return specs
+	}
+	matched := make(map[string]bool, len(overrides))
+	for i := range specs {
+		if cmd, ok := overrides[specs[i].Name]; ok {
+			specs[i].Command = slices.Clone(cmd)
+			matched[specs[i].Name] = true
+			continue
+		}
+		for _, lang := range specs[i].Languages {
+			if cmd, ok := overrides[lang]; ok {
+				specs[i].Command = slices.Clone(cmd)
+				matched[lang] = true
+				break
+			}
+		}
+	}
+	extraKeys := make([]string, 0, len(overrides))
+	for key, cmd := range overrides {
+		if !matched[key] && len(cmd) > 0 {
+			extraKeys = append(extraKeys, key)
+		}
+	}
+	slices.Sort(extraKeys)
+	for _, key := range extraKeys {
+		specs = append(specs, lsp.ServerSpec{
+			Name:      key,
+			Languages: []string{key},
+			Command:   slices.Clone(overrides[key]),
+		})
+	}
+	return specs
+}
+
+// lspVersion converts a 0-based editor buffer version into a positive LSP
+// document version.
+func lspVersion(bufVer uint64) int {
+	return int(bufVer) + 1
+}
+
+// computeLSPEdit returns the minimal UTF-8 rune-safe replacement turning old
+// into new, or ok=false when they are identical.
+func computeLSPEdit(old, new string) ([]lsp.Edit, bool) {
+	if old == new {
+		return nil, false
+	}
+	start := 0
+	for start < len(old) && start < len(new) && old[start] == new[start] {
+		start++
+	}
+	for start > 0 && ((start < len(old) && !utf8.RuneStart(old[start])) || (start < len(new) && !utf8.RuneStart(new[start]))) {
+		start--
+	}
+	maxEnd := min(len(old)-start, len(new)-start)
+	end := 0
+	for end < maxEnd && old[len(old)-1-end] == new[len(new)-1-end] {
+		end++
+	}
+	for end > 0 && (!utf8.RuneStart(old[len(old)-end]) || !utf8.RuneStart(new[len(new)-end])) {
+		end--
+	}
+	return []lsp.Edit{{
+		Range: lsp.Range{Start: start, End: len(old) - end},
+		Text:  new[start : len(new)-end],
+	}}, true
+}
+
+// shortLSPVersion extracts a concise display version from a server's
+// ServerInfo.Version string, including gopls's JSON build metadata.
+func shortLSPVersion(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	if strings.HasPrefix(s, "{") {
+		var meta struct {
+			Main struct {
+				Version string `json:"Version"`
+			} `json:"Main"`
+			Version string `json:"version"`
+		}
+		if json.Unmarshal([]byte(s), &meta) == nil {
+			if v := strings.TrimSpace(meta.Main.Version); v != "" {
+				return v
+			}
+			if v := strings.TrimSpace(meta.Version); v != "" {
+				return v
+			}
+		}
+	}
+	if line, _, ok := strings.Cut(s, "\n"); ok {
+		s = strings.TrimSpace(line)
+	}
+	if utf8.RuneCountInString(s) > 24 {
+		runes := []rune(s)
+		return string(runes[:23]) + "…"
+	}
+	return s
+}
+
+// completionLanguageForPath returns the built-in completion language ID for
+// path, covering both LSP languages and additional built-in keyword/snippet
+// languages.
+func completionLanguageForPath(path string) string {
+	if lang := lsp.LanguageForPath(path); lang != "" {
+		return lang
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".json", ".jsonc":
+		return "json"
+	case ".yaml", ".yml":
+		return "yaml"
+	case ".md", ".markdown":
+		return "markdown"
+	case ".html", ".htm":
+		return "html"
+	case ".css":
+		return "css"
+	case ".sh", ".bash", ".zsh":
+		return "shell"
+	default:
+		return ""
+	}
+}
+
+// lspEligible reports whether t is a loaded text tab suitable for LSP and
+// document word indexing (skipping binary, image, and huge/long-line files).
+func lspEligible(t *docTab) bool {
+	return t != nil &&
+		t.kind == kindText &&
+		t.st != nil &&
+		t.path != "" &&
+		t.info != infoLarge &&
+		t.info != infoLongLine &&
+		t.info != infoNoHighlight
+}
+
+// startLSP creates a fresh lsp.Manager for the open workspace once the login
+// shell environment is ready and lsp.enabled is true, then opens any already
+// loaded text tabs.
+func (w *Workbench) startLSP() {
+	w.stopLSP()
+	if w.ws == nil || !w.gitReady || !w.set.LSPEnabled {
+		return
+	}
+	env := w.gitEnv.env
+	if len(env) == 0 {
+		env = w.processEnv()
+	}
+	mgr := lsp.NewManager(w.ws.Root(), env, lspSpecs(w.set.LSPServers))
+	w.lsp.gen++
+	gen := w.lsp.gen
+	w.lsp.mgr = mgr
+	w.lsp.statuses = mgr.Status()
+
+	mgr.SetLog(newLSPLogWriter(w, gen))
+	mgr.OnStatus(func(statuses []lsp.ServerStatus) {
+		w.update(func() {
+			if gen != w.lsp.gen {
+				return
+			}
+			w.onLSPStatus(statuses)
+		})
+	})
+	mgr.OnDiagnostics(func(path string, version int, diags []lsp.Diagnostic) {
+		w.update(func() {
+			if gen != w.lsp.gen {
+				return
+			}
+			w.onDiagnostics(path, version, diags)
+		})
+	})
+
+	for _, t := range w.tabs {
+		w.lspOpenTab(t)
+	}
+}
+
+// stopLSP tears down the active lsp.Manager in the background, cancels pending
+// LSP requests, and clears diagnostics across open tabs.
+func (w *Workbench) stopLSP() {
+	w.lsp.gen++
+	w.cancelDefinition()
+	w.lsp.defPicker.open = false
+	w.lsp.installDialog = nil
+	w.lsp.statuses = nil
+
+	for _, t := range w.tabs {
+		w.cancelTabRequests(t)
+		t.lspOpen = false
+		t.lspLang = ""
+		t.lspText = ""
+		t.diagVer = 0
+		if t.st != nil {
+			t.st.SetDiagnostics(t.st.Buffer.Version(), nil)
+			t.st.SetInlays(nil)
+			t.st.LineBackgrounds = nil
+		}
+	}
+	w.clearAllProblems()
+
+	if mgr := w.lsp.mgr; mgr != nil {
+		w.lsp.mgr = nil
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), lspShutdownTimeout)
+			defer cancel()
+			_ = mgr.Shutdown(ctx)
+		}()
+	}
+}
+
+// restartLSPServer asks the active Manager to restart the named server.
+func (w *Workbench) restartLSPServer(name string) {
+	if w.lsp.mgr == nil || name == "" {
+		return
+	}
+	w.logf(outputLSP, false, locales.OutputLSPRestarting(name))
+	if err := w.lsp.mgr.Restart(name); err != nil {
+		w.logf(outputLSP, true, err.Error())
+	}
+}
+
+// onLSPStatus updates cached server statuses and logs lifecycle transitions to
+// the LSP output channel.
+func (w *Workbench) onLSPStatus(next []lsp.ServerStatus) {
+	prevByName := make(map[string]lsp.ServerStatus, len(w.lsp.statuses))
+	for _, st := range w.lsp.statuses {
+		prevByName[st.Name] = st
+	}
+	w.lsp.statuses = next
+
+	for _, st := range next {
+		prev, existed := prevByName[st.Name]
+		if existed && prev.State == st.State && prev.Restarts == st.Restarts && prev.Version == st.Version && prev.Err == st.Err {
+			continue
+		}
+		switch st.State {
+		case lsp.Starting:
+			if st.Restarts > 0 {
+				w.logf(outputLSP, false, locales.OutputLSPRestarting(st.Name))
+			} else {
+				w.logf(outputLSP, false, locales.OutputLSPStarting(st.Name))
+			}
+		case lsp.Ready:
+			if v := shortLSPVersion(st.Version); v != "" {
+				w.logf(outputLSP, false, locales.OutputLSPReadyVersion(st.Name, v))
+			} else {
+				w.logf(outputLSP, false, locales.OutputLSPReady(st.Name))
+			}
+		case lsp.Crashed:
+			w.logf(outputLSP, true, locales.OutputLSPCrashed(st.Name, st.Err))
+		case lsp.Missing:
+			w.logf(outputLSP, false, locales.OutputLSPMissing(st.Name, st.Err))
+		}
+	}
+}
+
+// lspOpenTab registers t with the word index and, when applicable, the active
+// language server manager.
+func (w *Workbench) lspOpenTab(t *docTab) {
+	if !lspEligible(t) {
+		return
+	}
+	snap := t.st.Buffer.Snapshot()
+	text := snap.String()
+	ver := snap.Version()
+	if !t.wordsReady || t.wordsVer != ver {
+		t.wordsReady, t.wordsVer = true, ver
+		w.lsp.wordIdx.update(t.path, text)
+	}
+	if w.lsp.mgr == nil || t.lspOpen {
+		return
+	}
+	lang := lsp.LanguageForPath(t.path)
+	if lang == "" {
+		return
+	}
+	t.lspOpen = true
+	t.lspLang = lang
+	t.lspVer = ver
+	t.lspText = text
+	t.diagVer = 0
+	w.lsp.mgr.Open(t.path, lang, lspVersion(ver), text)
+}
+
+// lspCloseTab closes t in the language server manager, clears its diagnostics,
+// cancels in-flight requests, and removes its words from the word index.
+func (w *Workbench) lspCloseTab(t *docTab) {
+	if t == nil {
+		return
+	}
+	w.cancelTabRequests(t)
+	if t.path != "" {
+		w.lsp.wordIdx.remove(t.path)
+		w.clearFileProblems(t.path)
+		if t.lspOpen && w.lsp.mgr != nil {
+			w.lsp.mgr.Close(t.path)
+		}
+	}
+	t.lspOpen = false
+	t.lspLang = ""
+	t.lspText = ""
+	t.diagVer = 0
+	t.wordsReady = false
+}
+
+// lspSaveTab notifies the language server manager that t was saved.
+func (w *Workbench) lspSaveTab(t *docTab, text string) {
+	if t == nil || !t.lspOpen || w.lsp.mgr == nil {
+		return
+	}
+	w.syncTabDocument(t)
+	w.lsp.mgr.Save(t.path, text)
+}
+
+// syncTabDocument pushes any buffer edits since the last sync to both the word
+// indexer and lsp.Manager.
+func (w *Workbench) syncTabDocument(t *docTab) {
+	if !lspEligible(t) {
+		return
+	}
+	ver := t.st.Buffer.Version()
+	if t.wordsReady && t.wordsVer == ver && (!t.lspOpen || t.lspVer == ver) {
+		return
+	}
+	snap := t.st.Buffer.Snapshot()
+	text := snap.String()
+	ver = snap.Version()
+	if !t.wordsReady || t.wordsVer != ver {
+		t.wordsReady, t.wordsVer = true, ver
+		w.lsp.wordIdx.update(t.path, text)
+	}
+	if w.lsp.mgr != nil && t.lspOpen && t.lspVer != ver {
+		edits, changed := computeLSPEdit(t.lspText, text)
+		t.lspVer = ver
+		t.lspText = text
+		if changed {
+			w.lsp.mgr.Change(t.path, lspVersion(ver), edits, text)
+		}
+	}
+}
+
+// syncOpenDocuments keeps open text tabs synchronized with lsp.Manager and
+// completion.Words.
+func (w *Workbench) syncOpenDocuments() {
+	for _, t := range w.tabs {
+		if lspEligible(t) {
+			w.syncTabDocument(t)
+		}
+	}
+}
+
+// cancelTabRequests cancels any pending completion or hover requests for t.
+func (w *Workbench) cancelTabRequests(t *docTab) {
+	if t == nil {
+		return
+	}
+	t.comp.gen++
+	if t.comp.cancel != nil {
+		t.comp.cancel()
+		t.comp.cancel = nil
+	}
+	t.hover.gen++
+	if t.hover.cancel != nil {
+		t.hover.cancel()
+		t.hover.cancel = nil
+	}
+}
+
+// selectLSPStatusForLang returns the server status serving lang, if any.
+func selectLSPStatusForLang(statuses []lsp.ServerStatus, lang string) (lsp.ServerStatus, bool) {
+	if lang == "" {
+		return lsp.ServerStatus{}, false
+	}
+	for _, st := range statuses {
+		if slices.Contains(st.Languages, lang) {
+			return st, true
+		}
+	}
+	return lsp.ServerStatus{}, false
+}
+
+// activeLSPStatus returns the status of the language server serving the active
+// text tab, if LSP is enabled and the server has been started or checked.
+func (w *Workbench) activeLSPStatus() (lsp.ServerStatus, bool) {
+	if w.ws == nil || !w.set.LSPEnabled || w.lsp.mgr == nil {
+		return lsp.ServerStatus{}, false
+	}
+	t := w.activeTab()
+	if !lspEligible(t) {
+		return lsp.ServerStatus{}, false
+	}
+	st, ok := selectLSPStatusForLang(w.lsp.statuses, lsp.LanguageForPath(t.path))
+	if !ok || st.State == lsp.Stopped {
+		return lsp.ServerStatus{}, false
+	}
+	return st, true
+}
+
+// activeHasLSP reports whether the active file has an active (starting or
+// ready) language server.
+func (w *Workbench) activeHasLSP() bool {
+	st, ok := w.activeLSPStatus()
+	return ok && (st.State == lsp.Ready || st.State == lsp.Starting)
+}
+
+// openLSPOutput opens the bottom panel's Output section on the LSP channel.
+func (w *Workbench) openLSPOutput() {
+	w.bottomOpen = true
+	w.section = sectionOutput
+	w.output.channel = outputLSP
+	w.output.tail = true
+}
+
+// attachEditorLSP wires completion, hover, definition, and custom overlay
+// renderers onto t's editor state.
+func (w *Workbench) attachEditorLSP(t *docTab) {
+	if t == nil || t.st == nil {
+		return
+	}
+	st := t.st
+	st.OnCompletion = func(req editor.CompletionRequest) { w.requestCompletion(t, req) }
+	st.OnHover = func(req editor.HoverRequest) { w.requestHover(t, req) }
+	st.OnDefinition = func(off int) { w.goToDefinition(t, off) }
+	st.RenderCompletions = func(c *ui.Context, panel ui.Element, m *editor.CompletionMenu) {
+		w.renderCompletions(t, c, panel, m)
+	}
+	st.RenderHover = func(c *ui.Context, panel ui.Element, h *editor.HoverCard) {
+		w.renderHover(t, c, panel, h)
+	}
+}
+
+// openLSPInstallDialog opens the install instructions dialog for a missing
+// language server.
+func (w *Workbench) openLSPInstallDialog(st lsp.ServerStatus) {
+	w.lsp.installDialog = &lspInstallDialog{status: st, open: true}
+}
+
+// lspInstallDialogView renders the missing language server installation dialog.
+func (w *Workbench) lspInstallDialogView(c *ui.Context, p *theme.Palette) {
+	dlg := w.lsp.installDialog
+	if dlg == nil {
+		return
+	}
+	st := dlg.status
+	title := locales.LspMissingTitle(st.Name)
+	ui.DialogBase(c.Key("lsp-missing-dialog"), &dlg.open, func(backdrop, panel ui.Element) {
+		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
+		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).Padding(theme.Space20).Gap(theme.Space10).
+			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
+			Role(ui.RoleDialog).Label(title)
+		panel.Children(func() {
+			ui.Text(c, title).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+			if st.InstallHint != "" {
+				ui.Text(c, locales.LspMissingHint(st.Name)).FontSize(theme.FontUI).TextColor(p.Text2)
+				ui.Box(c).Padding(theme.Space8, theme.Space10).Radius(theme.RadiusM).
+					Background(p.Base).Border(theme.Hairline, p.Line).Selectable().Children(func() {
+					ui.Text(c, st.InstallHint).Font(theme.CodeFont).FontSize(theme.FontSmall).TextColor(p.Text)
+				})
+			} else {
+				ui.Text(c, locales.LspMissingNoHint(st.Name)).FontSize(theme.FontUI).TextColor(p.Text2)
+			}
+			ui.Row(c).Gap(theme.Space8).Margin(theme.Space8, 0, 0, 0).Children(func() {
+				if st.InstallHint != "" {
+					textButton(c.Key("lsp-install-copy"), p, locales.ActionCopyCommand(), buttonPrimary).AutoFocus().
+						OnClick(func() {
+							c.WriteClipboard(st.InstallHint)
+							w.toast(locales.LspCommandCopied())
+						})
+					textButton(c.Key("lsp-install-term"), p, locales.GitRunInTerminal(), buttonNormal).
+						OnClick(func() {
+							w.lsp.installDialog = nil
+							w.runInTerminal(w.termDir(), st.InstallHint)
+						})
+					ui.Spacer(c)
+					textButton(c.Key("lsp-install-close"), p, locales.ActionClose(), buttonNormal).
+						OnClick(func() { w.lsp.installDialog = nil })
+					return
+				}
+				ui.Spacer(c)
+				textButton(c.Key("lsp-install-close"), p, locales.ActionClose(), buttonPrimary).AutoFocus().
+					OnClick(func() { w.lsp.installDialog = nil })
+			})
+		})
+	})
+	if !dlg.open && w.lsp.installDialog == dlg {
+		w.lsp.installDialog = nil
+	}
+}
