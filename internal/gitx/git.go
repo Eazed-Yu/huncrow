@@ -1,0 +1,289 @@
+// Package gitx runs Git commands for local working trees.
+package gitx
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/shellenv"
+)
+
+var (
+	ErrGitMissing   = errors.New("gitx: git is not installed")
+	ErrGitTooOld    = errors.New("gitx: git 2.25 or newer is required")
+	ErrNotRepo      = errors.New("gitx: not a git repository")
+	ErrLocked       = errors.New("gitx: the repository is locked by another git process")
+	ErrAuthRequired = errors.New("gitx: authentication required")
+	ErrPushed       = errors.New("gitx: the last commit has been pushed")
+	ErrNoCommits    = errors.New("gitx: the repository has no commits")
+)
+
+// Git describes an executable and the environment in which it runs. Treat its
+// fields as immutable while its methods are in use.
+type Git struct {
+	Path, Version string
+	Env           []string
+}
+
+// Detect finds Git and checks that it meets the minimum supported version.
+func Detect(env []string, path string) (Git, error) {
+	var err error
+	if path == "" {
+		path, err = shellenv.LookPath(env, "git")
+		if err != nil {
+			return Git{}, fmt.Errorf("%w: %w", ErrGitMissing, err)
+		}
+	} else if path, err = fsutil.Abs(path); err != nil {
+		return Git{}, err
+	}
+	git := Git{Path: path, Env: slices.Clone(env)}
+	out, err := git.run(context.Background(), "", commandOptions{}, "--version")
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound) {
+		return Git{}, fmt.Errorf("%w: %w", ErrGitMissing, err)
+	}
+	if err != nil {
+		return git, err
+	}
+	git.Version, err = parseVersion(string(out))
+	return git, err
+}
+
+func parseVersion(output string) (string, error) {
+	fields := strings.Fields(output)
+	if len(fields) < 3 || fields[0] != "git" || fields[1] != "version" {
+		return "", fmt.Errorf("gitx: unexpected version output %q", output)
+	}
+	version := fields[2]
+	parts := strings.SplitN(version, ".", 3)
+	if len(parts) < 2 {
+		return "", fmt.Errorf("gitx: invalid Git version %q", version)
+	}
+	major, majorErr := strconv.ParseUint(parts[0], 10, 32)
+	minor, minorErr := strconv.ParseUint(parts[1], 10, 32)
+	if majorErr != nil || minorErr != nil {
+		return "", fmt.Errorf("gitx: invalid Git version %q", version)
+	}
+	if major < 2 || major == 2 && minor < 25 {
+		return version, ErrGitTooOld
+	}
+	return version, nil
+}
+
+// Trasher moves a local file to the platform's trash.
+type Trasher interface {
+	Trash(path string) error
+}
+
+// Repo represents a Git working tree and is safe for concurrent use.
+type Repo struct {
+	git       Git
+	root      string
+	gitDir    string
+	commonDir string
+
+	settingsMu sync.RWMutex
+	trasher    Trasher
+	backupDir  string
+}
+
+// Open finds the working tree containing dir.
+func (g Git) Open(dir string) (*Repo, error) {
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, err
+	}
+	dir, err = fsutil.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	root, err := g.revParsePath(dir, "--show-toplevel")
+	if err != nil {
+		return nil, err
+	}
+	gitDir, err := g.revParsePath(dir, "--absolute-git-dir")
+	if err != nil {
+		return nil, err
+	}
+	commonDir, err := g.revParsePath(dir, "--git-common-dir")
+	if err != nil {
+		return nil, err
+	}
+	commonDir, err = filepath.EvalSymlinks(commonDir)
+	if err != nil {
+		return nil, err
+	}
+	g.Env = slices.Clone(g.Env)
+	return &Repo{git: g, root: root, gitDir: gitDir, commonDir: commonDir}, nil
+}
+
+func (g Git) revParsePath(dir, arg string) (string, error) {
+	out, err := g.run(context.Background(), dir, commandOptions{}, "rev-parse", arg)
+	if err != nil {
+		return "", err
+	}
+	path := filepath.FromSlash(strings.TrimSuffix(string(out), "\n"))
+	if path == "" {
+		return "", fmt.Errorf("gitx: rev-parse %s returned an empty path", arg)
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
+	}
+	return path, nil
+}
+
+// Init initializes a working tree at dir.
+func (g Git) Init(dir string) error {
+	_, err := g.run(context.Background(), "", commandOptions{}, "init", "--", dir)
+	return err
+}
+
+// Root returns the absolute working-tree path.
+func (r *Repo) Root() string { return r.root }
+
+// GitDir returns the absolute directory holding per-worktree metadata.
+func (r *Repo) GitDir() string { return r.gitDir }
+
+// Keys exist only while a writer owns a lock. Closing its channel wakes callers
+// which have been waiting for the same repository's shared Git directory.
+var repoWriters sync.Map // map[string]chan struct{}
+
+func (r *Repo) write(ctx context.Context, fn func() error) error {
+	key := r.commonDir
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		key = strings.ToLower(key)
+	}
+	done := make(chan struct{})
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		previous, loaded := repoWriters.LoadOrStore(key, done)
+		if !loaded {
+			defer func() {
+				repoWriters.Delete(key)
+				close(done)
+			}()
+			return fn()
+		}
+		select {
+		case <-previous.(chan struct{}):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+type commandOptions struct {
+	stdin    io.Reader
+	progress func(string)
+	env      []string
+}
+
+func (r *Repo) run(ctx context.Context, args ...string) ([]byte, error) {
+	return r.runWith(ctx, commandOptions{}, args...)
+}
+
+func (r *Repo) runWith(ctx context.Context, opts commandOptions, args ...string) ([]byte, error) {
+	return r.git.run(ctx, r.root, opts, args...)
+}
+
+func (g Git) run(ctx context.Context, dir string, opts commandOptions, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, g.Path, append([]string{"-c", "core.quotepath=false"}, args...)...)
+	cmd.Dir = dir
+	cmd.Env = slices.Concat(g.Env, []string{
+		"GIT_TERMINAL_PROMPT=0", "LC_ALL=C", "GCM_INTERACTIVE=never", "GIT_ASKPASS=",
+	}, opts.env)
+	cmd.Stdin = opts.stdin
+	// Descendants may retain the Git process's stdout and stderr pipes.
+	cmd.WaitDelay = 250 * time.Millisecond
+	configureProcess(cmd)
+
+	var stdout bytes.Buffer
+	stderr := progressWriter{progress: opts.progress}
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	err := cmd.Run()
+	stderr.emit()
+	if err != nil {
+		return stdout.Bytes(), commandFailure(ctx, err, stderr.buffer.String())
+	}
+	return stdout.Bytes(), nil
+}
+
+func commandFailure(ctx context.Context, err error, stderr string) error {
+	if exit, ok := err.(*exec.ExitError); ok {
+		exit.Stderr = []byte(stderr)
+	}
+	if kind := gitErrorKind(stderr); kind != nil {
+		err = fmt.Errorf("%w: %w", kind, err)
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil && !errors.Is(err, ctxErr) {
+		err = fmt.Errorf("%w: %w", ctxErr, err)
+	}
+	if message := strings.TrimSpace(stderr); message != "" {
+		return fmt.Errorf("gitx: %s: %w", message, err)
+	}
+	return fmt.Errorf("gitx: %w", err)
+}
+
+func gitErrorKind(stderr string) error {
+	message := strings.ToLower(stderr)
+	switch {
+	case strings.Contains(message, "fatal: not a git repository"),
+		strings.Contains(message, "fatal: this operation must be run in a work tree"):
+		return ErrNotRepo
+	case strings.Contains(message, "index.lock"),
+		strings.Contains(message, "unable to create ") && strings.Contains(message, ".lock"):
+		return ErrLocked
+	case strings.Contains(message, "could not read username"),
+		strings.Contains(message, "authentication failed"),
+		strings.Contains(message, "terminal prompts disabled"),
+		strings.Contains(message, "permission denied (publickey"):
+		return ErrAuthRequired
+	default:
+		return nil
+	}
+}
+
+type progressWriter struct {
+	buffer   bytes.Buffer
+	line     []byte
+	progress func(string)
+}
+
+func (w *progressWriter) Write(data []byte) (int, error) {
+	n, err := w.buffer.Write(data)
+	if w.progress == nil {
+		return n, err
+	}
+	for len(data) > 0 {
+		end := bytes.IndexAny(data, "\r\n")
+		if end < 0 {
+			w.line = append(w.line, data...)
+			break
+		}
+		w.line = append(w.line, data[:end]...)
+		w.emit()
+		data = data[end+1:]
+	}
+	return n, err
+}
+
+func (w *progressWriter) emit() {
+	if len(w.line) > 0 {
+		w.progress(string(w.line))
+		w.line = w.line[:0]
+	}
+}
