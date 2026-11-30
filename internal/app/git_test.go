@@ -3,6 +3,8 @@ package app
 import (
 	"errors"
 	"fmt"
+	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -99,22 +101,40 @@ func TestIndexStatusGroupsAndMarks(t *testing.T) {
 }
 
 func TestRepoPaths(t *testing.T) {
-	ws := filepath.FromSlash("/tmp/repo/sub")
-	real := filepath.FromSlash("/private/tmp/repo")
-	g := &gitState{wsRoot: ws, real: real, sub: "sub", repo: &gitx.Repo{}}
+	bin, err := gitx.Detect(os.Environ(), "")
+	if err != nil {
+		t.Skip(err)
+	}
+	real := t.TempDir()
+	if out, err := exec.Command(bin.Path, "init", "-q", real).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	ws := filepath.Join(real, "sub")
+	if err := os.Mkdir(ws, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repo, err := bin.Open(ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, err := repo.Rel(ws)
+	if err != nil || sub != "sub" {
+		t.Fatalf("Rel of the folder = %q, %v; want sub", sub, err)
+	}
+	g := &gitState{wsRoot: ws, real: repo.Root(), sub: sub, repo: repo}
 	if got, want := g.absPath("sub/a/b.go"), filepath.Join(ws, "a", "b.go"); got != want {
 		t.Errorf("absPath in the folder = %q; want %q", got, want)
 	}
-	if got, want := g.absPath("top.go"), filepath.Join(real, "top.go"); got != want {
+	if got, want := g.absPath("top.go"), filepath.Join(repo.Root(), "top.go"); got != want {
 		t.Errorf("absPath outside the folder = %q; want %q", got, want)
 	}
 	if rel, ok := g.relPath(filepath.Join(ws, "a", "b.go")); !ok || rel != "sub/a/b.go" {
 		t.Errorf("relPath = %q, %v; want sub/a/b.go", rel, ok)
 	}
 	if rel, ok := g.relPath(filepath.Join(real, "top.go")); !ok || rel != "top.go" {
-		t.Errorf("relPath of the real root = %q, %v; want top.go", rel, ok)
+		t.Errorf("relPath of the repository's root = %q, %v; want top.go", rel, ok)
 	}
-	if _, ok := g.relPath(filepath.FromSlash("/elsewhere/x.go")); ok {
+	if _, ok := g.relPath(filepath.Join(t.TempDir(), "x.go")); ok {
 		t.Error("relPath outside the repository")
 	}
 }
@@ -148,14 +168,14 @@ func TestBadgeCount(t *testing.T) {
 }
 
 func TestBlobText(t *testing.T) {
-	if s, ok := blobText([]byte("\xef\xbb\xbfa\r\nb\n")); !ok || s != "a\nb\n" {
+	if s, ok := blobText("a.txt", []byte("\xef\xbb\xbfa\r\nb\n"), ""); !ok || s != "a\nb\n" {
 		t.Errorf("blobText = %q, %v", s, ok)
 	}
-	if _, ok := blobText([]byte("a\x00b")); ok {
+	if _, ok := blobText("a.bin", []byte("a\x00b\x00\x00\x00"), ""); ok {
 		t.Error("blobText of binary bytes")
 	}
-	if _, ok := blobText([]byte{0xff, 0xfe, 'a'}); ok {
-		t.Error("blobText of bytes not UTF-8")
+	if s, ok := blobText("a.txt", []byte{0xff, 0xfe, 'a', 0, '\n', 0}, ""); !ok || s != "a\n" {
+		t.Errorf("blobText of UTF-16 = %q, %v; want a and a line feed", s, ok)
 	}
 }
 

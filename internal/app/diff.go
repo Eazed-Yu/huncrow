@@ -1,15 +1,12 @@
 package app
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io/fs"
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -73,19 +70,16 @@ func diffName(mode diffMode, file string) string {
 	return locales.DiffWorking(name)
 }
 
-// blobText is the text of a file's bytes, as the editor holds it: UTF-8
-// without a byte order mark, its lines ended by line feeds; false for
-// bytes that are not UTF-8 text.
-func blobText(b []byte) (string, bool) {
-	b = bytes.TrimPrefix(b, []byte("\xef\xbb\xbf"))
-	if bytes.IndexByte(b, 0) >= 0 || !utf8.Valid(b) {
+// blobText is the text of a version of the file name as Git holds it,
+// decoded as the file loads (fallback is the encoding of text that is not
+// UTF-8): its lines ended by line feeds, as the editor holds it; false for
+// bytes that are not text, or too large to compare.
+func blobText(name string, b []byte, fallback document.Encoding) (string, bool) {
+	doc, err := document.Decode(name, b, document.LoadOptions{Fallback: fallback})
+	if err != nil || doc.Kind != document.Text {
 		return "", false
 	}
-	s := string(b)
-	if strings.Contains(s, "\r") {
-		s = strings.ReplaceAll(s, "\r\n", "\n")
-	}
-	return s, true
+	return doc.Text, true
 }
 
 // openDiff shows the diff of file by mode in a tab, going to the change at
@@ -166,7 +160,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 				}
 				return ""
 			}
-			text, ok := blobText(b)
+			text, ok := blobText(file, b, fallback)
 			s.notText = s.notText || !ok
 			return text
 		}
@@ -320,9 +314,10 @@ func (w *Workbench) loadBase(t *docTab) {
 		w.setBase(t, nil)
 		return
 	}
+	path, fallback := t.path, w.fallbackEncoding()
 	go func() {
 		b, err := repo.Show(ctx, "HEAD", rel)
-		text, isText := blobText(b)
+		text, isText := blobText(path, b, fallback)
 		w.update(func() {
 			if !w.hasTab(t) || t.baseGen != gen || t.st == nil {
 				return

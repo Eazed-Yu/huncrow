@@ -177,11 +177,15 @@ func (g *gitState) absPath(rel string) string {
 	if r, ok := strings.CutPrefix(rel, g.sub+"/"); ok {
 		return filepath.Join(g.wsRoot, filepath.FromSlash(r))
 	}
+	if abs, err := g.repo.Abs(rel); err == nil {
+		return abs
+	}
 	return filepath.Join(g.real, filepath.FromSlash(rel))
 }
 
 // relPath is the path in the repository of path, which the workbench
-// names; false for one outside it.
+// names; false for one outside it. A path in the folder open maps by its
+// place in the folder; any other is the repository's to resolve.
 func (g *gitState) relPath(path string) (string, bool) {
 	if g.repo == nil {
 		return "", false
@@ -189,8 +193,8 @@ func (g *gitState) relPath(path string) (string, bool) {
 	if rel, err := filepath.Rel(g.wsRoot, path); err == nil && filepath.IsLocal(rel) {
 		return filepath.ToSlash(filepath.Join(g.sub, rel)), true
 	}
-	if rel, err := filepath.Rel(g.real, path); err == nil && filepath.IsLocal(rel) {
-		return filepath.ToSlash(rel), true
+	if rel, err := g.repo.Rel(path); err == nil && rel != "." {
+		return rel, true
 	}
 	return "", false
 }
@@ -264,10 +268,8 @@ func (w *Workbench) openRepo() {
 				repo.SetBackupDir(filepath.Join(cache, "discard"))
 			}
 			real = repo.Root()
-			if r, err := filepath.EvalSymlinks(root); err == nil {
-				if rel, err := filepath.Rel(real, r); err == nil && filepath.IsLocal(rel) {
-					sub = filepath.ToSlash(rel)
-				}
+			if rel, err := repo.Rel(root); err == nil {
+				sub = rel
 			}
 		}
 		w.update(func() {
@@ -304,7 +306,7 @@ func (w *Workbench) setRepo(repo *gitx.Repo) {
 			}
 		})
 	})
-	w.watchGitDir(g.ctx, repo.GitDir(), g.sched)
+	w.watchGitDir(g.ctx, repo, g.sched)
 	g.sched.Focused()
 }
 
@@ -337,16 +339,23 @@ func (w *Workbench) closeRepo() {
 }
 
 // watchGitDir refreshes the status as the Git directory changes: HEAD,
-// the index and the other files at its top, and the refs under it.
-func (w *Workbench) watchGitDir(ctx context.Context, dir string, s *gitx.Scheduler) {
+// the index and the other files at the top of the worktree's own (GitDir),
+// and the refs and packed-refs of the shared one (CommonDir), which differ
+// in a linked worktree.
+func (w *Workbench) watchGitDir(ctx context.Context, repo *gitx.Repo, s *gitx.Scheduler) {
 	watch := w.opts.Watcher
 	if watch == nil {
 		return
 	}
-	for _, o := range []struct {
+	type dirWatch struct {
 		dir       string
 		recursive bool
-	}{{dir, false}, {filepath.Join(dir, "refs"), true}} {
+	}
+	dirs := []dirWatch{{repo.GitDir(), false}, {filepath.Join(repo.CommonDir(), "refs"), true}}
+	if repo.CommonDir() != repo.GitDir() {
+		dirs = append(dirs, dirWatch{repo.CommonDir(), false})
+	}
+	for _, o := range dirs {
 		go func() {
 			wt, err := watch(ctx, o.dir, workspace.WatchOptions{Recursive: o.recursive})
 			if err != nil {
@@ -710,6 +719,11 @@ func (w *Workbench) discard(files []string) {
 		}
 		if err != nil {
 			w.gitFailed(err, "")
+			return
+		}
+		if undo.Empty() {
+			// Only untracked files, which went to the trash.
+			w.toast(locales.GitDiscarded(len(files)))
 			return
 		}
 		w.toastAction(locales.GitDiscarded(len(files)), locales.ActionUndo(), func() { w.restore(undo) })
