@@ -17,12 +17,16 @@ func (w *Workbench) leftPanel(c *ui.Context, p *theme.Palette, width float32) {
 			Children(func() {
 				ui.Text(c, w.viewTitle()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
 					TextColor(p.Text).Padding(0, 0, 0, theme.Space4).SingleLine()
+				if w.view == viewFiles && w.ws != nil {
+					ui.Text(c, w.projectName()).FontSize(theme.FontSmall).TextColor(p.Text3).
+						Margin(0, 0, 0, theme.Space4).SingleLine().MinWidth(0).Shrink(1)
+				}
 				ui.Spacer(c)
 				ui.Row(c).Children(func() { w.viewActions(c) })
 			})
 		switch w.view {
 		case viewFiles:
-			emptyState(c, p, icons.FolderOpen, locales.FilesEmptyTitle(), locales.FilesEmptyHint())
+			w.filesView(c, p)
 		case viewSearch:
 			emptyState(c, p, icons.Search, locales.SearchEmptyTitle(), locales.SearchEmptyHint())
 		case viewGit:
@@ -41,35 +45,43 @@ func (w *Workbench) viewTitle() string {
 	return locales.ViewFiles()
 }
 
-// viewActions are the buttons of the left panel's head, for its view. They
-// do nothing until the views land (M1–M3).
+// viewActions are the buttons of the left panel's head, for its view.
+// Those of Search and Git do nothing until their views land (M2, M3).
 func (w *Workbench) viewActions(c *ui.Context) {
 	type action struct {
 		key   string
 		icon  *ui.SVG
 		label string
+		keys  Shortcut
+		do    func()
 	}
 	var actions []action
 	switch w.view {
 	case viewFiles:
+		if w.ws == nil {
+			return
+		}
 		actions = []action{
-			{"files-new-file", icons.NewFile, locales.ActionNewFile()},
-			{"files-new-folder", icons.NewFolder, locales.ActionNewFolder()},
-			{"files-collapse", icons.CollapseAll, locales.ActionCollapseAll()},
+			{"files-new-file", icons.NewFile, locales.ActionNewFile(), w.shortcut("file.new"), func() { w.startCreate(false) }},
+			{"files-new-folder", icons.NewFolder, locales.ActionNewFolder(), Shortcut{}, func() { w.startCreate(true) }},
+			{"files-collapse", icons.CollapseAll, locales.ActionCollapseAll(), Shortcut{}, w.collapseAll},
 		}
 	case viewSearch:
 		actions = []action{
-			{"search-refresh", icons.Refresh, locales.ActionRefresh()},
-			{"search-clear", icons.Clear, locales.ActionClearResults()},
+			{"search-refresh", icons.Refresh, locales.ActionRefresh(), Shortcut{}, nil},
+			{"search-clear", icons.Clear, locales.ActionClearResults(), Shortcut{}, nil},
 		}
 	case viewGit:
 		actions = []action{
-			{"git-refresh", icons.Refresh, locales.ActionRefresh()},
-			{"git-more", icons.More, locales.ActionMore()},
+			{"git-refresh", icons.Refresh, locales.ActionRefresh(), Shortcut{}, nil},
+			{"git-more", icons.More, locales.ActionMore(), Shortcut{}, nil},
 		}
 	}
 	for _, a := range actions {
-		IconButton{Icon: a.icon, Label: a.label}.Build(c.Key(a.key))
+		b := IconButton{Icon: a.icon, Label: a.label, Keys: a.keys}.Build(c.Key(a.key))
+		if a.do != nil {
+			b.OnClick(a.do)
+		}
 	}
 }
 
@@ -90,7 +102,7 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 		Children(func() {
 			w.tabBar(c, p)
 			w.pathBar(c, p)
-			w.welcome(c, p)
+			ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { w.editorArea(c, p) })
 			if w.bottomOpen {
 				_, height := c.Size()
 				split := Splitter{
@@ -105,83 +117,65 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 		})
 }
 
-// tabBar is the editor's capsule tabs, after the back and forward buttons.
-func (w *Workbench) tabBar(c *ui.Context, p *theme.Palette) {
-	ui.Row(c).Height(theme.TabBarHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space6).Gap(theme.Space4).
-		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
-		IconButton{Icon: icons.ArrowLeft, Label: locales.ActionGoBack()}.Build(c.Key("nav-back"))
-		IconButton{Icon: icons.ArrowRight, Label: locales.ActionGoForward()}.Build(c.Key("nav-forward"))
-		separator(c, p)
-		tab(c.Key("tab-welcome"), p, icons.Brand, locales.TabWelcome(), true)
-		ui.Spacer(c)
-		IconButton{Icon: icons.SplitEditor, Label: locales.ActionSplitEditor()}.Build(c.Key("split-editor"))
-		IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("editor-more"))
-	})
-}
-
-// tab is a capsule tab.
-func tab(c *ui.Context, p *theme.Palette, icon *ui.SVG, title string, on bool) {
-	t := ui.ButtonBase(c).Height(theme.TabHeight).Padding(0, theme.Space10).Gap(theme.Space6).
-		Radius(theme.RadiusM).Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(title)
-	color, iconColor := p.Text2, p.Text3
-	switch {
-	case on:
-		theme.ShadowTab.On(t.Background(p.Base).BorderColor(p.Line), p)
-		color, iconColor = p.Text, p.AccentText
-	case t.Hovered():
-		t.Background(p.Hover)
-	}
-	t.Children(func() {
-		ui.Icon(c, icon).FontSize(theme.TabIconSize).TextColor(iconColor)
-		ui.Text(c, title).FontSize(theme.FontUI).TextColor(color).SingleLine()
-	})
-}
-
 // separator is a short upright hairline between groups of a bar.
 func separator(c *ui.Context, p *theme.Palette) {
 	ui.Box(c).Size(theme.Hairline, theme.SeparatorH).Margin(0, theme.Space4).Background(p.Line)
 }
 
-// pathBar is the path of the editor's file, with the editor's tools at its
-// end.
-func (w *Workbench) pathBar(c *ui.Context, p *theme.Palette) {
-	ui.Row(c).Height(theme.PathBarHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).Gap(theme.Space3).
-		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).FontSize(theme.FontSmall).TextColor(p.Text3).
-		Children(func() {
-			ui.Text(c, placeholderProject).TextColor(p.Text2).SingleLine()
-			ui.Icon(c, icons.ChevronRight)
-			ui.Text(c, locales.TabWelcome()).TextColor(p.Text).SingleLine()
-			ui.Spacer(c)
-			IconButton{Icon: icons.Search, Label: locales.ActionFind()}.Build(c.Key("editor-find"))
-			IconButton{Icon: icons.WordWrap, Label: locales.ActionWordWrap()}.Build(c.Key("editor-wrap"))
-			IconButton{Icon: icons.Blame, Label: locales.ActionBlame()}.Build(c.Key("editor-blame"))
-		})
-}
-
-// welcome fills the editor while no file is open: the app, and the
-// shortcuts worth knowing first.
+// welcome fills the editor while no file is open: the app and, until a
+// folder is open, a way to open one and the projects opened lately; then
+// the shortcuts worth knowing first.
 func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 	ui.Column(c).Grow(1).MinHeight(0).Center().Gap(theme.Space8).Padding(theme.Space24).Clip().Children(func() {
 		ui.Icon(c, icons.Brand).FontSize(theme.WelcomeIconSize).TextColor(p.Accent)
 		ui.Text(c, locales.AppName()).FontSize(theme.FontHero).FontWeight(theme.WeightSemibold).TextColor(p.Text)
 		ui.Text(c, locales.WelcomeTagline()).FontSize(theme.FontBody).TextColor(p.Text2).TextAlign(ui.Center)
-		ui.Column(c).Gap(theme.Space8).Margin(theme.Space16, 0, 0, 0).AlignItems(ui.Stretch).Children(func() {
-			for _, s := range []struct {
-				label string
-				keys  Shortcut
-			}{
-				{locales.ActionGoToFile(), keyGoToFile},
-				{locales.ActionToggleLeftPanel(), keyToggleLeftPanel},
-				{locales.ActionToggleBottomPanel(), keyToggleBottomPanel},
-				{locales.ActionToggleTerminal(), keyToggleTerminal},
-			} {
-				ui.Row(c).Gap(theme.Space24).Children(func() {
-					ui.Text(c, s.label).FontSize(theme.FontUI).TextColor(p.Text2).Grow(1).SingleLine()
-					kbd(c, p, s.keys.String())
-				})
+		if w.ws == nil {
+			b := textButton(c.Key("welcome-open-folder"), p, locales.ActionOpenFolder(), buttonPrimary).
+				Margin(theme.Space12, 0, 0, 0).OnClick(w.chooseFolder)
+			if s := w.shortcut("folder.open"); !s.IsZero() {
+				b.Tooltip(locales.TooltipWithShortcut(locales.ActionOpenFolder(), s.Text))
+				if s.Single {
+					b.KeyShortcuts(s.Mods, s.Key)
+				}
 			}
-		})
+		}
+		ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space8).Margin(theme.Space16, 0, 0, 0).AlignItems(ui.Stretch).
+			Children(func() {
+				for _, s := range []struct {
+					label, action string
+				}{
+					{locales.ActionGoToFile(), "omnibar.files"},
+					{locales.ActionToggleLeftPanel(), "panel.left"},
+					{locales.ActionToggleBottomPanel(), "panel.bottom"},
+					{locales.ActionToggleTerminal(), "terminal.toggle"},
+				} {
+					ui.Row(c).Gap(theme.Space24).Children(func() {
+						ui.Text(c, s.label).FontSize(theme.FontUI).TextColor(p.Text2).Grow(1).SingleLine()
+						if k := w.shortcut(s.action); !k.IsZero() {
+							kbd(c, p, k.Text)
+						}
+					})
+				}
+			})
+		if w.ws == nil {
+			w.recentProjects(c, p)
+		}
 	})
+}
+
+// recentProjects is the welcome page's list of projects opened lately,
+// which waits for the session (M4).
+func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
+	ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space6).Margin(theme.Space20, 0, 0, 0).AlignItems(ui.Stretch).
+		Children(func() {
+			ui.Row(c).Gap(theme.Space6).Children(func() {
+				ui.Icon(c, icons.Recent).FontSize(theme.IconSmall).TextColor(p.Text3)
+				ui.Text(c, locales.WelcomeRecent()).FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).
+					TextColor(p.Text2)
+			})
+			ui.Text(c, locales.WelcomeRecentEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
+		})
 }
 
 // bottomPanel is the bottom panel, height high: Terminal, Problems and
@@ -199,7 +193,7 @@ func (w *Workbench) bottomPanel(c *ui.Context, p *theme.Palette, height float32)
 				ui.Spacer(c)
 				ui.Row(c).Children(func() {
 					IconButton{Icon: icons.Maximize, Label: locales.ActionMaximizePanel()}.Build(c.Key("panel-maximize"))
-					IconButton{Icon: icons.Close, Label: locales.ActionClosePanel(), Keys: keyToggleBottomPanel}.
+					IconButton{Icon: icons.Close, Label: locales.ActionClosePanel(), Keys: w.shortcut("panel.bottom")}.
 						Build(c.Key("panel-close")).OnClick(func() { w.bottomOpen = false })
 				})
 			})

@@ -1,0 +1,214 @@
+package app
+
+import (
+	"slices"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// closeRequest is tabs to close, some with unsaved changes: the dialog
+// asks about those, then closes them all, and then runs what waited for
+// them, as closing the window.
+type closeRequest struct {
+	ids, dirty []int
+	then       func()
+	open       bool
+}
+
+// askClose closes the tabs of ids and runs then, asking first when some
+// have unsaved changes.
+func (w *Workbench) askClose(ids []int, then func()) {
+	if w.confirm != nil || w.closing != nil {
+		return
+	}
+	var dirty []int
+	for _, id := range ids {
+		if t := w.tab(id); t != nil && t.dirty() {
+			dirty = append(dirty, id)
+		}
+	}
+	if len(dirty) == 0 {
+		w.finishClose(ids, then)
+		return
+	}
+	w.confirm = &closeRequest{ids: ids, dirty: dirty, then: then, open: true}
+}
+
+func (w *Workbench) finishClose(ids []int, then func()) {
+	w.dropTabs(ids)
+	if then != nil {
+		then()
+	}
+}
+
+// saveAndClose saves the tabs the request asks about, and closes them
+// once saved.
+func (w *Workbench) saveAndClose(req *closeRequest) {
+	w.confirm, w.closing = nil, req
+	for _, id := range req.dirty {
+		if t := w.tab(id); t != nil {
+			w.save(t)
+		}
+	}
+	w.continueClose()
+}
+
+// continueClose closes the tabs of the request waiting for its saves,
+// once they are all done.
+func (w *Workbench) continueClose() {
+	req := w.closing
+	if req == nil {
+		return
+	}
+	for _, id := range req.dirty {
+		t := w.tab(id)
+		if t == nil {
+			continue
+		}
+		if t.saving {
+			return
+		}
+		if t.dirty() {
+			w.closing = nil
+			return
+		}
+	}
+	w.closing = nil
+	w.finishClose(req.ids, req.then)
+}
+
+// abortClose gives up the request waiting for t's save, which failed.
+func (w *Workbench) abortClose(t *docTab) {
+	if w.closing != nil && slices.Contains(w.closing.dirty, t.id) {
+		w.closing = nil
+	}
+}
+
+// quitWindow and quitApp close the window and quit, once the tabs closed.
+func (w *Workbench) quitWindow() {
+	w.allowClose = true
+	if w.win != nil {
+		w.win.Close()
+	}
+}
+
+func (w *Workbench) quitApp() {
+	w.allowClose = true
+	mygo.App.Quit()
+}
+
+// confirmDialog asks whether to save the unsaved changes of tabs closing:
+// Save, Don't Save, or Cancel, which has the focus.
+func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
+	req := w.confirm
+	if req == nil {
+		return
+	}
+	var names []string
+	for _, id := range req.dirty {
+		if t := w.tab(id); t != nil {
+			names = append(names, t.name())
+		}
+	}
+	ui.DialogBase(c.Key("confirm-close"), &req.open, func(backdrop, panel ui.Element) {
+		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
+		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).Padding(theme.Space20).Gap(theme.Space8).
+			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
+			Role(ui.RoleAlertDialog).Label(locales.ConfirmCloseLabel())
+		panel.Children(func() {
+			title := locales.ConfirmCloseOne(firstOr(names, ""))
+			if len(names) > 1 {
+				title = locales.ConfirmCloseMany(len(names))
+			}
+			ui.Text(c, title).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+			ui.Text(c, locales.ConfirmCloseHint()).FontSize(theme.FontUI).TextColor(p.Text2)
+			if len(names) > 1 {
+				ui.Scroll(c).MaxHeight(theme.DialogListMax).Margin(theme.Space4, 0).Padding(theme.Space6, theme.Space10).
+					Radius(theme.RadiusM).Background(p.Base).Border(theme.Hairline, p.Line).Gap(theme.Space3).
+					Children(func() {
+						for _, n := range names {
+							ui.Text(c, n).FontSize(theme.FontUI).TextColor(p.Text).SingleLine()
+						}
+					})
+			}
+			ui.Row(c).Gap(theme.Space8).Margin(theme.Space12, 0, 0, 0).Children(func() {
+				textButton(c.Key("confirm-discard"), p, locales.ActionDontSave(), buttonDanger).OnClick(func() {
+					w.confirm = nil
+					w.finishClose(req.ids, req.then)
+				})
+				ui.Spacer(c)
+				textButton(c.Key("confirm-cancel"), p, locales.ActionCancel(), buttonNormal).AutoFocus().
+					OnClick(func() { w.confirm = nil })
+				save := locales.ActionSave()
+				if len(names) > 1 {
+					save = locales.ActionSaveAll()
+				}
+				textButton(c.Key("confirm-save"), p, save, buttonPrimary).OnClick(func() { w.saveAndClose(req) })
+			})
+		})
+	})
+	if !req.open && w.confirm == req {
+		w.confirm = nil
+	}
+}
+
+func firstOr(s []string, def string) string {
+	if len(s) == 0 {
+		return def
+	}
+	return s[0]
+}
+
+// buttonKind is the look of a text button.
+type buttonKind int
+
+const (
+	buttonNormal buttonKind = iota
+	buttonPrimary
+	buttonDanger
+	// buttonSmall and buttonSmallPrimary sit in banners.
+	buttonSmall
+	buttonSmallPrimary
+	buttonSmallDisabled
+)
+
+// textButton is a button of text, for the main actions of dialogs, pages
+// and banners.
+func textButton(c *ui.Context, p *theme.Palette, label string, kind buttonKind) ui.Element {
+	b := ui.ButtonBase(c).Height(theme.ButtonHeight).Padding(0, theme.Space12).Radius(theme.RadiusM).
+		Border(theme.Hairline, p.Line).Background(p.Elev).Label(label)
+	if kind >= buttonSmall {
+		b.Height(theme.ButtonSmallHeight).Padding(0, theme.Space8).Radius(theme.RadiusS)
+	}
+	hover := b.Hovered() || b.Pressed()
+	color := p.Text
+	switch kind {
+	case buttonPrimary, buttonSmallPrimary:
+		b.Background(p.Accent).BorderColor(p.Accent)
+		color = p.OnAccent
+		if hover {
+			b.Background(p.Hover.Over(p.Accent))
+		}
+	case buttonSmallDisabled:
+		b.Disabled(true)
+		color = p.Text3
+		hover = false
+	case buttonDanger:
+		color = p.Deleted
+		if hover {
+			b.Background(p.ErrSoft.Over(p.Elev))
+		}
+	default:
+		if hover {
+			b.Background(p.Hover.Over(p.Elev))
+		}
+	}
+	b.Children(func() {
+		ui.Text(c, label).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(color).SingleLine()
+	})
+	return b
+}

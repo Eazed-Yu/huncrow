@@ -1,0 +1,564 @@
+package app
+
+import (
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// Sizes past which a text file opens with less, as M0 measured: without
+// highlighting from 10 MiB, read-only from 20 MiB (the document's
+// ReadOnly), and read-only in plain text with a line over 5 MiB.
+const (
+	noHighlightSize = 10 << 20
+	longLineSize    = 5 << 20
+)
+
+// editorThemes are the code editor's colors in the light and the dark
+// palettes.
+var editorThemes = [2]*editor.Theme{theme.Editor(&theme.Light), theme.Editor(&theme.Dark)}
+
+// longestLine returns the length in bytes of text's longest line.
+func longestLine(text string) int {
+	n := 0
+	for line := range strings.SplitSeq(text, "\n") {
+		n = max(n, len(line))
+	}
+	return n
+}
+
+// fallbackEncoding is the encoding the settings give files that are not
+// valid UTF-8, "" for none.
+func (w *Workbench) fallbackEncoding() document.Encoding {
+	enc := document.Encoding(w.set.FilesEncoding)
+	if enc != document.UTF8 && slices.Contains(document.Encodings(), enc) {
+		return enc
+	}
+	return ""
+}
+
+// newEOL is the line ending of new files, from the settings.
+func (w *Workbench) newEOL() document.EOL {
+	switch w.set.FilesEOL {
+	case "crlf":
+		return document.CRLF
+	case "lf":
+		return document.LF
+	}
+	if w.goos == "windows" {
+		return document.CRLF
+	}
+	return document.LF
+}
+
+// load reads t's file in the background and shows it; keep keeps the
+// editor's text, caret and scroll for a file loaded again.
+func (w *Workbench) load(t *docTab, keep bool) {
+	w.gen++
+	gen := w.gen
+	t.loadGen = gen
+	if !keep {
+		t.kind = kindLoading
+	}
+	path := t.path
+	o := document.LoadOptions{Fallback: w.fallbackEncoding()}
+	go func() {
+		doc, err := document.Load(path, o)
+		long := false
+		var svg *ui.SVG
+		if err == nil {
+			switch doc.Kind {
+			case document.Text:
+				long = longestLine(doc.Text) > longLineSize
+			case document.Image:
+				if doc.Text != "" {
+					svg, _ = ui.ParseSVG([]byte(doc.Text))
+				}
+			}
+		}
+		w.update(func() {
+			if t.loadGen != gen || !w.hasTab(t) || t.path != path {
+				return
+			}
+			w.loaded(t, doc, err, long, svg, keep)
+		})
+	}()
+}
+
+func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, svg *ui.SVG, keep bool) {
+	if err != nil {
+		if keep && errors.Is(err, fs.ErrNotExist) {
+			t.deleted = true
+			return
+		}
+		t.kind, t.err, t.st = kindFailed, err.Error(), nil
+		return
+	}
+	t.enc, t.eol, t.indent, t.stamp, t.size = doc.Encoding, doc.EOL, doc.Indent, doc.Stamp, doc.Stamp.Size
+	t.deleted, t.conflict, t.force = false, false, false
+	switch doc.Kind {
+	case document.Text:
+	case document.Image:
+		t.kind, t.svg, t.st = kindImage, svg, nil
+		return
+	case document.TooLarge:
+		t.kind, t.st = kindTooLarge, nil
+		return
+	default:
+		t.kind, t.st = kindBinary, nil
+		return
+	}
+	lang := editor.LanguageFor(t.path)
+	switch {
+	case long:
+		t.info, lang = infoLongLine, nil
+	case doc.ReadOnly && doc.Stamp.Size >= noHighlightSize:
+		t.info, lang = infoLarge, nil
+	case doc.Stamp.Size >= noHighlightSize:
+		t.info, lang = infoNoHighlight, nil
+	case doc.ReadOnly:
+		t.info = infoReadOnly
+	default:
+		t.info = infoNone
+	}
+	if keep && t.st != nil {
+		st := t.st
+		sels, y := st.Selections(), st.ScrollY()
+		st.Buffer.Reset(doc.Text)
+		st.Buffer.SetLanguage(lang)
+		n := st.Buffer.Len()
+		for i := range sels {
+			sels[i].Anchor, sels[i].Head = min(sels[i].Anchor, n), min(sels[i].Head, n)
+		}
+		if len(sels) > 0 {
+			st.SetSelections(sels...)
+		}
+		st.SetScrollY(y)
+	} else {
+		buf := editor.NewBuffer(doc.Text)
+		buf.SetLanguage(lang)
+		t.st = &editor.State{Buffer: buf, OnInput: w.editorInput, Label: t.name()}
+	}
+	t.st.ReadOnly = doc.ReadOnly || long
+	t.kind = kindText
+	if t.goTo != nil {
+		t.st.GoTo(*t.goTo)
+		t.goTo = nil
+	}
+}
+
+// check compares t's file on disk with the one loaded, as the watch says
+// it changed: one changed loads again unless t has unsaved changes, which
+// the banner asks about, and one deleted strikes the tab through.
+func (w *Workbench) check(t *docTab) {
+	if t.kind == kindLoading || t.kind == kindFailed {
+		return
+	}
+	if t.saving {
+		t.recheck = true
+		return
+	}
+	path, stamp, gen := t.path, t.stamp, t.loadGen
+	go func() {
+		state, err := document.Check(path, stamp)
+		w.update(func() {
+			if !w.hasTab(t) || t.path != path || t.loadGen != gen || t.saving || err != nil {
+				return
+			}
+			switch state {
+			case document.Deleted:
+				t.deleted = true
+			case document.Modified:
+				t.deleted = false
+				if t.dirty() {
+					t.conflict = true
+				} else {
+					w.load(t, true)
+				}
+			default:
+				t.deleted = false
+			}
+		})
+	}()
+}
+
+// saveActive saves the active tab.
+func (w *Workbench) saveActive() {
+	if t := w.activeTab(); t != nil {
+		w.save(t)
+	}
+}
+
+// saveAll saves every tab with unsaved changes.
+func (w *Workbench) saveAll() {
+	for _, t := range w.dirtyTabs() {
+		w.save(t)
+	}
+}
+
+// save writes t's text to its file in the background, in the file's
+// encoding and line endings, unless a save is under way: over the disk's
+// changes only once the user kept theirs, and as a new file once it was
+// deleted.
+func (w *Workbench) save(t *docTab) {
+	if t.kind != kindText || t.st == nil || t.saving || t.st.ReadOnly || !t.dirty() && !t.deleted {
+		return
+	}
+	t.saving = true
+	t.preview = false
+	text, ver := t.st.Buffer.String(), t.st.Buffer.Version()
+	expect := t.stamp
+	if t.deleted {
+		expect = document.Stamp{}
+	}
+	enc, eol := t.enc, t.eol
+	if enc == "" {
+		enc = document.UTF8
+	}
+	if eol == "" {
+		eol = w.newEOL()
+	}
+	o := document.SaveOptions{
+		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline, Force: t.force,
+	}
+	path := t.path
+	go func() {
+		stamp, err := document.Save(path, text, enc, eol, expect, o)
+		w.update(func() { w.saved(t, path, ver, stamp, err) })
+	}()
+}
+
+func (w *Workbench) saved(t *docTab, path string, ver uint64, stamp document.Stamp, err error) {
+	t.saving = false
+	if !w.hasTab(t) {
+		return
+	}
+	if err != nil {
+		if errors.Is(err, document.ErrConflict) {
+			t.conflict = true
+		} else {
+			w.toast(locales.SaveFailed(t.name(), err.Error()))
+		}
+		w.abortClose(t)
+		return
+	}
+	if t.path == path {
+		t.stamp = stamp
+	}
+	t.deleted, t.conflict, t.force = false, false, false
+	if t.st.Buffer.Version() == ver {
+		t.st.Buffer.MarkSaved()
+	}
+	if t.recheck {
+		t.recheck = false
+		w.check(t)
+	}
+	w.continueClose()
+}
+
+// useDisk loads t's file again, dropping the unsaved changes.
+func (w *Workbench) useDisk(t *docTab) {
+	t.conflict = false
+	w.load(t, true)
+}
+
+// keepMine keeps t's unsaved changes, which the next save writes over the
+// disk's.
+func (w *Workbench) keepMine(t *docTab) {
+	t.conflict, t.force = false, true
+}
+
+// configure gives t's editor the settings and the palette as it builds.
+func (w *Workbench) configure(t *docTab, p *theme.Palette) {
+	st := t.st
+	family := theme.CodeFont
+	if f := strings.TrimSpace(w.set.EditorFontFamily); f != "" {
+		family = f + ", " + theme.CodeFont
+	}
+	size := w.set.EditorFontSize
+	if size <= 0 {
+		size = theme.FontCode
+	}
+	st.Font = ui.Font{Family: family, Size: size}
+	st.TabSize, st.Indent = w.indentOf(t)
+	st.SoftWrap = w.wrap
+	st.LineNumbers = editor.LineNumbersOn
+	if !w.set.EditorLineNumbers {
+		st.LineNumbers = editor.LineNumbersOff
+	}
+	st.Theme = editorThemes[0]
+	if p.Dark {
+		st.Theme = editorThemes[1]
+	}
+}
+
+// indentOf is how t's editor indents: as its file does when the settings
+// detect it, else as the settings say.
+func (w *Workbench) indentOf(t *docTab) (int, editor.IndentStyle) {
+	size := w.set.EditorTabSize
+	if size <= 0 {
+		size = 4
+	}
+	style := editor.IndentTabs
+	if w.set.EditorInsertSpaces {
+		style = editor.IndentSpaces
+	}
+	if w.set.EditorDetectIndent {
+		switch {
+		case t.indent.Tabs:
+			style = editor.IndentTabs
+		case t.indent.Size > 0:
+			style, size = editor.IndentSpaces, t.indent.Size
+		}
+	}
+	return size, style
+}
+
+// editorArea is what the editor shows of the active tab: its text, its
+// image, or a page telling why it cannot.
+func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
+	t := w.activeTab()
+	if t == nil {
+		w.welcome(c, p)
+		return
+	}
+	if t.conflict {
+		w.conflictBanner(c.Key("banner-conflict"), p, t)
+	}
+	if t.info != infoNone && t.kind == kindText {
+		infoBanner(c.Key("banner-info"), p, t.info)
+	}
+	switch t.kind {
+	case kindLoading:
+		ui.Box(c).Grow(1).MinHeight(0)
+	case kindText:
+		w.configure(t, p)
+		if t.preview && t.st.Buffer.Modified() {
+			t.preview = false
+		}
+		editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Grow(1).MinHeight(0)
+	case kindImage:
+		w.imagePreview(c, p, t)
+	case kindBinary:
+		notice(c, p, icons.Binary, locales.NoticeBinaryTitle(), locales.NoticeBinaryHint(), func() {
+			w.openExternally(c, p, t)
+		})
+	case kindTooLarge:
+		notice(c, p, icons.TooLarge, locales.NoticeTooLargeTitle(), locales.NoticeTooLargeHint(), func() {
+			w.openExternally(c, p, t)
+		})
+	case kindFailed:
+		notice(c, p, icons.Warning, locales.NoticeFailedTitle(), t.err, nil)
+	}
+}
+
+// openExternally is a page's button opening the file in the app the
+// system gives it.
+func (w *Workbench) openExternally(c *ui.Context, p *theme.Palette, t *docTab) {
+	path := t.path
+	textButton(c.Key("notice-open"), p, locales.ActionOpenExternally(), buttonNormal).OnClick(func() {
+		go func() { _ = mygo.Shell.OpenPath(path) }()
+	})
+}
+
+// imagePreview shows an image in the middle of the editor, as large as
+// fits, with its size; images other than SVG wait for the document to
+// give their pixels.
+func (w *Workbench) imagePreview(c *ui.Context, p *theme.Palette, t *docTab) {
+	if t.svg == nil {
+		notice(c, p, icons.Image, locales.NoticeImageTitle(), locales.NoticeImageHint(), func() {
+			w.openExternally(c, p, t)
+		})
+		return
+	}
+	iw, ih := ui.ImageSize(t.svg)
+	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Gap(theme.Space12).Padding(theme.Space24).Clip().
+		Children(func() {
+			ui.Image(c, t.svg).Fit(ui.ScaleDown).Grow(1).MinHeight(0).Label(t.name())
+			ui.Text(c, locales.ImageSize(int(iw), int(ih))).FontSize(theme.FontSmall).TextColor(p.Text3).
+				TextAlign(ui.Center)
+		})
+}
+
+// notice is a page in place of the editor: an icon, what happened, and
+// what to do, with actions under them.
+func notice(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint string, actions func()) {
+	ui.Column(c).Grow(1).MinHeight(0).Center().Gap(theme.Space6).Padding(theme.Space24).Clip().Children(func() {
+		ui.Icon(c, icon).FontSize(theme.EmptyIconSize).TextColor(p.Text3).Margin(0, 0, theme.Space4, 0)
+		ui.Text(c, title).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text2).
+			TextAlign(ui.Center)
+		if hint != "" {
+			ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center).
+				MaxWidth(theme.WelcomeWidth)
+		}
+		if actions != nil {
+			ui.Row(c).Gap(theme.Space8).Margin(theme.Space10, 0, 0, 0).Children(actions)
+		}
+	})
+}
+
+// conflictBanner asks what to do with a file changed on disk while it has
+// unsaved changes, under the path bar.
+func (w *Workbench) conflictBanner(c *ui.Context, p *theme.Palette, t *docTab) {
+	banner(c, p, icons.Warning, p.Warning, locales.BannerChangedOnDisk(), func() {
+		// Comparing lands with the diff view (M3).
+		textButton(c.Key("banner-compare"), p, locales.ActionCompare(), buttonSmallDisabled)
+		textButton(c.Key("banner-use-disk"), p, locales.ActionUseDisk(), buttonSmall).OnClick(func() { w.useDisk(t) })
+		textButton(c.Key("banner-keep-mine"), p, locales.ActionKeepMine(), buttonSmallPrimary).
+			OnClick(func() { w.keepMine(t) })
+	})
+}
+
+// infoBanner tells how a text file opened, under the path bar.
+func infoBanner(c *ui.Context, p *theme.Palette, info tabInfo) {
+	var msg string
+	switch info {
+	case infoLongLine:
+		msg = locales.BannerLongLine()
+	case infoLarge:
+		msg = locales.BannerLarge()
+	case infoNoHighlight:
+		msg = locales.BannerNoHighlight()
+	case infoReadOnly:
+		msg = locales.BannerReadOnly()
+	}
+	banner(c, p, icons.Info, p.Text3, msg, nil)
+}
+
+func banner(c *ui.Context, p *theme.Palette, icon *ui.SVG, iconColor ui.Color, msg string, actions func()) {
+	ui.Row(c).Height(theme.BannerHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).Gap(theme.Space8).
+		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Role(ui.RoleAlert).
+		Children(func() {
+			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(iconColor)
+			ui.Text(c, msg).FontSize(theme.FontUI).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
+			ui.Spacer(c)
+			if actions != nil {
+				ui.Row(c).Gap(theme.Space6).Children(actions)
+			}
+		})
+}
+
+// pathBar is the path of the active tab's file, relative to the folder,
+// whose parts reveal themselves in the tree, with the editor's tools at
+// its end.
+func (w *Workbench) pathBar(c *ui.Context, p *theme.Palette) {
+	t := w.activeTab()
+	ui.Row(c).Height(theme.PathBarHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).Gap(theme.Space3).
+		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).FontSize(theme.FontSmall).TextColor(p.Text3).
+		Role(ui.RoleNavigation).Label(locales.PathBar()).Children(func() {
+		ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space3).Clip().Children(func() {
+			w.crumbs(c, p, t)
+		})
+		text := t != nil && t.kind == kindText
+		IconButton{Icon: icons.Search, Label: locales.ActionFind(), Keys: w.shortcut("editor.find"), Disabled: !text}.
+			Build(c.Key("editor-find")).OnClick(func() { w.runEditor(editor.Find) })
+		IconButton{Icon: icons.WordWrap, Label: locales.ActionWordWrap(), On: w.wrap}.
+			Build(c.Key("editor-wrap")).OnClick(func() { w.wrap = !w.wrap })
+		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: t == nil}.Build(c.Key("editor-tools"))
+		if t != nil {
+			more.PopoverMenuButton(func(m *ui.Menu) { w.fileMenu(c, m, t) },
+				ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
+		}
+	})
+}
+
+// crumbs are the parts of the path bar: the folder, the folders down to
+// the file, and the file.
+func (w *Workbench) crumbs(c *ui.Context, p *theme.Palette, t *docTab) {
+	if t == nil {
+		if name := w.projectName(); name != "" {
+			ui.Text(c, name).TextColor(p.Text2).SingleLine()
+			ui.Icon(c, icons.ChevronRight).FontSize(theme.PathIconSize)
+		}
+		ui.Text(c, locales.TabWelcome()).TextColor(p.Text).SingleLine()
+		return
+	}
+	var parts []string
+	base := ""
+	if w.ws != nil && inside(t.path, w.ws.Root()) {
+		base = w.ws.Root()
+		parts = append([]string{w.projectName()}, strings.Split(w.relPath(t.path), "/")...)
+	} else {
+		parts = []string{t.name()}
+	}
+	for i, part := range parts {
+		if i > 0 {
+			ui.Icon(c, icons.ChevronRight).FontSize(theme.PathIconSize).Shrink(0)
+		}
+		last := i == len(parts)-1
+		path := base
+		if base != "" {
+			path = filepath.Join(append([]string{base}, parts[1:i+1]...)...)
+		}
+		b := ui.ButtonBase(c.Key("crumb-"+strconv.Itoa(i))).Padding(0, theme.Space3).Radius(theme.RadiusS).
+			MinWidth(0).Shrink(1).Label(part)
+		if b.Hovered() {
+			b.Background(p.Hover)
+		}
+		color := p.Text2
+		if last {
+			color = p.Text
+		}
+		b.Children(func() { ui.Text(c, part).TextColor(color).SingleLine().MinWidth(0) })
+		if b.Clicked() && base != "" {
+			if i == 0 {
+				w.showView(viewFiles)
+			} else {
+				w.revealPath(path)
+			}
+		}
+	}
+}
+
+// fileMenu is the menu of the path bar's More button, for t's file.
+func (w *Workbench) fileMenu(c *ui.Context, m *ui.Menu, t *docTab) {
+	if m.Item(locales.ActionRevealInFiles()).Disabled(w.ws == nil).Chosen() {
+		w.revealPath(t.path)
+	}
+	if m.Item(w.revealLabel()).Chosen() {
+		mygo.Shell.ShowItemInFolder(t.path)
+	}
+	m.Separator()
+	if m.Item(locales.ActionCopyPath()).Chosen() {
+		c.WriteClipboard(t.path)
+	}
+	if m.Item(locales.ActionCopyRelativePath()).Chosen() {
+		c.WriteClipboard(w.relPath(t.path))
+	}
+}
+
+// openSettings opens settings.json in a tab, writing the settings there
+// first when it is not there yet.
+func (w *Workbench) openSettings() {
+	if w.opts.UserData == "" {
+		return
+	}
+	path := w.settingsPath()
+	if t := w.tabFor(path); t != nil {
+		w.activate(t.id, true)
+		return
+	}
+	s := w.set
+	go func() {
+		if _, err := document.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			_ = settings.Save(path, s)
+		}
+		w.update(func() {
+			w.watchSettings()
+			w.openFile(path, false)
+		})
+	}()
+}

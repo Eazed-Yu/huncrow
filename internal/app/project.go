@@ -1,0 +1,198 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"slices"
+
+	"github.com/egoist/mygo"
+
+	"github.com/Licoy/huncrow/internal/workspace"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// chooseFolder asks the user for a folder with the system's dialog, and
+// opens it.
+func (w *Workbench) chooseFolder() {
+	if w.opening || w.win == nil {
+		return
+	}
+	w.opening = true
+	win := w.win
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Parent: win, Title: locales.OpenFolderTitle(), ButtonLabel: locales.ActionOpen(),
+			Directory: true, CreateDirectories: true,
+		})
+		w.update(func() {
+			w.opening = false
+			if err != nil || len(paths) == 0 {
+				return
+			}
+			w.openFolder(paths[0])
+		})
+	}()
+}
+
+// openFolder opens dir as the workspace, in place of the one open. Tabs
+// of another folder close first, asking about their unsaved changes.
+func (w *Workbench) openFolder(dir string) {
+	if w.ws != nil && w.ws.Root() != dir && len(w.tabs) > 0 {
+		w.askClose(w.tabIDs(), func() { w.openFolder(dir) })
+		return
+	}
+	same := w.ws != nil && w.ws.Root() == dir
+	w.closeWorkspace()
+	if !same {
+		w.tree = fileTree{}
+		w.nav = navHistory{}
+	}
+	w.wsGen++
+	gen := w.wsGen
+	o := workspace.Options{
+		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Watcher: w.opts.Watcher,
+	}
+	go func() {
+		ws, err := workspace.Open(dir, o)
+		w.update(func() {
+			if gen != w.wsGen {
+				if ws != nil {
+					ws.Close()
+				}
+				return
+			}
+			if err != nil {
+				w.toast(locales.OpenFolderFailed(err.Error()))
+				return
+			}
+			w.setWorkspace(ws, gen)
+		})
+	}()
+}
+
+// setWorkspace makes ws the workspace: the tree lists its folder, and its
+// changes on disk come to applyChanges.
+func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64) {
+	w.ws = ws
+	w.degraded = false
+	w.tree.reset()
+	w.view, w.leftOpen = viewFiles, true
+	if ws.Root() != "" {
+		w.listDir(ws.Root())
+		for dir := range w.tree.state.Open.All() {
+			w.listDir(dir)
+		}
+	}
+	if w.opts.Watcher == nil {
+		return
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	w.wsStop = stop
+	err := ws.Watch(ctx, func(changes []workspace.Change) {
+		w.update(func() {
+			if gen == w.wsGen {
+				w.applyChanges(changes)
+			}
+		})
+	})
+	if err != nil {
+		stop()
+		w.wsStop = nil
+	}
+}
+
+// closeWorkspace stops the workspace open, if any.
+func (w *Workbench) closeWorkspace() {
+	if w.wsStop != nil {
+		w.wsStop()
+		w.wsStop = nil
+	}
+	if ws := w.ws; ws != nil {
+		w.ws = nil
+		go ws.Close()
+	}
+}
+
+// projectName is the name of the folder open, "" for none.
+func (w *Workbench) projectName() string {
+	if w.ws == nil {
+		return ""
+	}
+	return filepath.Base(w.ws.Root())
+}
+
+// relPath returns path relative to the folder open, with slashes, or path
+// itself outside it.
+func (w *Workbench) relPath(path string) string {
+	if w.ws == nil {
+		return path
+	}
+	rel, err := filepath.Rel(w.ws.Root(), path)
+	if err != nil || rel == ".." || len(rel) > 2 && rel[:3] == ".."+string(filepath.Separator) {
+		return path
+	}
+	return filepath.ToSlash(rel)
+}
+
+// applyChanges follows changes on disk: the folders of the tree they are
+// in list again, and the tabs of files changed check them.
+func (w *Workbench) applyChanges(changes []workspace.Change) {
+	dirs := map[string]bool{}
+	files := map[string]bool{}
+	for _, ch := range changes {
+		switch ch.Op {
+		case workspace.Degraded:
+			if !w.degraded {
+				w.degraded = true
+				w.toast(locales.WatchDegraded())
+			}
+			continue
+		case workspace.Hint:
+			dirs[ch.Path] = true
+			for _, t := range w.tabs {
+				if inside(t.path, ch.Path) {
+					files[t.path] = true
+				}
+			}
+			continue
+		}
+		for _, p := range []string{ch.Path, ch.OldPath} {
+			if p == "" {
+				continue
+			}
+			dirs[filepath.Dir(p)] = true
+			if ch.Op == workspace.Removed || ch.Op == workspace.Renamed {
+				w.tree.forget(p)
+			}
+			for _, t := range w.tabs {
+				if inside(t.path, p) {
+					files[t.path] = true
+				}
+			}
+		}
+	}
+	for dir := range dirs {
+		if w.tree.loaded(dir) {
+			w.listDir(dir)
+		}
+	}
+	for _, t := range w.tabs {
+		if files[t.path] {
+			w.check(t)
+		}
+	}
+}
+
+// opError is the message of an error of a file operation.
+func opError(err error) string {
+	switch {
+	case errors.Is(err, workspace.ErrExists):
+		return locales.ErrorExists()
+	case errors.Is(err, workspace.ErrOutsideWorkspace):
+		return locales.ErrorOutsideWorkspace()
+	case errors.Is(err, workspace.ErrIntoSelf):
+		return locales.ErrorIntoSelf()
+	}
+	return err.Error()
+}

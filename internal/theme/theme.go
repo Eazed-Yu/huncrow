@@ -55,6 +55,13 @@ type Palette struct {
 	Warning ui.Color
 	// Shadow tints shadows.
 	Shadow ui.Color
+	// Syntax colors code.
+	Syntax Syntax
+}
+
+// Syntax is the colors of code, by the kind of token.
+type Syntax struct {
+	Keyword, Function, Type, String, Number, Comment, Punct, Field ui.Color
 }
 
 // Brand is the brand color, the accent of both palettes.
@@ -82,6 +89,16 @@ var Light = Palette{
 	ErrSoft:    ui.RGBA(217, 68, 58, 0.08),
 	Warning:    ui.Hex("#b26a00"),
 	Shadow:     ui.RGB(0, 0, 0),
+	Syntax: Syntax{
+		Keyword:  ui.Hex("#b5650b"),
+		Function: ui.Hex("#1f6fd1"),
+		Type:     ui.Hex("#0e8a7e"),
+		String:   ui.Hex("#3c7f2a"),
+		Number:   ui.Hex("#c2412d"),
+		Comment:  ui.Hex("#8a8d93"),
+		Punct:    ui.Hex("#5a5c61"),
+		Field:    ui.Hex("#1c1d1f"),
+	},
 }
 
 // Dark is the dark palette.
@@ -107,6 +124,16 @@ var Dark = Palette{
 	ErrSoft:    ui.RGBA(239, 95, 85, 0.10),
 	Warning:    ui.Hex("#f0b24a"),
 	Shadow:     ui.RGB(0, 0, 0),
+	Syntax: Syntax{
+		Keyword:  ui.Hex("#f0a848"),
+		Function: ui.Hex("#7cb7ff"),
+		Type:     ui.Hex("#5fd0c0"),
+		String:   ui.Hex("#a5d68a"),
+		Number:   ui.Hex("#f38b7a"),
+		Comment:  ui.Hex("#6b6e75"),
+		Punct:    ui.Hex("#a1a3a8"),
+		Field:    ui.Hex("#e3e3e5"),
+	},
 }
 
 // Sizes of the workbench's regions, in DIPs.
@@ -118,6 +145,7 @@ const (
 	DockHeadHeight  float32 = 40
 	PanelHeadHeight float32 = 36
 	TreeRowHeight   float32 = 24
+	BannerHeight    float32 = 34
 
 	RailWidth  float32 = 36
 	RailButton float32 = 26
@@ -165,6 +193,32 @@ const (
 	Hairline       float32 = 1
 	KbdBottomWidth float32 = 2
 	DotSize        float32 = 7
+
+	// TabMinWidth is the narrowest a capsule tab shrinks to when the bar
+	// is full; TabTitleMax the widest its title grows.
+	TabMinWidth float32 = 72
+	TabTitleMax float32 = 200
+
+	// A tree row: the inset before its first level, each level's indent,
+	// the chevron's box and where the guide of a level runs in it.
+	TreeInset   float32 = 6
+	TreeIndent  float32 = 16
+	TreeChevron float32 = 14
+	TreeGuideX  float32 = 7
+	// TreeInputHeight is the inline input of a tree row.
+	TreeInputHeight float32 = 20
+
+	PathIconSize float32 = 12
+
+	ButtonHeight      float32 = 28
+	ButtonSmallHeight float32 = 22
+	// ScrimAlpha dims the window behind a dialog, in the shadow color.
+	ScrimAlpha  float32 = 0.28
+	DialogWidth float32 = 420
+	// DialogListMax is the height the list of files in a dialog scrolls
+	// past.
+	DialogListMax float32 = 160
+	WelcomeWidth  float32 = 340
 )
 
 // Spacing, on a 4 DIP grid with the half and odd steps the workbench uses.
@@ -181,6 +235,7 @@ const (
 	Space12 float32 = 12
 	Space14 float32 = 14
 	Space16 float32 = 16
+	Space20 float32 = 20
 	Space24 float32 = 24
 )
 

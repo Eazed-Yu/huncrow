@@ -2,21 +2,22 @@ package app
 
 import (
 	"strconv"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
-// Placeholders of the status bar until the editor and LSP land (M1, M5).
+// Placeholders of the status bar until the LSP lands (M5).
 const (
 	placeholderErrors   = 0
 	placeholderWarnings = 0
-	placeholderLine     = 1
-	placeholderColumn   = 1
-	placeholderTabSize  = 4
 )
 
 // statusBar shows status only: diagnostics at the start, the caret and the
@@ -32,17 +33,56 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 				ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).Margin(0, 0, 0, theme.Space4)
 				ui.Text(c, strconv.Itoa(placeholderWarnings))
 			})
+		if len(w.pending) > 0 && !w.chordExpired() {
+			statusItem(c.Key("status-chord"), p, "", func() {
+				ui.Text(c, locales.StatusChordPending(keymap.Format(w.pending, w.goos))).TextColor(p.Text)
+			})
+		}
 		ui.Spacer(c)
+		t := w.activeTab()
+		if t == nil || t.kind != kindText || t.st == nil {
+			return
+		}
+		pos := t.st.CursorPos()
+		line := t.st.Buffer.Line(pos.Line)
+		col := utf8.RuneCountInString(line[:min(pos.Col, len(line))]) + 1
+		size, style := w.indentOf(t)
+		indent := locales.StatusIndentSpaces(size)
+		if style == editor.IndentTabs {
+			indent = locales.StatusIndent(size)
+		}
+		eol := locales.StatusEOLLF()
+		if t.eol == document.CRLF {
+			eol = locales.StatusEOLCRLF()
+		}
+		lang := locales.StatusPlainText()
+		if l := t.st.Buffer.Language(); l != nil {
+			lang = l.Name
+		}
 		for _, s := range []struct{ key, text string }{
-			{"status-cursor", locales.StatusCursor(placeholderLine, placeholderColumn)},
-			{"status-indent", locales.StatusIndent(placeholderTabSize)},
-			{"status-encoding", locales.StatusEncodingUTF8()},
-			{"status-eol", locales.StatusEOLLF()},
-			{"status-language", locales.StatusPlainText()},
+			{"status-cursor", locales.StatusCursor(pos.Line+1, col)},
+			{"status-indent", indent},
+			{"status-encoding", encodingName(t.enc)},
+			{"status-eol", eol},
+			{"status-language", lang},
 		} {
 			statusItem(c.Key(s.key), p, "", func() { ui.Text(c, s.text) })
 		}
 	})
+}
+
+// encodingName names an encoding in the status bar.
+func encodingName(e document.Encoding) string {
+	names := map[document.Encoding]string{
+		document.UTF8BOM: "utf8bom", document.UTF16LE: "utf16le", document.UTF16BE: "utf16be",
+		document.GBK: "gbk", document.GB18030: "gb18030", document.Big5: "big5",
+		document.ShiftJIS: "shiftjis", document.Latin1: "latin1",
+	}
+	key, ok := names[e]
+	if !ok {
+		key = "utf8"
+	}
+	return locales.StatusEncoding(key)
 }
 
 // statusItem is an entry of the status bar; label names it for assistive

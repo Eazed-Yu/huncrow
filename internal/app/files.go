@@ -1,0 +1,737 @@
+package app
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/fileicons"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// newItemKey is the tree's row of the input naming a new file or folder.
+const newItemKey = "\x00new"
+
+// springDelay is how long a dragged entry rests over a closed folder
+// before it opens.
+const springDelay = 600 * time.Millisecond
+
+type editKind int
+
+const (
+	editNewFile editKind = iota + 1
+	editNewFolder
+	editRename
+)
+
+// treeEdit is a name being typed in a row of the tree: a new file's or
+// folder's, or an entry's new name.
+type treeEdit struct {
+	kind editKind
+	// dir is the folder a new entry goes in, after the row of after, at
+	// its top when "".
+	dir, after string
+	// target is the entry renamed.
+	target string
+	text   string
+	input  ui.Handle
+	// focused tells that the input had the focus, which leaving commits;
+	// selected that the name's stem was selected as it showed.
+	focused, selected bool
+}
+
+// treeDrag is the entries dragged in the tree, by their paths.
+type treeDrag []string
+
+// fileTree is the state of the files view: the folders listed, by their
+// paths, and the rows.
+type fileTree struct {
+	state    ui.OutlineState[string]
+	selected int
+	// entries are the folders listed; kids their entries' paths; info the
+	// entries by path.
+	entries map[string][]workspace.Entry
+	kids    map[string][]string
+	info    map[string]workspace.Entry
+	// tokens order the listings of each folder; loading are those under
+	// way.
+	tokens  map[string]uint64
+	loading map[string]bool
+	gen     uint64
+	// opened are the folders open in the last frame; watched the
+	// signature of those given to WatchDirs.
+	opened  map[string]bool
+	watched string
+	edit    *treeEdit
+	// reveal is an entry to choose and scroll to once its row shows.
+	reveal string
+	// spring is the folder a drag rests over, since springAt; springSeen
+	// tells that a drag was over it in this frame.
+	spring     string
+	springAt   time.Time
+	springSeen bool
+}
+
+// reset forgets the folders listed, keeping those open, as the folder
+// opens again.
+func (t *fileTree) reset() {
+	t.entries = map[string][]workspace.Entry{}
+	t.kids = map[string][]string{}
+	t.info = map[string]workspace.Entry{}
+	t.tokens = map[string]uint64{}
+	t.loading = map[string]bool{}
+	t.opened = map[string]bool{}
+	t.watched = ""
+	t.edit = nil
+	t.selected = -1
+	t.gen++
+}
+
+func (t *fileTree) loaded(dir string) bool {
+	_, ok := t.entries[dir]
+	return ok
+}
+
+// setEntries keeps the listing of dir.
+func (t *fileTree) setEntries(dir string, entries []workspace.Entry) {
+	for _, old := range t.kids[dir] {
+		delete(t.info, old)
+	}
+	t.entries[dir] = entries
+	kids := make([]string, len(entries))
+	for i, e := range entries {
+		kids[i] = e.Path
+		t.info[e.Path] = e
+	}
+	t.kids[dir] = kids
+	t.gen++
+}
+
+// forget drops what the tree knows of path and what is in it, as it is
+// removed.
+func (t *fileTree) forget(path string) {
+	for dir := range t.entries {
+		if inside(dir, path) {
+			delete(t.entries, dir)
+			delete(t.kids, dir)
+		}
+	}
+	t.gen++
+}
+
+// children returns the rows under dir: its entries, with the input of a
+// new entry among them, an empty list until it is listed, and nil for a
+// file.
+func (w *Workbench) treeChildren(dir string) []string {
+	t := &w.tree
+	if dir == newItemKey {
+		return nil
+	}
+	if w.ws == nil || dir != w.ws.Root() {
+		if e, ok := t.info[dir]; !ok || !e.IsDir {
+			return nil
+		}
+	}
+	kids := t.kids[dir]
+	if kids == nil {
+		kids = []string{}
+	}
+	ed := t.edit
+	if ed == nil || ed.kind == editRename || ed.dir != dir {
+		return kids
+	}
+	at := 0
+	if i := slices.Index(kids, ed.after); i >= 0 {
+		at = i + 1
+	}
+	return slices.Insert(slices.Clone(kids), at, newItemKey)
+}
+
+// listDir lists dir in the background.
+func (w *Workbench) listDir(dir string) {
+	ws, gen := w.ws, w.wsGen
+	if ws == nil {
+		return
+	}
+	t := &w.tree
+	t.tokens[dir]++
+	tok := t.tokens[dir]
+	t.loading[dir] = true
+	go func() {
+		entries, err := ws.List(dir)
+		w.update(func() {
+			t := &w.tree
+			if gen != w.wsGen || t.tokens[dir] != tok {
+				return
+			}
+			delete(t.loading, dir)
+			if err != nil {
+				t.forget(dir)
+				if dir == ws.Root() {
+					w.toast(locales.ListFailed(err.Error()))
+				}
+				return
+			}
+			t.setEntries(dir, entries)
+		})
+	}()
+}
+
+// selectedPath is the path of the row chosen, "" for none.
+func (w *Workbench) selectedPath() string {
+	t := &w.tree
+	if t.selected < 0 || t.selected >= t.state.Rows() {
+		return ""
+	}
+	if p := t.state.Item(t.selected); p != newItemKey {
+		return p
+	}
+	return ""
+}
+
+func (w *Workbench) isDir(path string) bool {
+	if w.ws != nil && path == w.ws.Root() {
+		return true
+	}
+	e, ok := w.tree.info[path]
+	return ok && e.IsDir
+}
+
+// filesView is the files view: the folder's tree, or a way to open one.
+func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
+	if w.ws == nil {
+		ui.Column(c).Grow(1).MinHeight(0).Center().Gap(theme.Space6).Padding(theme.Space24).Children(func() {
+			ui.Icon(c, icons.FolderOpen).FontSize(theme.EmptyIconSize).TextColor(p.Text3).Margin(0, 0, theme.Space4, 0)
+			ui.Text(c, locales.FilesEmptyTitle()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
+				TextColor(p.Text2).TextAlign(ui.Center)
+			ui.Text(c, locales.FilesEmptyHint()).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center)
+			textButton(c.Key("files-open-folder"), p, locales.ActionOpenFolder(), buttonPrimary).
+				Margin(theme.Space8, 0, 0, 0).OnClick(w.chooseFolder)
+		})
+		return
+	}
+	t := &w.tree
+	root := w.ws.Root()
+	t.state.List.Selected = &t.selected
+	t.state.Generation = t.gen
+	t.state.List.Label = func(i int) string { return filepath.Base(t.state.Item(i)) }
+	t.state.List.DragRows = func(rows []int) any {
+		var d treeDrag
+		for _, r := range rows {
+			if it := t.state.Item(r); it != newItemKey {
+				d = append(d, it)
+			}
+		}
+		if len(d) == 0 {
+			return nil
+		}
+		return d
+	}
+	t.state.Prefix = func(r ui.OutlineRow) { treePrefix(c, p, r) }
+	t.springSeen = false
+	ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+		Background(ui.Transparent).Children(func() {
+		ui.Outline(c, &t.state, w.treeChildren(root), w.treeChildren, func(path string) {
+			w.treeRow(c, p, path)
+		}).Grow(1).Padding(0, theme.Space6, theme.Space6, theme.Space6).Label(locales.ViewFiles()).
+			ContextMenu(func(m *ui.Menu) { w.treeMenu(c, m, root) })
+	})
+	if !t.springSeen {
+		t.spring = ""
+	}
+	w.treeKeys(c)
+	w.afterTree(root)
+}
+
+// treePrefix is the start of a row: the guides of the levels above it,
+// and the chevron of a folder.
+func treePrefix(c *ui.Context, p *theme.Palette, r ui.OutlineRow) {
+	indent := theme.TreeInset + float32(r.Depth)*theme.TreeIndent
+	ui.Row(c).Height(theme.TreeRowHeight).Shrink(0).Children(func() {
+		for i := range r.Depth {
+			ui.Box(c).Absolute().Left(theme.TreeInset + float32(i)*theme.TreeIndent + theme.TreeGuideX).
+				Top(0).Bottom(0).Width(theme.Hairline).Background(p.Guide).PassThrough()
+		}
+		ui.Box(c).Width(indent).Shrink(0)
+		a := r.Arrow().Size(theme.TreeChevron, theme.TreeRowHeight).Center()
+		if r.Branch {
+			a.Children(func() {
+				icon := icons.ChevronRight
+				if r.Open {
+					icon = icons.ChevronDown
+				}
+				ui.Icon(c, icon).FontSize(theme.TreeChevron).TextColor(p.Text3)
+			})
+		}
+	})
+}
+
+// treeRow is the content of the row of path: its icon and name, or the
+// input of its new name.
+func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
+	t := &w.tree
+	if path == newItemKey {
+		ed := t.edit
+		ui.Row(c).Grow(1).Height(theme.TreeRowHeight).Gap(theme.Space6).Padding(0, theme.Space8, 0, theme.Space6).
+			Children(func() {
+				ui.Image(c, fileicons.Lookup(ed.text, ed.kind == editNewFolder, false)).
+					Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+				w.treeInput(c, p, ed)
+			})
+		return
+	}
+	e := t.info[path]
+	open := e.IsDir && t.state.Open.Has(path)
+	row := ui.Row(c).Grow(1).MinWidth(0).Height(theme.TreeRowHeight).Gap(theme.Space6).
+		Padding(0, theme.Space8, 0, theme.Space6).FontSize(theme.FontBody).TextColor(p.Text)
+	if ed := t.edit; ed != nil && ed.kind == editRename && ed.target == path {
+		row.Children(func() {
+			ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+			w.treeInput(c, p, ed)
+		})
+		return
+	}
+	row.Children(func() {
+		ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		name := ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1)
+		if tab := w.tabFor(path); tab != nil && tab.dirty() {
+			name.TextColor(p.AccentText)
+		}
+	})
+	dir := path
+	if !e.IsDir {
+		dir = filepath.Dir(path)
+	}
+	if d, ok := ui.Drop[treeDrag](row); ok {
+		w.dropOn(d, dir, c.Modifiers()&ui.Alt != 0)
+	}
+	if _, ok := ui.DragOver[treeDrag](row); ok {
+		row.Background(p.Hover)
+		if e.IsDir && !open {
+			t.springSeen = true
+			if t.spring != path {
+				t.spring, t.springAt = path, time.Now()
+			}
+			if wait := springDelay - time.Since(t.springAt); wait > 0 {
+				c.After(wait)
+			} else {
+				t.state.Open.Add(path)
+				t.spring = ""
+			}
+		}
+	}
+	switch {
+	case row.RowDoubleClicked():
+		if !e.IsDir {
+			w.openFile(path, false)
+		}
+	case row.RowClicked():
+		if e.IsDir {
+			if open {
+				t.state.Open.Remove(path)
+			} else {
+				t.state.Open.Add(path)
+			}
+		} else {
+			w.openFile(path, true)
+		}
+	}
+	row.ContextMenu(func(m *ui.Menu) { w.treeMenu(c, m, path) })
+}
+
+// treeInput is the input of a name typed in a row: Enter, or leaving it,
+// commits it, Escape forgets it.
+func (w *Workbench) treeInput(c *ui.Context, p *theme.Palette, ed *treeEdit) {
+	in := ui.TextInputBase(c, &ed.text).Bind(&ed.input).Grow(1).MinWidth(0).Height(theme.TreeInputHeight).
+		Padding(0, theme.Space4).Radius(theme.RadiusS).Background(p.Elev).Border(theme.Hairline, p.Accent).
+		FontSize(theme.FontBody).TextColor(p.Text).Label(editLabel(ed.kind)).AutoFocus()
+	if !ed.selected {
+		ed.selected = true
+		stem := ed.text
+		if ed.kind == editRename && !w.isDir(ed.target) {
+			if ext := filepath.Ext(stem); ext != stem {
+				stem = strings.TrimSuffix(stem, ext)
+			}
+		}
+		in.SetTextSelection(0, utf8.RuneCountInString(stem))
+	}
+	switch {
+	case in.Shortcut(0, ui.KeyEscape):
+		w.tree.edit = nil
+		w.tree.gen++
+	case in.Submitted():
+		w.commitEdit()
+	case in.Focused():
+		ed.focused = true
+	case ed.focused:
+		w.commitEdit()
+	}
+}
+
+func editLabel(k editKind) string {
+	switch k {
+	case editNewFolder:
+		return locales.ActionNewFolder()
+	case editRename:
+		return locales.ActionRename()
+	}
+	return locales.ActionNewFile()
+}
+
+// treeMenu is the context menu of the row of path, or of the folder's
+// root.
+func (w *Workbench) treeMenu(c *ui.Context, m *ui.Menu, path string) {
+	root := w.ws != nil && path == w.ws.Root()
+	if m.Item(locales.ActionNewFile()).Chosen() {
+		w.startCreateAt(path, false)
+	}
+	if m.Item(locales.ActionNewFolder()).Chosen() {
+		w.startCreateAt(path, true)
+	}
+	m.Separator()
+	if m.Item(locales.ActionRename()).Shortcut(0, ui.KeyF2).Disabled(root).Chosen() {
+		w.startRename(path)
+	}
+	del := m.Item(locales.ActionDelete()).Disabled(root)
+	if w.goos == "darwin" {
+		del.Shortcut(ui.Super, ui.KeyBackspace)
+	} else {
+		del.Shortcut(0, ui.KeyDelete)
+	}
+	if del.Chosen() {
+		w.trash(path)
+	}
+	m.Separator()
+	if m.Item(locales.ActionCopyPath()).Chosen() {
+		c.WriteClipboard(path)
+	}
+	if m.Item(locales.ActionCopyRelativePath()).Chosen() {
+		c.WriteClipboard(w.relPath(path))
+	}
+	m.Separator()
+	if m.Item(w.revealLabel()).Chosen() {
+		mygo.Shell.ShowItemInFolder(path)
+	}
+	// The terminal lands with M4.
+	m.Item(locales.ActionOpenInTerminal()).Disabled(true)
+}
+
+// revealLabel names showing a file in the system's file manager.
+func (w *Workbench) revealLabel() string {
+	switch w.goos {
+	case "darwin":
+		return locales.ActionRevealFinder()
+	case "windows":
+		return locales.ActionRevealExplorer()
+	}
+	return locales.ActionRevealFileManager()
+}
+
+// treeKeys are the tree's own keys, while it has the focus: F2 (and Enter
+// on macOS) renames the entry chosen, Delete (and Cmd+Backspace on macOS)
+// moves it to the trash, and Enter elsewhere opens it. The keymap has no
+// actions of the tree yet.
+func (w *Workbench) treeKeys(c *ui.Context) {
+	l := &w.tree.state.List
+	if w.tree.edit != nil {
+		return
+	}
+	mac := w.goos == "darwin"
+	path := w.selectedPath()
+	if l.Shortcut(c, 0, ui.KeyF2) || mac && l.Shortcut(c, 0, ui.KeyEnter) {
+		w.startRename(path)
+	}
+	if !mac && l.Shortcut(c, 0, ui.KeyEnter) && path != "" && !w.isDir(path) {
+		w.openFile(path, false)
+	}
+	if l.Shortcut(c, 0, ui.KeyDelete) || mac && l.Shortcut(c, ui.Super, ui.KeyBackspace) {
+		w.trash(path)
+	}
+}
+
+// afterTree follows the folders open once the tree is built: those opened
+// list again, those not listed yet list, the watch hears of them, and an
+// entry to reveal is chosen once its row shows.
+func (w *Workbench) afterTree(root string) {
+	t := &w.tree
+	now := map[string]bool{}
+	for dir := range t.state.Open.All() {
+		now[dir] = true
+		if (!t.opened[dir] || !t.loaded(dir)) && !t.loading[dir] && w.isDir(dir) {
+			w.listDir(dir)
+		}
+	}
+	t.opened = now
+	dirs := []string{root}
+	for dir := range now {
+		dirs = append(dirs, dir)
+	}
+	slices.Sort(dirs[1:])
+	if sig := strings.Join(dirs, "\x00"); sig != t.watched {
+		t.watched = sig
+		w.watchDirs(dirs)
+	}
+	if t.reveal != "" {
+		for i := range t.state.Rows() {
+			if t.state.Item(i) == t.reveal {
+				t.state.List.Choose(i)
+				t.state.List.ScrollIntoView(i)
+				t.reveal = ""
+				break
+			}
+		}
+	}
+}
+
+// watchDirs gives the watch the folders open, for when it degrades, in
+// the order the tree opened them.
+func (w *Workbench) watchDirs(dirs []string) {
+	ws := w.ws
+	seq := w.watchSeq.Add(1)
+	go func() {
+		w.watchMu.Lock()
+		defer w.watchMu.Unlock()
+		if w.watchSeq.Load() == seq {
+			ws.WatchDirs(dirs)
+		}
+	}()
+}
+
+// revealPath shows path in the tree: the folders down to it open, and its
+// row is chosen.
+func (w *Workbench) revealPath(path string) {
+	if w.ws == nil {
+		return
+	}
+	root := w.ws.Root()
+	if !inside(path, root) || path == root {
+		return
+	}
+	w.showView(viewFiles)
+	for d := filepath.Dir(path); d != root && inside(d, root); d = filepath.Dir(d) {
+		w.tree.state.Open.Add(d)
+	}
+	w.tree.reveal = path
+}
+
+// startCreate shows the input of a new file or folder below the row
+// chosen: in the folder chosen, else beside the file.
+func (w *Workbench) startCreate(folder bool) {
+	if w.ws == nil {
+		return
+	}
+	path := w.selectedPath()
+	if path == "" {
+		path = w.ws.Root()
+	}
+	w.startCreateAt(path, folder)
+}
+
+func (w *Workbench) startCreateAt(path string, folder bool) {
+	if w.ws == nil {
+		return
+	}
+	ed := &treeEdit{kind: editNewFile, dir: path}
+	if folder {
+		ed.kind = editNewFolder
+	}
+	if !w.isDir(path) {
+		ed.dir, ed.after = filepath.Dir(path), path
+	} else if path != w.ws.Root() {
+		w.tree.state.Open.Add(path)
+	}
+	w.showView(viewFiles)
+	w.tree.edit = ed
+	w.tree.gen++
+}
+
+// startRename shows the input of path's new name in its row.
+func (w *Workbench) startRename(path string) {
+	if w.ws == nil || path == "" || path == w.ws.Root() {
+		return
+	}
+	w.tree.edit = &treeEdit{kind: editRename, target: path, text: filepath.Base(path)}
+	w.tree.gen++
+}
+
+// commitEdit creates or renames the entry of the name typed, in the
+// background.
+func (w *Workbench) commitEdit() {
+	ed := w.tree.edit
+	if ed == nil {
+		return
+	}
+	w.tree.edit = nil
+	w.tree.gen++
+	name := strings.TrimSpace(ed.text)
+	if w.ws == nil || name == "" || ed.kind == editRename && name == filepath.Base(ed.target) {
+		return
+	}
+	ws, gen := w.ws, w.wsGen
+	switch ed.kind {
+	case editRename:
+		from := ed.target
+		to := filepath.Join(filepath.Dir(from), filepath.FromSlash(name))
+		go func() {
+			err := ws.Rename(from, to)
+			w.update(func() {
+				if gen != w.wsGen {
+					return
+				}
+				if err != nil {
+					w.toast(locales.RenameFailed(opError(err)))
+					return
+				}
+				w.moved(from, to)
+				w.listDir(filepath.Dir(from))
+				if filepath.Dir(to) != filepath.Dir(from) {
+					w.listDir(filepath.Dir(to))
+				}
+				w.tree.reveal = to
+			})
+		}()
+	default:
+		folder := ed.kind == editNewFolder
+		target := filepath.Join(ed.dir, filepath.FromSlash(name))
+		go func() {
+			var err error
+			if folder {
+				err = ws.CreateDir(target)
+			} else {
+				err = ws.CreateFile(target)
+			}
+			w.update(func() {
+				if gen != w.wsGen {
+					return
+				}
+				if err != nil {
+					w.toast(locales.CreateFailed(opError(err)))
+					return
+				}
+				// a/b/c.go made a and b too: open them.
+				w.listDir(ed.dir)
+				for d := filepath.Dir(target); d != ed.dir && inside(d, ed.dir); d = filepath.Dir(d) {
+					w.tree.state.Open.Add(d)
+				}
+				w.revealPath(target)
+				if !folder {
+					w.openFile(target, false)
+				}
+			})
+		}()
+	}
+}
+
+// trash moves path to the trash, in the background.
+func (w *Workbench) trash(path string) {
+	if w.ws == nil || path == "" || path == w.ws.Root() {
+		return
+	}
+	ws, gen := w.ws, w.wsGen
+	go func() {
+		err := ws.Trash([]string{path})
+		w.update(func() {
+			if gen != w.wsGen {
+				return
+			}
+			if err != nil {
+				w.toast(locales.TrashFailed(opError(err)))
+				return
+			}
+			w.toast(locales.MovedToTrash())
+			w.tree.forget(path)
+			w.listDir(filepath.Dir(path))
+			for _, t := range w.tabs {
+				if inside(t.path, path) {
+					w.check(t)
+				}
+			}
+		})
+	}()
+}
+
+// dropOn moves the entries dragged into dir, or copies them with Option
+// (Alt) held, in the background.
+func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
+	if w.ws == nil {
+		return
+	}
+	var srcs []string
+	for _, p := range paths {
+		if copying || filepath.Dir(p) != dir && p != dir {
+			srcs = append(srcs, p)
+		}
+	}
+	if len(srcs) == 0 {
+		return
+	}
+	ws, gen := w.ws, w.wsGen
+	go func() {
+		var err error
+		if copying {
+			_, err = ws.Copy(srcs, dir)
+		} else {
+			_, err = ws.Move(srcs, dir)
+		}
+		w.update(func() {
+			if gen != w.wsGen {
+				return
+			}
+			if err != nil {
+				w.toast(locales.MoveFailed(opError(err)))
+			}
+			if !copying && err == nil {
+				for _, src := range srcs {
+					w.moved(src, filepath.Join(dir, filepath.Base(src)))
+				}
+			}
+			for _, src := range srcs {
+				if !copying {
+					w.tree.forget(src)
+					w.listDir(filepath.Dir(src))
+				}
+			}
+			if w.ws != nil && dir != w.ws.Root() {
+				w.tree.state.Open.Add(dir)
+			}
+			w.listDir(dir)
+		})
+	}()
+}
+
+// moved follows an entry moved from old to new: the tabs and the places of
+// the history in it, and the folders open in it.
+func (w *Workbench) moved(old, new string) {
+	for _, t := range w.tabs {
+		if p, ok := movedPath(t.path, old, new); ok {
+			t.path = p
+			t.deleted = false
+		}
+	}
+	w.nav.Moved(old, new)
+	var reopen []string
+	for dir := range w.tree.state.Open.All() {
+		if p, ok := movedPath(dir, old, new); ok {
+			reopen = append(reopen, dir, p)
+		}
+	}
+	for i := 0; i < len(reopen); i += 2 {
+		w.tree.state.Open.Remove(reopen[i])
+		w.tree.state.Open.Add(reopen[i+1])
+	}
+	w.tree.forget(old)
+}
+
+// collapseAll closes every folder of the tree.
+func (w *Workbench) collapseAll() {
+	w.tree.state.Open.Clear()
+	w.tree.gen++
+}

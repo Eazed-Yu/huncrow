@@ -260,10 +260,6 @@
       }
     }
   },
-  "statusEncodingUTF8": "UTF-8",
-  "@statusEncodingUTF8": {
-    "description": "The UTF-8 encoding in the status bar."
-  },
   "statusEOLLF": "LF",
   "@statusEOLLF": {
     "description": "Line feed line endings in the status bar."
@@ -271,5 +267,355 @@
   "statusPlainText": "Plain Text",
   "@statusPlainText": {
     "description": "The language of a file without one, in the status bar."
+  },
+  "titleNoFolder": "No Folder",
+  "@titleNoFolder": {
+    "description": "The project switcher while no folder is open."
+  },
+  "actionOpenFolder": "Open Folder",
+  "@actionOpenFolder": {
+    "description": "The button opening a folder, on the welcome page and the empty files view."
+  },
+  "actionOpenFolderEllipsis": "Open Folder…",
+  "@actionOpenFolderEllipsis": {
+    "description": "The menu item opening a folder with the system's dialog."
+  },
+  "openFolderTitle": "Open Folder",
+  "@openFolderTitle": {
+    "description": "The title of the system's dialog choosing a folder to open."
+  },
+  "actionOpen": "Open",
+  "@actionOpen": {
+    "description": "The confirm button of the dialog choosing a folder."
+  },
+  "openFolderFailed": "Couldn't open the folder: {error}",
+  "@openFolderFailed": {
+    "description": "A toast when a folder fails to open.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "listFailed": "Couldn't list the folder: {error}",
+  "@listFailed": {
+    "description": "A toast when the folder's entries fail to list.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "watchDegraded": "Too many files to watch: only the folders open in the tree follow changes on disk.",
+  "@watchDegraded": {
+    "description": "A toast, shown once, when watching the folder falls back to the folders open in the tree."
+  },
+  "welcomeRecent": "Recent",
+  "@welcomeRecent": {
+    "description": "The heading of the projects opened lately, on the welcome page."
+  },
+  "welcomeRecentEmpty": "Folders you open show here.",
+  "@welcomeRecentEmpty": {
+    "description": "The welcome page's list of recent projects while it is empty."
+  },
+  "actionRename": "Rename",
+  "@actionRename": {
+    "description": "The context menu item renaming a file or folder, and the name of its input."
+  },
+  "actionDelete": "Delete",
+  "@actionDelete": {
+    "description": "The context menu item moving a file or folder to the trash."
+  },
+  "actionCopyPath": "Copy Path",
+  "@actionCopyPath": {
+    "description": "The menu item copying a file's absolute path."
+  },
+  "actionCopyRelativePath": "Copy Relative Path",
+  "@actionCopyRelativePath": {
+    "description": "The menu item copying a file's path relative to the folder open."
+  },
+  "actionRevealFinder": "Reveal in Finder",
+  "@actionRevealFinder": {
+    "description": "The menu item showing a file in Finder, on macOS."
+  },
+  "actionRevealExplorer": "Reveal in File Explorer",
+  "@actionRevealExplorer": {
+    "description": "The menu item showing a file in File Explorer, on Windows."
+  },
+  "actionRevealFileManager": "Open Containing Folder",
+  "@actionRevealFileManager": {
+    "description": "The menu item showing a file in the file manager, on Linux."
+  },
+  "actionRevealInFiles": "Reveal in Files View",
+  "@actionRevealInFiles": {
+    "description": "The menu item choosing the file in the files view."
+  },
+  "actionOpenInTerminal": "Open in Terminal",
+  "@actionOpenInTerminal": {
+    "description": "The context menu item opening a terminal in a folder."
+  },
+  "movedToTrash": "Moved to Trash",
+  "@movedToTrash": {
+    "description": "A toast after a file or folder moved to the trash."
+  },
+  "trashFailed": "Couldn't move to Trash: {error}",
+  "@trashFailed": {
+    "description": "A toast when moving to the trash fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "createFailed": "Couldn't create it: {error}",
+  "@createFailed": {
+    "description": "A toast when creating a file or folder fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "it already exists"
+      }
+    }
+  },
+  "renameFailed": "Couldn't rename it: {error}",
+  "@renameFailed": {
+    "description": "A toast when renaming a file or folder fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "it already exists"
+      }
+    }
+  },
+  "moveFailed": "Couldn't move it: {error}",
+  "@moveFailed": {
+    "description": "A toast when moving or copying files by dragging fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "it already exists"
+      }
+    }
+  },
+  "errorExists": "a file or folder of that name already exists",
+  "@errorExists": {
+    "description": "Why creating, renaming or moving failed: the name is taken."
+  },
+  "errorOutsideWorkspace": "the path is outside the folder",
+  "@errorOutsideWorkspace": {
+    "description": "Why a file operation failed: it would leave the folder open."
+  },
+  "errorIntoSelf": "a folder can't go into itself",
+  "@errorIntoSelf": {
+    "description": "Why moving failed: a folder dropped into itself."
+  },
+  "actionCloseTab": "Close",
+  "@actionCloseTab": {
+    "description": "The close button of a tab, and the menu item closing the active tab."
+  },
+  "actionCloseOtherTabs": "Close Others",
+  "@actionCloseOtherTabs": {
+    "description": "The menu item closing the tabs but the active one."
+  },
+  "actionCloseAllTabs": "Close All",
+  "@actionCloseAllTabs": {
+    "description": "The menu item closing every tab."
+  },
+  "tabUnsaved": "Unsaved changes",
+  "@tabUnsaved": {
+    "description": "Names the dot of a tab with unsaved changes, for assistive technology."
+  },
+  "pathBar": "Path",
+  "@pathBar": {
+    "description": "Names the path bar above the editor, for assistive technology."
+  },
+  "bannerChangedOnDisk": "The file changed on disk.",
+  "@bannerChangedOnDisk": {
+    "description": "The banner over the editor when the file changed on disk while it has unsaved changes."
+  },
+  "actionCompare": "Compare",
+  "@actionCompare": {
+    "description": "The banner's button comparing the editor's text with the disk's."
+  },
+  "actionUseDisk": "Use Disk Version",
+  "@actionUseDisk": {
+    "description": "The banner's button loading the file from disk, dropping the unsaved changes."
+  },
+  "actionKeepMine": "Keep Mine",
+  "@actionKeepMine": {
+    "description": "The banner's button keeping the unsaved changes, which the next save writes over the disk's."
+  },
+  "bannerLongLine": "The file has a very long line: it opened read-only as plain text.",
+  "@bannerLongLine": {
+    "description": "The banner over a file with a line too long to edit."
+  },
+  "bannerLarge": "The file is large: it opened read-only, without highlighting.",
+  "@bannerLarge": {
+    "description": "The banner over a file too large to edit."
+  },
+  "bannerNoHighlight": "The file is large: highlighting is off.",
+  "@bannerNoHighlight": {
+    "description": "The banner over a file too large to highlight."
+  },
+  "bannerReadOnly": "The file is read-only.",
+  "@bannerReadOnly": {
+    "description": "The banner over a file the user cannot write."
+  },
+  "noticeBinaryTitle": "Binary file",
+  "@noticeBinaryTitle": {
+    "description": "The page in place of the editor for a binary file."
+  },
+  "noticeBinaryHint": "This file can't be shown as text.",
+  "@noticeBinaryHint": {
+    "description": "The page for a binary file: why it shows no text."
+  },
+  "noticeTooLargeTitle": "File too large",
+  "@noticeTooLargeTitle": {
+    "description": "The page in place of the editor for a file too large to open."
+  },
+  "noticeTooLargeHint": "This file is too large to open in the editor.",
+  "@noticeTooLargeHint": {
+    "description": "The page for a file too large to open: why it shows nothing."
+  },
+  "noticeImageTitle": "Image",
+  "@noticeImageTitle": {
+    "description": "The page in place of the editor for an image it cannot preview."
+  },
+  "noticeImageHint": "Previews of this format aren't available yet.",
+  "@noticeImageHint": {
+    "description": "The page for an image other than SVG, whose pixels the app doesn't read yet."
+  },
+  "noticeFailedTitle": "Couldn't open the file",
+  "@noticeFailedTitle": {
+    "description": "The page in place of the editor for a file that failed to load; the error follows."
+  },
+  "actionOpenExternally": "Open in Default App",
+  "@actionOpenExternally": {
+    "description": "The button opening a file in the app the system gives it."
+  },
+  "imageSize": "{width} × {height}",
+  "@imageSize": {
+    "description": "The size of the image previewed, in pixels.",
+    "placeholders": {
+      "width": {
+        "type": "int",
+        "example": "640"
+      },
+      "height": {
+        "type": "int",
+        "example": "480"
+      }
+    }
+  },
+  "saveFailed": "Couldn't save {name}: {error}",
+  "@saveFailed": {
+    "description": "A toast when saving a file fails.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      },
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "confirmCloseLabel": "Unsaved changes",
+  "@confirmCloseLabel": {
+    "description": "Names the dialog asking about unsaved changes, for assistive technology."
+  },
+  "confirmCloseOne": "Save the changes to {name}?",
+  "@confirmCloseOne": {
+    "description": "The title of the dialog asking about one file's unsaved changes.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      }
+    }
+  },
+  "confirmCloseMany": "{count, plural, one {Save the changes to # file?} other {Save the changes to # files?}}",
+  "@confirmCloseMany": {
+    "description": "The title of the dialog asking about several files' unsaved changes, which it lists.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "confirmCloseHint": "Your changes will be lost if you don't save them.",
+  "@confirmCloseHint": {
+    "description": "The dialog asking about unsaved changes: what not saving does."
+  },
+  "actionSave": "Save",
+  "@actionSave": {
+    "description": "The dialog's button saving the file."
+  },
+  "actionSaveAll": "Save All",
+  "@actionSaveAll": {
+    "description": "The dialog's button saving every file it lists."
+  },
+  "actionDontSave": "Don't Save",
+  "@actionDontSave": {
+    "description": "The dialog's button closing without saving."
+  },
+  "actionCancel": "Cancel",
+  "@actionCancel": {
+    "description": "The dialog's button closing it, doing nothing."
+  },
+  "actionOpenSettings": "Open Settings (JSON)",
+  "@actionOpenSettings": {
+    "description": "The settings menu item opening settings.json in a tab."
+  },
+  "settingsInvalid": "settings.json has problems: the defaults apply to what is wrong.",
+  "@settingsInvalid": {
+    "description": "A toast when settings.json fails to load or has invalid values."
+  },
+  "settingsSaveFailed": "Couldn't save settings.json.",
+  "@settingsSaveFailed": {
+    "description": "A toast when writing settings.json fails."
+  },
+  "keybindingsInvalid": "keybindings.json has problems: some bindings are ignored.",
+  "@keybindingsInvalid": {
+    "description": "A toast when keybindings.json fails to load or has invalid bindings."
+  },
+  "statusChordPending": "{keys} was pressed. Waiting for the second key…",
+  "@statusChordPending": {
+    "description": "The status bar while a two-key shortcut waits for its second key.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "Ctrl+K"
+      }
+    }
+  },
+  "statusIndentSpaces": "Spaces {size}",
+  "@statusIndentSpaces": {
+    "description": "The indentation in the status bar: spaces of a width.",
+    "placeholders": {
+      "size": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "statusEncoding": "{encoding, select, utf8bom {UTF-8 with BOM} utf16le {UTF-16 LE} utf16be {UTF-16 BE} gbk {GBK} gb18030 {GB18030} big5 {Big5} shiftjis {Shift JIS} latin1 {Latin-1} other {UTF-8}}",
+  "@statusEncoding": {
+    "description": "The file's encoding in the status bar.",
+    "placeholders": {
+      "encoding": {
+        "type": "String",
+        "example": "utf8"
+      }
+    }
+  },
+  "statusEOLCRLF": "CRLF",
+  "@statusEOLCRLF": {
+    "description": "Carriage return and line feed line endings in the status bar."
   }
 }

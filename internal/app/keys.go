@@ -1,0 +1,247 @@
+package app
+
+import (
+	"slices"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/keymap"
+)
+
+// Shortcut is the first binding of an action in the keymap, as the views
+// show it: in a tooltip, a menu or a key cap.
+type Shortcut struct {
+	// Mods and Key are the chord's first key press in MyGo's terms.
+	Mods ui.Modifiers
+	Key  ui.Key
+	// Text is the whole chord as the platform writes it: "⌘S" on macOS,
+	// "Ctrl+K S" elsewhere.
+	Text string
+	// Single reports that the chord is one key press, which a menu item
+	// or assistive technology can name.
+	Single bool
+}
+
+// IsZero reports whether s names no key: its action has no binding.
+func (s Shortcut) IsZero() bool { return s.Text == "" }
+
+// String returns s as the platform writes it.
+func (s Shortcut) String() string { return s.Text }
+
+// chordTimeout is how long the first key of a two-key chord waits for the
+// second.
+const chordTimeout = 1500 * time.Millisecond
+
+// keyCodes are the keymap's key codes of MyGo's keys.
+var keyCodes = map[ui.Key]string{
+	ui.KeyA: "a", ui.KeyB: "b", ui.KeyC: "c", ui.KeyD: "d", ui.KeyE: "e", ui.KeyF: "f", ui.KeyG: "g",
+	ui.KeyH: "h", ui.KeyI: "i", ui.KeyJ: "j", ui.KeyK: "k", ui.KeyL: "l", ui.KeyM: "m", ui.KeyN: "n",
+	ui.KeyO: "o", ui.KeyP: "p", ui.KeyQ: "q", ui.KeyR: "r", ui.KeyS: "s", ui.KeyT: "t", ui.KeyU: "u",
+	ui.KeyV: "v", ui.KeyW: "w", ui.KeyX: "x", ui.KeyY: "y", ui.KeyZ: "z",
+	ui.Key0: "0", ui.Key1: "1", ui.Key2: "2", ui.Key3: "3", ui.Key4: "4",
+	ui.Key5: "5", ui.Key6: "6", ui.Key7: "7", ui.Key8: "8", ui.Key9: "9",
+	ui.KeyMinus: "-", ui.KeyEqual: "=", ui.KeyBracketLeft: "[", ui.KeyBracketRight: "]",
+	ui.KeyBackslash: `\`, ui.KeySemicolon: ";", ui.KeyQuote: "'", ui.KeyComma: ",",
+	ui.KeyPeriod: ".", ui.KeySlash: "/", ui.KeyBackquote: "`",
+	ui.KeyF1: "f1", ui.KeyF2: "f2", ui.KeyF3: "f3", ui.KeyF4: "f4", ui.KeyF5: "f5", ui.KeyF6: "f6",
+	ui.KeyF7: "f7", ui.KeyF8: "f8", ui.KeyF9: "f9", ui.KeyF10: "f10", ui.KeyF11: "f11", ui.KeyF12: "f12",
+	ui.KeyEnter: "enter", ui.KeyEscape: "escape", ui.KeyTab: "tab", ui.KeySpace: "space",
+	ui.KeyBackspace: "backspace", ui.KeyDelete: "delete", ui.KeyInsert: "insert",
+	ui.KeyUp: "up", ui.KeyDown: "down", ui.KeyLeft: "left", ui.KeyRight: "right",
+	ui.KeyHome: "home", ui.KeyEnd: "end", ui.KeyPageUp: "pageup", ui.KeyPageDown: "pagedown",
+}
+
+// uiKeys are MyGo's keys of the keymap's key codes.
+var uiKeys = func() map[string]ui.Key {
+	m := make(map[string]ui.Key, len(keyCodes))
+	for k, code := range keyCodes {
+		m[code] = k
+	}
+	return m
+}()
+
+// modPairs pairs the keymap's modifiers with MyGo's.
+var modPairs = [...]struct {
+	km keymap.Mods
+	ui ui.Modifiers
+}{{keymap.Ctrl, ui.Ctrl}, {keymap.Alt, ui.Alt}, {keymap.Shift, ui.Shift}, {keymap.Meta, ui.Super}}
+
+// chordKey returns the keymap's key of a key press, false for a key the
+// keymap cannot bind, as a modifier alone.
+func chordKey(mods ui.Modifiers, key ui.Key) (keymap.Key, bool) {
+	code, ok := keyCodes[key]
+	if !ok {
+		return keymap.Key{}, false
+	}
+	var m keymap.Mods
+	for _, p := range modPairs {
+		if mods&p.ui != 0 {
+			m |= p.km
+		}
+	}
+	return keymap.Key{Mods: m, Code: code}, true
+}
+
+// uiKey returns the key press of a keymap's key, false for a key MyGo has
+// no name for, as F13.
+func uiKey(k keymap.Key) (ui.Modifiers, ui.Key, bool) {
+	key, ok := uiKeys[k.Code]
+	if !ok {
+		return 0, ui.KeyUnknown, false
+	}
+	var m ui.Modifiers
+	for _, p := range modPairs {
+		if k.Mods&p.km != 0 {
+			m |= p.ui
+		}
+	}
+	return m, key, true
+}
+
+// keyPress is a key press the window listens for.
+type keyPress struct {
+	mods ui.Modifiers
+	key  ui.Key
+	km   keymap.Key
+}
+
+// keyIndex lists the key presses of the keymap's chords: their first keys,
+// and the keys that complete a chord after each first key.
+type keyIndex struct {
+	firsts []keyPress
+	then   map[keymap.Key][]keyPress
+}
+
+func indexKeys(k *keymap.Keymap) keyIndex {
+	idx := keyIndex{then: map[keymap.Key][]keyPress{}}
+	seen := map[keymap.Key]bool{}
+	for _, action := range keymap.Actions() {
+		for _, chord := range k.KeysFor(action) {
+			if len(chord) == 0 {
+				continue
+			}
+			m, key, ok := uiKey(chord[0])
+			if !ok {
+				continue
+			}
+			if !seen[chord[0]] {
+				seen[chord[0]] = true
+				idx.firsts = append(idx.firsts, keyPress{m, key, chord[0]})
+			}
+			if len(chord) > 1 {
+				if m, key, ok := uiKey(chord[1]); ok && !slices.ContainsFunc(idx.then[chord[0]], func(p keyPress) bool { return p.km == chord[1] }) {
+					idx.then[chord[0]] = append(idx.then[chord[0]], keyPress{m, key, chord[1]})
+				}
+			}
+		}
+	}
+	return idx
+}
+
+// shortcut returns the first binding of action, the zero Shortcut when it
+// has none.
+func (w *Workbench) shortcut(action string) Shortcut {
+	keys := w.keys.KeysFor(action)
+	if len(keys) == 0 || len(keys[0]) == 0 {
+		return Shortcut{}
+	}
+	chord := keys[0]
+	m, key, _ := uiKey(chord[0])
+	return Shortcut{Mods: m, Key: key, Text: keymap.Format(chord, w.goos), Single: len(chord) == 1}
+}
+
+// declareKeys listens for the keymap's key presses wherever the focus is:
+// the first keys of its chords, and while a chord waits for its second
+// key, the keys that complete it. The editor hears its keys first, in
+// editorInput.
+func (w *Workbench) declareKeys(c *ui.Context) {
+	if w.chordExpired() {
+		w.pending = nil
+	}
+	for _, p := range w.keyIdx.firsts {
+		c.OnWindowShortcut(p.mods, p.key, func() { w.press(p.km, false) })
+	}
+	if len(w.pending) == 1 {
+		for _, p := range w.keyIdx.then[w.pending[0]] {
+			c.OnWindowShortcut(p.mods, p.key, func() { w.press(p.km, false) })
+		}
+		c.After(time.Until(w.pendingAt.Add(chordTimeout)))
+	}
+}
+
+func (w *Workbench) chordExpired() bool {
+	return len(w.pending) > 0 && time.Since(w.pendingAt) > chordTimeout
+}
+
+// press resolves a key press against the keymap, with the chord's first
+// key when one waits, and runs the action it completes. It reports whether
+// the press was the keymap's: an action's key, or the first of a chord.
+func (w *Workbench) press(k keymap.Key, inEditor bool) bool {
+	ctx := keymap.Context{"editorFocus": inEditor}
+	if w.chordExpired() {
+		w.pending = nil
+	}
+	if len(w.pending) > 0 {
+		chord := append(slices.Clone(w.pending), k)
+		w.pending = nil
+		if action, _ := w.keys.Resolve(chord, ctx); action != "" {
+			w.run(action)
+			return true
+		}
+		// The keymap took the chord's first key from the editor: give
+		// the editor its own chord.
+		if inEditor && w.editorChord(chord) {
+			return true
+		}
+	}
+	action, pending := w.keys.Resolve(keymap.Chord{k}, ctx)
+	switch {
+	case action != "":
+		w.run(action)
+		return true
+	case pending:
+		w.pending, w.pendingAt = keymap.Chord{k}, time.Now()
+		return true
+	}
+	return false
+}
+
+// editorChord runs the editor's own binding of a two-key chord whose first
+// key the keymap took, as Ctrl+K Ctrl+L folding where Ctrl+K begins the
+// keymap's chords too.
+func (w *Workbench) editorChord(chord keymap.Chord) bool {
+	t := w.activeTab()
+	if t == nil || t.st == nil || len(chord) != 2 {
+		return false
+	}
+	m1, k1, ok1 := uiKey(chord[0])
+	m2, k2, ok2 := uiKey(chord[1])
+	if !ok1 || !ok2 {
+		return false
+	}
+	for _, b := range editor.DefaultBindings() {
+		if b.Mods == m1 && b.Key == k1 && b.ThenMods == m2 && b.ThenKey == k2 {
+			return t.st.Run(b.Command)
+		}
+	}
+	return false
+}
+
+// editorInput sees the editor's key presses before the editor: those of
+// the keymap run their actions, the rest are the editor's.
+func (w *Workbench) editorInput(ev ui.InputEvent) bool {
+	if ev.Kind != ui.InputKeyDown {
+		return false
+	}
+	key := ev.Key
+	if _, ok := keyCodes[key]; !ok {
+		key = ev.PhysicalKey
+	}
+	k, ok := chordKey(ev.Mods, key)
+	if !ok {
+		return false
+	}
+	return w.press(k, true)
+}

@@ -2,10 +2,20 @@
 package app
 
 import (
+	"context"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"sync/atomic"
+	"time"
+
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -25,16 +35,45 @@ const (
 	sectionOutput
 )
 
-// Placeholders until the workspace, Git and editor land (M1–M3).
+// Placeholders until Git lands (M3).
 const (
-	placeholderProject    = "huncrow"
 	placeholderBranch     = "main"
 	placeholderGitChanges = 4
 )
 
+// Options are what the workbench needs from the platform, which main
+// injects.
+type Options struct {
+	// UserData is the directory of settings.json and keybindings.json.
+	UserData string
+	// Trasher and Watcher are the workspace's adapters.
+	Trasher workspace.Trasher
+	Watcher workspace.WatchFunc
+	// Open is a folder to open as the window opens, "" for none.
+	Open string
+}
+
 // Workbench is the state of the main window. Its methods run on the main
-// thread.
+// thread; goroutines change it through Window.Update.
 type Workbench struct {
+	win  *mygo.Window
+	goos string
+	opts Options
+
+	// set is the user's settings; keys the keymap, keyIdx its key
+	// presses, cmds the actions they run, pending the first key of a chord
+	// waiting for its second.
+	set       settings.Settings
+	keys      *keymap.Keymap
+	keyIdx    keyIndex
+	cmds      map[string]func()
+	pending   keymap.Chord
+	pendingAt time.Time
+	// settingsGen orders reloads of settings.json; watchingSettings tells
+	// that its directory is watched.
+	settingsGen      uint64
+	watchingSettings bool
+
 	mode theme.Mode
 
 	view     leftView
@@ -46,23 +85,114 @@ type Workbench struct {
 	bottomOpen   bool
 	bottomHeight float32
 	section      int
+
+	// ws is the folder open, nil for none; wsGen orders the folders
+	// opened, and stops the results of one closed since; wsStop stops its
+	// watch.
+	ws      *workspace.Workspace
+	wsGen   uint64
+	wsStop  context.CancelFunc
+	opening bool
+	// degraded tells that the watch fell back to the folders open in the
+	// tree, which the user has heard.
+	degraded bool
+	tree     fileTree
+	// watchSeq and watchMu keep the folders given to WatchDirs in order.
+	watchSeq atomic.Uint64
+	watchMu  sync.Mutex
+
+	tabs   []*docTab
+	active int // the id of the active tab, 0 for none
+	nextID int
+	gen    uint64 // orders loads and saves
+	nav    navHistory
+	wrap   bool
+
+	// confirm asks about unsaved changes before tabs close; closing
+	// follows the saves it asked for. allowClose lets the window close.
+	confirm    *closeRequest
+	closing    *closeRequest
+	allowClose bool
+
+	// toasts wait for the next frame, which has a context to show them.
+	toasts []string
 }
 
-// New returns the workbench as a new window opens it: the files view and
-// the terminal showing, following the system's appearance.
-func New() *Workbench {
-	return &Workbench{
+// New returns the workbench as a new window opens it, with the user's
+// settings and keymap.
+func New(o Options) *Workbench {
+	w := &Workbench{
+		goos:         runtime.GOOS,
+		opts:         o,
 		leftOpen:     true,
 		leftWidth:    theme.LeftPanelWidth,
 		bottomOpen:   true,
 		bottomHeight: theme.BottomPanelHeight,
+		nextID:       1,
+	}
+	w.cmds = w.commands()
+	w.set = settings.Defaults()
+	if o.UserData != "" {
+		s, warnings, err := settings.Load(w.settingsPath())
+		w.set = s
+		if err != nil || len(warnings) > 0 {
+			w.toasts = append(w.toasts, locales.SettingsInvalid())
+		}
+	}
+	w.mode = modeOf(w.set.Theme)
+	w.wrap = w.set.EditorWordWrap
+	var user []keymap.Binding
+	if o.UserData != "" {
+		var err error
+		if user, err = keymap.LoadUser(filepath.Join(o.UserData, "keybindings.json")); err != nil {
+			w.toasts = append(w.toasts, locales.KeybindingsInvalid())
+		}
+	}
+	w.keys = keymap.New(w.goos, keymap.Defaults(w.goos), user)
+	if len(w.keys.Warnings()) > 0 {
+		w.toasts = append(w.toasts, locales.KeybindingsInvalid())
+	}
+	w.keyIdx = indexKeys(w.keys)
+	return w
+}
+
+// Attach binds the workbench to its window, as it opens: it asks before
+// the window or the app closes with unsaved changes, follows settings.json
+// and opens Options.Open.
+func (w *Workbench) Attach(win *mygo.Window) {
+	w.win = win
+	mygo.Theme.SetSource(themeSource(w.mode))
+	if w.set.Locale != "" {
+		setLocale(w.set.Locale)
+	}
+	win.OnClose(func(e *mygo.CloseEvent) {
+		if w.allowClose || len(w.dirtyTabs()) == 0 {
+			return
+		}
+		e.PreventDefault()
+		win.Update(func() { w.askClose(w.tabIDs(), w.quitWindow) })
+	})
+	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		if w.allowClose || e.SessionEnding || len(w.dirtyTabs()) == 0 {
+			return
+		}
+		e.PreventDefault()
+		win.Update(func() { w.askClose(w.tabIDs(), w.quitApp) })
+	})
+	w.watchSettings()
+	if w.opts.Open != "" {
+		w.openFolder(w.opts.Open)
 	}
 }
 
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
 	p := theme.Apply(c, w.mode)
-	w.shortcuts(c)
+	for _, msg := range w.toasts {
+		c.Toast(msg)
+	}
+	w.toasts = w.toasts[:0]
+	w.declareKeys(c)
 	ui.Column(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		w.titleBar(c, p)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
@@ -79,17 +209,19 @@ func (w *Workbench) View(c *ui.Context) {
 		})
 		w.statusBar(c, p)
 	})
+	w.confirmDialog(c, p)
 }
 
-// shortcuts declares the window's shortcuts.
-func (w *Workbench) shortcuts(c *ui.Context) {
-	on := func(s Shortcut, fn func()) { c.OnWindowShortcut(s.Mods, s.Key, fn) }
-	on(keyToggleLeftPanel, func() { w.leftOpen = !w.leftOpen })
-	on(keyToggleBottomPanel, func() { w.bottomOpen = !w.bottomOpen })
-	on(keyToggleTerminal, w.toggleTerminal)
-	on(keyViewFiles, func() { w.showView(viewFiles) })
-	on(keyViewSearch, func() { w.showView(viewSearch) })
-	on(keyViewGit, func() { w.showView(viewGit) })
+// toast shows msg in the next frame.
+func (w *Workbench) toast(msg string) { w.toasts = append(w.toasts, msg) }
+
+// update runs fn on the main thread and builds the window again, as
+// results of background work come back.
+func (w *Workbench) update(fn func()) {
+	if w.win == nil {
+		return
+	}
+	w.win.Update(fn)
 }
 
 // pickView is a click on a view's rail button: it shows the view in the
@@ -115,15 +247,20 @@ func (w *Workbench) toggleTerminal() {
 }
 
 // setMode switches the appearance, and the app's with it, so that the
-// window's controls and menus follow too.
+// window's controls and menus follow too, and keeps it in settings.json.
 func (w *Workbench) setMode(m theme.Mode) {
 	w.mode = m
-	src := mygo.ThemeSystem
+	mygo.Theme.SetSource(themeSource(m))
+	w.set.Theme = themeSetting(m)
+	w.saveSettings()
+}
+
+func themeSource(m theme.Mode) mygo.ThemeSource {
 	switch m {
 	case theme.ModeLight:
-		src = mygo.ThemeLight
+		return mygo.ThemeLight
 	case theme.ModeDark:
-		src = mygo.ThemeDark
+		return mygo.ThemeDark
 	}
-	mygo.Theme.SetSource(src)
+	return mygo.ThemeSystem
 }

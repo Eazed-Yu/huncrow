@@ -70,4 +70,13 @@ var (
 	Session    = load("terminal-box-line")
 	FolderOpen = load("folder-open-line")
 	Brand      = load("quill-pen-line")
+	Info       = load("information-line")
+	Recent     = load("history-line")
+)
+
+// Notices of the editor, for files it does not edit.
+var (
+	Image    = load("image-line")
+	Binary   = load("file-forbid-line")
+	TooLarge = load("file-warning-line")
 )

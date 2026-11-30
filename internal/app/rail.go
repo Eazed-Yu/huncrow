@@ -17,18 +17,18 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 		Background(p.Chrome).BorderWidth(0, theme.Hairline, 0, 0).BorderColor(p.Line).
 		Role(ui.RoleToolbar).Children(func() {
 		for _, v := range []struct {
-			view  leftView
-			key   string
-			icon  *ui.SVG
-			label string
-			keys  Shortcut
+			view   leftView
+			key    string
+			icon   *ui.SVG
+			label  string
+			action string
 		}{
-			{viewFiles, "rail-files", icons.Files, locales.ViewFiles(), keyViewFiles},
-			{viewSearch, "rail-search", icons.Search, locales.ViewSearch(), keyViewSearch},
-			{viewGit, "rail-git", icons.Git, locales.ViewGit(), keyViewGit},
+			{viewFiles, "rail-files", icons.Files, locales.ViewFiles(), "view.files"},
+			{viewSearch, "rail-search", icons.Search, locales.ViewSearch(), "view.search"},
+			{viewGit, "rail-git", icons.Git, locales.ViewGit(), "view.git"},
 		} {
 			b := IconButton{
-				Icon: v.icon, Label: v.label, Keys: v.keys, Size: Regular, Quiet: true,
+				Icon: v.icon, Label: v.label, Keys: w.shortcut(v.action), Size: Regular, Quiet: true,
 				On: w.leftOpen && w.view == v.view,
 			}
 			if v.view == viewGit {
@@ -39,11 +39,11 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 		}
 		ui.Spacer(c)
 		IconButton{
-			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: keyToggleTerminal,
+			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: w.shortcut("terminal.toggle"),
 			Size: Regular, Quiet: true, On: w.bottomOpen,
 		}.Build(c.Key("rail-terminal")).OnClick(func() { w.bottomOpen = !w.bottomOpen })
 		IconButton{
-			Icon: icons.Settings, Label: locales.RailSettings(), Size: Regular, Quiet: true,
+			Icon: icons.Settings, Label: locales.RailSettings(), Keys: w.shortcut("settings.open"), Size: Regular, Quiet: true,
 		}.Build(c.Key("rail-settings")).PopoverMenuButton(w.settingsMenu, ui.PopoverMenuButtonOptions{
 			At: ui.AnchorTopEnd, Self: ui.AnchorBottomStart,
 		})
@@ -53,6 +53,14 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 // settingsMenu is the menu of the settings button until the settings page
 // lands (F2-1): the appearance.
 func (w *Workbench) settingsMenu(m *ui.Menu) {
+	open := m.Item(locales.ActionOpenSettings()).Disabled(w.opts.UserData == "")
+	if s := w.shortcut("settings.open"); s.Single {
+		open.Shortcut(s.Mods, s.Key)
+	}
+	if open.Chosen() {
+		w.openSettings()
+	}
+	m.Separator()
 	m.Submenu(locales.MenuAppearance(), func(m *ui.Menu) {
 		for _, it := range []struct {
 			mode  theme.Mode

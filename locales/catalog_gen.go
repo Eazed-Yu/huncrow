@@ -798,20 +798,6 @@ func (msgs Messages) StatusIndent(size int) string {
 	return Catalog.Format(msgs.locale, "statusIndent", map[string]any{"size": size})
 }
 
-// StatusEncodingUTF8 says "UTF-8"
-// in the language the app shows.
-//
-// The UTF-8 encoding in the status bar.
-func StatusEncodingUTF8() string { return In(i18n.Locale()).StatusEncodingUTF8() }
-
-// StatusEncodingUTF8 says "UTF-8"
-// in the language of msgs.
-//
-// The UTF-8 encoding in the status bar.
-func (msgs Messages) StatusEncodingUTF8() string {
-	return Catalog.Format(msgs.locale, "statusEncodingUTF8", nil)
-}
-
 // StatusEOLLF says "LF"
 // in the language the app shows.
 //
@@ -838,4 +824,946 @@ func StatusPlainText() string { return In(i18n.Locale()).StatusPlainText() }
 // The language of a file without one, in the status bar.
 func (msgs Messages) StatusPlainText() string {
 	return Catalog.Format(msgs.locale, "statusPlainText", nil)
+}
+
+// TitleNoFolder says "No Folder"
+// in the language the app shows.
+//
+// The project switcher while no folder is open.
+func TitleNoFolder() string { return In(i18n.Locale()).TitleNoFolder() }
+
+// TitleNoFolder says "No Folder"
+// in the language of msgs.
+//
+// The project switcher while no folder is open.
+func (msgs Messages) TitleNoFolder() string {
+	return Catalog.Format(msgs.locale, "titleNoFolder", nil)
+}
+
+// ActionOpenFolder says "Open Folder"
+// in the language the app shows.
+//
+// The button opening a folder, on the welcome page and the empty files
+// view.
+func ActionOpenFolder() string { return In(i18n.Locale()).ActionOpenFolder() }
+
+// ActionOpenFolder says "Open Folder"
+// in the language of msgs.
+//
+// The button opening a folder, on the welcome page and the empty files
+// view.
+func (msgs Messages) ActionOpenFolder() string {
+	return Catalog.Format(msgs.locale, "actionOpenFolder", nil)
+}
+
+// ActionOpenFolderEllipsis says "Open Folder…"
+// in the language the app shows.
+//
+// The menu item opening a folder with the system's dialog.
+func ActionOpenFolderEllipsis() string { return In(i18n.Locale()).ActionOpenFolderEllipsis() }
+
+// ActionOpenFolderEllipsis says "Open Folder…"
+// in the language of msgs.
+//
+// The menu item opening a folder with the system's dialog.
+func (msgs Messages) ActionOpenFolderEllipsis() string {
+	return Catalog.Format(msgs.locale, "actionOpenFolderEllipsis", nil)
+}
+
+// OpenFolderTitle says "Open Folder"
+// in the language the app shows.
+//
+// The title of the system's dialog choosing a folder to open.
+func OpenFolderTitle() string { return In(i18n.Locale()).OpenFolderTitle() }
+
+// OpenFolderTitle says "Open Folder"
+// in the language of msgs.
+//
+// The title of the system's dialog choosing a folder to open.
+func (msgs Messages) OpenFolderTitle() string {
+	return Catalog.Format(msgs.locale, "openFolderTitle", nil)
+}
+
+// ActionOpen says "Open"
+// in the language the app shows.
+//
+// The confirm button of the dialog choosing a folder.
+func ActionOpen() string { return In(i18n.Locale()).ActionOpen() }
+
+// ActionOpen says "Open"
+// in the language of msgs.
+//
+// The confirm button of the dialog choosing a folder.
+func (msgs Messages) ActionOpen() string {
+	return Catalog.Format(msgs.locale, "actionOpen", nil)
+}
+
+// OpenFolderFailed says "Couldn't open the folder: {error}"
+// in the language the app shows.
+//
+// A toast when a folder fails to open.
+func OpenFolderFailed(error string) string { return In(i18n.Locale()).OpenFolderFailed(error) }
+
+// OpenFolderFailed says "Couldn't open the folder: {error}"
+// in the language of msgs.
+//
+// A toast when a folder fails to open.
+func (msgs Messages) OpenFolderFailed(error string) string {
+	return Catalog.Format(msgs.locale, "openFolderFailed", map[string]any{"error": error})
+}
+
+// ListFailed says "Couldn't list the folder: {error}"
+// in the language the app shows.
+//
+// A toast when the folder's entries fail to list.
+func ListFailed(error string) string { return In(i18n.Locale()).ListFailed(error) }
+
+// ListFailed says "Couldn't list the folder: {error}"
+// in the language of msgs.
+//
+// A toast when the folder's entries fail to list.
+func (msgs Messages) ListFailed(error string) string {
+	return Catalog.Format(msgs.locale, "listFailed", map[string]any{"error": error})
+}
+
+// WatchDegraded says "Too many files to watch: only the folders open in the tree follow changes on disk."
+// in the language the app shows.
+//
+// A toast, shown once, when watching the folder falls back to the folders
+// open in the tree.
+func WatchDegraded() string { return In(i18n.Locale()).WatchDegraded() }
+
+// WatchDegraded says "Too many files to watch: only the folders open in the tree follow changes on disk."
+// in the language of msgs.
+//
+// A toast, shown once, when watching the folder falls back to the folders
+// open in the tree.
+func (msgs Messages) WatchDegraded() string {
+	return Catalog.Format(msgs.locale, "watchDegraded", nil)
+}
+
+// WelcomeRecent says "Recent"
+// in the language the app shows.
+//
+// The heading of the projects opened lately, on the welcome page.
+func WelcomeRecent() string { return In(i18n.Locale()).WelcomeRecent() }
+
+// WelcomeRecent says "Recent"
+// in the language of msgs.
+//
+// The heading of the projects opened lately, on the welcome page.
+func (msgs Messages) WelcomeRecent() string {
+	return Catalog.Format(msgs.locale, "welcomeRecent", nil)
+}
+
+// WelcomeRecentEmpty says "Folders you open show here."
+// in the language the app shows.
+//
+// The welcome page's list of recent projects while it is empty.
+func WelcomeRecentEmpty() string { return In(i18n.Locale()).WelcomeRecentEmpty() }
+
+// WelcomeRecentEmpty says "Folders you open show here."
+// in the language of msgs.
+//
+// The welcome page's list of recent projects while it is empty.
+func (msgs Messages) WelcomeRecentEmpty() string {
+	return Catalog.Format(msgs.locale, "welcomeRecentEmpty", nil)
+}
+
+// ActionRename says "Rename"
+// in the language the app shows.
+//
+// The context menu item renaming a file or folder, and the name of its
+// input.
+func ActionRename() string { return In(i18n.Locale()).ActionRename() }
+
+// ActionRename says "Rename"
+// in the language of msgs.
+//
+// The context menu item renaming a file or folder, and the name of its
+// input.
+func (msgs Messages) ActionRename() string {
+	return Catalog.Format(msgs.locale, "actionRename", nil)
+}
+
+// ActionDelete says "Delete"
+// in the language the app shows.
+//
+// The context menu item moving a file or folder to the trash.
+func ActionDelete() string { return In(i18n.Locale()).ActionDelete() }
+
+// ActionDelete says "Delete"
+// in the language of msgs.
+//
+// The context menu item moving a file or folder to the trash.
+func (msgs Messages) ActionDelete() string {
+	return Catalog.Format(msgs.locale, "actionDelete", nil)
+}
+
+// ActionCopyPath says "Copy Path"
+// in the language the app shows.
+//
+// The menu item copying a file's absolute path.
+func ActionCopyPath() string { return In(i18n.Locale()).ActionCopyPath() }
+
+// ActionCopyPath says "Copy Path"
+// in the language of msgs.
+//
+// The menu item copying a file's absolute path.
+func (msgs Messages) ActionCopyPath() string {
+	return Catalog.Format(msgs.locale, "actionCopyPath", nil)
+}
+
+// ActionCopyRelativePath says "Copy Relative Path"
+// in the language the app shows.
+//
+// The menu item copying a file's path relative to the folder open.
+func ActionCopyRelativePath() string { return In(i18n.Locale()).ActionCopyRelativePath() }
+
+// ActionCopyRelativePath says "Copy Relative Path"
+// in the language of msgs.
+//
+// The menu item copying a file's path relative to the folder open.
+func (msgs Messages) ActionCopyRelativePath() string {
+	return Catalog.Format(msgs.locale, "actionCopyRelativePath", nil)
+}
+
+// ActionRevealFinder says "Reveal in Finder"
+// in the language the app shows.
+//
+// The menu item showing a file in Finder, on macOS.
+func ActionRevealFinder() string { return In(i18n.Locale()).ActionRevealFinder() }
+
+// ActionRevealFinder says "Reveal in Finder"
+// in the language of msgs.
+//
+// The menu item showing a file in Finder, on macOS.
+func (msgs Messages) ActionRevealFinder() string {
+	return Catalog.Format(msgs.locale, "actionRevealFinder", nil)
+}
+
+// ActionRevealExplorer says "Reveal in File Explorer"
+// in the language the app shows.
+//
+// The menu item showing a file in File Explorer, on Windows.
+func ActionRevealExplorer() string { return In(i18n.Locale()).ActionRevealExplorer() }
+
+// ActionRevealExplorer says "Reveal in File Explorer"
+// in the language of msgs.
+//
+// The menu item showing a file in File Explorer, on Windows.
+func (msgs Messages) ActionRevealExplorer() string {
+	return Catalog.Format(msgs.locale, "actionRevealExplorer", nil)
+}
+
+// ActionRevealFileManager says "Open Containing Folder"
+// in the language the app shows.
+//
+// The menu item showing a file in the file manager, on Linux.
+func ActionRevealFileManager() string { return In(i18n.Locale()).ActionRevealFileManager() }
+
+// ActionRevealFileManager says "Open Containing Folder"
+// in the language of msgs.
+//
+// The menu item showing a file in the file manager, on Linux.
+func (msgs Messages) ActionRevealFileManager() string {
+	return Catalog.Format(msgs.locale, "actionRevealFileManager", nil)
+}
+
+// ActionRevealInFiles says "Reveal in Files View"
+// in the language the app shows.
+//
+// The menu item choosing the file in the files view.
+func ActionRevealInFiles() string { return In(i18n.Locale()).ActionRevealInFiles() }
+
+// ActionRevealInFiles says "Reveal in Files View"
+// in the language of msgs.
+//
+// The menu item choosing the file in the files view.
+func (msgs Messages) ActionRevealInFiles() string {
+	return Catalog.Format(msgs.locale, "actionRevealInFiles", nil)
+}
+
+// ActionOpenInTerminal says "Open in Terminal"
+// in the language the app shows.
+//
+// The context menu item opening a terminal in a folder.
+func ActionOpenInTerminal() string { return In(i18n.Locale()).ActionOpenInTerminal() }
+
+// ActionOpenInTerminal says "Open in Terminal"
+// in the language of msgs.
+//
+// The context menu item opening a terminal in a folder.
+func (msgs Messages) ActionOpenInTerminal() string {
+	return Catalog.Format(msgs.locale, "actionOpenInTerminal", nil)
+}
+
+// MovedToTrash says "Moved to Trash"
+// in the language the app shows.
+//
+// A toast after a file or folder moved to the trash.
+func MovedToTrash() string { return In(i18n.Locale()).MovedToTrash() }
+
+// MovedToTrash says "Moved to Trash"
+// in the language of msgs.
+//
+// A toast after a file or folder moved to the trash.
+func (msgs Messages) MovedToTrash() string {
+	return Catalog.Format(msgs.locale, "movedToTrash", nil)
+}
+
+// TrashFailed says "Couldn't move to Trash: {error}"
+// in the language the app shows.
+//
+// A toast when moving to the trash fails.
+func TrashFailed(error string) string { return In(i18n.Locale()).TrashFailed(error) }
+
+// TrashFailed says "Couldn't move to Trash: {error}"
+// in the language of msgs.
+//
+// A toast when moving to the trash fails.
+func (msgs Messages) TrashFailed(error string) string {
+	return Catalog.Format(msgs.locale, "trashFailed", map[string]any{"error": error})
+}
+
+// CreateFailed says "Couldn't create it: {error}"
+// in the language the app shows.
+//
+// A toast when creating a file or folder fails.
+func CreateFailed(error string) string { return In(i18n.Locale()).CreateFailed(error) }
+
+// CreateFailed says "Couldn't create it: {error}"
+// in the language of msgs.
+//
+// A toast when creating a file or folder fails.
+func (msgs Messages) CreateFailed(error string) string {
+	return Catalog.Format(msgs.locale, "createFailed", map[string]any{"error": error})
+}
+
+// RenameFailed says "Couldn't rename it: {error}"
+// in the language the app shows.
+//
+// A toast when renaming a file or folder fails.
+func RenameFailed(error string) string { return In(i18n.Locale()).RenameFailed(error) }
+
+// RenameFailed says "Couldn't rename it: {error}"
+// in the language of msgs.
+//
+// A toast when renaming a file or folder fails.
+func (msgs Messages) RenameFailed(error string) string {
+	return Catalog.Format(msgs.locale, "renameFailed", map[string]any{"error": error})
+}
+
+// MoveFailed says "Couldn't move it: {error}"
+// in the language the app shows.
+//
+// A toast when moving or copying files by dragging fails.
+func MoveFailed(error string) string { return In(i18n.Locale()).MoveFailed(error) }
+
+// MoveFailed says "Couldn't move it: {error}"
+// in the language of msgs.
+//
+// A toast when moving or copying files by dragging fails.
+func (msgs Messages) MoveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "moveFailed", map[string]any{"error": error})
+}
+
+// ErrorExists says "a file or folder of that name already exists"
+// in the language the app shows.
+//
+// Why creating, renaming or moving failed: the name is taken.
+func ErrorExists() string { return In(i18n.Locale()).ErrorExists() }
+
+// ErrorExists says "a file or folder of that name already exists"
+// in the language of msgs.
+//
+// Why creating, renaming or moving failed: the name is taken.
+func (msgs Messages) ErrorExists() string {
+	return Catalog.Format(msgs.locale, "errorExists", nil)
+}
+
+// ErrorOutsideWorkspace says "the path is outside the folder"
+// in the language the app shows.
+//
+// Why a file operation failed: it would leave the folder open.
+func ErrorOutsideWorkspace() string { return In(i18n.Locale()).ErrorOutsideWorkspace() }
+
+// ErrorOutsideWorkspace says "the path is outside the folder"
+// in the language of msgs.
+//
+// Why a file operation failed: it would leave the folder open.
+func (msgs Messages) ErrorOutsideWorkspace() string {
+	return Catalog.Format(msgs.locale, "errorOutsideWorkspace", nil)
+}
+
+// ErrorIntoSelf says "a folder can't go into itself"
+// in the language the app shows.
+//
+// Why moving failed: a folder dropped into itself.
+func ErrorIntoSelf() string { return In(i18n.Locale()).ErrorIntoSelf() }
+
+// ErrorIntoSelf says "a folder can't go into itself"
+// in the language of msgs.
+//
+// Why moving failed: a folder dropped into itself.
+func (msgs Messages) ErrorIntoSelf() string {
+	return Catalog.Format(msgs.locale, "errorIntoSelf", nil)
+}
+
+// ActionCloseTab says "Close"
+// in the language the app shows.
+//
+// The close button of a tab, and the menu item closing the active tab.
+func ActionCloseTab() string { return In(i18n.Locale()).ActionCloseTab() }
+
+// ActionCloseTab says "Close"
+// in the language of msgs.
+//
+// The close button of a tab, and the menu item closing the active tab.
+func (msgs Messages) ActionCloseTab() string {
+	return Catalog.Format(msgs.locale, "actionCloseTab", nil)
+}
+
+// ActionCloseOtherTabs says "Close Others"
+// in the language the app shows.
+//
+// The menu item closing the tabs but the active one.
+func ActionCloseOtherTabs() string { return In(i18n.Locale()).ActionCloseOtherTabs() }
+
+// ActionCloseOtherTabs says "Close Others"
+// in the language of msgs.
+//
+// The menu item closing the tabs but the active one.
+func (msgs Messages) ActionCloseOtherTabs() string {
+	return Catalog.Format(msgs.locale, "actionCloseOtherTabs", nil)
+}
+
+// ActionCloseAllTabs says "Close All"
+// in the language the app shows.
+//
+// The menu item closing every tab.
+func ActionCloseAllTabs() string { return In(i18n.Locale()).ActionCloseAllTabs() }
+
+// ActionCloseAllTabs says "Close All"
+// in the language of msgs.
+//
+// The menu item closing every tab.
+func (msgs Messages) ActionCloseAllTabs() string {
+	return Catalog.Format(msgs.locale, "actionCloseAllTabs", nil)
+}
+
+// TabUnsaved says "Unsaved changes"
+// in the language the app shows.
+//
+// Names the dot of a tab with unsaved changes, for assistive technology.
+func TabUnsaved() string { return In(i18n.Locale()).TabUnsaved() }
+
+// TabUnsaved says "Unsaved changes"
+// in the language of msgs.
+//
+// Names the dot of a tab with unsaved changes, for assistive technology.
+func (msgs Messages) TabUnsaved() string {
+	return Catalog.Format(msgs.locale, "tabUnsaved", nil)
+}
+
+// PathBar says "Path"
+// in the language the app shows.
+//
+// Names the path bar above the editor, for assistive technology.
+func PathBar() string { return In(i18n.Locale()).PathBar() }
+
+// PathBar says "Path"
+// in the language of msgs.
+//
+// Names the path bar above the editor, for assistive technology.
+func (msgs Messages) PathBar() string {
+	return Catalog.Format(msgs.locale, "pathBar", nil)
+}
+
+// BannerChangedOnDisk says "The file changed on disk."
+// in the language the app shows.
+//
+// The banner over the editor when the file changed on disk while it has
+// unsaved changes.
+func BannerChangedOnDisk() string { return In(i18n.Locale()).BannerChangedOnDisk() }
+
+// BannerChangedOnDisk says "The file changed on disk."
+// in the language of msgs.
+//
+// The banner over the editor when the file changed on disk while it has
+// unsaved changes.
+func (msgs Messages) BannerChangedOnDisk() string {
+	return Catalog.Format(msgs.locale, "bannerChangedOnDisk", nil)
+}
+
+// ActionCompare says "Compare"
+// in the language the app shows.
+//
+// The banner's button comparing the editor's text with the disk's.
+func ActionCompare() string { return In(i18n.Locale()).ActionCompare() }
+
+// ActionCompare says "Compare"
+// in the language of msgs.
+//
+// The banner's button comparing the editor's text with the disk's.
+func (msgs Messages) ActionCompare() string {
+	return Catalog.Format(msgs.locale, "actionCompare", nil)
+}
+
+// ActionUseDisk says "Use Disk Version"
+// in the language the app shows.
+//
+// The banner's button loading the file from disk, dropping the unsaved
+// changes.
+func ActionUseDisk() string { return In(i18n.Locale()).ActionUseDisk() }
+
+// ActionUseDisk says "Use Disk Version"
+// in the language of msgs.
+//
+// The banner's button loading the file from disk, dropping the unsaved
+// changes.
+func (msgs Messages) ActionUseDisk() string {
+	return Catalog.Format(msgs.locale, "actionUseDisk", nil)
+}
+
+// ActionKeepMine says "Keep Mine"
+// in the language the app shows.
+//
+// The banner's button keeping the unsaved changes, which the next save
+// writes over the disk's.
+func ActionKeepMine() string { return In(i18n.Locale()).ActionKeepMine() }
+
+// ActionKeepMine says "Keep Mine"
+// in the language of msgs.
+//
+// The banner's button keeping the unsaved changes, which the next save
+// writes over the disk's.
+func (msgs Messages) ActionKeepMine() string {
+	return Catalog.Format(msgs.locale, "actionKeepMine", nil)
+}
+
+// BannerLongLine says "The file has a very long line: it opened read-only as plain text."
+// in the language the app shows.
+//
+// The banner over a file with a line too long to edit.
+func BannerLongLine() string { return In(i18n.Locale()).BannerLongLine() }
+
+// BannerLongLine says "The file has a very long line: it opened read-only as plain text."
+// in the language of msgs.
+//
+// The banner over a file with a line too long to edit.
+func (msgs Messages) BannerLongLine() string {
+	return Catalog.Format(msgs.locale, "bannerLongLine", nil)
+}
+
+// BannerLarge says "The file is large: it opened read-only, without highlighting."
+// in the language the app shows.
+//
+// The banner over a file too large to edit.
+func BannerLarge() string { return In(i18n.Locale()).BannerLarge() }
+
+// BannerLarge says "The file is large: it opened read-only, without highlighting."
+// in the language of msgs.
+//
+// The banner over a file too large to edit.
+func (msgs Messages) BannerLarge() string {
+	return Catalog.Format(msgs.locale, "bannerLarge", nil)
+}
+
+// BannerNoHighlight says "The file is large: highlighting is off."
+// in the language the app shows.
+//
+// The banner over a file too large to highlight.
+func BannerNoHighlight() string { return In(i18n.Locale()).BannerNoHighlight() }
+
+// BannerNoHighlight says "The file is large: highlighting is off."
+// in the language of msgs.
+//
+// The banner over a file too large to highlight.
+func (msgs Messages) BannerNoHighlight() string {
+	return Catalog.Format(msgs.locale, "bannerNoHighlight", nil)
+}
+
+// BannerReadOnly says "The file is read-only."
+// in the language the app shows.
+//
+// The banner over a file the user cannot write.
+func BannerReadOnly() string { return In(i18n.Locale()).BannerReadOnly() }
+
+// BannerReadOnly says "The file is read-only."
+// in the language of msgs.
+//
+// The banner over a file the user cannot write.
+func (msgs Messages) BannerReadOnly() string {
+	return Catalog.Format(msgs.locale, "bannerReadOnly", nil)
+}
+
+// NoticeBinaryTitle says "Binary file"
+// in the language the app shows.
+//
+// The page in place of the editor for a binary file.
+func NoticeBinaryTitle() string { return In(i18n.Locale()).NoticeBinaryTitle() }
+
+// NoticeBinaryTitle says "Binary file"
+// in the language of msgs.
+//
+// The page in place of the editor for a binary file.
+func (msgs Messages) NoticeBinaryTitle() string {
+	return Catalog.Format(msgs.locale, "noticeBinaryTitle", nil)
+}
+
+// NoticeBinaryHint says "This file can't be shown as text."
+// in the language the app shows.
+//
+// The page for a binary file: why it shows no text.
+func NoticeBinaryHint() string { return In(i18n.Locale()).NoticeBinaryHint() }
+
+// NoticeBinaryHint says "This file can't be shown as text."
+// in the language of msgs.
+//
+// The page for a binary file: why it shows no text.
+func (msgs Messages) NoticeBinaryHint() string {
+	return Catalog.Format(msgs.locale, "noticeBinaryHint", nil)
+}
+
+// NoticeTooLargeTitle says "File too large"
+// in the language the app shows.
+//
+// The page in place of the editor for a file too large to open.
+func NoticeTooLargeTitle() string { return In(i18n.Locale()).NoticeTooLargeTitle() }
+
+// NoticeTooLargeTitle says "File too large"
+// in the language of msgs.
+//
+// The page in place of the editor for a file too large to open.
+func (msgs Messages) NoticeTooLargeTitle() string {
+	return Catalog.Format(msgs.locale, "noticeTooLargeTitle", nil)
+}
+
+// NoticeTooLargeHint says "This file is too large to open in the editor."
+// in the language the app shows.
+//
+// The page for a file too large to open: why it shows nothing.
+func NoticeTooLargeHint() string { return In(i18n.Locale()).NoticeTooLargeHint() }
+
+// NoticeTooLargeHint says "This file is too large to open in the editor."
+// in the language of msgs.
+//
+// The page for a file too large to open: why it shows nothing.
+func (msgs Messages) NoticeTooLargeHint() string {
+	return Catalog.Format(msgs.locale, "noticeTooLargeHint", nil)
+}
+
+// NoticeImageTitle says "Image"
+// in the language the app shows.
+//
+// The page in place of the editor for an image it cannot preview.
+func NoticeImageTitle() string { return In(i18n.Locale()).NoticeImageTitle() }
+
+// NoticeImageTitle says "Image"
+// in the language of msgs.
+//
+// The page in place of the editor for an image it cannot preview.
+func (msgs Messages) NoticeImageTitle() string {
+	return Catalog.Format(msgs.locale, "noticeImageTitle", nil)
+}
+
+// NoticeImageHint says "Previews of this format aren't available yet."
+// in the language the app shows.
+//
+// The page for an image other than SVG, whose pixels the app doesn't read
+// yet.
+func NoticeImageHint() string { return In(i18n.Locale()).NoticeImageHint() }
+
+// NoticeImageHint says "Previews of this format aren't available yet."
+// in the language of msgs.
+//
+// The page for an image other than SVG, whose pixels the app doesn't read
+// yet.
+func (msgs Messages) NoticeImageHint() string {
+	return Catalog.Format(msgs.locale, "noticeImageHint", nil)
+}
+
+// NoticeFailedTitle says "Couldn't open the file"
+// in the language the app shows.
+//
+// The page in place of the editor for a file that failed to load; the error
+// follows.
+func NoticeFailedTitle() string { return In(i18n.Locale()).NoticeFailedTitle() }
+
+// NoticeFailedTitle says "Couldn't open the file"
+// in the language of msgs.
+//
+// The page in place of the editor for a file that failed to load; the error
+// follows.
+func (msgs Messages) NoticeFailedTitle() string {
+	return Catalog.Format(msgs.locale, "noticeFailedTitle", nil)
+}
+
+// ActionOpenExternally says "Open in Default App"
+// in the language the app shows.
+//
+// The button opening a file in the app the system gives it.
+func ActionOpenExternally() string { return In(i18n.Locale()).ActionOpenExternally() }
+
+// ActionOpenExternally says "Open in Default App"
+// in the language of msgs.
+//
+// The button opening a file in the app the system gives it.
+func (msgs Messages) ActionOpenExternally() string {
+	return Catalog.Format(msgs.locale, "actionOpenExternally", nil)
+}
+
+// ImageSize says "{width} × {height}"
+// in the language the app shows.
+//
+// The size of the image previewed, in pixels.
+func ImageSize(width int, height int) string { return In(i18n.Locale()).ImageSize(width, height) }
+
+// ImageSize says "{width} × {height}"
+// in the language of msgs.
+//
+// The size of the image previewed, in pixels.
+func (msgs Messages) ImageSize(width int, height int) string {
+	return Catalog.Format(msgs.locale, "imageSize", map[string]any{"width": width, "height": height})
+}
+
+// SaveFailed says "Couldn't save {name}: {error}"
+// in the language the app shows.
+//
+// A toast when saving a file fails.
+func SaveFailed(name string, error string) string { return In(i18n.Locale()).SaveFailed(name, error) }
+
+// SaveFailed says "Couldn't save {name}: {error}"
+// in the language of msgs.
+//
+// A toast when saving a file fails.
+func (msgs Messages) SaveFailed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "saveFailed", map[string]any{"name": name, "error": error})
+}
+
+// ConfirmCloseLabel says "Unsaved changes"
+// in the language the app shows.
+//
+// Names the dialog asking about unsaved changes, for assistive technology.
+func ConfirmCloseLabel() string { return In(i18n.Locale()).ConfirmCloseLabel() }
+
+// ConfirmCloseLabel says "Unsaved changes"
+// in the language of msgs.
+//
+// Names the dialog asking about unsaved changes, for assistive technology.
+func (msgs Messages) ConfirmCloseLabel() string {
+	return Catalog.Format(msgs.locale, "confirmCloseLabel", nil)
+}
+
+// ConfirmCloseOne says "Save the changes to {name}?"
+// in the language the app shows.
+//
+// The title of the dialog asking about one file's unsaved changes.
+func ConfirmCloseOne(name string) string { return In(i18n.Locale()).ConfirmCloseOne(name) }
+
+// ConfirmCloseOne says "Save the changes to {name}?"
+// in the language of msgs.
+//
+// The title of the dialog asking about one file's unsaved changes.
+func (msgs Messages) ConfirmCloseOne(name string) string {
+	return Catalog.Format(msgs.locale, "confirmCloseOne", map[string]any{"name": name})
+}
+
+// ConfirmCloseMany says "{count, plural, one {Save the changes to # file?} other {Save the changes to # files?}}"
+// in the language the app shows.
+//
+// The title of the dialog asking about several files' unsaved changes,
+// which it lists.
+func ConfirmCloseMany(count int) string { return In(i18n.Locale()).ConfirmCloseMany(count) }
+
+// ConfirmCloseMany says "{count, plural, one {Save the changes to # file?} other {Save the changes to # files?}}"
+// in the language of msgs.
+//
+// The title of the dialog asking about several files' unsaved changes,
+// which it lists.
+func (msgs Messages) ConfirmCloseMany(count int) string {
+	return Catalog.Format(msgs.locale, "confirmCloseMany", map[string]any{"count": count})
+}
+
+// ConfirmCloseHint says "Your changes will be lost if you don't save them."
+// in the language the app shows.
+//
+// The dialog asking about unsaved changes: what not saving does.
+func ConfirmCloseHint() string { return In(i18n.Locale()).ConfirmCloseHint() }
+
+// ConfirmCloseHint says "Your changes will be lost if you don't save them."
+// in the language of msgs.
+//
+// The dialog asking about unsaved changes: what not saving does.
+func (msgs Messages) ConfirmCloseHint() string {
+	return Catalog.Format(msgs.locale, "confirmCloseHint", nil)
+}
+
+// ActionSave says "Save"
+// in the language the app shows.
+//
+// The dialog's button saving the file.
+func ActionSave() string { return In(i18n.Locale()).ActionSave() }
+
+// ActionSave says "Save"
+// in the language of msgs.
+//
+// The dialog's button saving the file.
+func (msgs Messages) ActionSave() string {
+	return Catalog.Format(msgs.locale, "actionSave", nil)
+}
+
+// ActionSaveAll says "Save All"
+// in the language the app shows.
+//
+// The dialog's button saving every file it lists.
+func ActionSaveAll() string { return In(i18n.Locale()).ActionSaveAll() }
+
+// ActionSaveAll says "Save All"
+// in the language of msgs.
+//
+// The dialog's button saving every file it lists.
+func (msgs Messages) ActionSaveAll() string {
+	return Catalog.Format(msgs.locale, "actionSaveAll", nil)
+}
+
+// ActionDontSave says "Don't Save"
+// in the language the app shows.
+//
+// The dialog's button closing without saving.
+func ActionDontSave() string { return In(i18n.Locale()).ActionDontSave() }
+
+// ActionDontSave says "Don't Save"
+// in the language of msgs.
+//
+// The dialog's button closing without saving.
+func (msgs Messages) ActionDontSave() string {
+	return Catalog.Format(msgs.locale, "actionDontSave", nil)
+}
+
+// ActionCancel says "Cancel"
+// in the language the app shows.
+//
+// The dialog's button closing it, doing nothing.
+func ActionCancel() string { return In(i18n.Locale()).ActionCancel() }
+
+// ActionCancel says "Cancel"
+// in the language of msgs.
+//
+// The dialog's button closing it, doing nothing.
+func (msgs Messages) ActionCancel() string {
+	return Catalog.Format(msgs.locale, "actionCancel", nil)
+}
+
+// ActionOpenSettings says "Open Settings (JSON)"
+// in the language the app shows.
+//
+// The settings menu item opening settings.json in a tab.
+func ActionOpenSettings() string { return In(i18n.Locale()).ActionOpenSettings() }
+
+// ActionOpenSettings says "Open Settings (JSON)"
+// in the language of msgs.
+//
+// The settings menu item opening settings.json in a tab.
+func (msgs Messages) ActionOpenSettings() string {
+	return Catalog.Format(msgs.locale, "actionOpenSettings", nil)
+}
+
+// SettingsInvalid says "settings.json has problems: the defaults apply to what is wrong."
+// in the language the app shows.
+//
+// A toast when settings.json fails to load or has invalid values.
+func SettingsInvalid() string { return In(i18n.Locale()).SettingsInvalid() }
+
+// SettingsInvalid says "settings.json has problems: the defaults apply to what is wrong."
+// in the language of msgs.
+//
+// A toast when settings.json fails to load or has invalid values.
+func (msgs Messages) SettingsInvalid() string {
+	return Catalog.Format(msgs.locale, "settingsInvalid", nil)
+}
+
+// SettingsSaveFailed says "Couldn't save settings.json."
+// in the language the app shows.
+//
+// A toast when writing settings.json fails.
+func SettingsSaveFailed() string { return In(i18n.Locale()).SettingsSaveFailed() }
+
+// SettingsSaveFailed says "Couldn't save settings.json."
+// in the language of msgs.
+//
+// A toast when writing settings.json fails.
+func (msgs Messages) SettingsSaveFailed() string {
+	return Catalog.Format(msgs.locale, "settingsSaveFailed", nil)
+}
+
+// KeybindingsInvalid says "keybindings.json has problems: some bindings are ignored."
+// in the language the app shows.
+//
+// A toast when keybindings.json fails to load or has invalid bindings.
+func KeybindingsInvalid() string { return In(i18n.Locale()).KeybindingsInvalid() }
+
+// KeybindingsInvalid says "keybindings.json has problems: some bindings are ignored."
+// in the language of msgs.
+//
+// A toast when keybindings.json fails to load or has invalid bindings.
+func (msgs Messages) KeybindingsInvalid() string {
+	return Catalog.Format(msgs.locale, "keybindingsInvalid", nil)
+}
+
+// StatusChordPending says "{keys} was pressed. Waiting for the second key…"
+// in the language the app shows.
+//
+// The status bar while a two-key shortcut waits for its second key.
+func StatusChordPending(keys string) string { return In(i18n.Locale()).StatusChordPending(keys) }
+
+// StatusChordPending says "{keys} was pressed. Waiting for the second key…"
+// in the language of msgs.
+//
+// The status bar while a two-key shortcut waits for its second key.
+func (msgs Messages) StatusChordPending(keys string) string {
+	return Catalog.Format(msgs.locale, "statusChordPending", map[string]any{"keys": keys})
+}
+
+// StatusIndentSpaces says "Spaces {size}"
+// in the language the app shows.
+//
+// The indentation in the status bar: spaces of a width.
+func StatusIndentSpaces(size int) string { return In(i18n.Locale()).StatusIndentSpaces(size) }
+
+// StatusIndentSpaces says "Spaces {size}"
+// in the language of msgs.
+//
+// The indentation in the status bar: spaces of a width.
+func (msgs Messages) StatusIndentSpaces(size int) string {
+	return Catalog.Format(msgs.locale, "statusIndentSpaces", map[string]any{"size": size})
+}
+
+// StatusEncoding says "{encoding, select, utf8bom {UTF-8 with BOM} utf16le {UTF-16 LE} utf16be {UTF-16 BE} gbk {GBK} gb18030 {GB18030} big5 …"
+// in the language the app shows.
+//
+// The file's encoding in the status bar.
+func StatusEncoding(encoding string) string { return In(i18n.Locale()).StatusEncoding(encoding) }
+
+// StatusEncoding says "{encoding, select, utf8bom {UTF-8 with BOM} utf16le {UTF-16 LE} utf16be {UTF-16 BE} gbk {GBK} gb18030 {GB18030} big5 …"
+// in the language of msgs.
+//
+// The file's encoding in the status bar.
+func (msgs Messages) StatusEncoding(encoding string) string {
+	return Catalog.Format(msgs.locale, "statusEncoding", map[string]any{"encoding": encoding})
+}
+
+// StatusEOLCRLF says "CRLF"
+// in the language the app shows.
+//
+// Carriage return and line feed line endings in the status bar.
+func StatusEOLCRLF() string { return In(i18n.Locale()).StatusEOLCRLF() }
+
+// StatusEOLCRLF says "CRLF"
+// in the language of msgs.
+//
+// Carriage return and line feed line endings in the status bar.
+func (msgs Messages) StatusEOLCRLF() string {
+	return Catalog.Format(msgs.locale, "statusEOLCRLF", nil)
 }

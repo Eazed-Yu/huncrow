@@ -56,8 +56,10 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 	e := ui.ButtonBase(c).Size(side, side).Radius(theme.RadiusS).Label(b.Label)
 	tip := b.Label
 	if !b.Keys.IsZero() {
-		tip = locales.TooltipWithShortcut(b.Label, b.Keys.String())
-		e.KeyShortcuts(b.Keys.Mods, b.Keys.Key)
+		tip = locales.TooltipWithShortcut(b.Label, b.Keys.Text)
+		if b.Keys.Single {
+			e.KeyShortcuts(b.Keys.Mods, b.Keys.Key)
+		}
 	}
 	e.Tooltip(tip)
 	if b.Description != "" {

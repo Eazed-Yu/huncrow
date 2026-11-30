@@ -1,0 +1,363 @@
+package app
+
+import (
+	"path/filepath"
+	"slices"
+	"strconv"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/fileicons"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// tabKind is what a tab shows of its file.
+type tabKind int
+
+const (
+	kindLoading tabKind = iota
+	kindText
+	kindImage
+	kindBinary
+	kindTooLarge
+	kindFailed
+)
+
+// tabInfo is a note on how a text file opened, which the info banner
+// shows.
+type tabInfo int
+
+const (
+	infoNone tabInfo = iota
+	// infoLongLine: a line too long to lay out, read-only in plain text.
+	infoLongLine
+	// infoLarge: read-only and without highlighting for its size.
+	infoLarge
+	// infoNoHighlight: without highlighting for its size.
+	infoNoHighlight
+	// infoReadOnly: a file the user cannot write.
+	infoReadOnly
+)
+
+// docTab is a tab of the editor: a file and what shows it.
+type docTab struct {
+	id   int
+	path string
+	// preview is the tab a single click opens, which the next one
+	// replaces, until it is edited or double-clicked.
+	preview bool
+	kind    tabKind
+	err     string
+	st      *editor.State
+	svg     *ui.SVG
+	info    tabInfo
+
+	// The file as loaded or last saved.
+	enc    document.Encoding
+	eol    document.EOL
+	indent document.Indent
+	stamp  document.Stamp
+	size   int64
+
+	// loadGen is the generation of the load under way or last done.
+	loadGen uint64
+	// saving tells a save is under way; recheck that the file changed on
+	// disk meanwhile.
+	saving, recheck bool
+	// deleted tells the file is gone from disk; conflict that it changed
+	// there while edited, which the banner asks about; force that the
+	// user keeps their version, which the next save writes over the disk's.
+	deleted, conflict, force bool
+	// goTo is where the caret goes once the file is loaded.
+	goTo *editor.Pos
+}
+
+func (t *docTab) dirty() bool { return t.st != nil && t.st.Buffer.Modified() }
+
+func (t *docTab) name() string { return filepath.Base(t.path) }
+
+func (w *Workbench) tab(id int) *docTab {
+	for _, t := range w.tabs {
+		if t.id == id {
+			return t
+		}
+	}
+	return nil
+}
+
+func (w *Workbench) hasTab(t *docTab) bool { return slices.Contains(w.tabs, t) }
+
+func (w *Workbench) activeTab() *docTab { return w.tab(w.active) }
+
+func (w *Workbench) tabFor(path string) *docTab {
+	for _, t := range w.tabs {
+		if t.path == path {
+			return t
+		}
+	}
+	return nil
+}
+
+func (w *Workbench) tabIDs() []int {
+	ids := make([]int, len(w.tabs))
+	for i, t := range w.tabs {
+		ids[i] = t.id
+	}
+	return ids
+}
+
+func (w *Workbench) dirtyTabs() []*docTab {
+	var dirty []*docTab
+	for _, t := range w.tabs {
+		if t.dirty() {
+			dirty = append(dirty, t)
+		}
+	}
+	return dirty
+}
+
+// place is where the editor is: the active tab's file and caret.
+func (w *Workbench) place() navEntry {
+	t := w.activeTab()
+	if t == nil {
+		return navEntry{}
+	}
+	e := navEntry{Path: t.path}
+	if t.st != nil {
+		pos := t.st.CursorPos()
+		e.Line, e.Col = pos.Line, pos.Col
+	}
+	return e
+}
+
+// openFile shows path in a tab: the tab showing it already, else the
+// preview tab in its place, or a new tab after the active one.
+func (w *Workbench) openFile(path string, preview bool) {
+	if t := w.tabFor(path); t != nil {
+		if !preview {
+			t.preview = false
+		}
+		w.activate(t.id, true)
+		return
+	}
+	w.nav.Visit(w.place())
+	if preview {
+		for _, t := range w.tabs {
+			if t.preview && !t.dirty() && !t.saving {
+				*t = docTab{id: t.id, path: path, preview: true}
+				w.active = t.id
+				w.load(t, false)
+				return
+			}
+		}
+	}
+	t := &docTab{id: w.nextID, path: path, preview: preview}
+	w.nextID++
+	at := len(w.tabs)
+	if i := slices.Index(w.tabIDs(), w.active); i >= 0 {
+		at = i + 1
+	}
+	w.tabs = slices.Insert(w.tabs, at, t)
+	w.active = t.id
+	w.load(t, false)
+}
+
+// activate makes tab id the active one; record notes the place left in
+// the history.
+func (w *Workbench) activate(id int, record bool) {
+	if id == w.active {
+		return
+	}
+	if record {
+		w.nav.Visit(w.place())
+	}
+	w.active = id
+}
+
+// goBack and goForward go to the places of the history.
+func (w *Workbench) goBack() {
+	if e, ok := w.nav.Back(w.place()); ok {
+		w.goPlace(e)
+	}
+}
+
+func (w *Workbench) goForward() {
+	if e, ok := w.nav.Forward(w.place()); ok {
+		w.goPlace(e)
+	}
+}
+
+// goPlace shows a place of the history, opening its file again when its
+// tab closed.
+func (w *Workbench) goPlace(e navEntry) {
+	pos := editor.Pos{Line: e.Line, Col: e.Col}
+	t := w.tabFor(e.Path)
+	if t == nil {
+		t = &docTab{id: w.nextID, path: e.Path, goTo: &pos}
+		w.nextID++
+		w.tabs = append(w.tabs, t)
+		w.active = t.id
+		w.load(t, false)
+		return
+	}
+	w.active = t.id
+	if t.st != nil {
+		t.st.GoTo(pos)
+	} else {
+		t.goTo = &pos
+	}
+}
+
+// closeTabs closes the tabs of ids, asking first about their unsaved
+// changes.
+func (w *Workbench) closeTabs(ids []int) { w.askClose(ids, nil) }
+
+func (w *Workbench) closeActive() {
+	if w.active != 0 {
+		w.closeTabs([]int{w.active})
+	}
+}
+
+// dropTabs closes the tabs of ids, unsaved changes and all; the tab beside
+// the active one becomes active when it closes.
+func (w *Workbench) dropTabs(ids []int) {
+	at := slices.Index(w.tabIDs(), w.active)
+	w.tabs = slices.DeleteFunc(w.tabs, func(t *docTab) bool { return slices.Contains(ids, t.id) })
+	if w.tab(w.active) != nil {
+		return
+	}
+	w.active = 0
+	if len(w.tabs) > 0 {
+		w.active = w.tabs[min(max(at, 0), len(w.tabs)-1)].id
+	}
+}
+
+// tabBar is the editor's capsule tabs, after the back and forward buttons.
+func (w *Workbench) tabBar(c *ui.Context, p *theme.Palette) {
+	ui.Row(c).Height(theme.TabBarHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space6).Gap(theme.Space4).
+		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+		IconButton{Icon: icons.ArrowLeft, Label: locales.ActionGoBack(), Keys: w.shortcut("nav.back"),
+			Disabled: !w.nav.CanBack()}.Build(c.Key("nav-back")).OnClick(w.goBack)
+		IconButton{Icon: icons.ArrowRight, Label: locales.ActionGoForward(), Keys: w.shortcut("nav.forward"),
+			Disabled: !w.nav.CanForward()}.Build(c.Key("nav-forward")).OnClick(w.goForward)
+		separator(c, p)
+		ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space4).Clip().Role(ui.RoleTabList).Children(func() {
+			if len(w.tabs) == 0 {
+				welcomeTab(c.Key("tab-welcome"), p)
+			}
+			for _, t := range w.tabs {
+				w.tabButton(c.Key("tab-"+strconv.Itoa(t.id)), p, t)
+			}
+		})
+		IconButton{Icon: icons.SplitEditor, Label: locales.ActionSplitEditor(), Keys: w.shortcut("editor.split"),
+			Disabled: true}.Build(c.Key("split-editor"))
+		IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("editor-more")).
+			PopoverMenuButton(w.tabsMenu, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
+	})
+}
+
+// tabsMenu is the menu of the tab bar's More button.
+func (w *Workbench) tabsMenu(m *ui.Menu) {
+	close := m.Item(locales.ActionCloseTab()).Disabled(w.active == 0)
+	if s := w.shortcut("tab.close"); s.Single {
+		close.Shortcut(s.Mods, s.Key)
+	}
+	if close.Chosen() {
+		w.closeActive()
+	}
+	if m.Item(locales.ActionCloseOtherTabs()).Disabled(len(w.tabs) < 2).Chosen() {
+		w.closeTabs(slices.DeleteFunc(w.tabIDs(), func(id int) bool { return id == w.active }))
+	}
+	if m.Item(locales.ActionCloseAllTabs()).Disabled(len(w.tabs) == 0).Chosen() {
+		w.closeTabs(w.tabIDs())
+	}
+}
+
+// welcomeTab is the tab of the welcome page, while no file is open.
+func welcomeTab(c *ui.Context, p *theme.Palette) {
+	t := ui.Row(c).Height(theme.TabHeight).Padding(0, theme.Space10).Gap(theme.Space6).
+		Radius(theme.RadiusM).Border(theme.Hairline, p.Line).Background(p.Base).Role(ui.RoleTab).
+		Label(locales.TabWelcome())
+	theme.ShadowTab.On(t, p)
+	t.Children(func() {
+		ui.Icon(c, icons.Brand).FontSize(theme.TabIconSize).TextColor(p.AccentText)
+		ui.Text(c, locales.TabWelcome()).FontSize(theme.FontUI).TextColor(p.Text).SingleLine()
+	})
+}
+
+// tabButton is the capsule tab of t: its file's icon and name, italic
+// while it previews, struck through once the file is deleted, and the
+// dot of unsaved changes, which turns into the close button under the
+// pointer.
+func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
+	on := t.id == w.active
+	name := t.name()
+	b := ui.ButtonBase(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(1).
+		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
+		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name).Tooltip(w.relPath(t.path))
+	if on {
+		b.Selected(true)
+	}
+	hovered := b.Hovered()
+	color := p.Text2
+	switch {
+	case on:
+		theme.ShadowTab.On(b.Background(p.Base).BorderColor(p.Line), p)
+		color = p.Text
+	case hovered:
+		b.Background(p.Hover)
+	}
+	b.Children(func() {
+		ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Shrink(1).
+			MaxWidth(theme.TabTitleMax)
+		if t.preview {
+			title.Italic()
+		}
+		if t.deleted {
+			title.Strikethrough()
+		}
+		switch {
+		case hovered:
+			x := ui.ButtonBase(c.Key("close-"+strconv.Itoa(t.id))).Size(theme.TabCloseSize, theme.TabCloseSize).
+				Shrink(0).Center().Radius(theme.RadiusS).Label(locales.ActionCloseTab()).
+				Tooltip(w.withKeys(locales.ActionCloseTab(), "tab.close"))
+			if x.Hovered() {
+				x.Background(p.Hover)
+			}
+			x.Children(func() { ui.Icon(c, icons.Close).FontSize(theme.IconSmall).TextColor(p.Text2) })
+			if x.Clicked() {
+				w.closeTabs([]int{t.id})
+			}
+		case t.dirty():
+			ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().
+				Label(locales.TabUnsaved()).Children(func() {
+				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(p.Accent)
+			})
+		default:
+			ui.Box(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0)
+		}
+	})
+	if btn, ok := b.PressedButton(); ok && btn == 2 {
+		w.closeTabs([]int{t.id})
+		return
+	}
+	if b.DoubleClicked() {
+		t.preview = false
+	}
+	if b.Clicked() {
+		w.activate(t.id, true)
+	}
+}
+
+// withKeys is a tooltip naming a control and the keys of its action.
+func (w *Workbench) withKeys(label, action string) string {
+	if s := w.shortcut(action); !s.IsZero() {
+		return locales.TooltipWithShortcut(label, s.Text)
+	}
+	return label
+}
