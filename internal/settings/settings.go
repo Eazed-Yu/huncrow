@@ -24,6 +24,7 @@ const (
 type Settings struct {
 	Locale             string
 	Theme              Theme
+	WorkbenchTabsWrap  bool
 	EditorFontSize     float32
 	EditorFontFamily   string
 	EditorTabSize      int

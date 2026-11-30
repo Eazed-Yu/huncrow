@@ -11,8 +11,9 @@ import (
 func TestDefaultsAndKeys(t *testing.T) {
 	keys := Keys()
 	want := []string{
-		`workbench.locale=""`, `workbench.theme="system"`, `editor.fontSize=13`, `editor.fontFamily=""`,
-		`editor.tabSize=4`, `editor.insertSpaces=true`, `editor.detectIndentation=true`, `editor.wordWrap=false`,
+		`workbench.locale=""`, `workbench.theme="system"`, `workbench.tabsWrap=false`,
+		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
+		`editor.detectIndentation=true`, `editor.wordWrap=false`,
 		`editor.lineNumbers=true`, `files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
@@ -40,6 +41,9 @@ func TestDefaultsAndKeys(t *testing.T) {
 		t.Fatal("Keys returned a shared enum")
 	}
 	settings := Defaults()
+	if settings.WorkbenchTabsWrap {
+		t.Fatal("Defaults enabled tabs wrap")
+	}
 	settings.FilesExclude[0] = "mutated"
 	settings.SearchExclude[0] = "mutated"
 	settings.LSPServers["go"] = []string{"gopls"}
@@ -79,6 +83,35 @@ func TestLoadJSONC(t *testing.T) {
 	got.LSPServers["go"][0] = "changed"
 	if again, _, _ := Load(path); !reflect.DeepEqual(again, want) {
 		t.Fatalf("Load returned shared data: %+v", again)
+	}
+}
+
+func TestLoadWorkbenchTabsWrap(t *testing.T) {
+	tests := []struct {
+		value       string
+		want        bool
+		warningLine int
+	}{
+		{"true", true, 0},
+		{"false", false, 0},
+		{`"yes"`, false, 3},
+		{"123", false, 3},
+	}
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			const source = "{\n  \"workbench.tabsWrap\": true,\n  \"workbench.tabsWrap\": "
+			got, warnings, err := Load(writeSettings(t, source+test.value+"\n}\n"))
+			if err != nil || got.WorkbenchTabsWrap != test.want {
+				t.Fatalf("Load WorkbenchTabsWrap = %v, error = %v, want %v", got.WorkbenchTabsWrap, err, test.want)
+			}
+			if test.warningLine == 0 {
+				if len(warnings) != 0 {
+					t.Fatalf("Load warnings = %v, want none", warnings)
+				}
+			} else if len(warnings) != 1 || warnings[0].Key != "workbench.tabsWrap" || warnings[0].Line != test.warningLine || warnings[0].Msg == "" {
+				t.Fatalf("Load warnings = %v, want workbench.tabsWrap on line %d", warnings, test.warningLine)
+			}
+		})
 	}
 }
 

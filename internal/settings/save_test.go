@@ -16,6 +16,8 @@ func TestSaveNewFile(t *testing.T) {
 	settings.EditorLineNumbers = false
 	settings.GitAutoFetch = true
 	settings.LSPServers["go"] = []string{"gopls", "serve"}
+	settings.Theme = ThemeDark
+	settings.WorkbenchTabsWrap = true
 	saveAndCheck(t, path, settings, `{
   "editor.lineNumbers": false,
   "git.autofetch": true,
@@ -24,7 +26,9 @@ func TestSaveNewFile(t *testing.T) {
       "gopls",
       "serve"
     ]
-  }
+  },
+  "workbench.theme": "dark",
+  "workbench.tabsWrap": true
 }
 `)
 	assertLoadedSettings(t, path, settings, nil)
@@ -46,6 +50,31 @@ func TestSaveThemeRoundTrip(t *testing.T) {
 		saveAndCheck(t, path, settings, step.want)
 		assertLoadedSettings(t, path, settings, nil)
 	}
+}
+
+func TestSaveWorkbenchTabsWrapRoundTrip(t *testing.T) {
+	const source = `// Workbench settings
+{
+  "workbench.theme": "dark", // keep theme
+  "editor.fontSize": 18 // keep font size
+}
+`
+	path := writeSettings(t, source)
+	settings := Defaults()
+	settings.Theme = ThemeDark
+	settings.EditorFontSize = 18
+	settings.WorkbenchTabsWrap = true
+	saveAndCheck(t, path, settings, `// Workbench settings
+{
+  "workbench.theme": "dark", // keep theme
+  "editor.fontSize": 18, // keep font size
+  "workbench.tabsWrap": true
+}
+`)
+	assertLoadedSettings(t, path, settings, nil)
+	settings.WorkbenchTabsWrap = false
+	saveAndCheck(t, path, settings, source)
+	assertLoadedSettings(t, path, settings, nil)
 }
 
 func TestSavePreservesCommentsAndUnknownKeys(t *testing.T) {
@@ -204,7 +233,14 @@ func TestSaveRewritesMalformedDocument(t *testing.T) {
 	path := writeSettings(t, "{ invalid JSONC\n")
 	settings := Defaults()
 	settings.Locale = "en-US"
-	saveAndCheck(t, path, settings, "{\n  \"workbench.locale\": \"en-US\"\n}\n")
+	settings.Theme = ThemeLight
+	settings.WorkbenchTabsWrap = true
+	saveAndCheck(t, path, settings, `{
+  "workbench.locale": "en-US",
+  "workbench.theme": "light",
+  "workbench.tabsWrap": true
+}
+`)
 	assertLoadedSettings(t, path, settings, nil)
 }
 

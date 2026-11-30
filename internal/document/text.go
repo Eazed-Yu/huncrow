@@ -88,6 +88,46 @@ func detectIndent(text string) Indent {
 	return Indent{Size: size}
 }
 
+// ConvertIndent converts each line's leading ASCII spaces and tabs, preserving
+// the rest of the line and its ending. Tabs advance to the next source tab stop.
+// When converting an all-space prefix to spaces, complete source indent levels
+// are resized and any remaining spaces are kept.
+// A nonpositive source size uses the target size. A nonpositive target size
+// leaves the text unchanged.
+func ConvertIndent(text string, from, to Indent) string {
+	if text == "" || to.Size <= 0 {
+		return text
+	}
+	fromSize := from.Size
+	if fromSize <= 0 {
+		fromSize = to.Size
+	}
+	var converted strings.Builder
+	converted.Grow(len(text))
+	for line := range strings.Lines(text) {
+		content := strings.TrimLeft(line, " \t")
+		width := len(line) - len(content)
+		columns, hasTab := 0, false
+		for i := range width {
+			if line[i] == '\t' {
+				columns += fromSize - columns%fromSize
+				hasTab = true
+			} else {
+				columns++
+			}
+		}
+		if to.Tabs {
+			converted.WriteString(strings.Repeat("\t", columns/to.Size))
+			columns %= to.Size
+		} else if !hasTab {
+			columns = columns/fromSize*to.Size + columns%fromSize
+		}
+		converted.WriteString(strings.Repeat(" ", columns))
+		converted.WriteString(content)
+	}
+	return converted.String()
+}
+
 // PrepareText normalizes CRLF to LF and applies the requested text cleanup.
 // Save uses the returned text before converting line endings and encoding it.
 func PrepareText(text string, o SaveOptions) string {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -40,11 +41,39 @@ func Save(path string, settings Settings) error {
 			}
 		}
 	}
-	encoded, err := json.MarshalIndent(values, "", "  ")
+	encoded, err := marshalSettings(values)
 	if err != nil {
 		return err
 	}
 	return fsutil.WriteFileAtomic(path, append(encoded, '\n'), 0o600)
+}
+
+func marshalSettings(values map[string]json.RawMessage) ([]byte, error) {
+	const theme = "workbench.theme"
+	const tabsWrap = "workbench.tabsWrap"
+	if values[theme] == nil || values[tabsWrap] == nil {
+		return json.MarshalIndent(values, "", "  ")
+	}
+	keys := slices.Sorted(maps.Keys(values))
+	themeIndex, _ := slices.BinarySearch(keys, theme)
+	tabsWrapIndex, _ := slices.BinarySearch(keys, tabsWrap)
+	copy(keys[tabsWrapIndex:themeIndex], keys[tabsWrapIndex+1:themeIndex+1])
+	keys[themeIndex] = tabsWrap
+
+	encoded := []byte{'{'}
+	for i, key := range keys {
+		if i > 0 {
+			encoded = append(encoded, ',')
+		}
+		encodedKey, err := json.Marshal(key)
+		if err != nil {
+			return nil, err
+		}
+		encoded = append(encoded, encodedKey...)
+		encoded = append(encoded, ':')
+		encoded = append(encoded, values[key]...)
+	}
+	return json.MarshalIndent(json.RawMessage(append(encoded, '}')), "", "  ")
 }
 
 func nonDefaultValues(settings *Settings) (map[string]json.RawMessage, error) {

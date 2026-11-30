@@ -90,6 +90,42 @@ func TestDetectIndent(t *testing.T) {
 	}
 }
 
+func TestConvertIndent(t *testing.T) {
+	spaces2, spaces4 := Indent{Size: 2}, Indent{Size: 4}
+	tabs2, tabs4 := Indent{Tabs: true, Size: 2}, Indent{Tabs: true, Size: 4}
+	tests := []struct {
+		name string
+		text string
+		from Indent
+		to   Indent
+		want string
+	}{
+		{"expand-tabs", "\ta\n\t\tb\n", tabs4, spaces4, "    a\n        b\n"},
+		{"mixed-prefix-tab-stops", "  \ta\n    \tb\n\t \tc", spaces4, spaces2, "    a\n        b\n        c"},
+		{"spaces-to-tabs", "    a\n      b\n   c", spaces4, tabs4, "\ta\n\t  b\n   c"},
+		{"spaces-two-to-tabs-two", "  a\n     b", spaces2, tabs2, "\ta\n\t\t b"},
+		{"increase-space-width", " a\n  b\n     c", spaces2, spaces4, " a\n    b\n         c"},
+		{"decrease-space-width", "   a\n    b\n           c", spaces4, spaces2, "   a\n  b\n       c"},
+		{"decrease-width-of-space-prefix-with-tabs-source", "    a\n\tb", tabs4, spaces2, "  a\n    b"},
+		{"mixed-prefix-to-tabs", "  \t a\n\t\tb", tabs4, tabs2, "\t\t a\n\t\t\t\tb"},
+		{"keep-content-bytes", "\tmsg := \" \t界\xff \" \t\n\u2003\tfoo", tabs4, spaces4, "    msg := \" \t界\xff \" \t\n\u2003\tfoo"},
+		{"mixed-endings-and-blank-lines", "\r\n    a\r\n\n    \r\n        \nplain\r\n", spaces4, tabs4, "\r\n\ta\r\n\n\t\r\n\t\t\nplain\r\n"},
+		{"unterminated-whitespace-line", "a\n    ", spaces4, tabs4, "a\n\t"},
+		{"empty", "", spaces4, tabs4, ""},
+		{"invalid-target-zero", "\t a\r\n", tabs4, Indent{}, "\t a\r\n"},
+		{"invalid-target-negative", "    a", spaces4, Indent{Tabs: true, Size: -1}, "    a"},
+		{"default-source-zero", "\ta\n   b", Indent{Tabs: true}, spaces2, "  a\n   b"},
+		{"default-source-negative", "  \ta", Indent{Size: -1}, tabs2, "\t\ta"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ConvertIndent(tt.text, tt.from, tt.to); got != tt.want {
+				t.Errorf("ConvertIndent = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestSaveTextCleanup(t *testing.T) {
 	tests := []struct {
 		name    string
