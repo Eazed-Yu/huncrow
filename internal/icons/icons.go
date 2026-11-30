@@ -88,3 +88,19 @@ var (
 	ReplaceAll    = load("check-double-line")
 	Exclude       = load("subtract-line")
 )
+
+// Git.
+var (
+	Push      = load("upload-2-line")
+	Pull      = load("download-2-line")
+	Sync      = load("loop-left-line")
+	Check     = load("check-line")
+	Minus     = load("subtract-line")
+	Discard   = load("arrow-go-back-line")
+	OpenFile  = load("file-text-line")
+	Commit    = load("git-commit-line")
+	Remote    = load("cloud-line")
+	Repo      = load("git-repository-line")
+	NewBranch = load("add-line")
+	Diff      = load("file-transfer-line")
+)

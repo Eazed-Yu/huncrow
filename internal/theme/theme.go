@@ -213,8 +213,10 @@ const (
 	ButtonHeight      float32 = 28
 	ButtonSmallHeight float32 = 22
 	// ScrimAlpha dims the window behind a dialog, in the shadow color.
-	ScrimAlpha  float32 = 0.28
-	DialogWidth float32 = 420
+	ScrimAlpha float32 = 0.28
+	// TreeDotAlpha fades the dot of a folder of the tree with changes.
+	TreeDotAlpha float32 = 0.6
+	DialogWidth  float32 = 420
 	// DialogListMax is the height the list of files in a dialog scrolls
 	// past.
 	DialogListMax float32 = 160
@@ -252,6 +254,28 @@ const (
 	SettingsSearchH    float32 = 30
 	SettingsNavItemH   float32 = 28
 	KeyActionWidth     float32 = 260
+
+	// The Git view: the branch card and its sync button, the rows of its
+	// groups and files, a file's check box and status letter, the commit
+	// box, its buttons, and the last commit's row.
+	GitCardPad     float32 = 5
+	SyncButtonH    float32 = 24
+	GitGroupHeight float32 = 26
+	GitRowHeight   float32 = 24
+	CheckSize      float32 = 14
+	CheckBorder    float32 = 1.5
+	CheckIcon      float32 = 11
+	GitLetterWidth float32 = 12
+	CommitBoxMin   float32 = 74
+	CommitBoxMax   float32 = 180
+	CommitButtonH  float32 = 30
+	// TreeDotSize is the dot after a folder of the tree with changes.
+	TreeDotSize float32 = 6
+
+	// The branch picker, which opens under the branch switcher: its width
+	// and the height its list scrolls past.
+	BranchPickerWidth float32 = 380
+	BranchListMax     float32 = 320
 )
 
 // Spacing, on a 4 DIP grid with the half and odd steps the workbench uses.
@@ -275,10 +299,12 @@ const (
 // Radii.
 const (
 	RadiusXS float32 = 3 // highlights of matches in text
-	RadiusS  float32 = 5 // tree rows, small buttons
-	RadiusM  float32 = 7 // capsule tabs, buttons, inputs
-	RadiusL  float32 = 9 // cards, popovers
-	RadiusXL float32 = 12
+	// RadiusCheck rounds check boxes.
+	RadiusCheck float32 = 4
+	RadiusS     float32 = 5 // tree rows, small buttons
+	RadiusM     float32 = 7 // capsule tabs, buttons, inputs
+	RadiusL     float32 = 9 // cards, popovers
+	RadiusXL    float32 = 12
 	// RadiusFull rounds a box into a pill.
 	RadiusFull float32 = 999
 )
@@ -299,6 +325,9 @@ const (
 	FontHit    float32 = 12
 	FontLineNo float32 = 11
 	FontToggle float32 = 11
+	// FontLetter is the status letter of a changed file, in the code
+	// font.
+	FontLetter float32 = 11
 )
 
 // Font weights.

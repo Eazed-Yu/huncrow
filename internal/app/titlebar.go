@@ -28,11 +28,17 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 			ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine()
 		})
 		project.PopoverMenuButton(w.projectMenu, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomStart, Self: ui.AnchorTopStart})
-		ui.Text(c, "/").TextColor(p.Text3).Margin(0, theme.Space1)
-		switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
-			ui.Text(c, placeholderBranch)
-			ui.Text(c, "*").FontSize(theme.FontCaption).TextColor(p.Text3).Label(locales.TitleUncommitted())
-		})
+		if g := &w.git; g.repo != nil && g.loaded {
+			ui.Text(c, "/").TextColor(p.Text3).Margin(0, theme.Space1)
+			branch := switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
+				ui.Text(c, branchLabel(g.status)).SingleLine()
+				if len(g.status.Files) > 0 {
+					ui.Text(c, "*").FontSize(theme.FontCaption).TextColor(p.Text3).Label(locales.TitleUncommitted())
+				}
+			})
+			branch.OnClick(w.toggleBranches)
+			w.branchPanel(c, p, branch)
+		}
 		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.Center).Padding(0, theme.Space12).Children(func() {
 			entry := omnibar(c.Key("omnibar"), p, w.shortcut("omnibar.files"))
 			entry.OnClick(func() { w.openOmni("") })

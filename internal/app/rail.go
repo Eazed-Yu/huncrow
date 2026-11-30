@@ -31,9 +31,9 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 				Icon: v.icon, Label: v.label, Keys: w.shortcut(v.action), Size: Regular, Quiet: true,
 				On: w.leftOpen && w.view == v.view,
 			}
-			if v.view == viewGit {
-				b.Badge = strconv.Itoa(placeholderGitChanges)
-				b.Description = locales.GitChanges(placeholderGitChanges)
+			if n := w.gitChangeCount(); v.view == viewGit && n > 0 {
+				b.Badge = badgeCount(n)
+				b.Description = locales.GitChanges(n)
 			}
 			b.Build(c.Key(v.key)).OnClick(func() { w.pickView(v.view) })
 		}
@@ -78,4 +78,15 @@ func (w *Workbench) settingsMenu(m *ui.Menu) {
 			}
 		}
 	})
+}
+
+// badgeMax is the largest count a badge shows as it is.
+const badgeMax = 99
+
+// badgeCount is n as a badge shows it: "99+" past badgeMax.
+func badgeCount(n int) string {
+	if n > badgeMax {
+		return strconv.Itoa(badgeMax) + "+"
+	}
+	return strconv.Itoa(n)
 }

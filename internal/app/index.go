@@ -17,16 +17,19 @@ import (
 // environment, in which Git is looked for.
 const shellEnvTimeout = 5 * time.Second
 
-// gitEnv is Git as search and the index run it: its path, "" when it is
-// not installed, and the environment it runs in.
+// gitEnv is Git as search, the index and the Git view run it: its path,
+// "" when it is not installed or too old, and the environment it runs in;
+// bin is what Detect found, and err why it is not usable.
 type gitEnv struct {
 	path string
 	env  []string
+	bin  gitx.Git
+	err  error
 }
 
 // detectGit finds Git in the background, in the login shell's
 // environment, at the path the settings give or else on its PATH. The
-// folder's file index waits for it.
+// folder's file index and its repository wait for it.
 func (w *Workbench) detectGit() {
 	w.gitGen++
 	gen := w.gitGen
@@ -38,16 +41,18 @@ func (w *Workbench) detectGit() {
 			env = os.Environ()
 		}
 		g := gitEnv{env: env}
-		if git, err := gitx.Detect(env, path); err == nil {
-			g.path = git.Path
+		g.bin, g.err = gitx.Detect(env, path)
+		if g.err == nil {
+			g.path = g.bin.Path
 		}
 		w.update(func() {
 			if gen != w.gitGen {
 				return
 			}
-			w.git, w.gitReady = g, true
+			w.gitEnv, w.gitReady = g, true
 			if w.ws != nil {
 				w.startIndex()
+				w.openRepo()
 			}
 		})
 	}()
@@ -79,8 +84,8 @@ func (w *Workbench) startIndex() {
 	ix := search.NewIndex(w.ws.Root(), search.IndexOptions{
 		Exclude:        slices.Concat(w.set.FilesExclude, w.set.SearchExclude),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
-		Git:            w.git.path,
-		Env:            w.git.env,
+		Git:            w.gitEnv.path,
+		Env:            w.gitEnv.env,
 	})
 	ix.SetRecent(w.recent)
 	ctx, stop := context.WithCancel(context.Background())

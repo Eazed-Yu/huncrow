@@ -48,6 +48,7 @@ func (w *Workbench) openFolder(dir string) {
 		w.tree.forgetAll()
 		w.nav = navHistory{}
 		w.recent = nil
+		w.git.msg = ""
 	}
 	w.wsGen++
 	gen := w.wsGen
@@ -80,6 +81,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64) {
 	w.tree.reset()
 	w.view, w.leftOpen = viewFiles, true
 	w.startIndex()
+	w.openRepo()
 	if ws.Root() != "" {
 		w.listDir(ws.Root())
 		for dir := range w.tree.state.Open.All() {
@@ -108,6 +110,8 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64) {
 func (w *Workbench) closeWorkspace() {
 	w.stopIndex()
 	w.dropResults()
+	w.closeRepo()
+	w.git.failure, w.git.failMsg = gitOK, ""
 	if w.wsStop != nil {
 		w.wsStop()
 		w.wsStop = nil
@@ -143,6 +147,7 @@ func (w *Workbench) relPath(path string) string {
 // in list again, and the tabs of files changed check them.
 func (w *Workbench) applyChanges(changes []workspace.Change) {
 	w.indexChanges(changes)
+	w.gitWorkspaceChanged(changes)
 	dirs := map[string]bool{}
 	files := map[string]bool{}
 	for _, ch := range changes {

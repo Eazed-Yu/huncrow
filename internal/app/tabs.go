@@ -27,6 +27,8 @@ const (
 	kindFailed
 	// kindSettings is the settings page's tab, of no file.
 	kindSettings
+	// kindDiff is a diff of a file, whose path diffPath makes.
+	kindDiff
 )
 
 // tabInfo is a note on how a text file opened, which the info banner
@@ -81,15 +83,34 @@ type docTab struct {
 	// goLen is how many bytes after goTo get selected, as a match of the
 	// search opens.
 	goLen int
+	// baseGen is the generation of the read of the gutter's base, the
+	// file's version in HEAD.
+	baseGen uint64
+	// diff is what a diff tab compares.
+	diff *diffDoc
 }
 
 func (t *docTab) dirty() bool { return t.st != nil && t.st.Buffer.Modified() }
 
 func (t *docTab) name() string {
-	if t.kind == kindSettings {
+	switch t.kind {
+	case kindSettings:
 		return locales.SettingsTitle()
+	case kindDiff:
+		return diffName(t.diff.mode, t.diff.file)
 	}
 	return filepath.Base(t.path)
+}
+
+// file is the file t shows, or compares; "" for none.
+func (t *docTab) file() string {
+	switch t.kind {
+	case kindSettings:
+		return ""
+	case kindDiff:
+		return t.diff.file
+	}
+	return t.path
 }
 
 func (w *Workbench) tab(id int) *docTab {
@@ -136,6 +157,9 @@ func (w *Workbench) dirtyTabs() []*docTab {
 func (w *Workbench) place() navEntry {
 	t := w.activeTab()
 	if t == nil {
+		return navEntry{}
+	}
+	if t.kind == kindDiff {
 		return navEntry{}
 	}
 	e := navEntry{Path: t.path}
@@ -316,9 +340,12 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
 	b := ui.ButtonBase(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(1).
 		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
 		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name)
-	if t.kind == kindSettings {
+	switch t.kind {
+	case kindSettings:
 		b.Tooltip(name)
-	} else {
+	case kindDiff:
+		b.Tooltip(w.relPath(t.diff.file))
+	default:
 		b.Tooltip(w.relPath(t.path))
 	}
 	if on {
@@ -334,9 +361,12 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
 		b.Background(p.Hover)
 	}
 	b.Children(func() {
-		if t.kind == kindSettings {
+		switch t.kind {
+		case kindSettings:
 			ui.Icon(c, icons.Settings).FontSize(theme.TabIconSize).TextColor(p.Text2).Shrink(0)
-		} else {
+		case kindDiff:
+			ui.Icon(c, icons.Diff).FontSize(theme.TabIconSize).TextColor(p.Text2).Shrink(0)
+		default:
 			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
 		}
 		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Shrink(1).

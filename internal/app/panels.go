@@ -30,7 +30,7 @@ func (w *Workbench) leftPanel(c *ui.Context, p *theme.Palette, width float32) {
 		case viewSearch:
 			w.searchView(c, p)
 		case viewGit:
-			emptyState(c, p, icons.Git, locales.GitEmptyTitle(), locales.GitEmptyHint())
+			w.gitView(c, p)
 		}
 	})
 }
@@ -46,7 +46,6 @@ func (w *Workbench) viewTitle() string {
 }
 
 // viewActions are the buttons of the left panel's head, for its view.
-// Those of Git do nothing until its view lands (M3).
 func (w *Workbench) viewActions(c *ui.Context) {
 	type action struct {
 		key   string
@@ -72,10 +71,11 @@ func (w *Workbench) viewActions(c *ui.Context) {
 			{"search-clear", icons.Clear, locales.ActionClearResults(), Shortcut{}, w.clearSearch},
 		}
 	case viewGit:
-		actions = []action{
-			{"git-refresh", icons.Refresh, locales.ActionRefresh(), Shortcut{}, nil},
-			{"git-more", icons.More, locales.ActionMore(), Shortcut{}, nil},
-		}
+		IconButton{Icon: icons.Refresh, Label: locales.ActionRefresh(), Disabled: w.git.repo == nil}.
+			Build(c.Key("git-refresh")).OnClick(w.refreshGit)
+		IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: w.git.repo == nil}.Build(c.Key("git-more")).
+			PopoverMenuButton(w.gitMenu, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
+		return
 	}
 	for _, a := range actions {
 		b := IconButton{Icon: a.icon, Label: a.label, Keys: a.keys}.Build(c.Key(a.key))

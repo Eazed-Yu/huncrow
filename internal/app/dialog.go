@@ -156,6 +156,59 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 	}
 }
 
+// askRequest is a dialog asking to confirm an action, or, without do,
+// telling of a failure.
+type askRequest struct {
+	title, body string
+	// confirm names the action's button, danger colors it as
+	// destructive; Cancel has the focus.
+	confirm string
+	danger  bool
+	do      func()
+	open    bool
+}
+
+// askDialog shows the dialog of w.ask.
+func (w *Workbench) askDialog(c *ui.Context, p *theme.Palette) {
+	req := w.ask
+	if req == nil {
+		return
+	}
+	ui.DialogBase(c.Key("ask"), &req.open, func(backdrop, panel ui.Element) {
+		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
+		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).Padding(theme.Space20).Gap(theme.Space8).
+			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
+			Role(ui.RoleAlertDialog).Label(req.title)
+		panel.Children(func() {
+			ui.Text(c, req.title).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+			if req.body != "" {
+				ui.Text(c, req.body).FontSize(theme.FontUI).TextColor(p.Text2)
+			}
+			ui.Row(c).Gap(theme.Space8).Margin(theme.Space12, 0, 0, 0).Children(func() {
+				ui.Spacer(c)
+				if req.do == nil {
+					textButton(c.Key("ask-ok"), p, locales.ActionOK(), buttonPrimary).AutoFocus().
+						OnClick(func() { w.ask = nil })
+					return
+				}
+				textButton(c.Key("ask-cancel"), p, locales.ActionCancel(), buttonNormal).AutoFocus().
+					OnClick(func() { w.ask = nil })
+				kind := buttonPrimary
+				if req.danger {
+					kind = buttonDanger
+				}
+				textButton(c.Key("ask-confirm"), p, req.confirm, kind).OnClick(func() {
+					w.ask = nil
+					req.do()
+				})
+			})
+		})
+	})
+	if !req.open && w.ask == req {
+		w.ask = nil
+	}
+}
+
 func firstOr(s []string, def string) string {
 	if len(s) == 0 {
 		return def

@@ -1,0 +1,935 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/workspace"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// gitDownloadURL is Git's download page, which the Git view offers when
+// Git is not installed.
+const gitDownloadURL = "https://git-scm.com/downloads"
+
+// progressInterval is how often the progress of a push, pull or fetch
+// shows anew.
+const progressInterval = 80 * time.Millisecond
+
+// gitFailure is why the Git view shows no repository.
+type gitFailure int
+
+const (
+	gitOK gitFailure = iota
+	// gitMissing: Git is not installed, or not at the path the settings
+	// give.
+	gitMissing
+	// gitTooOld: Git is older than 2.25.
+	gitTooOld
+	// gitNotRepo: the folder is no Git repository.
+	gitNotRepo
+	// gitBroken: Git failed to open the repository otherwise.
+	gitBroken
+)
+
+// remoteKind is an exchange with the remote.
+type remoteKind int
+
+const (
+	remotePush remoteKind = iota
+	remotePull
+	remoteFetch
+	// remoteSync fetches, then pulls (fast-forward only).
+	remoteSync
+)
+
+// remoteOp is an exchange with the remote under way: its last line of
+// progress, and how to stop it.
+type remoteOp struct {
+	kind     remoteKind
+	progress string
+	cancel   context.CancelFunc
+}
+
+// markKind is how a file changed, as the tree and the Git view color it.
+type markKind int
+
+const (
+	markNone markKind = iota
+	// markAdded is a file added, or new and untracked.
+	markAdded
+	// markModified is a file modified or renamed, and a folder of
+	// several kinds of changes.
+	markModified
+	markDeleted
+	markConflict
+)
+
+// gitMark is how a file changed: its kind and its letter.
+type gitMark struct {
+	kind   markKind
+	letter string
+}
+
+// gitRow is a row of the Git view's list: a group's title, or a file.
+type gitRow struct {
+	// group is the title of a group, "" for a file's row.
+	group    string
+	conflict bool
+	file     gitx.FileStatus
+}
+
+// statusResult is the status read in the background: seq orders the
+// reads, which apply only when newer than the last applied.
+type statusResult struct {
+	seq     uint64
+	st      gitx.Status
+	err     error
+	last    gitx.Commit
+	lastErr error
+}
+
+// gitState is the Git view's state: the repository of the folder open,
+// the status last read, and what runs on it. Its methods run on the main
+// thread, but for seq, which the reads take in the background.
+type gitState struct {
+	repo *gitx.Repo
+	// failure tells why there is no repository, failMsg in Git's words.
+	failure gitFailure
+	failMsg string
+	opening bool
+	// gen orders the repositories opened, and stops the results of one
+	// closed since; ctx is canceled as it closes.
+	gen    uint64
+	ctx    context.Context
+	cancel context.CancelFunc
+	sched  *gitx.Scheduler
+	seq    atomic.Uint64
+	// applied is the seq of the status shown.
+	applied uint64
+
+	// wsRoot is the folder open, as the workbench names its files; real
+	// the repository's root, as Git names it; sub where the folder is in
+	// the repository ("." for its root).
+	wsRoot, real, sub string
+
+	status  gitx.Status
+	loaded  bool
+	last    gitx.Commit
+	hasLast bool
+	// readErr is why the status last failed to read.
+	readErr string
+	// marks are the changed files by their paths; dirs the folders with
+	// changes in them; byRel the files by their paths in the repository.
+	marks map[string]gitMark
+	dirs  map[string]markKind
+	byRel map[string]gitx.FileStatus
+	rows  []gitRow
+	// staged counts the files staged, tracked those of the changes that
+	// Git tracks (which committing all takes), conflicts those
+	// conflicting.
+	staged, tracked, conflicts int
+	// headRead tells that the gutters' bases are of the HEAD of the
+	// status, head.
+	headRead bool
+	head     string
+
+	// pending are the files whose staging runs; busy tells that a
+	// commit, a discard, an undo or a checkout runs; remote is an
+	// exchange with the remote under way.
+	pending map[string]bool
+	busy    bool
+	remote  *remoteOp
+
+	// msg is the commit message; focusMsg asks for its box's focus.
+	msg      string
+	msgInput ui.Handle
+	focusMsg bool
+	list     ui.ListState
+}
+
+// read reads the status and the last commit of repo. It runs in the
+// background.
+func (g *gitState) read(ctx context.Context, repo *gitx.Repo) statusResult {
+	r := statusResult{seq: g.seq.Add(1)}
+	r.st, r.err = repo.Status(ctx)
+	if r.err == nil {
+		r.last, r.lastErr = repo.LastCommit(ctx)
+	}
+	return r
+}
+
+// absPath is the path of rel, a path in the repository, as the workbench
+// names it: in the folder open when it is in it, else in the repository.
+func (g *gitState) absPath(rel string) string {
+	if g.sub == "." {
+		return filepath.Join(g.wsRoot, filepath.FromSlash(rel))
+	}
+	if r, ok := strings.CutPrefix(rel, g.sub+"/"); ok {
+		return filepath.Join(g.wsRoot, filepath.FromSlash(r))
+	}
+	return filepath.Join(g.real, filepath.FromSlash(rel))
+}
+
+// relPath is the path in the repository of path, which the workbench
+// names; false for one outside it.
+func (g *gitState) relPath(path string) (string, bool) {
+	if g.repo == nil {
+		return "", false
+	}
+	if rel, err := filepath.Rel(g.wsRoot, path); err == nil && filepath.IsLocal(rel) {
+		return filepath.ToSlash(filepath.Join(g.sub, rel)), true
+	}
+	if rel, err := filepath.Rel(g.real, path); err == nil && filepath.IsLocal(rel) {
+		return filepath.ToSlash(rel), true
+	}
+	return "", false
+}
+
+// failureOf is the failure of err, as Detect or Open give it.
+func failureOf(err error) gitFailure {
+	switch {
+	case errors.Is(err, gitx.ErrGitMissing):
+		return gitMissing
+	case errors.Is(err, gitx.ErrGitTooOld):
+		return gitTooOld
+	case errors.Is(err, gitx.ErrNotRepo):
+		return gitNotRepo
+	}
+	return gitBroken
+}
+
+// gitMessage is err in Git's words: what it said, without the wrappers
+// of gitx and the exit status.
+func gitMessage(err error) string {
+	s := strings.TrimPrefix(err.Error(), "gitx: ")
+	if i := strings.Index(s, ": gitx: "); i > 0 {
+		s = s[:i]
+	}
+	if i := strings.LastIndex(s, ": exit status"); i > 0 {
+		s = s[:i]
+	}
+	return strings.TrimSpace(s)
+}
+
+// shortMessage is a toast's line of err in Git's words, without its
+// hints.
+func shortMessage(err error) string {
+	var lines []string
+	for line := range strings.SplitSeq(gitMessage(err), "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" && !strings.HasPrefix(line, "hint:") {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines, " ")
+}
+
+// openRepo opens the repository of the folder open in the background,
+// in place of the one open, once Git is found.
+func (w *Workbench) openRepo() {
+	w.closeRepo()
+	g := &w.git
+	g.failure, g.failMsg = gitOK, ""
+	if w.ws == nil || !w.gitReady {
+		return
+	}
+	if err := w.gitEnv.err; err != nil {
+		g.failure, g.failMsg = failureOf(err), gitMessage(err)
+		if g.failure == gitTooOld {
+			g.failMsg = w.gitEnv.bin.Version
+		}
+		return
+	}
+	g.opening = true
+	gen, bin, root := g.gen, w.gitEnv.bin, w.ws.Root()
+	trasher, cache := w.opts.Trasher, w.opts.CacheDir
+	go func() {
+		repo, err := bin.Open(root)
+		real, sub := "", "."
+		if err == nil {
+			if trasher != nil {
+				repo.SetTrasher(trasher)
+			}
+			if cache != "" {
+				repo.SetBackupDir(filepath.Join(cache, "discard"))
+			}
+			real = repo.Root()
+			if r, err := filepath.EvalSymlinks(root); err == nil {
+				if rel, err := filepath.Rel(real, r); err == nil && filepath.IsLocal(rel) {
+					sub = filepath.ToSlash(rel)
+				}
+			}
+		}
+		w.update(func() {
+			g := &w.git
+			if gen != g.gen {
+				return
+			}
+			g.opening = false
+			if err != nil {
+				g.failure, g.failMsg = failureOf(err), gitMessage(err)
+				return
+			}
+			g.wsRoot, g.real, g.sub = root, real, sub
+			w.setRepo(repo)
+		})
+	}()
+}
+
+// setRepo makes repo the folder's repository: its status refreshes as the
+// folder or its Git directory change, and as the window gets the focus.
+func (w *Workbench) setRepo(repo *gitx.Repo) {
+	g := &w.git
+	g.repo = repo
+	g.ctx, g.cancel = context.WithCancel(context.Background())
+	gen := g.gen
+	g.sched = gitx.NewScheduler(func(ctx context.Context) {
+		res := w.git.read(ctx, repo)
+		if ctx.Err() != nil {
+			return
+		}
+		w.update(func() {
+			if gen == w.git.gen {
+				w.applyStatus(res)
+			}
+		})
+	})
+	w.watchGitDir(g.ctx, repo.GitDir(), g.sched)
+	g.sched.Focused()
+}
+
+// closeRepo forgets the repository open, stopping what runs on it.
+func (w *Workbench) closeRepo() {
+	g := &w.git
+	g.gen++
+	if g.sched != nil {
+		g.sched.Close()
+		g.sched = nil
+	}
+	if g.cancel != nil {
+		g.cancel()
+		g.cancel = nil
+	}
+	g.repo, g.opening, g.loaded, g.hasLast = nil, false, false, false
+	g.status, g.last, g.readErr = gitx.Status{}, gitx.Commit{}, ""
+	g.marks, g.dirs, g.byRel, g.rows = nil, nil, nil, nil
+	g.staged, g.tracked, g.conflicts = 0, 0, 0
+	g.headRead, g.head = false, ""
+	g.pending = map[string]bool{}
+	g.busy, g.remote = false, nil
+	g.list.ScrollTo(0, ui.Start)
+	w.branches.open = false
+	for _, t := range w.tabs {
+		if t.st != nil {
+			t.st.DiffBase = nil
+		}
+	}
+}
+
+// watchGitDir refreshes the status as the Git directory changes: HEAD,
+// the index and the other files at its top, and the refs under it.
+func (w *Workbench) watchGitDir(ctx context.Context, dir string, s *gitx.Scheduler) {
+	watch := w.opts.Watcher
+	if watch == nil {
+		return
+	}
+	for _, o := range []struct {
+		dir       string
+		recursive bool
+	}{{dir, false}, {filepath.Join(dir, "refs"), true}} {
+		go func() {
+			wt, err := watch(ctx, o.dir, workspace.WatchOptions{Recursive: o.recursive})
+			if err != nil {
+				return
+			}
+			defer wt.Close()
+			for {
+				events, err := wt.Next(ctx)
+				if err != nil {
+					return
+				}
+				if slices.ContainsFunc(events, func(e workspace.WatchEvent) bool {
+					return !strings.HasSuffix(e.Path, ".lock")
+				}) {
+					s.GitDirChanged()
+				}
+			}
+		}()
+	}
+}
+
+// gitWorkspaceChanged refreshes the status, after a while, as files of
+// the folder change outside its Git directory, which watchGitDir follows.
+func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
+	g := &w.git
+	if g.sched == nil {
+		return
+	}
+	gitDir := g.absPath(".git")
+	if rel, err := filepath.Rel(g.real, g.repo.GitDir()); err == nil && filepath.IsLocal(rel) {
+		gitDir = g.absPath(filepath.ToSlash(rel))
+	}
+	for _, ch := range changes {
+		if ch.Op != workspace.Degraded && !inside(ch.Path, gitDir) {
+			g.sched.WorkspaceChanged()
+			return
+		}
+	}
+}
+
+// gitFocused refreshes the status as the window gets the focus.
+func (w *Workbench) gitFocused() {
+	if s := w.git.sched; s != nil {
+		s.Focused()
+	}
+}
+
+// refreshGit reads the status again now.
+func (w *Workbench) refreshGit() {
+	if s := w.git.sched; s != nil {
+		s.GitDirChanged()
+	}
+}
+
+// applyStatus shows a status read, unless a newer one shows already.
+func (w *Workbench) applyStatus(res statusResult) {
+	g := &w.git
+	if res.seq < g.applied {
+		return
+	}
+	g.applied = res.seq
+	if res.err != nil {
+		switch {
+		case errors.Is(res.err, context.Canceled):
+		case errors.Is(res.err, gitx.ErrNotRepo):
+			w.closeRepo()
+			g.failure = gitNotRepo
+		default:
+			g.readErr = gitMessage(res.err)
+		}
+		return
+	}
+	g.readErr = ""
+	g.status, g.loaded = res.st, true
+	g.last, g.hasLast = res.last, res.lastErr == nil
+	w.indexStatus()
+	if !g.headRead || g.head != res.st.Head {
+		g.headRead, g.head = true, res.st.Head
+		for _, t := range w.tabs {
+			w.loadBase(t)
+		}
+	}
+	w.refreshDiffs()
+}
+
+// markOf is how f changed, by its letter: M, A, D, R, U (untracked) or !
+// (conflicting).
+func markOf(f gitx.FileStatus) gitMark {
+	switch {
+	case f.Conflict:
+		return gitMark{markConflict, "!"}
+	case f.Index == '?':
+		return gitMark{markAdded, "U"}
+	}
+	code := f.Worktree
+	if code == '.' || f.Index == 'A' || f.Index == 'R' || f.Index == 'C' {
+		code = f.Index
+	}
+	switch code {
+	case 'A':
+		return gitMark{markAdded, "A"}
+	case 'D':
+		return gitMark{markDeleted, "D"}
+	case 'R', 'C':
+		return gitMark{markModified, "R"}
+	}
+	return gitMark{markModified, "M"}
+}
+
+// checkOf is the check box of f: checked once staged, mixed while some of
+// its changes are, unchecked for an untracked or conflicting file.
+func checkOf(f gitx.FileStatus) ui.CheckState {
+	if f.Conflict || f.Index == '?' {
+		return ui.CheckOff
+	}
+	staged, unstaged := f.Index != '.', f.Worktree != '.'
+	switch {
+	case staged && unstaged:
+		return ui.CheckMixed
+	case staged:
+		return ui.CheckOn
+	}
+	return ui.CheckOff
+}
+
+// indexStatus makes what the views show of the status: the marks of the
+// files and folders, and the rows of the Git view.
+func (w *Workbench) indexStatus() {
+	g := &w.git
+	files := slices.Clone(g.status.Files)
+	slices.SortFunc(files, func(a, b gitx.FileStatus) int { return strings.Compare(a.Path, b.Path) })
+	g.marks = make(map[string]gitMark, len(files))
+	g.dirs = map[string]markKind{}
+	g.byRel = make(map[string]gitx.FileStatus, len(files))
+	g.staged, g.tracked, g.conflicts = 0, 0, 0
+	var conflicts, tracked, untracked []gitRow
+	for _, f := range files {
+		m := markOf(f)
+		abs := g.absPath(f.Path)
+		g.marks[abs] = m
+		g.byRel[f.Path] = f
+		for d := filepath.Dir(abs); inside(d, g.wsRoot) && d != g.wsRoot; d = filepath.Dir(d) {
+			switch old, ok := g.dirs[d]; {
+			case !ok, old == m.kind:
+				g.dirs[d] = m.kind
+			case old == markConflict:
+			case m.kind == markConflict:
+				g.dirs[d] = markConflict
+			default:
+				g.dirs[d] = markModified
+			}
+		}
+		switch {
+		case f.Conflict:
+			g.conflicts++
+			conflicts = append(conflicts, gitRow{file: f})
+		case f.Index == '?':
+			untracked = append(untracked, gitRow{file: f})
+		default:
+			g.tracked++
+			if f.Index != '.' {
+				g.staged++
+			}
+			tracked = append(tracked, gitRow{file: f})
+		}
+	}
+	g.rows = g.rows[:0]
+	for _, grp := range []struct {
+		title    string
+		conflict bool
+		rows     []gitRow
+	}{
+		{locales.GitGroupConflicts(), true, conflicts},
+		{locales.GitGroupTracked(), false, tracked},
+		{locales.GitGroupUntracked(), false, untracked},
+	} {
+		if len(grp.rows) > 0 {
+			g.rows = append(g.rows, gitRow{group: grp.title, conflict: grp.conflict})
+			g.rows = append(g.rows, grp.rows...)
+		}
+	}
+}
+
+// gitWrite runs op on the repository in the background, then reads the
+// status again and shows it, done having seen op's error first.
+func (w *Workbench) gitWrite(op func(ctx context.Context, r *gitx.Repo) error, done func(err error)) {
+	g := &w.git
+	repo, gen, ctx := g.repo, g.gen, g.ctx
+	if repo == nil {
+		return
+	}
+	go func() {
+		err := op(ctx, repo)
+		res := w.git.read(ctx, repo)
+		w.update(func() {
+			if gen != w.git.gen {
+				return
+			}
+			if done != nil {
+				done(err)
+			}
+			w.applyStatus(res)
+		})
+	}()
+}
+
+// gitFailed tells of a Git command's failure: op, "push", "pull" or
+// "fetch", names a command that may need credentials, which the user can
+// run in a terminal.
+func (w *Workbench) gitFailed(err error, op string) {
+	switch {
+	case err == nil, errors.Is(err, context.Canceled):
+	case errors.Is(err, gitx.ErrLocked):
+		w.toast(locales.GitLocked())
+	case errors.Is(err, gitx.ErrAuthRequired) && op != "":
+		w.authNeeded(op)
+	case errors.Is(err, gitx.ErrPushed):
+		w.toast(locales.GitUndoPushed())
+	default:
+		w.toast(locales.GitFailed(shortMessage(err)))
+	}
+}
+
+// authNeeded offers to run a remote command needing credentials in a
+// terminal: until the terminal lands (M4), it copies the command.
+func (w *Workbench) authNeeded(op string) {
+	repo := w.git.repo
+	if repo == nil {
+		return
+	}
+	line := shellLine(repo.CommandLine(op, gitx.RemoteOptions{}), w.goos)
+	if line == "" {
+		w.toast(locales.GitAuthRequired())
+		return
+	}
+	w.toastAction(locales.GitAuthRequired(), locales.GitRunInTerminal(), func() {
+		w.services.WriteClipboard(line)
+		w.toast(locales.GitCommandCopied(line))
+	})
+}
+
+// shellLine is argv as a line of a shell of goos, quoted where needed.
+func shellLine(argv []string, goos string) string {
+	parts := make([]string, len(argv))
+	for i, a := range argv {
+		switch {
+		case a != "" && !strings.ContainsAny(a, " \t\n\"'\\$`&|;<>()*?[]{}!#~"):
+			parts[i] = a
+		case goos == "windows":
+			parts[i] = `"` + strings.ReplaceAll(a, `"`, `\"`) + `"`
+		default:
+			parts[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+		}
+	}
+	return strings.Join(parts, " ")
+}
+
+// toggleStage stages f, or unstages it once staged: its check box's
+// click.
+func (w *Workbench) toggleStage(f gitx.FileStatus) {
+	g := &w.git
+	if g.repo == nil || g.pending[f.Path] {
+		return
+	}
+	unstage := checkOf(f) == ui.CheckOn
+	paths := []string{f.Path}
+	if unstage && f.OrigPath != "" {
+		paths = append(paths, f.OrigPath)
+	}
+	g.pending[f.Path] = true
+	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
+		if unstage {
+			return r.Unstage(ctx, paths...)
+		}
+		return r.Stage(ctx, paths...)
+	}, func(err error) {
+		delete(w.git.pending, f.Path)
+		w.gitFailed(err, "")
+	})
+}
+
+// allStaged tells whether every change but the conflicts is staged, which
+// makes the summary's button unstage them all.
+func (g *gitState) allStaged() bool {
+	for _, f := range g.status.Files {
+		if !f.Conflict && checkOf(f) != ui.CheckOn {
+			return false
+		}
+	}
+	return len(g.status.Files) > g.conflicts
+}
+
+// stageAll stages every change but the conflicts, or unstages them all
+// once they are.
+func (w *Workbench) stageAll() {
+	g := &w.git
+	if g.repo == nil || g.busy {
+		return
+	}
+	unstage := g.allStaged()
+	var paths []string
+	for _, f := range g.status.Files {
+		if f.Conflict {
+			continue
+		}
+		paths = append(paths, f.Path)
+		if unstage && f.OrigPath != "" {
+			paths = append(paths, f.OrigPath)
+		}
+	}
+	if len(paths) == 0 {
+		return
+	}
+	g.busy = true
+	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
+		if unstage {
+			return r.Unstage(ctx, paths...)
+		}
+		return r.Stage(ctx, paths...)
+	}, func(err error) {
+		w.git.busy = false
+		w.gitFailed(err, "")
+	})
+}
+
+// askDiscard asks whether to discard the changes of files, by their paths
+// in the repository.
+func (w *Workbench) askDiscard(files []string) {
+	if len(files) == 0 || w.git.repo == nil {
+		return
+	}
+	title := locales.GitDiscardMany(len(files))
+	if len(files) == 1 {
+		title = locales.GitDiscardOne(filepath.Base(files[0]))
+	}
+	w.ask = &askRequest{
+		title: title, body: locales.GitDiscardHint(), confirm: locales.GitDiscardConfirm(), danger: true,
+		do: func() { w.discard(files) }, open: true,
+	}
+}
+
+// discard discards the changes of files, backed up first, and offers to
+// undo it for a while.
+func (w *Workbench) discard(files []string) {
+	g := &w.git
+	if g.repo == nil || g.busy {
+		return
+	}
+	g.busy = true
+	var undo gitx.Undo
+	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
+		u, err := r.Discard(ctx, files...)
+		undo = u
+		return err
+	}, func(err error) {
+		w.git.busy = false
+		for _, f := range files {
+			if t := w.tabFor(w.git.absPath(f)); t != nil {
+				w.check(t)
+			}
+		}
+		if err != nil {
+			w.gitFailed(err, "")
+			return
+		}
+		w.toastAction(locales.GitDiscarded(len(files)), locales.ActionUndo(), func() { w.restore(undo) })
+	})
+}
+
+// restore undoes a discard in the background.
+func (w *Workbench) restore(undo gitx.Undo) {
+	gen := w.git.gen
+	go func() {
+		err := undo.Restore()
+		w.update(func() {
+			if err != nil {
+				w.toast(locales.GitRestoreFailed(shortMessage(err)))
+			} else {
+				w.toast(locales.GitRestored())
+			}
+			if gen == w.git.gen {
+				w.refreshGit()
+			}
+		})
+	}()
+}
+
+// commitMode is how the commit box commits.
+type commitMode int
+
+const (
+	commitPlain commitMode = iota
+	commitAndPush
+	commitAmend
+	commitSignoff
+)
+
+// commit commits the staged changes with the message typed, or every
+// tracked change when none is staged.
+func (w *Workbench) commit(mode commitMode) {
+	g := &w.git
+	if g.repo == nil || g.busy {
+		w.showView(viewGit)
+		return
+	}
+	msg := g.msg
+	if strings.TrimSpace(msg) == "" {
+		w.showView(viewGit)
+		g.focusMsg = true
+		w.toast(locales.GitCommitNeedsMessage())
+		return
+	}
+	o := gitx.CommitOptions{Amend: mode == commitAmend, Signoff: mode == commitSignoff}
+	if g.staged == 0 && !o.Amend {
+		if g.tracked == 0 {
+			w.toast(locales.GitNothingToCommit())
+			return
+		}
+		o.All = true
+	}
+	g.busy = true
+	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
+		return r.Commit(ctx, msg, o)
+	}, func(err error) {
+		w.git.busy = false
+		if err != nil {
+			w.gitFailed(err, "")
+			return
+		}
+		if w.git.msg == msg {
+			w.git.msg = ""
+		}
+		subject, _, _ := strings.Cut(strings.TrimSpace(msg), "\n")
+		w.toast(locales.GitCommitDone(subject))
+		if mode == commitAndPush {
+			w.runRemote(remotePush)
+		}
+	})
+}
+
+// undoCommit undoes the last commit, keeping its changes staged, unless
+// it is pushed.
+func (w *Workbench) undoCommit() {
+	g := &w.git
+	if g.repo == nil || g.busy || !g.hasLast {
+		return
+	}
+	subject := g.last.Subject
+	g.busy = true
+	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
+		return r.UndoLastCommit(ctx)
+	}, func(err error) {
+		w.git.busy = false
+		if err != nil {
+			w.gitFailed(err, "")
+			return
+		}
+		if strings.TrimSpace(w.git.msg) == "" {
+			w.git.msg = subject
+		}
+		w.toast(locales.GitUndoDone())
+	})
+}
+
+// runRemote pushes, pulls, fetches or syncs in the background, showing
+// its progress in the branch card until it is done or canceled.
+func (w *Workbench) runRemote(kind remoteKind) {
+	g := &w.git
+	if g.repo == nil || g.remote != nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(g.ctx)
+	op := &remoteOp{kind: kind, cancel: cancel}
+	g.remote = op
+	var last time.Time
+	progress := func(line string) {
+		if time.Since(last) < progressInterval {
+			return
+		}
+		last = time.Now()
+		w.update(func() {
+			if w.git.remote == op {
+				op.progress = line
+			}
+		})
+	}
+	failed := ""
+	w.gitWrite(func(_ context.Context, r *gitx.Repo) error {
+		o := gitx.RemoteOptions{}
+		switch kind {
+		case remotePush:
+			failed = "push"
+			return r.Push(ctx, o, progress)
+		case remotePull:
+			failed = "pull"
+			return r.Pull(ctx, o, progress)
+		case remoteFetch:
+			failed = "fetch"
+			return r.Fetch(ctx, o, progress)
+		}
+		failed = "fetch"
+		if err := r.Fetch(ctx, o, progress); err != nil {
+			return err
+		}
+		failed = "pull"
+		return r.Pull(ctx, o, progress)
+	}, func(err error) {
+		if w.git.remote == op {
+			w.git.remote = nil
+		}
+		cancel()
+		if err != nil {
+			w.gitFailed(err, failed)
+			return
+		}
+		w.toast(remoteDone(kind))
+	})
+}
+
+// remoteDone is the toast of an exchange with the remote done.
+func remoteDone(kind remoteKind) string {
+	switch kind {
+	case remotePull:
+		return locales.GitPullDone()
+	case remoteFetch:
+		return locales.GitFetchDone()
+	case remoteSync:
+		return locales.GitSyncDone()
+	}
+	return locales.GitPushDone()
+}
+
+// remoteRunning is the branch card's text while an exchange starts.
+func remoteRunning(kind remoteKind) string {
+	switch kind {
+	case remotePull:
+		return locales.GitPulling()
+	case remoteFetch:
+		return locales.GitFetching()
+	case remoteSync:
+		return locales.GitSyncing()
+	}
+	return locales.GitPushing()
+}
+
+// cancelRemote stops the exchange with the remote under way.
+func (w *Workbench) cancelRemote() {
+	if op := w.git.remote; op != nil {
+		op.cancel()
+	}
+}
+
+// initRepo makes the folder open a Git repository.
+func (w *Workbench) initRepo() {
+	g := &w.git
+	if w.ws == nil || g.busy || w.gitEnv.err != nil {
+		return
+	}
+	g.busy = true
+	bin, root, gen := w.gitEnv.bin, w.ws.Root(), g.gen
+	go func() {
+		err := bin.Init(root)
+		w.update(func() {
+			if gen != w.git.gen {
+				return
+			}
+			w.git.busy = false
+			if err != nil {
+				w.gitFailed(err, "")
+				return
+			}
+			w.openRepo()
+		})
+	}()
+}
+
+// openGitDownload opens Git's download page in the browser.
+func (w *Workbench) openGitDownload() {
+	go func() { _ = mygo.Shell.OpenExternal(gitDownloadURL) }()
+}
+
+// openGitPathSetting opens the settings page at Git's path.
+func (w *Workbench) openGitPathSetting() {
+	w.openSettingsPage()
+	w.page.cat, w.page.filter = catGit, ""
+}

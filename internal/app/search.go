@@ -81,8 +81,8 @@ func (w *Workbench) searchQuery() search.Query {
 		Include:        globs(s.include),
 		Exclude:        slices.Concat(w.set.SearchExclude, globs(s.exclude)),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
-		Git:            w.git.path,
-		Env:            w.git.env,
+		Git:            w.gitEnv.path,
+		Env:            w.gitEnv.env,
 	}
 }
 

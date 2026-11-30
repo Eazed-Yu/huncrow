@@ -317,8 +317,27 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 	row.Children(func() {
 		ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 		name := ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1)
+		mark, kind := w.git.marks[path], markNone
+		if e.IsDir {
+			kind = w.git.dirs[path]
+		} else {
+			kind = mark.kind
+		}
+		if kind != markNone && !e.IsDir {
+			name.TextColor(markColor(p, kind))
+		}
 		if tab := w.tabFor(path); tab != nil && tab.dirty() {
 			name.TextColor(p.AccentText)
+		}
+		switch {
+		case e.IsDir && kind != markNone:
+			ui.Spacer(c)
+			ui.Box(c).Size(theme.TreeDotSize, theme.TreeDotSize).Shrink(0).Radius(theme.RadiusFull).
+				Background(markColor(p, kind).Alpha(theme.TreeDotAlpha)).Label(locales.TreeHasChanges())
+		case mark.letter != "":
+			ui.Spacer(c)
+			ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(markColor(p, kind)).
+				Width(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).Label(markName(mark))
 		}
 	})
 	dir := path

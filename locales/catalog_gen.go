@@ -3961,3 +3961,1389 @@ func SettingLspEnabledHint() string { return In(i18n.Locale()).SettingLspEnabled
 func (msgs Messages) SettingLspEnabledHint() string {
 	return Catalog.Format(msgs.locale, "settingLspEnabledHint", nil)
 }
+
+// ActionUndo says "Undo"
+// in the language the app shows.
+//
+// The action of a toast undoing what was just done.
+func ActionUndo() string { return In(i18n.Locale()).ActionUndo() }
+
+// ActionUndo says "Undo"
+// in the language of msgs.
+//
+// The action of a toast undoing what was just done.
+func (msgs Messages) ActionUndo() string {
+	return Catalog.Format(msgs.locale, "actionUndo", nil)
+}
+
+// ActionOK says "OK"
+// in the language the app shows.
+//
+// Closes a dialog that only tells something.
+func ActionOK() string { return In(i18n.Locale()).ActionOK() }
+
+// ActionOK says "OK"
+// in the language of msgs.
+//
+// Closes a dialog that only tells something.
+func (msgs Messages) ActionOK() string {
+	return Catalog.Format(msgs.locale, "actionOK", nil)
+}
+
+// GitAheadBehind says "{ahead} ahead, {behind} behind"
+// in the language the app shows.
+//
+// Describes the branch card's ↑ and ↓ counts of commits to push and to
+// pull.
+func GitAheadBehind(ahead int, behind int) string {
+	return In(i18n.Locale()).GitAheadBehind(ahead, behind)
+}
+
+// GitAheadBehind says "{ahead} ahead, {behind} behind"
+// in the language of msgs.
+//
+// Describes the branch card's ↑ and ↓ counts of commits to push and to
+// pull.
+func (msgs Messages) GitAheadBehind(ahead int, behind int) string {
+	return Catalog.Format(msgs.locale, "gitAheadBehind", map[string]any{"ahead": ahead, "behind": behind})
+}
+
+// GitTracking says "Tracking {upstream}"
+// in the language the app shows.
+//
+// The tooltip of the branch card: the remote branch it tracks.
+func GitTracking(upstream string) string { return In(i18n.Locale()).GitTracking(upstream) }
+
+// GitTracking says "Tracking {upstream}"
+// in the language of msgs.
+//
+// The tooltip of the branch card: the remote branch it tracks.
+func (msgs Messages) GitTracking(upstream string) string {
+	return Catalog.Format(msgs.locale, "gitTracking", map[string]any{"upstream": upstream})
+}
+
+// GitNotPublished says "Not published"
+// in the language the app shows.
+//
+// The branch card's note on a branch with no remote branch yet.
+func GitNotPublished() string { return In(i18n.Locale()).GitNotPublished() }
+
+// GitNotPublished says "Not published"
+// in the language of msgs.
+//
+// The branch card's note on a branch with no remote branch yet.
+func (msgs Messages) GitNotPublished() string {
+	return Catalog.Format(msgs.locale, "gitNotPublished", nil)
+}
+
+// GitPush says "Push"
+// in the language the app shows.
+//
+// The branch card's button pushing a branch, as one not published yet.
+func GitPush() string { return In(i18n.Locale()).GitPush() }
+
+// GitPush says "Push"
+// in the language of msgs.
+//
+// The branch card's button pushing a branch, as one not published yet.
+func (msgs Messages) GitPush() string {
+	return Catalog.Format(msgs.locale, "gitPush", nil)
+}
+
+// GitPushCount says "Push {count}"
+// in the language the app shows.
+//
+// The branch card's button pushing the commits ahead of the remote.
+func GitPushCount(count int) string { return In(i18n.Locale()).GitPushCount(count) }
+
+// GitPushCount says "Push {count}"
+// in the language of msgs.
+//
+// The branch card's button pushing the commits ahead of the remote.
+func (msgs Messages) GitPushCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitPushCount", map[string]any{"count": count})
+}
+
+// GitPull says "Pull"
+// in the language the app shows.
+//
+// The action pulling the remote's commits.
+func GitPull() string { return In(i18n.Locale()).GitPull() }
+
+// GitPull says "Pull"
+// in the language of msgs.
+//
+// The action pulling the remote's commits.
+func (msgs Messages) GitPull() string {
+	return Catalog.Format(msgs.locale, "gitPull", nil)
+}
+
+// GitPullCount says "Pull {count}"
+// in the language the app shows.
+//
+// The branch card's button pulling the commits behind the remote.
+func GitPullCount(count int) string { return In(i18n.Locale()).GitPullCount(count) }
+
+// GitPullCount says "Pull {count}"
+// in the language of msgs.
+//
+// The branch card's button pulling the commits behind the remote.
+func (msgs Messages) GitPullCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitPullCount", map[string]any{"count": count})
+}
+
+// GitSync says "Sync"
+// in the language the app shows.
+//
+// The branch card's button fetching and pulling (fast-forward only).
+func GitSync() string { return In(i18n.Locale()).GitSync() }
+
+// GitSync says "Sync"
+// in the language of msgs.
+//
+// The branch card's button fetching and pulling (fast-forward only).
+func (msgs Messages) GitSync() string {
+	return Catalog.Format(msgs.locale, "gitSync", nil)
+}
+
+// GitFetch says "Fetch"
+// in the language the app shows.
+//
+// The action fetching from the remotes.
+func GitFetch() string { return In(i18n.Locale()).GitFetch() }
+
+// GitFetch says "Fetch"
+// in the language of msgs.
+//
+// The action fetching from the remotes.
+func (msgs Messages) GitFetch() string {
+	return Catalog.Format(msgs.locale, "gitFetch", nil)
+}
+
+// GitPushing says "Pushing…"
+// in the language the app shows.
+//
+// The branch card while a push starts.
+func GitPushing() string { return In(i18n.Locale()).GitPushing() }
+
+// GitPushing says "Pushing…"
+// in the language of msgs.
+//
+// The branch card while a push starts.
+func (msgs Messages) GitPushing() string {
+	return Catalog.Format(msgs.locale, "gitPushing", nil)
+}
+
+// GitPulling says "Pulling…"
+// in the language the app shows.
+//
+// The branch card while a pull starts.
+func GitPulling() string { return In(i18n.Locale()).GitPulling() }
+
+// GitPulling says "Pulling…"
+// in the language of msgs.
+//
+// The branch card while a pull starts.
+func (msgs Messages) GitPulling() string {
+	return Catalog.Format(msgs.locale, "gitPulling", nil)
+}
+
+// GitFetching says "Fetching…"
+// in the language the app shows.
+//
+// The branch card while a fetch starts.
+func GitFetching() string { return In(i18n.Locale()).GitFetching() }
+
+// GitFetching says "Fetching…"
+// in the language of msgs.
+//
+// The branch card while a fetch starts.
+func (msgs Messages) GitFetching() string {
+	return Catalog.Format(msgs.locale, "gitFetching", nil)
+}
+
+// GitSyncing says "Syncing…"
+// in the language the app shows.
+//
+// The branch card while a sync starts.
+func GitSyncing() string { return In(i18n.Locale()).GitSyncing() }
+
+// GitSyncing says "Syncing…"
+// in the language of msgs.
+//
+// The branch card while a sync starts.
+func (msgs Messages) GitSyncing() string {
+	return Catalog.Format(msgs.locale, "gitSyncing", nil)
+}
+
+// GitCancelRemote says "Cancel"
+// in the language the app shows.
+//
+// The button stopping a push, pull or fetch under way.
+func GitCancelRemote() string { return In(i18n.Locale()).GitCancelRemote() }
+
+// GitCancelRemote says "Cancel"
+// in the language of msgs.
+//
+// The button stopping a push, pull or fetch under way.
+func (msgs Messages) GitCancelRemote() string {
+	return Catalog.Format(msgs.locale, "gitCancelRemote", nil)
+}
+
+// GitPushDone says "Pushed"
+// in the language the app shows.
+//
+// A toast once a push is done.
+func GitPushDone() string { return In(i18n.Locale()).GitPushDone() }
+
+// GitPushDone says "Pushed"
+// in the language of msgs.
+//
+// A toast once a push is done.
+func (msgs Messages) GitPushDone() string {
+	return Catalog.Format(msgs.locale, "gitPushDone", nil)
+}
+
+// GitPullDone says "Pulled"
+// in the language the app shows.
+//
+// A toast once a pull is done.
+func GitPullDone() string { return In(i18n.Locale()).GitPullDone() }
+
+// GitPullDone says "Pulled"
+// in the language of msgs.
+//
+// A toast once a pull is done.
+func (msgs Messages) GitPullDone() string {
+	return Catalog.Format(msgs.locale, "gitPullDone", nil)
+}
+
+// GitFetchDone says "Fetched"
+// in the language the app shows.
+//
+// A toast once a fetch is done.
+func GitFetchDone() string { return In(i18n.Locale()).GitFetchDone() }
+
+// GitFetchDone says "Fetched"
+// in the language of msgs.
+//
+// A toast once a fetch is done.
+func (msgs Messages) GitFetchDone() string {
+	return Catalog.Format(msgs.locale, "gitFetchDone", nil)
+}
+
+// GitSyncDone says "Synced"
+// in the language the app shows.
+//
+// A toast once a sync is done.
+func GitSyncDone() string { return In(i18n.Locale()).GitSyncDone() }
+
+// GitSyncDone says "Synced"
+// in the language of msgs.
+//
+// A toast once a sync is done.
+func (msgs Messages) GitSyncDone() string {
+	return Catalog.Format(msgs.locale, "gitSyncDone", nil)
+}
+
+// GitNoChanges says "No changes"
+// in the language the app shows.
+//
+// The Git view's summary while the working tree is clean.
+func GitNoChanges() string { return In(i18n.Locale()).GitNoChanges() }
+
+// GitNoChanges says "No changes"
+// in the language of msgs.
+//
+// The Git view's summary while the working tree is clean.
+func (msgs Messages) GitNoChanges() string {
+	return Catalog.Format(msgs.locale, "gitNoChanges", nil)
+}
+
+// GitStageAll says "Stage All"
+// in the language the app shows.
+//
+// Stages every change of the Git view.
+func GitStageAll() string { return In(i18n.Locale()).GitStageAll() }
+
+// GitStageAll says "Stage All"
+// in the language of msgs.
+//
+// Stages every change of the Git view.
+func (msgs Messages) GitStageAll() string {
+	return Catalog.Format(msgs.locale, "gitStageAll", nil)
+}
+
+// GitUnstageAll says "Unstage All"
+// in the language the app shows.
+//
+// Unstages every change of the Git view.
+func GitUnstageAll() string { return In(i18n.Locale()).GitUnstageAll() }
+
+// GitUnstageAll says "Unstage All"
+// in the language of msgs.
+//
+// Unstages every change of the Git view.
+func (msgs Messages) GitUnstageAll() string {
+	return Catalog.Format(msgs.locale, "gitUnstageAll", nil)
+}
+
+// GitGroupConflicts says "Merge Conflicts"
+// in the language the app shows.
+//
+// The Git view's group of files with merge conflicts.
+func GitGroupConflicts() string { return In(i18n.Locale()).GitGroupConflicts() }
+
+// GitGroupConflicts says "Merge Conflicts"
+// in the language of msgs.
+//
+// The Git view's group of files with merge conflicts.
+func (msgs Messages) GitGroupConflicts() string {
+	return Catalog.Format(msgs.locale, "gitGroupConflicts", nil)
+}
+
+// GitGroupTracked says "Tracked"
+// in the language the app shows.
+//
+// The Git view's group of changed files Git tracks.
+func GitGroupTracked() string { return In(i18n.Locale()).GitGroupTracked() }
+
+// GitGroupTracked says "Tracked"
+// in the language of msgs.
+//
+// The Git view's group of changed files Git tracks.
+func (msgs Messages) GitGroupTracked() string {
+	return Catalog.Format(msgs.locale, "gitGroupTracked", nil)
+}
+
+// GitGroupUntracked says "Untracked"
+// in the language the app shows.
+//
+// The Git view's group of new files Git does not track yet.
+func GitGroupUntracked() string { return In(i18n.Locale()).GitGroupUntracked() }
+
+// GitGroupUntracked says "Untracked"
+// in the language of msgs.
+//
+// The Git view's group of new files Git does not track yet.
+func (msgs Messages) GitGroupUntracked() string {
+	return Catalog.Format(msgs.locale, "gitGroupUntracked", nil)
+}
+
+// GitStageFile says "Stage {name}"
+// in the language the app shows.
+//
+// The check box of a file in the Git view, checked while it is staged.
+func GitStageFile(name string) string { return In(i18n.Locale()).GitStageFile(name) }
+
+// GitStageFile says "Stage {name}"
+// in the language of msgs.
+//
+// The check box of a file in the Git view, checked while it is staged.
+func (msgs Messages) GitStageFile(name string) string {
+	return Catalog.Format(msgs.locale, "gitStageFile", map[string]any{"name": name})
+}
+
+// GitOpenFile says "Open File"
+// in the language the app shows.
+//
+// The Git view's row action opening the file in the editor.
+func GitOpenFile() string { return In(i18n.Locale()).GitOpenFile() }
+
+// GitOpenFile says "Open File"
+// in the language of msgs.
+//
+// The Git view's row action opening the file in the editor.
+func (msgs Messages) GitOpenFile() string {
+	return Catalog.Format(msgs.locale, "gitOpenFile", nil)
+}
+
+// GitDiscard says "Discard Changes"
+// in the language the app shows.
+//
+// The Git view's row action discarding a file's changes.
+func GitDiscard() string { return In(i18n.Locale()).GitDiscard() }
+
+// GitDiscard says "Discard Changes"
+// in the language of msgs.
+//
+// The Git view's row action discarding a file's changes.
+func (msgs Messages) GitDiscard() string {
+	return Catalog.Format(msgs.locale, "gitDiscard", nil)
+}
+
+// GitDiscardAll says "Discard All Changes"
+// in the language the app shows.
+//
+// The Git view's menu item discarding every change.
+func GitDiscardAll() string { return In(i18n.Locale()).GitDiscardAll() }
+
+// GitDiscardAll says "Discard All Changes"
+// in the language of msgs.
+//
+// The Git view's menu item discarding every change.
+func (msgs Messages) GitDiscardAll() string {
+	return Catalog.Format(msgs.locale, "gitDiscardAll", nil)
+}
+
+// GitStatusModified says "Modified"
+// in the language the app shows.
+//
+// Names the status letter M of a changed file.
+func GitStatusModified() string { return In(i18n.Locale()).GitStatusModified() }
+
+// GitStatusModified says "Modified"
+// in the language of msgs.
+//
+// Names the status letter M of a changed file.
+func (msgs Messages) GitStatusModified() string {
+	return Catalog.Format(msgs.locale, "gitStatusModified", nil)
+}
+
+// GitStatusAdded says "Added"
+// in the language the app shows.
+//
+// Names the status letter A of a file added.
+func GitStatusAdded() string { return In(i18n.Locale()).GitStatusAdded() }
+
+// GitStatusAdded says "Added"
+// in the language of msgs.
+//
+// Names the status letter A of a file added.
+func (msgs Messages) GitStatusAdded() string {
+	return Catalog.Format(msgs.locale, "gitStatusAdded", nil)
+}
+
+// GitStatusDeleted says "Deleted"
+// in the language the app shows.
+//
+// Names the status letter D of a file deleted.
+func GitStatusDeleted() string { return In(i18n.Locale()).GitStatusDeleted() }
+
+// GitStatusDeleted says "Deleted"
+// in the language of msgs.
+//
+// Names the status letter D of a file deleted.
+func (msgs Messages) GitStatusDeleted() string {
+	return Catalog.Format(msgs.locale, "gitStatusDeleted", nil)
+}
+
+// GitStatusRenamed says "Renamed"
+// in the language the app shows.
+//
+// Names the status letter R of a file renamed.
+func GitStatusRenamed() string { return In(i18n.Locale()).GitStatusRenamed() }
+
+// GitStatusRenamed says "Renamed"
+// in the language of msgs.
+//
+// Names the status letter R of a file renamed.
+func (msgs Messages) GitStatusRenamed() string {
+	return Catalog.Format(msgs.locale, "gitStatusRenamed", nil)
+}
+
+// GitStatusUntracked says "Untracked"
+// in the language the app shows.
+//
+// Names the status letter U of a file Git does not track.
+func GitStatusUntracked() string { return In(i18n.Locale()).GitStatusUntracked() }
+
+// GitStatusUntracked says "Untracked"
+// in the language of msgs.
+//
+// Names the status letter U of a file Git does not track.
+func (msgs Messages) GitStatusUntracked() string {
+	return Catalog.Format(msgs.locale, "gitStatusUntracked", nil)
+}
+
+// GitStatusConflict says "Conflict"
+// in the language the app shows.
+//
+// Names the status letter ! of a file with merge conflicts.
+func GitStatusConflict() string { return In(i18n.Locale()).GitStatusConflict() }
+
+// GitStatusConflict says "Conflict"
+// in the language of msgs.
+//
+// Names the status letter ! of a file with merge conflicts.
+func (msgs Messages) GitStatusConflict() string {
+	return Catalog.Format(msgs.locale, "gitStatusConflict", nil)
+}
+
+// GitCommitPlaceholder says "Message ({keys} to commit)"
+// in the language the app shows.
+//
+// The placeholder of the commit message box, with the keys committing.
+func GitCommitPlaceholder(keys string) string { return In(i18n.Locale()).GitCommitPlaceholder(keys) }
+
+// GitCommitPlaceholder says "Message ({keys} to commit)"
+// in the language of msgs.
+//
+// The placeholder of the commit message box, with the keys committing.
+func (msgs Messages) GitCommitPlaceholder(keys string) string {
+	return Catalog.Format(msgs.locale, "gitCommitPlaceholder", map[string]any{"keys": keys})
+}
+
+// GitCommitMessage says "Commit message"
+// in the language the app shows.
+//
+// Names the commit message box when no keys commit.
+func GitCommitMessage() string { return In(i18n.Locale()).GitCommitMessage() }
+
+// GitCommitMessage says "Commit message"
+// in the language of msgs.
+//
+// Names the commit message box when no keys commit.
+func (msgs Messages) GitCommitMessage() string {
+	return Catalog.Format(msgs.locale, "gitCommitMessage", nil)
+}
+
+// GitCommitFiles says "{count, plural, one {Commit # File} other {Commit # Files}}"
+// in the language the app shows.
+//
+// The commit button: how many staged files it commits.
+func GitCommitFiles(count int) string { return In(i18n.Locale()).GitCommitFiles(count) }
+
+// GitCommitFiles says "{count, plural, one {Commit # File} other {Commit # Files}}"
+// in the language of msgs.
+//
+// The commit button: how many staged files it commits.
+func (msgs Messages) GitCommitFiles(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitFiles", map[string]any{"count": count})
+}
+
+// GitCommitAll says "{count, plural, one {Commit All (# File)} other {Commit All (# Files)}}"
+// in the language the app shows.
+//
+// The commit button while nothing is staged: it commits every tracked
+// change.
+func GitCommitAll(count int) string { return In(i18n.Locale()).GitCommitAll(count) }
+
+// GitCommitAll says "{count, plural, one {Commit All (# File)} other {Commit All (# Files)}}"
+// in the language of msgs.
+//
+// The commit button while nothing is staged: it commits every tracked
+// change.
+func (msgs Messages) GitCommitAll(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitAll", map[string]any{"count": count})
+}
+
+// GitCommitting says "Committing…"
+// in the language the app shows.
+//
+// The commit button while a commit runs.
+func GitCommitting() string { return In(i18n.Locale()).GitCommitting() }
+
+// GitCommitting says "Committing…"
+// in the language of msgs.
+//
+// The commit button while a commit runs.
+func (msgs Messages) GitCommitting() string {
+	return Catalog.Format(msgs.locale, "gitCommitting", nil)
+}
+
+// GitCommitOptions says "More Commit Actions"
+// in the language the app shows.
+//
+// The button beside the commit button, opening its other actions.
+func GitCommitOptions() string { return In(i18n.Locale()).GitCommitOptions() }
+
+// GitCommitOptions says "More Commit Actions"
+// in the language of msgs.
+//
+// The button beside the commit button, opening its other actions.
+func (msgs Messages) GitCommitOptions() string {
+	return Catalog.Format(msgs.locale, "gitCommitOptions", nil)
+}
+
+// GitCommitAndPush says "Commit and Push"
+// in the language the app shows.
+//
+// Commits, then pushes.
+func GitCommitAndPush() string { return In(i18n.Locale()).GitCommitAndPush() }
+
+// GitCommitAndPush says "Commit and Push"
+// in the language of msgs.
+//
+// Commits, then pushes.
+func (msgs Messages) GitCommitAndPush() string {
+	return Catalog.Format(msgs.locale, "gitCommitAndPush", nil)
+}
+
+// GitAmend says "Amend Last Commit"
+// in the language the app shows.
+//
+// Replaces the last commit with the staged changes and the message.
+func GitAmend() string { return In(i18n.Locale()).GitAmend() }
+
+// GitAmend says "Amend Last Commit"
+// in the language of msgs.
+//
+// Replaces the last commit with the staged changes and the message.
+func (msgs Messages) GitAmend() string {
+	return Catalog.Format(msgs.locale, "gitAmend", nil)
+}
+
+// GitCommitSignoff says "Commit (Signed Off)"
+// in the language the app shows.
+//
+// Commits with a Signed-off-by line.
+func GitCommitSignoff() string { return In(i18n.Locale()).GitCommitSignoff() }
+
+// GitCommitSignoff says "Commit (Signed Off)"
+// in the language of msgs.
+//
+// Commits with a Signed-off-by line.
+func (msgs Messages) GitCommitSignoff() string {
+	return Catalog.Format(msgs.locale, "gitCommitSignoff", nil)
+}
+
+// GitCommitNeedsMessage says "Type a commit message first."
+// in the language the app shows.
+//
+// A toast when committing with an empty message.
+func GitCommitNeedsMessage() string { return In(i18n.Locale()).GitCommitNeedsMessage() }
+
+// GitCommitNeedsMessage says "Type a commit message first."
+// in the language of msgs.
+//
+// A toast when committing with an empty message.
+func (msgs Messages) GitCommitNeedsMessage() string {
+	return Catalog.Format(msgs.locale, "gitCommitNeedsMessage", nil)
+}
+
+// GitNothingToCommit says "Nothing to commit."
+// in the language the app shows.
+//
+// A toast when committing with no changes.
+func GitNothingToCommit() string { return In(i18n.Locale()).GitNothingToCommit() }
+
+// GitNothingToCommit says "Nothing to commit."
+// in the language of msgs.
+//
+// A toast when committing with no changes.
+func (msgs Messages) GitNothingToCommit() string {
+	return Catalog.Format(msgs.locale, "gitNothingToCommit", nil)
+}
+
+// GitCommitDone says "Committed: {subject}"
+// in the language the app shows.
+//
+// A toast once a commit is done.
+func GitCommitDone(subject string) string { return In(i18n.Locale()).GitCommitDone(subject) }
+
+// GitCommitDone says "Committed: {subject}"
+// in the language of msgs.
+//
+// A toast once a commit is done.
+func (msgs Messages) GitCommitDone(subject string) string {
+	return Catalog.Format(msgs.locale, "gitCommitDone", map[string]any{"subject": subject})
+}
+
+// GitLastCommit says "{subject} · {when}"
+// in the language the app shows.
+//
+// The last commit under the commit box: its subject and when it was made.
+func GitLastCommit(subject string, when string) string {
+	return In(i18n.Locale()).GitLastCommit(subject, when)
+}
+
+// GitLastCommit says "{subject} · {when}"
+// in the language of msgs.
+//
+// The last commit under the commit box: its subject and when it was made.
+func (msgs Messages) GitLastCommit(subject string, when string) string {
+	return Catalog.Format(msgs.locale, "gitLastCommit", map[string]any{"subject": subject, "when": when})
+}
+
+// GitUndoCommit says "Undo"
+// in the language the app shows.
+//
+// The button undoing the last commit, after it.
+func GitUndoCommit() string { return In(i18n.Locale()).GitUndoCommit() }
+
+// GitUndoCommit says "Undo"
+// in the language of msgs.
+//
+// The button undoing the last commit, after it.
+func (msgs Messages) GitUndoCommit() string {
+	return Catalog.Format(msgs.locale, "gitUndoCommit", nil)
+}
+
+// GitUndoCommitLabel says "Undo Last Commit"
+// in the language the app shows.
+//
+// The tooltip of the button undoing the last commit.
+func GitUndoCommitLabel() string { return In(i18n.Locale()).GitUndoCommitLabel() }
+
+// GitUndoCommitLabel says "Undo Last Commit"
+// in the language of msgs.
+//
+// The tooltip of the button undoing the last commit.
+func (msgs Messages) GitUndoCommitLabel() string {
+	return Catalog.Format(msgs.locale, "gitUndoCommitLabel", nil)
+}
+
+// GitUndoPushed says "The last commit is pushed already, so it can't be undone."
+// in the language the app shows.
+//
+// A toast when undoing a commit that is pushed.
+func GitUndoPushed() string { return In(i18n.Locale()).GitUndoPushed() }
+
+// GitUndoPushed says "The last commit is pushed already, so it can't be undone."
+// in the language of msgs.
+//
+// A toast when undoing a commit that is pushed.
+func (msgs Messages) GitUndoPushed() string {
+	return Catalog.Format(msgs.locale, "gitUndoPushed", nil)
+}
+
+// GitUndoDone says "Undid the last commit; its changes stay staged."
+// in the language the app shows.
+//
+// A toast once the last commit is undone.
+func GitUndoDone() string { return In(i18n.Locale()).GitUndoDone() }
+
+// GitUndoDone says "Undid the last commit; its changes stay staged."
+// in the language of msgs.
+//
+// A toast once the last commit is undone.
+func (msgs Messages) GitUndoDone() string {
+	return Catalog.Format(msgs.locale, "gitUndoDone", nil)
+}
+
+// GitNoCommits says "No commits yet"
+// in the language the app shows.
+//
+// Under the commit box in a repository with no commits.
+func GitNoCommits() string { return In(i18n.Locale()).GitNoCommits() }
+
+// GitNoCommits says "No commits yet"
+// in the language of msgs.
+//
+// Under the commit box in a repository with no commits.
+func (msgs Messages) GitNoCommits() string {
+	return Catalog.Format(msgs.locale, "gitNoCommits", nil)
+}
+
+// TimeJustNow says "just now"
+// in the language the app shows.
+//
+// When something happened less than a minute ago.
+func TimeJustNow() string { return In(i18n.Locale()).TimeJustNow() }
+
+// TimeJustNow says "just now"
+// in the language of msgs.
+//
+// When something happened less than a minute ago.
+func (msgs Messages) TimeJustNow() string {
+	return Catalog.Format(msgs.locale, "timeJustNow", nil)
+}
+
+// TimeMinutesAgo says "{count, plural, one {# min ago} other {# min ago}}"
+// in the language the app shows.
+//
+// When something happened, in minutes.
+func TimeMinutesAgo(count int) string { return In(i18n.Locale()).TimeMinutesAgo(count) }
+
+// TimeMinutesAgo says "{count, plural, one {# min ago} other {# min ago}}"
+// in the language of msgs.
+//
+// When something happened, in minutes.
+func (msgs Messages) TimeMinutesAgo(count int) string {
+	return Catalog.Format(msgs.locale, "timeMinutesAgo", map[string]any{"count": count})
+}
+
+// TimeHoursAgo says "{count, plural, one {# hour ago} other {# hours ago}}"
+// in the language the app shows.
+//
+// When something happened, in hours.
+func TimeHoursAgo(count int) string { return In(i18n.Locale()).TimeHoursAgo(count) }
+
+// TimeHoursAgo says "{count, plural, one {# hour ago} other {# hours ago}}"
+// in the language of msgs.
+//
+// When something happened, in hours.
+func (msgs Messages) TimeHoursAgo(count int) string {
+	return Catalog.Format(msgs.locale, "timeHoursAgo", map[string]any{"count": count})
+}
+
+// TimeDaysAgo says "{count, plural, one {# day ago} other {# days ago}}"
+// in the language the app shows.
+//
+// When something happened, in days.
+func TimeDaysAgo(count int) string { return In(i18n.Locale()).TimeDaysAgo(count) }
+
+// TimeDaysAgo says "{count, plural, one {# day ago} other {# days ago}}"
+// in the language of msgs.
+//
+// When something happened, in days.
+func (msgs Messages) TimeDaysAgo(count int) string {
+	return Catalog.Format(msgs.locale, "timeDaysAgo", map[string]any{"count": count})
+}
+
+// GitNotRepoTitle says "Not a Git repository"
+// in the language the app shows.
+//
+// The Git view of a folder that is no repository.
+func GitNotRepoTitle() string { return In(i18n.Locale()).GitNotRepoTitle() }
+
+// GitNotRepoTitle says "Not a Git repository"
+// in the language of msgs.
+//
+// The Git view of a folder that is no repository.
+func (msgs Messages) GitNotRepoTitle() string {
+	return Catalog.Format(msgs.locale, "gitNotRepoTitle", nil)
+}
+
+// GitNotRepoHint says "Initialize a repository to track this folder's changes."
+// in the language the app shows.
+//
+// The hint under the Git view of a folder that is no repository.
+func GitNotRepoHint() string { return In(i18n.Locale()).GitNotRepoHint() }
+
+// GitNotRepoHint says "Initialize a repository to track this folder's changes."
+// in the language of msgs.
+//
+// The hint under the Git view of a folder that is no repository.
+func (msgs Messages) GitNotRepoHint() string {
+	return Catalog.Format(msgs.locale, "gitNotRepoHint", nil)
+}
+
+// GitInit says "Initialize Repository"
+// in the language the app shows.
+//
+// Makes the folder open a Git repository.
+func GitInit() string { return In(i18n.Locale()).GitInit() }
+
+// GitInit says "Initialize Repository"
+// in the language of msgs.
+//
+// Makes the folder open a Git repository.
+func (msgs Messages) GitInit() string {
+	return Catalog.Format(msgs.locale, "gitInit", nil)
+}
+
+// GitMissingTitle says "Git isn't installed"
+// in the language the app shows.
+//
+// The Git view when Git is not found.
+func GitMissingTitle() string { return In(i18n.Locale()).GitMissingTitle() }
+
+// GitMissingTitle says "Git isn't installed"
+// in the language of msgs.
+//
+// The Git view when Git is not found.
+func (msgs Messages) GitMissingTitle() string {
+	return Catalog.Format(msgs.locale, "gitMissingTitle", nil)
+}
+
+// GitMissingHint says "Install Git 2.25 or later to see and commit changes here, or tell Huncrow where it is."
+// in the language the app shows.
+//
+// The hint under the Git view when Git is not found.
+func GitMissingHint() string { return In(i18n.Locale()).GitMissingHint() }
+
+// GitMissingHint says "Install Git 2.25 or later to see and commit changes here, or tell Huncrow where it is."
+// in the language of msgs.
+//
+// The hint under the Git view when Git is not found.
+func (msgs Messages) GitMissingHint() string {
+	return Catalog.Format(msgs.locale, "gitMissingHint", nil)
+}
+
+// GitTooOldTitle says "Git is too old"
+// in the language the app shows.
+//
+// The Git view when the Git found is older than 2.25.
+func GitTooOldTitle() string { return In(i18n.Locale()).GitTooOldTitle() }
+
+// GitTooOldTitle says "Git is too old"
+// in the language of msgs.
+//
+// The Git view when the Git found is older than 2.25.
+func (msgs Messages) GitTooOldTitle() string {
+	return Catalog.Format(msgs.locale, "gitTooOldTitle", nil)
+}
+
+// GitTooOldHint says "Huncrow needs Git 2.25 or later; this one is {version}."
+// in the language the app shows.
+//
+// The hint under the Git view when Git is too old.
+func GitTooOldHint(version string) string { return In(i18n.Locale()).GitTooOldHint(version) }
+
+// GitTooOldHint says "Huncrow needs Git 2.25 or later; this one is {version}."
+// in the language of msgs.
+//
+// The hint under the Git view when Git is too old.
+func (msgs Messages) GitTooOldHint(version string) string {
+	return Catalog.Format(msgs.locale, "gitTooOldHint", map[string]any{"version": version})
+}
+
+// GitDownload says "Download Git"
+// in the language the app shows.
+//
+// Opens Git's download page in the browser.
+func GitDownload() string { return In(i18n.Locale()).GitDownload() }
+
+// GitDownload says "Download Git"
+// in the language of msgs.
+//
+// Opens Git's download page in the browser.
+func (msgs Messages) GitDownload() string {
+	return Catalog.Format(msgs.locale, "gitDownload", nil)
+}
+
+// GitSetPath says "Set Git Path in Settings"
+// in the language the app shows.
+//
+// Opens the settings at the Git path.
+func GitSetPath() string { return In(i18n.Locale()).GitSetPath() }
+
+// GitSetPath says "Set Git Path in Settings"
+// in the language of msgs.
+//
+// Opens the settings at the Git path.
+func (msgs Messages) GitSetPath() string {
+	return Catalog.Format(msgs.locale, "gitSetPath", nil)
+}
+
+// GitLoading says "Reading the repository…"
+// in the language the app shows.
+//
+// The Git view while it reads the repository.
+func GitLoading() string { return In(i18n.Locale()).GitLoading() }
+
+// GitLoading says "Reading the repository…"
+// in the language of msgs.
+//
+// The Git view while it reads the repository.
+func (msgs Messages) GitLoading() string {
+	return Catalog.Format(msgs.locale, "gitLoading", nil)
+}
+
+// GitReadFailed says "Couldn't read the repository"
+// in the language the app shows.
+//
+// The Git view when Git fails to read the repository.
+func GitReadFailed() string { return In(i18n.Locale()).GitReadFailed() }
+
+// GitReadFailed says "Couldn't read the repository"
+// in the language of msgs.
+//
+// The Git view when Git fails to read the repository.
+func (msgs Messages) GitReadFailed() string {
+	return Catalog.Format(msgs.locale, "gitReadFailed", nil)
+}
+
+// GitLocked says "The repository is locked by another Git process. Try again in a moment."
+// in the language the app shows.
+//
+// A toast when another Git process holds the repository's lock.
+func GitLocked() string { return In(i18n.Locale()).GitLocked() }
+
+// GitLocked says "The repository is locked by another Git process. Try again in a moment."
+// in the language of msgs.
+//
+// A toast when another Git process holds the repository's lock.
+func (msgs Messages) GitLocked() string {
+	return Catalog.Format(msgs.locale, "gitLocked", nil)
+}
+
+// GitAuthRequired says "Git needs your credentials: run the command in a terminal."
+// in the language the app shows.
+//
+// A toast when a push, pull or fetch needs credentials.
+func GitAuthRequired() string { return In(i18n.Locale()).GitAuthRequired() }
+
+// GitAuthRequired says "Git needs your credentials: run the command in a terminal."
+// in the language of msgs.
+//
+// A toast when a push, pull or fetch needs credentials.
+func (msgs Messages) GitAuthRequired() string {
+	return Catalog.Format(msgs.locale, "gitAuthRequired", nil)
+}
+
+// GitRunInTerminal says "Run in Terminal"
+// in the language the app shows.
+//
+// The action of the credentials toast.
+func GitRunInTerminal() string { return In(i18n.Locale()).GitRunInTerminal() }
+
+// GitRunInTerminal says "Run in Terminal"
+// in the language of msgs.
+//
+// The action of the credentials toast.
+func (msgs Messages) GitRunInTerminal() string {
+	return Catalog.Format(msgs.locale, "gitRunInTerminal", nil)
+}
+
+// GitCommandCopied says "Copied the command; paste it in a terminal: {command}"
+// in the language the app shows.
+//
+// A toast once the command needing credentials is copied.
+func GitCommandCopied(command string) string { return In(i18n.Locale()).GitCommandCopied(command) }
+
+// GitCommandCopied says "Copied the command; paste it in a terminal: {command}"
+// in the language of msgs.
+//
+// A toast once the command needing credentials is copied.
+func (msgs Messages) GitCommandCopied(command string) string {
+	return Catalog.Format(msgs.locale, "gitCommandCopied", map[string]any{"command": command})
+}
+
+// GitFailed says "Git failed: {error}"
+// in the language the app shows.
+//
+// A toast when a Git command fails.
+func GitFailed(error string) string { return In(i18n.Locale()).GitFailed(error) }
+
+// GitFailed says "Git failed: {error}"
+// in the language of msgs.
+//
+// A toast when a Git command fails.
+func (msgs Messages) GitFailed(error string) string {
+	return Catalog.Format(msgs.locale, "gitFailed", map[string]any{"error": error})
+}
+
+// GitDiscardOne says "Discard the changes to {name}?"
+// in the language the app shows.
+//
+// The title of the dialog confirming a discard of one file.
+func GitDiscardOne(name string) string { return In(i18n.Locale()).GitDiscardOne(name) }
+
+// GitDiscardOne says "Discard the changes to {name}?"
+// in the language of msgs.
+//
+// The title of the dialog confirming a discard of one file.
+func (msgs Messages) GitDiscardOne(name string) string {
+	return Catalog.Format(msgs.locale, "gitDiscardOne", map[string]any{"name": name})
+}
+
+// GitDiscardMany says "{count, plural, one {Discard the changes to # file?} other {Discard the changes to # files?}}"
+// in the language the app shows.
+//
+// The title of the dialog confirming a discard of several files.
+func GitDiscardMany(count int) string { return In(i18n.Locale()).GitDiscardMany(count) }
+
+// GitDiscardMany says "{count, plural, one {Discard the changes to # file?} other {Discard the changes to # files?}}"
+// in the language of msgs.
+//
+// The title of the dialog confirming a discard of several files.
+func (msgs Messages) GitDiscardMany(count int) string {
+	return Catalog.Format(msgs.locale, "gitDiscardMany", map[string]any{"count": count})
+}
+
+// GitDiscardHint says "Tracked files go back to their last commit, and new files move to the trash. You can undo it for a few seconds."
+// in the language the app shows.
+//
+// The hint of the dialog confirming a discard.
+func GitDiscardHint() string { return In(i18n.Locale()).GitDiscardHint() }
+
+// GitDiscardHint says "Tracked files go back to their last commit, and new files move to the trash. You can undo it for a few seconds."
+// in the language of msgs.
+//
+// The hint of the dialog confirming a discard.
+func (msgs Messages) GitDiscardHint() string {
+	return Catalog.Format(msgs.locale, "gitDiscardHint", nil)
+}
+
+// GitDiscardConfirm says "Discard"
+// in the language the app shows.
+//
+// The danger button of the dialog confirming a discard.
+func GitDiscardConfirm() string { return In(i18n.Locale()).GitDiscardConfirm() }
+
+// GitDiscardConfirm says "Discard"
+// in the language of msgs.
+//
+// The danger button of the dialog confirming a discard.
+func (msgs Messages) GitDiscardConfirm() string {
+	return Catalog.Format(msgs.locale, "gitDiscardConfirm", nil)
+}
+
+// GitDiscarded says "{count, plural, one {Discarded the changes to # file} other {Discarded the changes to # files}}"
+// in the language the app shows.
+//
+// A toast once changes are discarded, with an Undo action.
+func GitDiscarded(count int) string { return In(i18n.Locale()).GitDiscarded(count) }
+
+// GitDiscarded says "{count, plural, one {Discarded the changes to # file} other {Discarded the changes to # files}}"
+// in the language of msgs.
+//
+// A toast once changes are discarded, with an Undo action.
+func (msgs Messages) GitDiscarded(count int) string {
+	return Catalog.Format(msgs.locale, "gitDiscarded", map[string]any{"count": count})
+}
+
+// GitRestored says "Restored the discarded changes"
+// in the language the app shows.
+//
+// A toast once a discard is undone.
+func GitRestored() string { return In(i18n.Locale()).GitRestored() }
+
+// GitRestored says "Restored the discarded changes"
+// in the language of msgs.
+//
+// A toast once a discard is undone.
+func (msgs Messages) GitRestored() string {
+	return Catalog.Format(msgs.locale, "gitRestored", nil)
+}
+
+// GitRestoreFailed says "Couldn't restore everything: {error}"
+// in the language the app shows.
+//
+// A toast when undoing a discard fails in part.
+func GitRestoreFailed(error string) string { return In(i18n.Locale()).GitRestoreFailed(error) }
+
+// GitRestoreFailed says "Couldn't restore everything: {error}"
+// in the language of msgs.
+//
+// A toast when undoing a discard fails in part.
+func (msgs Messages) GitRestoreFailed(error string) string {
+	return Catalog.Format(msgs.locale, "gitRestoreFailed", map[string]any{"error": error})
+}
+
+// BranchPlaceholder says "Switch to a branch…"
+// in the language the app shows.
+//
+// The placeholder of the branch picker's input.
+func BranchPlaceholder() string { return In(i18n.Locale()).BranchPlaceholder() }
+
+// BranchPlaceholder says "Switch to a branch…"
+// in the language of msgs.
+//
+// The placeholder of the branch picker's input.
+func (msgs Messages) BranchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "branchPlaceholder", nil)
+}
+
+// BranchNewPlaceholder says "Name of the new branch"
+// in the language the app shows.
+//
+// The placeholder of the branch picker's input while it names a new branch.
+func BranchNewPlaceholder() string { return In(i18n.Locale()).BranchNewPlaceholder() }
+
+// BranchNewPlaceholder says "Name of the new branch"
+// in the language of msgs.
+//
+// The placeholder of the branch picker's input while it names a new branch.
+func (msgs Messages) BranchNewPlaceholder() string {
+	return Catalog.Format(msgs.locale, "branchNewPlaceholder", nil)
+}
+
+// BranchLocal says "Local Branches"
+// in the language the app shows.
+//
+// The branch picker's group of local branches.
+func BranchLocal() string { return In(i18n.Locale()).BranchLocal() }
+
+// BranchLocal says "Local Branches"
+// in the language of msgs.
+//
+// The branch picker's group of local branches.
+func (msgs Messages) BranchLocal() string {
+	return Catalog.Format(msgs.locale, "branchLocal", nil)
+}
+
+// BranchRemote says "Remote Branches"
+// in the language the app shows.
+//
+// The branch picker's group of remote-tracking branches.
+func BranchRemote() string { return In(i18n.Locale()).BranchRemote() }
+
+// BranchRemote says "Remote Branches"
+// in the language of msgs.
+//
+// The branch picker's group of remote-tracking branches.
+func (msgs Messages) BranchRemote() string {
+	return Catalog.Format(msgs.locale, "branchRemote", nil)
+}
+
+// BranchNew says "New Branch…"
+// in the language the app shows.
+//
+// The branch picker's row naming a new branch.
+func BranchNew() string { return In(i18n.Locale()).BranchNew() }
+
+// BranchNew says "New Branch…"
+// in the language of msgs.
+//
+// The branch picker's row naming a new branch.
+func (msgs Messages) BranchNew() string {
+	return Catalog.Format(msgs.locale, "branchNew", nil)
+}
+
+// BranchCreate says "Create Branch “{name}”"
+// in the language the app shows.
+//
+// The branch picker's row creating a branch of the name typed.
+func BranchCreate(name string) string { return In(i18n.Locale()).BranchCreate(name) }
+
+// BranchCreate says "Create Branch “{name}”"
+// in the language of msgs.
+//
+// The branch picker's row creating a branch of the name typed.
+func (msgs Messages) BranchCreate(name string) string {
+	return Catalog.Format(msgs.locale, "branchCreate", map[string]any{"name": name})
+}
+
+// BranchLoading says "Loading branches…"
+// in the language the app shows.
+//
+// The branch picker while it lists the branches.
+func BranchLoading() string { return In(i18n.Locale()).BranchLoading() }
+
+// BranchLoading says "Loading branches…"
+// in the language of msgs.
+//
+// The branch picker while it lists the branches.
+func (msgs Messages) BranchLoading() string {
+	return Catalog.Format(msgs.locale, "branchLoading", nil)
+}
+
+// BranchNone says "No matching branches"
+// in the language the app shows.
+//
+// The branch picker when no branch matches the text typed.
+func BranchNone() string { return In(i18n.Locale()).BranchNone() }
+
+// BranchNone says "No matching branches"
+// in the language of msgs.
+//
+// The branch picker when no branch matches the text typed.
+func (msgs Messages) BranchNone() string {
+	return Catalog.Format(msgs.locale, "branchNone", nil)
+}
+
+// BranchCheckoutFailed says "Couldn't switch to {name}"
+// in the language the app shows.
+//
+// The title of the dialog when switching branches fails.
+func BranchCheckoutFailed(name string) string { return In(i18n.Locale()).BranchCheckoutFailed(name) }
+
+// BranchCheckoutFailed says "Couldn't switch to {name}"
+// in the language of msgs.
+//
+// The title of the dialog when switching branches fails.
+func (msgs Messages) BranchCheckoutFailed(name string) string {
+	return Catalog.Format(msgs.locale, "branchCheckoutFailed", map[string]any{"name": name})
+}
+
+// BranchCreateFailed says "Couldn't create the branch {name}"
+// in the language the app shows.
+//
+// The title of the dialog when creating a branch fails.
+func BranchCreateFailed(name string) string { return In(i18n.Locale()).BranchCreateFailed(name) }
+
+// BranchCreateFailed says "Couldn't create the branch {name}"
+// in the language of msgs.
+//
+// The title of the dialog when creating a branch fails.
+func (msgs Messages) BranchCreateFailed(name string) string {
+	return Catalog.Format(msgs.locale, "branchCreateFailed", map[string]any{"name": name})
+}
+
+// BranchSwitched says "Switched to {name}"
+// in the language the app shows.
+//
+// A toast once the branch is switched.
+func BranchSwitched(name string) string { return In(i18n.Locale()).BranchSwitched(name) }
+
+// BranchSwitched says "Switched to {name}"
+// in the language of msgs.
+//
+// A toast once the branch is switched.
+func (msgs Messages) BranchSwitched(name string) string {
+	return Catalog.Format(msgs.locale, "branchSwitched", map[string]any{"name": name})
+}
+
+// DiffWorking says "{name} (Working Tree)"
+// in the language the app shows.
+//
+// The title of a diff tab comparing a file's last commit with the working
+// tree.
+func DiffWorking(name string) string { return In(i18n.Locale()).DiffWorking(name) }
+
+// DiffWorking says "{name} (Working Tree)"
+// in the language of msgs.
+//
+// The title of a diff tab comparing a file's last commit with the working
+// tree.
+func (msgs Messages) DiffWorking(name string) string {
+	return Catalog.Format(msgs.locale, "diffWorking", map[string]any{"name": name})
+}
+
+// DiffStaged says "{name} (Staged)"
+// in the language the app shows.
+//
+// The title of a diff tab comparing a file's last commit with its staged
+// version.
+func DiffStaged(name string) string { return In(i18n.Locale()).DiffStaged(name) }
+
+// DiffStaged says "{name} (Staged)"
+// in the language of msgs.
+//
+// The title of a diff tab comparing a file's last commit with its staged
+// version.
+func (msgs Messages) DiffStaged(name string) string {
+	return Catalog.Format(msgs.locale, "diffStaged", map[string]any{"name": name})
+}
+
+// DiffDisk says "{name} (Disk ↔ Editor)"
+// in the language the app shows.
+//
+// The title of a diff tab comparing a file on disk with its unsaved
+// changes.
+func DiffDisk(name string) string { return In(i18n.Locale()).DiffDisk(name) }
+
+// DiffDisk says "{name} (Disk ↔ Editor)"
+// in the language of msgs.
+//
+// The title of a diff tab comparing a file on disk with its unsaved
+// changes.
+func (msgs Messages) DiffDisk(name string) string {
+	return Catalog.Format(msgs.locale, "diffDisk", map[string]any{"name": name})
+}
+
+// DiffNotText says "This file can't be compared as text."
+// in the language the app shows.
+//
+// A diff tab of a binary or undecodable file.
+func DiffNotText() string { return In(i18n.Locale()).DiffNotText() }
+
+// DiffNotText says "This file can't be compared as text."
+// in the language of msgs.
+//
+// A diff tab of a binary or undecodable file.
+func (msgs Messages) DiffNotText() string {
+	return Catalog.Format(msgs.locale, "diffNotText", nil)
+}
+
+// DiffFailed says "Couldn't compare: {error}"
+// in the language the app shows.
+//
+// A diff tab whose texts fail to load.
+func DiffFailed(error string) string { return In(i18n.Locale()).DiffFailed(error) }
+
+// DiffFailed says "Couldn't compare: {error}"
+// in the language of msgs.
+//
+// A diff tab whose texts fail to load.
+func (msgs Messages) DiffFailed(error string) string {
+	return Catalog.Format(msgs.locale, "diffFailed", map[string]any{"error": error})
+}
+
+// TreeHasChanges says "Contains changes"
+// in the language the app shows.
+//
+// Names the dot after a folder with changes in the file tree.
+func TreeHasChanges() string { return In(i18n.Locale()).TreeHasChanges() }
+
+// TreeHasChanges says "Contains changes"
+// in the language of msgs.
+//
+// Names the dot after a folder with changes in the file tree.
+func (msgs Messages) TreeHasChanges() string {
+	return Catalog.Format(msgs.locale, "treeHasChanges", nil)
+}

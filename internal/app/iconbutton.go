@@ -40,6 +40,9 @@ type IconButton struct {
 	Size  ButtonSize
 	// Badge is a count shown over the button's top corner, "" for none.
 	Badge string
+	// Framed gives the button a border, as high as a form's text
+	// buttons, as the menu beside the commit button.
+	Framed bool
 }
 
 // Build creates the button; give it a key with c.Key and an action with
@@ -54,6 +57,10 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 		side = theme.IconButtonRegular
 	}
 	e := ui.ButtonBase(c).Size(side, side).Radius(theme.RadiusS).Label(b.Label)
+	if b.Framed {
+		e.Size(theme.CommitButtonH, theme.CommitButtonH).Radius(theme.RadiusM).Border(theme.Hairline, p.Line).
+			Background(p.Base)
+	}
 	tip := b.Label
 	if !b.Keys.IsZero() {
 		tip = locales.TooltipWithShortcut(b.Label, b.Keys.Text)
@@ -77,6 +84,9 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 	}
 	color := idle
 	if !b.Disabled && (e.Hovered() || e.Pressed()) {
+		if b.Framed {
+			hover = hover.Over(p.Base)
+		}
 		e.Background(hover)
 		color = hot
 	}

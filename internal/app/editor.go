@@ -156,6 +156,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	}
 	t.st.ReadOnly = doc.ReadOnly || long
 	t.kind = kindText
+	w.loadBase(t)
 	if t.goTo != nil {
 		if t.goLen > 0 {
 			selectRange(t.st, *t.goTo, t.goLen)
@@ -170,7 +171,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 // it changed: one changed loads again unless t has unsaved changes, which
 // the banner asks about, and one deleted strikes the tab through.
 func (w *Workbench) check(t *docTab) {
-	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings {
+	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings || t.kind == kindDiff {
 		return
 	}
 	if t.saving {
@@ -296,15 +297,7 @@ func (w *Workbench) keepMine(t *docTab) {
 // configure gives t's editor the settings and the palette as it builds.
 func (w *Workbench) configure(t *docTab, p *theme.Palette) {
 	st := t.st
-	family := theme.CodeFont
-	if f := strings.TrimSpace(w.set.EditorFontFamily); f != "" {
-		family = f + ", " + theme.CodeFont
-	}
-	size := w.set.EditorFontSize
-	if size <= 0 {
-		size = theme.FontCode
-	}
-	st.Font = ui.Font{Family: family, Size: size}
+	st.Font = w.codeFont()
 	st.TabSize, st.Indent = w.indentOf(t)
 	st.SoftWrap = w.wrap
 	st.LineNumbers = editor.LineNumbersOn
@@ -315,6 +308,19 @@ func (w *Workbench) configure(t *docTab, p *theme.Palette) {
 	if p.Dark {
 		st.Theme = editorThemes[1]
 	}
+}
+
+// codeFont is the editor's font, from the settings.
+func (w *Workbench) codeFont() ui.Font {
+	family := theme.CodeFont
+	if f := strings.TrimSpace(w.set.EditorFontFamily); f != "" {
+		family = f + ", " + theme.CodeFont
+	}
+	size := w.set.EditorFontSize
+	if size <= 0 {
+		size = theme.FontCode
+	}
+	return ui.Font{Family: family, Size: size}
 }
 
 // indentOf is how t's editor indents: as its file does when the settings
@@ -376,6 +382,8 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 		notice(c, p, icons.Warning, locales.NoticeFailedTitle(), t.err, nil)
 	case kindSettings:
 		w.settingsView(c, p)
+	case kindDiff:
+		w.diffArea(c, p, t)
 	}
 }
 
@@ -432,8 +440,8 @@ func notice(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint string, a
 // unsaved changes, under the path bar.
 func (w *Workbench) conflictBanner(c *ui.Context, p *theme.Palette, t *docTab) {
 	banner(c, p, icons.Warning, p.Warning, locales.BannerChangedOnDisk(), func() {
-		// Comparing lands with the diff view (M3).
-		textButton(c.Key("banner-compare"), p, locales.ActionCompare(), buttonSmallDisabled)
+		textButton(c.Key("banner-compare"), p, locales.ActionCompare(), buttonSmall).
+			OnClick(func() { w.openDiff(diffDisk, t.path, 0) })
 		textButton(c.Key("banner-use-disk"), p, locales.ActionUseDisk(), buttonSmall).OnClick(func() { w.useDisk(t) })
 		textButton(c.Key("banner-keep-mine"), p, locales.ActionKeepMine(), buttonSmallPrimary).
 			OnClick(func() { w.keepMine(t) })
@@ -507,9 +515,9 @@ func (w *Workbench) crumbs(c *ui.Context, p *theme.Palette, t *docTab) {
 	}
 	var parts []string
 	base := ""
-	if w.ws != nil && inside(t.path, w.ws.Root()) {
+	if file := t.file(); w.ws != nil && file != "" && inside(file, w.ws.Root()) {
 		base = w.ws.Root()
-		parts = append([]string{w.projectName()}, strings.Split(w.relPath(t.path), "/")...)
+		parts = append([]string{w.projectName()}, strings.Split(w.relPath(file), "/")...)
 	} else {
 		parts = []string{t.name()}
 	}
@@ -544,18 +552,19 @@ func (w *Workbench) crumbs(c *ui.Context, p *theme.Palette, t *docTab) {
 
 // fileMenu is the menu of the path bar's More button, for t's file.
 func (w *Workbench) fileMenu(c *ui.Context, m *ui.Menu, t *docTab) {
+	file := t.file()
 	if m.Item(locales.ActionRevealInFiles()).Disabled(w.ws == nil).Chosen() {
-		w.revealPath(t.path)
+		w.revealPath(file)
 	}
 	if m.Item(w.revealLabel()).Chosen() {
-		mygo.Shell.ShowItemInFolder(t.path)
+		mygo.Shell.ShowItemInFolder(file)
 	}
 	m.Separator()
 	if m.Item(locales.ActionCopyPath()).Chosen() {
-		c.WriteClipboard(t.path)
+		c.WriteClipboard(file)
 	}
 	if m.Item(locales.ActionCopyRelativePath()).Chosen() {
-		c.WriteClipboard(w.relPath(t.path))
+		c.WriteClipboard(w.relPath(file))
 	}
 }
 

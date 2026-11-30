@@ -35,12 +35,6 @@ const (
 	sectionOutput
 )
 
-// Placeholders until Git lands (M3).
-const (
-	placeholderBranch     = "main"
-	placeholderGitChanges = 4
-)
-
 // Options are what the workbench needs from the platform, which main
 // injects.
 type Options struct {
@@ -51,6 +45,9 @@ type Options struct {
 	Watcher workspace.WatchFunc
 	// Open is a folder to open as the window opens, "" for none.
 	Open string
+	// CacheDir is the app's cache, where discarded Git changes are backed
+	// up; "" keeps no backups.
+	CacheDir string
 }
 
 // Workbench is the state of the main window. Its methods run on the main
@@ -131,14 +128,25 @@ type Workbench struct {
 	index    *fileIndex
 	indexGen uint64
 	recent   []string
-	// git is Git as search runs it, once gitReady; gitGen orders its
+	// gitEnv is Git as search runs it, once gitReady; gitGen orders its
 	// detections.
-	git      gitEnv
+	gitEnv   gitEnv
 	gitReady bool
 	gitGen   uint64
+	// git is the Git view's state: the folder's repository and its
+	// status.
+	git gitState
+	// branches is the branch picker's state.
+	branches branchPicker
 
-	// toasts wait for the next frame, which has a context to show them.
-	toasts []string
+	// ask is a dialog asking to confirm an action, or telling of a
+	// failure.
+	ask *askRequest
+
+	// toasts wait for the next frame, which has a context to show them;
+	// services are the window's, for the actions of toasts.
+	toasts   []ui.Toast
+	services ui.Services
 }
 
 // New returns the workbench as a new window opens it, with the user's
@@ -159,7 +167,7 @@ func New(o Options) *Workbench {
 		s, warnings, err := settings.Load(w.settingsPath())
 		w.set = s
 		if err != nil || len(warnings) > 0 {
-			w.toasts = append(w.toasts, locales.SettingsInvalid())
+			w.toast(locales.SettingsInvalid())
 		}
 	}
 	w.applied = cloneSettings(w.set)
@@ -169,12 +177,12 @@ func New(o Options) *Workbench {
 	if o.UserData != "" {
 		var err error
 		if user, err = keymap.LoadUser(filepath.Join(o.UserData, "keybindings.json")); err != nil {
-			w.toasts = append(w.toasts, locales.KeybindingsInvalid())
+			w.toast(locales.KeybindingsInvalid())
 		}
 	}
 	w.keys = keymap.New(w.goos, keymap.Defaults(w.goos), user)
 	if len(w.keys.Warnings()) > 0 {
-		w.toasts = append(w.toasts, locales.KeybindingsInvalid())
+		w.toast(locales.KeybindingsInvalid())
 	}
 	w.keyIdx = indexKeys(w.keys, w.goos)
 	return w
@@ -187,6 +195,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	w.win = win
 	mygo.Theme.SetSource(themeSource(w.mode))
 	setLocale(w.set.Locale)
+	win.OnFocus(func() { w.update(w.gitFocused) })
 	win.OnClose(func(e *mygo.CloseEvent) {
 		if w.allowClose || len(w.dirtyTabs()) == 0 {
 			return
@@ -211,8 +220,9 @@ func (w *Workbench) Attach(win *mygo.Window) {
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
 	p := theme.Apply(c, w.mode)
-	for _, msg := range w.toasts {
-		c.Toast(msg)
+	w.services = c.Services()
+	for _, t := range w.toasts {
+		c.AddToast(t)
 	}
 	w.toasts = w.toasts[:0]
 	w.declareKeys(c)
@@ -233,10 +243,21 @@ func (w *Workbench) View(c *ui.Context) {
 		w.statusBar(c, p)
 	})
 	w.confirmDialog(c, p)
+	w.askDialog(c, p)
 }
 
+// toastActionTime is how long a toast with an action shows, as MyGo's
+// own: long enough to take it.
+const toastActionTime = 8 * time.Second
+
 // toast shows msg in the next frame.
-func (w *Workbench) toast(msg string) { w.toasts = append(w.toasts, msg) }
+func (w *Workbench) toast(msg string) { w.toasts = append(w.toasts, ui.Toast{ID: msg, Title: msg}) }
+
+// toastAction shows msg in the next frame with a button of label, which
+// runs action, for longer than toast.
+func (w *Workbench) toastAction(msg, label string, action func()) {
+	w.toasts = append(w.toasts, ui.Toast{ID: msg, Title: msg, Timeout: toastActionTime, Action: label, OnAction: action})
+}
 
 // update runs fn on the main thread and builds the window again, as
 // results of background work come back.

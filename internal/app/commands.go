@@ -36,7 +36,7 @@ func (w *Workbench) commands() map[string]func() {
 		// Definitions wait for the language servers (M5).
 		"editor.definition": w.comingSoon,
 		// The commit box lands with M3.
-		"git.commit":       w.comingSoon,
+		"git.commit":       func() { w.commit(commitPlain) },
 		"settings.open":    w.openSettingsPage,
 		"tree.rename":      func() { w.startRename(w.selectedPath()) },
 		"tree.open":        w.openSelected,

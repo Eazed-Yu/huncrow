@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"os"
+	"path/filepath"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -23,6 +24,7 @@ func main() {
 	mygo.App.WhenReady(func() {
 		wb := app.New(app.Options{
 			UserData: userData(),
+			CacheDir: cacheDir(),
 			Trasher:  trasher{},
 			Watcher:  watchFiles,
 			// HUNCROW_OPEN opens a folder as the window opens, for
@@ -55,6 +57,20 @@ func userData() string {
 		return dir
 	}
 	dir, err := mygo.App.Path(mygo.PathUserData)
+	if err != nil {
+		log.Print(err)
+		return ""
+	}
+	return dir
+}
+
+// cacheDir is the directory of the app's caches: beside the settings of
+// HUNCROW_USER_DATA, else the app's.
+func cacheDir() string {
+	if dir := os.Getenv("HUNCROW_USER_DATA"); dir != "" {
+		return filepath.Join(dir, "cache")
+	}
+	dir, err := mygo.App.Path(mygo.PathCache)
 	if err != nil {
 		log.Print(err)
 		return ""

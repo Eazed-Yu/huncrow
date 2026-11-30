@@ -110,20 +110,27 @@ type keyPress struct {
 // keyIndex lists the key presses of the keymap's chords: their first keys,
 // and the keys that complete a chord after each first key. Bindings with a
 // When condition wait for the view whose focus it names: tree lists the
-// first keys of those of the file tree (treeFocus).
+// first keys of those of the file tree (treeFocus), commit those of the
+// commit box (commitFocus).
 type keyIndex struct {
 	firsts []keyPress
 	then   map[keymap.Key][]keyPress
 	tree   []keyPress
+	commit []keyPress
 }
 
-// treeFocus is the When condition of the file tree's bindings.
-const treeFocus = "treeFocus"
+// treeFocus is the When condition of the file tree's bindings,
+// commitFocus the commit box's.
+const (
+	treeFocus   = "treeFocus"
+	commitFocus = "gitCommitFocus"
+)
 
 func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 	idx := keyIndex{then: map[keymap.Key][]keyPress{}}
 	seen := map[keymap.Key]bool{}
 	seenTree := map[keymap.Key]bool{}
+	seenCommit := map[keymap.Key]bool{}
 	for _, b := range k.Bindings() {
 		chord, err := keymap.Parse(b.Keys, goos)
 		if err != nil || len(chord) == 0 {
@@ -141,8 +148,14 @@ func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 				idx.tree = append(idx.tree, keyPress{m, key, chord[0]})
 			}
 			continue
+		case commitFocus:
+			if len(chord) == 1 && !seenCommit[chord[0]] {
+				seenCommit[chord[0]] = true
+				idx.commit = append(idx.commit, keyPress{m, key, chord[0]})
+			}
+			continue
 		default:
-			// Bindings of views still to come, as the commit box's.
+			// Bindings of views still to come.
 			continue
 		}
 		if !seen[chord[0]] {
@@ -262,6 +275,14 @@ func (w *Workbench) editorInput(ev ui.InputEvent) bool {
 		return false
 	}
 	return w.press(k, true)
+}
+
+// pressCommit resolves a key press of the commit box, which has the
+// focus, against the keymap's bindings of the commit box.
+func (w *Workbench) pressCommit(k keymap.Key) {
+	if action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{commitFocus: true}); action != "" {
+		w.run(action)
+	}
 }
 
 // pressTree resolves a key press of the file tree, which has the focus,

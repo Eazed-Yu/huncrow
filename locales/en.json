@@ -1371,5 +1371,573 @@
   "settingLspEnabledHint": "Run language servers for completion, diagnostics and navigation.",
   "@settingLspEnabledHint": {
     "description": "The description of a setting on the settings page."
+  },
+  "actionUndo": "Undo",
+  "@actionUndo": {
+    "description": "The action of a toast undoing what was just done."
+  },
+  "actionOK": "OK",
+  "@actionOK": {
+    "description": "Closes a dialog that only tells something."
+  },
+  "gitAheadBehind": "{ahead} ahead, {behind} behind",
+  "@gitAheadBehind": {
+    "description": "Describes the branch card's ↑ and ↓ counts of commits to push and to pull.",
+    "placeholders": {
+      "ahead": {
+        "type": "int",
+        "example": "1"
+      },
+      "behind": {
+        "type": "int",
+        "example": "0"
+      }
+    }
+  },
+  "gitTracking": "Tracking {upstream}",
+  "@gitTracking": {
+    "description": "The tooltip of the branch card: the remote branch it tracks.",
+    "placeholders": {
+      "upstream": {
+        "type": "String",
+        "example": "origin/main"
+      }
+    }
+  },
+  "gitNotPublished": "Not published",
+  "@gitNotPublished": {
+    "description": "The branch card's note on a branch with no remote branch yet."
+  },
+  "gitPush": "Push",
+  "@gitPush": {
+    "description": "The branch card's button pushing a branch, as one not published yet."
+  },
+  "gitPushCount": "Push {count}",
+  "@gitPushCount": {
+    "description": "The branch card's button pushing the commits ahead of the remote.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "gitPull": "Pull",
+  "@gitPull": {
+    "description": "The action pulling the remote's commits."
+  },
+  "gitPullCount": "Pull {count}",
+  "@gitPullCount": {
+    "description": "The branch card's button pulling the commits behind the remote.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "gitSync": "Sync",
+  "@gitSync": {
+    "description": "The branch card's button fetching and pulling (fast-forward only)."
+  },
+  "gitFetch": "Fetch",
+  "@gitFetch": {
+    "description": "The action fetching from the remotes."
+  },
+  "gitPushing": "Pushing…",
+  "@gitPushing": {
+    "description": "The branch card while a push starts."
+  },
+  "gitPulling": "Pulling…",
+  "@gitPulling": {
+    "description": "The branch card while a pull starts."
+  },
+  "gitFetching": "Fetching…",
+  "@gitFetching": {
+    "description": "The branch card while a fetch starts."
+  },
+  "gitSyncing": "Syncing…",
+  "@gitSyncing": {
+    "description": "The branch card while a sync starts."
+  },
+  "gitCancelRemote": "Cancel",
+  "@gitCancelRemote": {
+    "description": "The button stopping a push, pull or fetch under way."
+  },
+  "gitPushDone": "Pushed",
+  "@gitPushDone": {
+    "description": "A toast once a push is done."
+  },
+  "gitPullDone": "Pulled",
+  "@gitPullDone": {
+    "description": "A toast once a pull is done."
+  },
+  "gitFetchDone": "Fetched",
+  "@gitFetchDone": {
+    "description": "A toast once a fetch is done."
+  },
+  "gitSyncDone": "Synced",
+  "@gitSyncDone": {
+    "description": "A toast once a sync is done."
+  },
+  "gitNoChanges": "No changes",
+  "@gitNoChanges": {
+    "description": "The Git view's summary while the working tree is clean."
+  },
+  "gitStageAll": "Stage All",
+  "@gitStageAll": {
+    "description": "Stages every change of the Git view."
+  },
+  "gitUnstageAll": "Unstage All",
+  "@gitUnstageAll": {
+    "description": "Unstages every change of the Git view."
+  },
+  "gitGroupConflicts": "Merge Conflicts",
+  "@gitGroupConflicts": {
+    "description": "The Git view's group of files with merge conflicts."
+  },
+  "gitGroupTracked": "Tracked",
+  "@gitGroupTracked": {
+    "description": "The Git view's group of changed files Git tracks."
+  },
+  "gitGroupUntracked": "Untracked",
+  "@gitGroupUntracked": {
+    "description": "The Git view's group of new files Git does not track yet."
+  },
+  "gitStageFile": "Stage {name}",
+  "@gitStageFile": {
+    "description": "The check box of a file in the Git view, checked while it is staged.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      }
+    }
+  },
+  "gitOpenFile": "Open File",
+  "@gitOpenFile": {
+    "description": "The Git view's row action opening the file in the editor."
+  },
+  "gitDiscard": "Discard Changes",
+  "@gitDiscard": {
+    "description": "The Git view's row action discarding a file's changes."
+  },
+  "gitDiscardAll": "Discard All Changes",
+  "@gitDiscardAll": {
+    "description": "The Git view's menu item discarding every change."
+  },
+  "gitStatusModified": "Modified",
+  "@gitStatusModified": {
+    "description": "Names the status letter M of a changed file."
+  },
+  "gitStatusAdded": "Added",
+  "@gitStatusAdded": {
+    "description": "Names the status letter A of a file added."
+  },
+  "gitStatusDeleted": "Deleted",
+  "@gitStatusDeleted": {
+    "description": "Names the status letter D of a file deleted."
+  },
+  "gitStatusRenamed": "Renamed",
+  "@gitStatusRenamed": {
+    "description": "Names the status letter R of a file renamed."
+  },
+  "gitStatusUntracked": "Untracked",
+  "@gitStatusUntracked": {
+    "description": "Names the status letter U of a file Git does not track."
+  },
+  "gitStatusConflict": "Conflict",
+  "@gitStatusConflict": {
+    "description": "Names the status letter ! of a file with merge conflicts."
+  },
+  "gitCommitPlaceholder": "Message ({keys} to commit)",
+  "@gitCommitPlaceholder": {
+    "description": "The placeholder of the commit message box, with the keys committing.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘↵"
+      }
+    }
+  },
+  "gitCommitMessage": "Commit message",
+  "@gitCommitMessage": {
+    "description": "Names the commit message box when no keys commit."
+  },
+  "gitCommitFiles": "{count, plural, one {Commit # File} other {Commit # Files}}",
+  "@gitCommitFiles": {
+    "description": "The commit button: how many staged files it commits.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "gitCommitAll": "{count, plural, one {Commit All (# File)} other {Commit All (# Files)}}",
+  "@gitCommitAll": {
+    "description": "The commit button while nothing is staged: it commits every tracked change.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "gitCommitting": "Committing…",
+  "@gitCommitting": {
+    "description": "The commit button while a commit runs."
+  },
+  "gitCommitOptions": "More Commit Actions",
+  "@gitCommitOptions": {
+    "description": "The button beside the commit button, opening its other actions."
+  },
+  "gitCommitAndPush": "Commit and Push",
+  "@gitCommitAndPush": {
+    "description": "Commits, then pushes."
+  },
+  "gitAmend": "Amend Last Commit",
+  "@gitAmend": {
+    "description": "Replaces the last commit with the staged changes and the message."
+  },
+  "gitCommitSignoff": "Commit (Signed Off)",
+  "@gitCommitSignoff": {
+    "description": "Commits with a Signed-off-by line."
+  },
+  "gitCommitNeedsMessage": "Type a commit message first.",
+  "@gitCommitNeedsMessage": {
+    "description": "A toast when committing with an empty message."
+  },
+  "gitNothingToCommit": "Nothing to commit.",
+  "@gitNothingToCommit": {
+    "description": "A toast when committing with no changes."
+  },
+  "gitCommitDone": "Committed: {subject}",
+  "@gitCommitDone": {
+    "description": "A toast once a commit is done.",
+    "placeholders": {
+      "subject": {
+        "type": "String",
+        "example": "fix: typo"
+      }
+    }
+  },
+  "gitLastCommit": "{subject} · {when}",
+  "@gitLastCommit": {
+    "description": "The last commit under the commit box: its subject and when it was made.",
+    "placeholders": {
+      "subject": {
+        "type": "String",
+        "example": "chore: scaffold"
+      },
+      "when": {
+        "type": "String",
+        "example": "2 min ago"
+      }
+    }
+  },
+  "gitUndoCommit": "Undo",
+  "@gitUndoCommit": {
+    "description": "The button undoing the last commit, after it."
+  },
+  "gitUndoCommitLabel": "Undo Last Commit",
+  "@gitUndoCommitLabel": {
+    "description": "The tooltip of the button undoing the last commit."
+  },
+  "gitUndoPushed": "The last commit is pushed already, so it can't be undone.",
+  "@gitUndoPushed": {
+    "description": "A toast when undoing a commit that is pushed."
+  },
+  "gitUndoDone": "Undid the last commit; its changes stay staged.",
+  "@gitUndoDone": {
+    "description": "A toast once the last commit is undone."
+  },
+  "gitNoCommits": "No commits yet",
+  "@gitNoCommits": {
+    "description": "Under the commit box in a repository with no commits."
+  },
+  "timeJustNow": "just now",
+  "@timeJustNow": {
+    "description": "When something happened less than a minute ago."
+  },
+  "timeMinutesAgo": "{count, plural, one {# min ago} other {# min ago}}",
+  "@timeMinutesAgo": {
+    "description": "When something happened, in minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "timeHoursAgo": "{count, plural, one {# hour ago} other {# hours ago}}",
+  "@timeHoursAgo": {
+    "description": "When something happened, in hours.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "timeDaysAgo": "{count, plural, one {# day ago} other {# days ago}}",
+  "@timeDaysAgo": {
+    "description": "When something happened, in days.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "gitNotRepoTitle": "Not a Git repository",
+  "@gitNotRepoTitle": {
+    "description": "The Git view of a folder that is no repository."
+  },
+  "gitNotRepoHint": "Initialize a repository to track this folder's changes.",
+  "@gitNotRepoHint": {
+    "description": "The hint under the Git view of a folder that is no repository."
+  },
+  "gitInit": "Initialize Repository",
+  "@gitInit": {
+    "description": "Makes the folder open a Git repository."
+  },
+  "gitMissingTitle": "Git isn't installed",
+  "@gitMissingTitle": {
+    "description": "The Git view when Git is not found."
+  },
+  "gitMissingHint": "Install Git 2.25 or later to see and commit changes here, or tell Huncrow where it is.",
+  "@gitMissingHint": {
+    "description": "The hint under the Git view when Git is not found."
+  },
+  "gitTooOldTitle": "Git is too old",
+  "@gitTooOldTitle": {
+    "description": "The Git view when the Git found is older than 2.25."
+  },
+  "gitTooOldHint": "Huncrow needs Git 2.25 or later; this one is {version}.",
+  "@gitTooOldHint": {
+    "description": "The hint under the Git view when Git is too old.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "2.20.1"
+      }
+    }
+  },
+  "gitDownload": "Download Git",
+  "@gitDownload": {
+    "description": "Opens Git's download page in the browser."
+  },
+  "gitSetPath": "Set Git Path in Settings",
+  "@gitSetPath": {
+    "description": "Opens the settings at the Git path."
+  },
+  "gitLoading": "Reading the repository…",
+  "@gitLoading": {
+    "description": "The Git view while it reads the repository."
+  },
+  "gitReadFailed": "Couldn't read the repository",
+  "@gitReadFailed": {
+    "description": "The Git view when Git fails to read the repository."
+  },
+  "gitLocked": "The repository is locked by another Git process. Try again in a moment.",
+  "@gitLocked": {
+    "description": "A toast when another Git process holds the repository's lock."
+  },
+  "gitAuthRequired": "Git needs your credentials: run the command in a terminal.",
+  "@gitAuthRequired": {
+    "description": "A toast when a push, pull or fetch needs credentials."
+  },
+  "gitRunInTerminal": "Run in Terminal",
+  "@gitRunInTerminal": {
+    "description": "The action of the credentials toast."
+  },
+  "gitCommandCopied": "Copied the command; paste it in a terminal: {command}",
+  "@gitCommandCopied": {
+    "description": "A toast once the command needing credentials is copied.",
+    "placeholders": {
+      "command": {
+        "type": "String",
+        "example": "git push"
+      }
+    }
+  },
+  "gitFailed": "Git failed: {error}",
+  "@gitFailed": {
+    "description": "A toast when a Git command fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "fatal: …"
+      }
+    }
+  },
+  "gitDiscardOne": "Discard the changes to {name}?",
+  "@gitDiscardOne": {
+    "description": "The title of the dialog confirming a discard of one file.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      }
+    }
+  },
+  "gitDiscardMany": "{count, plural, one {Discard the changes to # file?} other {Discard the changes to # files?}}",
+  "@gitDiscardMany": {
+    "description": "The title of the dialog confirming a discard of several files.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "gitDiscardHint": "Tracked files go back to their last commit, and new files move to the trash. You can undo it for a few seconds.",
+  "@gitDiscardHint": {
+    "description": "The hint of the dialog confirming a discard."
+  },
+  "gitDiscardConfirm": "Discard",
+  "@gitDiscardConfirm": {
+    "description": "The danger button of the dialog confirming a discard."
+  },
+  "gitDiscarded": "{count, plural, one {Discarded the changes to # file} other {Discarded the changes to # files}}",
+  "@gitDiscarded": {
+    "description": "A toast once changes are discarded, with an Undo action.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "gitRestored": "Restored the discarded changes",
+  "@gitRestored": {
+    "description": "A toast once a discard is undone."
+  },
+  "gitRestoreFailed": "Couldn't restore everything: {error}",
+  "@gitRestoreFailed": {
+    "description": "A toast when undoing a discard fails in part.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "…"
+      }
+    }
+  },
+  "branchPlaceholder": "Switch to a branch…",
+  "@branchPlaceholder": {
+    "description": "The placeholder of the branch picker's input."
+  },
+  "branchNewPlaceholder": "Name of the new branch",
+  "@branchNewPlaceholder": {
+    "description": "The placeholder of the branch picker's input while it names a new branch."
+  },
+  "branchLocal": "Local Branches",
+  "@branchLocal": {
+    "description": "The branch picker's group of local branches."
+  },
+  "branchRemote": "Remote Branches",
+  "@branchRemote": {
+    "description": "The branch picker's group of remote-tracking branches."
+  },
+  "branchNew": "New Branch…",
+  "@branchNew": {
+    "description": "The branch picker's row naming a new branch."
+  },
+  "branchCreate": "Create Branch “{name}”",
+  "@branchCreate": {
+    "description": "The branch picker's row creating a branch of the name typed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "feature/x"
+      }
+    }
+  },
+  "branchLoading": "Loading branches…",
+  "@branchLoading": {
+    "description": "The branch picker while it lists the branches."
+  },
+  "branchNone": "No matching branches",
+  "@branchNone": {
+    "description": "The branch picker when no branch matches the text typed."
+  },
+  "branchCheckoutFailed": "Couldn't switch to {name}",
+  "@branchCheckoutFailed": {
+    "description": "The title of the dialog when switching branches fails.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main"
+      }
+    }
+  },
+  "branchCreateFailed": "Couldn't create the branch {name}",
+  "@branchCreateFailed": {
+    "description": "The title of the dialog when creating a branch fails.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "feature/x"
+      }
+    }
+  },
+  "branchSwitched": "Switched to {name}",
+  "@branchSwitched": {
+    "description": "A toast once the branch is switched.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main"
+      }
+    }
+  },
+  "diffWorking": "{name} (Working Tree)",
+  "@diffWorking": {
+    "description": "The title of a diff tab comparing a file's last commit with the working tree.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      }
+    }
+  },
+  "diffStaged": "{name} (Staged)",
+  "@diffStaged": {
+    "description": "The title of a diff tab comparing a file's last commit with its staged version.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      }
+    }
+  },
+  "diffDisk": "{name} (Disk ↔ Editor)",
+  "@diffDisk": {
+    "description": "The title of a diff tab comparing a file on disk with its unsaved changes.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      }
+    }
+  },
+  "diffNotText": "This file can't be compared as text.",
+  "@diffNotText": {
+    "description": "A diff tab of a binary or undecodable file."
+  },
+  "diffFailed": "Couldn't compare: {error}",
+  "@diffFailed": {
+    "description": "A diff tab whose texts fail to load.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "…"
+      }
+    }
+  },
+  "treeHasChanges": "Contains changes",
+  "@treeHasChanges": {
+    "description": "Names the dot after a folder with changes in the file tree."
   }
 }
