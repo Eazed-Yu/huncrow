@@ -1,0 +1,177 @@
+// Package document loads, saves, and checks local documents.
+package document
+
+import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+)
+
+const (
+	defaultMaxSize      = 256 << 20
+	defaultReadOnlyOver = 20 << 20
+)
+
+type Kind uint8
+
+const (
+	Text Kind = iota
+	Binary
+	Image
+	TooLarge
+)
+
+type Encoding string
+
+const (
+	UTF8     Encoding = "utf-8"
+	UTF8BOM  Encoding = "utf-8-bom"
+	UTF16LE  Encoding = "utf-16le"
+	UTF16BE  Encoding = "utf-16be"
+	GBK      Encoding = "gbk"
+	GB18030  Encoding = "gb18030"
+	Big5     Encoding = "big5"
+	ShiftJIS Encoding = "shift_jis"
+	Latin1   Encoding = "latin1"
+)
+
+type EOL string
+
+const (
+	LF   EOL = "lf"
+	CRLF EOL = "crlf"
+)
+
+// Indent describes the dominant indentation. Size zero means unknown.
+type Indent struct {
+	Tabs bool
+	Size int
+}
+
+// Doc holds a loaded document. A Doc may only be mutated from one goroutine.
+type Doc struct {
+	Path     string
+	Kind     Kind
+	Text     string // LF-normalized for text and SVG documents.
+	Encoding Encoding
+	EOL      EOL
+	Indent   Indent
+	ReadOnly bool
+	Stamp    Stamp
+}
+
+type LoadOptions struct {
+	Encoding     Encoding // Empty to detect the encoding automatically.
+	Fallback     Encoding // Used if there is no BOM and the bytes are invalid UTF-8.
+	MaxSize      int64    // Zero uses the 256 MiB default.
+	ReadOnlyOver int64    // Zero uses the 20 MiB default.
+}
+
+var (
+	ErrConflict    = errors.New("document: file changed on disk")
+	ErrUnsupported = errors.New("document: unsupported encoding")
+	ErrNotText     = errors.New("document: not a text file")
+)
+
+// Load reads a regular file, identifies its kind and decodes text when present.
+func Load(path string, o LoadOptions) (*Doc, error) {
+	if o.MaxSize < 0 || o.ReadOnlyOver < 0 {
+		return nil, fmt.Errorf("document: negative size limit (MaxSize %d, ReadOnlyOver %d)", o.MaxSize, o.ReadOnlyOver)
+	}
+	if o.MaxSize == 0 {
+		o.MaxSize = defaultMaxSize
+	}
+	if o.ReadOnlyOver == 0 {
+		o.ReadOnlyOver = defaultReadOnlyOver
+	}
+	data, info, err := readDocument(path, o.MaxSize)
+	if err != nil {
+		return nil, err
+	}
+	doc := &Doc{Path: path, Stamp: metadataStamp(info)}
+	if info.Size() > o.MaxSize || int64(len(data)) > o.MaxSize {
+		doc.Kind, doc.ReadOnly = TooLarge, true
+		return doc, nil
+	}
+	doc.Stamp.Size = int64(len(data))
+	doc.Stamp.Sum = sha256.Sum256(data)
+	doc.Kind = detectKind(path, data)
+	doc.ReadOnly = doc.Stamp.Size > o.ReadOnlyOver
+	if !doc.ReadOnly {
+		doc.ReadOnly, err = readOnlyFile(path, info.Mode())
+		if err != nil {
+			return nil, err
+		}
+	}
+	if doc.Kind == Text || (doc.Kind == Image && strings.EqualFold(filepath.Ext(path), ".svg")) {
+		decoded, encoding, err := decodeText(data, o.Encoding, o.Fallback)
+		if err != nil {
+			return nil, err
+		}
+		doc.Encoding = encoding
+		doc.Text, doc.EOL = normalizeEOL(decoded)
+		doc.Indent = detectIndent(doc.Text)
+	}
+	return doc, nil
+}
+
+func readDocument(path string, limit int64) (_ []byte, _ fs.FileInfo, err error) {
+	info, err := regularFileInfo(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	if info.Size() > limit {
+		return nil, info, nil
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			err = errors.Join(err, closeErr)
+		}
+	}()
+	info, err = file.Stat()
+	if err != nil {
+		return nil, nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, nil, &fs.PathError{Op: "open", Path: path, Err: ErrNotText}
+	}
+	if info.Size() > limit {
+		return nil, info, nil
+	}
+	// Read one extra byte to detect growth past the limit after stat.
+	readLimit := limit
+	if limit < math.MaxInt64 {
+		readLimit++
+	}
+	data, err := io.ReadAll(io.LimitReader(file, readLimit))
+	if err == nil && int64(len(data)) > limit {
+		info, err = file.Stat()
+	}
+	return data, info, err
+}
+
+func readOnlyFile(path string, mode fs.FileMode) (bool, error) {
+	if mode.Perm()&0o222 == 0 {
+		return true, nil
+	}
+	// Opening without create, truncate, or a write checks access without changing the bytes.
+	file, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if errors.Is(err, fs.ErrPermission) || errors.Is(err, syscall.EROFS) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return false, file.Close()
+}
