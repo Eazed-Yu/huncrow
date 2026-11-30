@@ -457,8 +457,9 @@ func (w *Workbench) treeMenu(c *ui.Context, m *ui.Menu, path string) {
 	if m.Item(w.revealLabel()).Chosen() {
 		mygo.Shell.ShowItemInFolder(path)
 	}
-	// The terminal lands with M4.
-	m.Item(locales.ActionOpenInTerminal()).Disabled(true)
+	if m.Item(locales.ActionOpenInTerminal()).Chosen() {
+		w.openInTerminal(path)
+	}
 }
 
 // revealLabel names showing a file in the system's file manager.

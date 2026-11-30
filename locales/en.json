@@ -1939,5 +1939,211 @@
   "treeHasChanges": "Contains changes",
   "@treeHasChanges": {
     "description": "Names the dot after a folder with changes in the file tree."
+  },
+  "actionRestorePanel": "Restore Panel",
+  "@actionRestorePanel": {
+    "description": "Restores the maximized bottom panel to its previous height."
+  },
+  "terminalSessions": "Terminal Sessions",
+  "@terminalSessions": {
+    "description": "Names the list of terminal session capsules in the bottom panel."
+  },
+  "terminalLabel": "Terminal: {name}",
+  "@terminalLabel": {
+    "description": "Accessible label of the active terminal view.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "zsh"
+      }
+    }
+  },
+  "terminalEmptyTitle": "No terminal open",
+  "@terminalEmptyTitle": {
+    "description": "Heading of the terminal section while no session is open."
+  },
+  "terminalStartFailed": "Couldn't start the terminal: {error}",
+  "@terminalStartFailed": {
+    "description": "A toast and log message when a terminal session fails to start.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "executable file not found"
+      }
+    }
+  },
+  "terminalExited": "Process exited with code {code}. Press any key to close.",
+  "@terminalExited": {
+    "description": "The dim line written to a terminal once its shell has exited.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "0"
+      }
+    }
+  },
+  "terminalExitCode": "Exited with code {code}",
+  "@terminalExitCode": {
+    "description": "Describes an exited terminal session's exit code for assistive technology.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "0"
+      }
+    }
+  },
+  "actionTerminalClear": "Clear",
+  "@actionTerminalClear": {
+    "description": "Context menu item clearing a terminal session's screen and scrollback."
+  },
+  "actionTerminalSplit": "Split Terminal",
+  "@actionTerminalSplit": {
+    "description": "Context menu item splitting a terminal session, disabled until split views land."
+  },
+  "actionTerminalClose": "Close Terminal",
+  "@actionTerminalClose": {
+    "description": "Context menu item closing a terminal session."
+  },
+  "problemsEmptyTitle": "No problems",
+  "@problemsEmptyTitle": {
+    "description": "Heading of the problems section when there are no diagnostics."
+  },
+  "outputChannel": "Output Channel",
+  "@outputChannel": {
+    "description": "Names the channel selector in the output section of the bottom panel."
+  },
+  "outputChannelApp": "Huncrow",
+  "@outputChannelApp": {
+    "description": "The application log channel in the output panel."
+  },
+  "outputChannelGit": "Git",
+  "@outputChannelGit": {
+    "description": "The Git log channel in the output panel."
+  },
+  "actionClearOutput": "Clear Output",
+  "@actionClearOutput": {
+    "description": "Clears the log entries of the active output channel."
+  },
+  "outputEmptyTitle": "No output",
+  "@outputEmptyTitle": {
+    "description": "Heading of the output section when the selected channel has no entries."
+  },
+  "outputTerminalStarted": "Started terminal ({shell}) in {dir}",
+  "@outputTerminalStarted": {
+    "description": "Logged in the Huncrow output channel when a terminal session starts.",
+    "placeholders": {
+      "shell": {
+        "type": "String",
+        "example": "zsh"
+      },
+      "dir": {
+        "type": "String",
+        "example": "/Users/ada/project"
+      }
+    }
+  },
+  "outputTerminalExited": "Terminal {name} exited with code {code}",
+  "@outputTerminalExited": {
+    "description": "Logged in the Huncrow output channel when a terminal session exits.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "zsh"
+      },
+      "code": {
+        "type": "String",
+        "example": "0"
+      }
+    }
+  },
+  "outputWorkspaceOpened": "Opened folder {dir}",
+  "@outputWorkspaceOpened": {
+    "description": "Logged in the Huncrow output channel when a workspace folder opens.",
+    "placeholders": {
+      "dir": {
+        "type": "String",
+        "example": "/Users/ada/project"
+      }
+    }
+  },
+  "outputSessionRestoreFailed": "Couldn't restore workspace session: {error}",
+  "@outputSessionRestoreFailed": {
+    "description": "Logged in the Huncrow output channel when loading saved session state fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "corrupt state file"
+      }
+    }
+  },
+  "outputGitRepoOpened": "Opened Git repository {dir}",
+  "@outputGitRepoOpened": {
+    "description": "Logged in the Git output channel when a repository is opened.",
+    "placeholders": {
+      "dir": {
+        "type": "String",
+        "example": "/Users/ada/project"
+      }
+    }
+  },
+  "outputGitCommand": "git {command}",
+  "@outputGitCommand": {
+    "description": "Logged in the Git output channel when the UI runs a Git operation.",
+    "placeholders": {
+      "command": {
+        "type": "String",
+        "example": "push"
+      }
+    }
+  },
+  "outputGitCommandFailed": "git {command} failed: {error}",
+  "@outputGitCommandFailed": {
+    "description": "Logged in the Git output channel when a Git operation fails.",
+    "placeholders": {
+      "command": {
+        "type": "String",
+        "example": "push"
+      },
+      "error": {
+        "type": "String",
+        "example": "authentication required"
+      }
+    }
+  },
+  "recentMissing": "Missing",
+  "@recentMissing": {
+    "description": "Badge shown on a recent folder entry whose path no longer exists on disk."
+  },
+  "recentMissingToast": "This folder no longer exists.",
+  "@recentMissingToast": {
+    "description": "A toast when the user tries to open a missing recent folder."
+  },
+  "actionRemoveRecent": "Remove from Recent",
+  "@actionRemoveRecent": {
+    "description": "Removes a folder from the recent projects list."
+  },
+  "actionClearRecent": "Clear Recent",
+  "@actionClearRecent": {
+    "description": "Clears all entries from the recent projects list."
+  },
+  "actionCloseFolder": "Close Folder",
+  "@actionCloseFolder": {
+    "description": "Closes the currently open workspace folder and returns to the welcome page."
+  },
+  "menuFile": "File",
+  "@menuFile": {
+    "description": "The File menu in the macOS application menu bar."
+  },
+  "menuOpenRecent": "Open Recent",
+  "@menuOpenRecent": {
+    "description": "The Open Recent submenu in the macOS File menu."
+  },
+  "menuNoRecent": "No Recent Folders",
+  "@menuNoRecent": {
+    "description": "Disabled placeholder item in the Open Recent submenu when the list is empty."
+  },
+  "menuView": "View",
+  "@menuView": {
+    "description": "The View menu in the macOS application menu bar."
   }
 }

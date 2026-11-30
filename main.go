@@ -22,9 +22,13 @@ func main() {
 		log.Fatal(err)
 	}
 	mygo.App.WhenReady(func() {
+		dataDir := userData()
 		wb := app.New(app.Options{
-			UserData: userData(),
+			UserData: dataDir,
+			StateDir: stateDir(dataDir),
 			CacheDir: cacheDir(),
+			HomeDir:  homeDir(),
+			Environ:  os.Environ,
 			Trasher:  trasher{},
 			Watcher:  watchFiles,
 			// HUNCROW_OPEN opens a folder as the window opens, for
@@ -73,6 +77,24 @@ func cacheDir() string {
 	dir, err := mygo.App.Path(mygo.PathCache)
 	if err != nil {
 		log.Print(err)
+		return ""
+	}
+	return dir
+}
+
+// stateDir is the directory of workspace state and recent folders.
+func stateDir(userData string) string {
+	if userData == "" {
+		return ""
+	}
+	return filepath.Join(userData, "state")
+}
+
+// homeDir returns the user's home directory for terminal working directories
+// and tilde path formatting.
+func homeDir() string {
+	dir, err := os.UserHomeDir()
+	if err != nil {
 		return ""
 	}
 	return dir

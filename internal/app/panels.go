@@ -102,8 +102,14 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 		Children(func() {
 			w.tabBar(c, p)
 			w.pathBar(c, p)
-			ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { w.editorArea(c, p) })
+			if !(w.bottomOpen && w.bottomMax) {
+				ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { w.editorArea(c, p) })
+			}
 			if w.bottomOpen {
+				if w.bottomMax {
+					w.bottomPanel(c, p, 0, true)
+					return
+				}
 				_, height := c.Size()
 				split := Splitter{
 					Value: &w.bottomHeight, Min: theme.BottomPanelMin,
@@ -112,7 +118,7 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 					Reset: theme.BottomPanelHeight, Across: true, Reverse: true, Label: locales.ResizeBottomPanel(),
 				}
 				split.Build(c.Key("split-bottom"))
-				w.bottomPanel(c, p, split.Size())
+				w.bottomPanel(c, p, split.Size(), false)
 			}
 		})
 }
@@ -164,48 +170,55 @@ func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// recentProjects is the welcome page's list of projects opened lately,
-// which waits for the session (M4).
-func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
-	ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space6).Margin(theme.Space20, 0, 0, 0).AlignItems(ui.Stretch).
-		Children(func() {
-			ui.Row(c).Gap(theme.Space6).Children(func() {
-				ui.Icon(c, icons.Recent).FontSize(theme.IconSmall).TextColor(p.Text3)
-				ui.Text(c, locales.WelcomeRecent()).FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).
-					TextColor(p.Text2)
-			})
-			ui.Text(c, locales.WelcomeRecentEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
-		})
-}
-
-// bottomPanel is the bottom panel, height high: Terminal, Problems and
-// Output.
-func (w *Workbench) bottomPanel(c *ui.Context, p *theme.Palette, height float32) {
-	ui.Column(c).Height(height).Shrink(0).AlignItems(ui.Stretch).Background(p.Base).Role(ui.RoleRegion).
-		Label(locales.PanelSections()).Children(func() {
+// bottomPanel is the bottom panel, height high (or filling the editor area
+// when maximized): Terminal, Problems and Output.
+func (w *Workbench) bottomPanel(c *ui.Context, p *theme.Palette, height float32, maximized bool) {
+	panel := ui.Column(c).AlignItems(ui.Stretch).Background(p.Base).Role(ui.RoleRegion).
+		Label(locales.PanelSections())
+	if maximized {
+		panel.Grow(1).MinHeight(0)
+	} else {
+		panel.Height(height).Shrink(0)
+	}
+	panel.Children(func() {
 		ui.Row(c).Height(theme.PanelHeadHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space10).Gap(theme.Space8).
-			Children(func() {
-				Pills(c.Key("panel-sections"), locales.PanelSections(), &w.section, []Pill{
-					{Text: locales.PanelTerminal()},
-					{Text: locales.PanelProblems()},
-					{Text: locales.PanelOutput()},
-				})
-				ui.Spacer(c)
-				ui.Row(c).Children(func() {
-					IconButton{Icon: icons.Maximize, Label: locales.ActionMaximizePanel()}.Build(c.Key("panel-maximize"))
-					IconButton{Icon: icons.Close, Label: locales.ActionClosePanel(), Keys: w.shortcut("panel.bottom")}.
-						Build(c.Key("panel-close")).OnClick(func() { w.bottomOpen = false })
-				})
+			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+			prev := w.section
+			Pills(c.Key("panel-sections"), locales.PanelSections(), &w.section, []Pill{
+				{Text: locales.PanelTerminal()},
+				{Text: locales.PanelProblems(), Count: w.problemCount()},
+				{Text: locales.PanelOutput()},
 			})
-		msg := locales.TerminalEmpty()
-		switch w.section {
-		case sectionProblems:
-			msg = locales.ProblemsEmpty()
-		case sectionOutput:
-			msg = locales.OutputEmpty()
-		}
-		ui.Column(c).Grow(1).MinHeight(0).Padding(theme.Space4, theme.Space16).Clip().Children(func() {
-			ui.Text(c, msg).Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text3)
+			if w.section != prev && w.section == sectionTerminal && len(w.term.sessions) > 0 {
+				w.term.focus = true
+			}
+			switch w.section {
+			case sectionTerminal:
+				separator(c, p)
+				w.termCapsules(c, p)
+			case sectionOutput:
+				separator(c, p)
+				w.outputControls(c, p)
+			}
+			ui.Spacer(c)
+			ui.Row(c).Shrink(0).Children(func() {
+				maxIcon, maxLabel := icons.Maximize, locales.ActionMaximizePanel()
+				if maximized {
+					maxIcon, maxLabel = icons.Restore, locales.ActionRestorePanel()
+				}
+				IconButton{Icon: maxIcon, Label: maxLabel}.Build(c.Key("panel-maximize")).
+					OnClick(func() { w.bottomMax = !w.bottomMax })
+				IconButton{Icon: icons.Close, Label: locales.ActionClosePanel(), Keys: w.shortcut("panel.bottom")}.
+					Build(c.Key("panel-close")).OnClick(func() { w.bottomOpen, w.bottomMax = false, false })
+			})
 		})
+		switch w.section {
+		case sectionTerminal:
+			w.terminalView(c, p)
+		case sectionProblems:
+			w.problemsView(c, p)
+		case sectionOutput:
+			w.outputView(c, p)
+		}
 	})
 }

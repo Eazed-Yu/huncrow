@@ -83,6 +83,10 @@ type docTab struct {
 	// goLen is how many bytes after goTo get selected, as a match of the
 	// search opens.
 	goLen int
+	// goScroll is the vertical scroll position restored from a session, applied
+	// after the editor's first layout frame when hasScroll is true.
+	goScroll  float32
+	hasScroll bool
 	// baseGen is the generation of the read of the gutter's base, the
 	// file's version in HEAD.
 	baseGen uint64
@@ -173,6 +177,7 @@ func (w *Workbench) place() navEntry {
 // openFile shows path in a tab: the tab showing it already, else the
 // preview tab in its place, or a new tab after the active one.
 func (w *Workbench) openFile(path string, preview bool) {
+	w.bottomMax = false
 	w.noteRecent(path)
 	if t := w.tabFor(path); t != nil {
 		if !preview {
@@ -206,6 +211,7 @@ func (w *Workbench) openFile(path string, preview bool) {
 // activate makes tab id the active one; record notes the place left in
 // the history.
 func (w *Workbench) activate(id int, record bool) {
+	w.bottomMax = false
 	if id == w.active {
 		return
 	}

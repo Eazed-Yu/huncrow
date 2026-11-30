@@ -1,0 +1,556 @@
+package app
+
+import (
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+const sessionStateVersion = 1
+
+// projectPicker is the title bar's project switcher popover state.
+type projectPicker struct {
+	open bool
+	list ui.ListState
+}
+
+func (w *Workbench) stateDir() string {
+	if w.opts.StateDir != "" {
+		return w.opts.StateDir
+	}
+	if w.opts.UserData != "" {
+		return filepath.Join(w.opts.UserData, "state")
+	}
+	return ""
+}
+
+func viewName(v leftView) string {
+	switch v {
+	case viewSearch:
+		return "search"
+	case viewGit:
+		return "git"
+	}
+	return "files"
+}
+
+func parseLeftView(name string) leftView {
+	switch name {
+	case "search":
+		return viewSearch
+	case "git":
+		return viewGit
+	}
+	return viewFiles
+}
+
+func panelViewName(sec int) string {
+	switch sec {
+	case sectionProblems:
+		return "problems"
+	case sectionOutput:
+		return "output"
+	}
+	return "terminal"
+}
+
+func parsePanelView(name string) int {
+	switch name {
+	case "problems":
+		return sectionProblems
+	case "output":
+		return sectionOutput
+	}
+	return sectionTerminal
+}
+
+// sessionState captures the current workspace layout, tabs, tree expansion
+// and search query for persistence.
+func (w *Workbench) sessionState() session.State {
+	root := ""
+	if w.ws != nil {
+		root = w.ws.Root()
+	}
+	tabs := make([]session.Tab, 0, len(w.tabs))
+	active := [2]int{-1, -1}
+	for _, t := range w.tabs {
+		if t.kind == kindSettings || t.kind == kindDiff || t.path == "" {
+			continue
+		}
+		stTab := session.Tab{
+			Path:   t.path,
+			Pinned: !t.preview,
+			Group:  0,
+		}
+		switch {
+		case t.st != nil:
+			pos := t.st.CursorPos()
+			stTab.Line = pos.Line
+			stTab.Col = pos.Col
+			stTab.Scroll = float32(t.st.ScrollY())
+		case t.goTo != nil:
+			stTab.Line = t.goTo.Line
+			stTab.Col = t.goTo.Col
+			if t.hasScroll {
+				stTab.Scroll = t.goScroll
+			}
+		}
+		if t.id == w.active {
+			active[0] = len(tabs)
+		}
+		tabs = append(tabs, stTab)
+	}
+	var expanded []string
+	if root != "" {
+		for dir := range w.tree.state.Open.All() {
+			if dir == root || !inside(dir, root) {
+				continue
+			}
+			rel := w.relPath(dir)
+			if rel != "" && rel != "." && !strings.HasPrefix(rel, "..") {
+				expanded = append(expanded, rel)
+			}
+		}
+		slices.Sort(expanded)
+	}
+	return session.State{
+		Version:     sessionStateVersion,
+		Root:        root,
+		Tabs:        tabs,
+		Active:      active,
+		SidebarW:    w.leftWidth,
+		SidebarOpen: w.leftOpen,
+		PanelH:      w.bottomHeight,
+		PanelOpen:   w.bottomOpen,
+		PanelView:   panelViewName(w.section),
+		View:        viewName(w.view),
+		Expanded:    expanded,
+		SearchQuery: w.search.query,
+	}
+}
+
+func sessionEqual(a, b session.State) bool {
+	return a.Version == b.Version &&
+		a.Root == b.Root &&
+		a.Active == b.Active &&
+		a.Split == b.Split &&
+		a.SplitRatio == b.SplitRatio &&
+		a.SidebarW == b.SidebarW &&
+		a.SidebarOpen == b.SidebarOpen &&
+		a.PanelH == b.PanelH &&
+		a.PanelOpen == b.PanelOpen &&
+		a.PanelView == b.PanelView &&
+		a.View == b.View &&
+		a.SearchQuery == b.SearchQuery &&
+		slices.Equal(a.Tabs, b.Tabs) &&
+		slices.Equal(a.Expanded, b.Expanded)
+}
+
+func hasSavedSession(st session.State) bool {
+	return st.SidebarW > 0 ||
+		st.PanelH > 0 ||
+		st.View != "" ||
+		st.PanelView != "" ||
+		len(st.Tabs) > 0 ||
+		len(st.Expanded) > 0 ||
+		st.SearchQuery != "" ||
+		st.SidebarOpen ||
+		st.PanelOpen
+}
+
+// syncSession detects workspace state changes at the end of a frame and
+// schedules a debounced write via session.Saver.
+func (w *Workbench) syncSession() {
+	if w.ws == nil || !w.sessionReady || w.saver == nil {
+		return
+	}
+	st := w.sessionState()
+	if !sessionEqual(st, w.lastSession) {
+		w.lastSession = st
+		w.saver.Update(st)
+	}
+}
+
+// flushSession immediately persists the latest workspace snapshot.
+func (w *Workbench) flushSession() {
+	if w.ws == nil || !w.sessionReady || w.saver == nil {
+		return
+	}
+	st := w.sessionState()
+	if !sessionEqual(st, w.lastSession) {
+		w.lastSession = st
+		w.saver.Update(st)
+	}
+	_ = w.saver.Flush()
+}
+
+// shutdown flushes session state, stops the saver, closes all terminal
+// sessions, and closes the open workspace. It is safe to call more than once.
+func (w *Workbench) shutdown() {
+	if w.shutDown {
+		return
+	}
+	w.shutDown = true
+	w.flushSession()
+	w.sessionReady = false
+	if w.saver != nil {
+		_ = w.saver.Close()
+	}
+	w.closeAllSessions()
+	w.closeWorkspace()
+}
+
+// restoreSession applies a loaded session.State to the freshly opened
+// workspace. If the state is empty (first open), sensible defaults apply.
+func (w *Workbench) restoreSession(st session.State) {
+	if w.ws == nil {
+		return
+	}
+	if !hasSavedSession(st) {
+		w.view = viewFiles
+		w.leftOpen = true
+		w.leftWidth = theme.LeftPanelWidth
+		w.bottomOpen = false
+		w.bottomMax = false
+		w.bottomHeight = theme.BottomPanelHeight
+		w.section = sectionTerminal
+		return
+	}
+	w.view = parseLeftView(st.View)
+	w.leftOpen = st.SidebarOpen
+	if st.SidebarW > 0 {
+		w.leftWidth = max(theme.LeftPanelMin, min(st.SidebarW, theme.LeftPanelMax))
+	}
+	w.section = parsePanelView(st.PanelView)
+	w.bottomOpen = st.PanelOpen
+	w.bottomMax = false
+	if st.PanelH > 0 {
+		w.bottomHeight = max(theme.BottomPanelMin, st.PanelH)
+	}
+	w.search.query = st.SearchQuery
+	w.search.asked, w.search.pending = "", ""
+
+	root := w.ws.Root()
+	for _, rel := range st.Expanded {
+		rel = strings.TrimSpace(rel)
+		if rel == "" || rel == "." {
+			continue
+		}
+		abs := filepath.Join(root, filepath.FromSlash(rel))
+		if !inside(abs, root) || abs == root {
+			continue
+		}
+		for d := abs; d != root && inside(d, root); d = filepath.Dir(d) {
+			w.tree.state.Open.Add(d)
+		}
+	}
+
+	seen := make(map[string]bool, len(st.Tabs))
+	for i, stTab := range st.Tabs {
+		if stTab.Path == "" || seen[stTab.Path] {
+			continue
+		}
+		seen[stTab.Path] = true
+		pos := editor.Pos{Line: max(stTab.Line, 0), Col: max(stTab.Col, 0)}
+		t := &docTab{
+			id:        w.nextID,
+			path:      stTab.Path,
+			preview:   !stTab.Pinned,
+			goTo:      &pos,
+			goScroll:  stTab.Scroll,
+			hasScroll: stTab.Scroll > 0,
+		}
+		w.nextID++
+		w.tabs = append(w.tabs, t)
+		if i == st.Active[0] {
+			w.active = t.id
+		}
+		w.load(t, false)
+	}
+	if w.active == 0 && len(w.tabs) > 0 {
+		w.active = w.tabs[0].id
+	}
+
+	if w.bottomOpen && w.section == sectionTerminal && len(w.term.sessions) == 0 {
+		w.newTerminal(root)
+		w.term.focus = false
+	}
+}
+
+// loadRecent reads the recent folders list in the background. When autoOpen
+// is true and no folder has been opened yet, the most recent existing folder
+// opens automatically.
+func (w *Workbench) loadRecent(autoOpen bool) {
+	dir := w.stateDir()
+	if dir == "" {
+		return
+	}
+	w.recentGen++
+	gen := w.recentGen
+	go func() {
+		entries := session.Recent(dir)
+		w.update(func() {
+			if gen != w.recentGen {
+				return
+			}
+			w.recentFolders = entries
+			w.rebuildAppMenu()
+			if autoOpen && w.ws == nil && w.wsGen == 0 && !w.opening && len(entries) > 0 && !entries[0].Missing {
+				w.openFolder(entries[0].Path)
+			}
+		})
+	}()
+}
+
+// removeRecent deletes path from the recent folders list.
+func (w *Workbench) removeRecent(path string) {
+	dir := w.stateDir()
+	if dir == "" {
+		return
+	}
+	w.recentGen++
+	gen := w.recentGen
+	go func() {
+		_ = session.RemoveRecent(dir, path)
+		entries := session.Recent(dir)
+		w.update(func() {
+			if gen != w.recentGen {
+				return
+			}
+			w.recentFolders = entries
+			w.rebuildAppMenu()
+		})
+	}()
+}
+
+// clearRecent removes all entries from the recent folders list.
+func (w *Workbench) clearRecent() {
+	dir := w.stateDir()
+	if dir == "" {
+		return
+	}
+	w.recentGen++
+	gen := w.recentGen
+	go func() {
+		_ = session.ClearRecent(dir)
+		w.update(func() {
+			if gen != w.recentGen {
+				return
+			}
+			w.recentFolders = nil
+			w.rebuildAppMenu()
+		})
+	}()
+}
+
+// closeFolder closes the active workspace and its tabs (asking about unsaved
+// changes first, while saving the session beforehand), returning to Welcome.
+func (w *Workbench) closeFolder() {
+	if w.ws == nil {
+		return
+	}
+	if len(w.tabs) > 0 {
+		w.askCloseWithSave(w.tabIDs(), true, func() { w.finishCloseFolder() })
+		return
+	}
+	w.flushSession()
+	w.sessionReady = false
+	w.finishCloseFolder()
+}
+
+func (w *Workbench) finishCloseFolder() {
+	w.closeWorkspace()
+	w.tree.forgetAll()
+	w.nav = navHistory{}
+	w.recent = nil
+	w.git.msg = ""
+	w.search.query = ""
+	w.bottomMax = false
+	w.rebuildAppMenu()
+	w.loadRecent(false)
+}
+
+// toggleProjects opens or closes the title bar's project switcher popover.
+func (w *Workbench) toggleProjects() {
+	w.projects.open = !w.projects.open
+	if w.projects.open {
+		w.loadRecent(false)
+	}
+}
+
+// recentProjects renders the recent folders list on the Welcome page.
+func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
+	ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space6).Margin(theme.Space20, 0, 0, 0).AlignItems(ui.Stretch).
+		Children(func() {
+			ui.Row(c).Gap(theme.Space6).Children(func() {
+				ui.Icon(c, icons.Recent).FontSize(theme.IconSmall).TextColor(p.Text3)
+				ui.Text(c, locales.WelcomeRecent()).FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).
+					TextColor(p.Text2)
+				ui.Spacer(c)
+				if len(w.recentFolders) > 0 {
+					linkButton(c.Key("welcome-clear-recent"), p, locales.ActionClearRecent(), false).
+						OnClick(w.clearRecent)
+				}
+			})
+			if len(w.recentFolders) == 0 {
+				ui.Text(c, locales.WelcomeRecentEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
+				return
+			}
+			limit := min(len(w.recentFolders), theme.RecentListMax)
+			ui.Column(c).Gap(theme.Space2).AlignItems(ui.Stretch).Children(func() {
+				for i := range limit {
+					w.recentProjectRow(c.Key("welcome-recent-"+strconv.Itoa(i)), p, w.recentFolders[i], false)
+				}
+			})
+		})
+}
+
+// recentProjectRow renders one recent folder entry (used on both the Welcome
+// page and the title bar project switcher popover).
+func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.RecentEntry, inPopover bool) {
+	name := filepath.Base(e.Path)
+	parent := tildePath(filepath.Dir(e.Path), w.opts.HomeDir)
+	tip := tildePath(e.Path, w.opts.HomeDir)
+	current := w.ws != nil && fsutil.EqualPath(w.ws.Root(), e.Path)
+
+	row := ui.Row(c).Height(theme.RecentRowHeight).Gap(theme.Space2).Radius(theme.RadiusS).
+		Padding(0, theme.Space4, 0, 0)
+	hovered := row.Hovered()
+	if hovered && !e.Missing {
+		row.Background(p.Hover)
+	}
+	row.Children(func() {
+		btn := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Height(theme.RecentRowHeight).
+			Padding(0, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusS).Justify(ui.Start).
+			Label(name).Tooltip(tip)
+		if e.Missing {
+			btn.Description(locales.RecentMissing())
+		}
+		iconColor := p.Text3
+		nameColor := p.Text
+		if current {
+			iconColor = p.AccentText
+		}
+		if e.Missing {
+			nameColor = p.Text3
+			btn.Opacity(theme.ExitedCapsuleAlpha)
+		}
+		btn.Children(func() {
+			icon := icons.Project
+			if current {
+				icon = icons.Check
+			}
+			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(iconColor).Shrink(0)
+			ui.Text(c, name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).
+				TextColor(nameColor).SingleLine().Shrink(0).MaxWidth(theme.TabTitleMax)
+			ui.Text(c, parent).FontSize(theme.FontCaption).TextColor(p.Text3).
+				SingleLine().MinWidth(0).Shrink(1)
+			ui.Spacer(c)
+			if e.Missing {
+				ui.Text(c, locales.RecentMissing()).FontSize(theme.FontCaption).TextColor(p.Text3).
+					SingleLine().Shrink(0)
+			} else if current {
+				ui.Text(c, locales.OmniCurrent()).FontSize(theme.FontCaption).TextColor(p.AccentText).
+					SingleLine().Shrink(0)
+			}
+		})
+		btn.OnClick(func() {
+			if e.Missing {
+				w.toast(locales.RecentMissingToast())
+				return
+			}
+			if inPopover {
+				w.projects.open = false
+			}
+			if !current {
+				w.openFolder(e.Path)
+			}
+		})
+		if hovered || e.Missing {
+			IconButton{Icon: icons.Close, Label: locales.ActionRemoveRecent()}.
+				Build(c.Key("remove")).OnClick(func() { w.removeRecent(e.Path) })
+		}
+	})
+}
+
+// projectPanel is the project switcher popover attached under the title bar's
+// project button: recent folders list, Open Folder…, and Close Folder.
+func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Element) {
+	if !w.projects.open {
+		return
+	}
+	ui.Overlay(c, func() {
+		panel := ui.Column(c.Key("project-panel")).AttachTo(entry, ui.AnchorBottomStart, ui.AnchorTopStart).
+			Width(theme.ProjectPickerWidth).AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).
+			Radius(theme.RadiusXL).Clip().Role(ui.RoleDialog).Label(locales.TitleSwitchProject())
+		theme.ShadowPopover.On(panel, p)
+		panel.Children(func() {
+			ui.Row(c).Padding(theme.Space8, theme.Space12, theme.Space4, theme.Space12).Gap(theme.Space6).Children(func() {
+				ui.Icon(c, icons.Recent).FontSize(theme.IconSmall).TextColor(p.Text3)
+				ui.Text(c, locales.WelcomeRecent()).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
+					TextColor(p.Text3)
+				ui.Spacer(c)
+				if len(w.recentFolders) > 0 {
+					linkButton(c.Key("project-clear-recent"), p, locales.ActionClearRecent(), false).
+						OnClick(w.clearRecent)
+				}
+			})
+			if len(w.recentFolders) == 0 {
+				ui.Text(c, locales.WelcomeRecentEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3).
+					Padding(theme.Space6, theme.Space12, theme.Space10, theme.Space12)
+			} else {
+				entries := w.recentFolders
+				w.projects.list.Label = func(i int) string { return filepath.Base(entries[i].Path) }
+				ui.List(c.Key("project-recent-list"), &w.projects.list, len(entries)).
+					MaxHeight(theme.ProjectListMax).Padding(theme.Space4).Label(locales.WelcomeRecent()).
+					Rows(func(row ui.ListRow) {
+						w.recentProjectRow(row.Context, p, entries[row.Index], true)
+					})
+			}
+			ui.Box(c).Height(theme.Hairline).Background(p.Line)
+			ui.Column(c).Padding(theme.Space4).Gap(theme.Space2).AlignItems(ui.Stretch).Children(func() {
+				w.projectActionRow(c.Key("project-open-folder"), p, icons.FolderOpen,
+					locales.ActionOpenFolderEllipsis(), w.shortcut("folder.open").Text, func() {
+						w.projects.open = false
+						w.chooseFolder()
+					})
+				if w.ws != nil {
+					w.projectActionRow(c.Key("project-close-folder"), p, icons.Close,
+						locales.ActionCloseFolder(), "", func() {
+							w.projects.open = false
+							w.closeFolder()
+						})
+				}
+			})
+		})
+		if panel.PressedOutside() || panel.OverlayShortcut(0, ui.KeyEscape) {
+			w.projects.open = false
+		}
+	})
+}
+
+func (w *Workbench) projectActionRow(c *ui.Context, p *theme.Palette, icon *ui.SVG, label, keys string, do func()) {
+	b := ui.ButtonBase(c).Height(theme.RecentRowHeight).Padding(0, theme.Space10).Gap(theme.Space8).
+		Radius(theme.RadiusM).Justify(ui.Start).Label(label)
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+	}
+	b.Children(func() {
+		ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(p.Text2).Shrink(0)
+		ui.Text(c, label).FontSize(theme.FontUI).TextColor(p.Text).SingleLine().Grow(1)
+		if keys != "" {
+			kbd(c, p, keys)
+		}
+	})
+	b.OnClick(do)
+}

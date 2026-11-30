@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"os"
 	"slices"
 	"sync"
 	"time"
@@ -35,10 +34,11 @@ func (w *Workbench) detectGit() {
 	gen := w.gitGen
 	w.gitReady = false
 	path := w.set.GitPath
+	fallbackEnv := w.processEnv
 	go func() {
 		env, err := shellenv.Resolve(context.Background(), shellEnvTimeout)
 		if err != nil || len(env) == 0 {
-			env = os.Environ()
+			env = fallbackEnv()
 		}
 		g := gitEnv{env: env}
 		g.bin, g.err = gitx.Detect(env, path)
@@ -54,6 +54,7 @@ func (w *Workbench) detectGit() {
 				w.startIndex()
 				w.openRepo()
 			}
+			w.startWaitingTerminals()
 		})
 	}()
 }

@@ -14,25 +14,20 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// Placeholders of the status bar until the LSP lands (M5).
-const (
-	placeholderErrors   = 0
-	placeholderWarnings = 0
-)
-
 // statusBar shows status only: diagnostics at the start, the caret and the
 // file's format at the end. It has no panel switches.
 func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 	ui.Row(c).Height(theme.StatusBarHeight).Shrink(0).Padding(0, theme.Space5).Gap(theme.Space1).
 		Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
 		FontSize(theme.FontCaption).TextColor(p.Text2).Role(ui.RoleStatus).Children(func() {
-		statusItem(c.Key("status-diagnostics"), p,
-			locales.StatusErrors(placeholderErrors)+", "+locales.StatusWarnings(placeholderWarnings), func() {
+		diag := statusButton(c.Key("status-diagnostics"), p,
+			locales.StatusErrors(w.problems.errors)+", "+locales.StatusWarnings(w.problems.warnings), func() {
 				ui.Icon(c, icons.Error).FontSize(theme.IconSmall).TextColor(p.Deleted)
-				ui.Text(c, strconv.Itoa(placeholderErrors))
+				ui.Text(c, strconv.Itoa(w.problems.errors))
 				ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).Margin(0, 0, 0, theme.Space4)
-				ui.Text(c, strconv.Itoa(placeholderWarnings))
+				ui.Text(c, strconv.Itoa(w.problems.warnings))
 			})
+		diag.OnClick(func() { w.bottomOpen, w.section = true, sectionProblems })
 		if len(w.pending) > 0 && !w.chordExpired() {
 			statusItem(c.Key("status-chord"), p, "", func() {
 				ui.Text(c, locales.StatusChordPending(keymap.Format(w.pending, w.goos))).TextColor(p.Text)
@@ -83,6 +78,19 @@ func encodingName(e document.Encoding) string {
 		key = "utf8"
 	}
 	return locales.StatusEncoding(key)
+}
+
+// statusButton is a clickable entry of the status bar.
+func statusButton(c *ui.Context, p *theme.Palette, label string, content func()) ui.Element {
+	e := ui.ButtonBase(c).Height(theme.StatusItemH).Padding(0, theme.Space7).Gap(theme.Space4).Radius(theme.RadiusS).
+		Label(label).Tooltip(locales.PanelProblems())
+	if e.Hovered() || e.Pressed() {
+		e.Background(p.Hover).TextColor(p.Text)
+	}
+	e.Children(func() {
+		content()
+	})
+	return e
 }
 
 // statusItem is an entry of the status bar; label names it for assistive

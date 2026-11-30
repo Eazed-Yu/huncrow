@@ -236,6 +236,9 @@ func (w *Workbench) omniCommands() []omniCommand {
 	for _, a := range keymap.Actions() {
 		cmds = append(cmds, omniCommand{name: actionName(a), action: a, run: func() { w.run(a) }})
 	}
+	if w.ws != nil {
+		cmds = append(cmds, omniCommand{name: locales.ActionCloseFolder(), run: w.closeFolder})
+	}
 	return append(cmds,
 		omniCommand{name: locales.CommandPickTheme(), run: func() { w.openPicker(pickTheme) }},
 		omniCommand{name: locales.CommandPickLocale(), run: func() { w.openPicker(pickLocale) }},

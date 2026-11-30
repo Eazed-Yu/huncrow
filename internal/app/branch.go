@@ -179,6 +179,11 @@ func (w *Workbench) chooseBranch(it branchItem) {
 		return
 	}
 	g.busy = true
+	cmdName := "checkout " + name
+	if create {
+		cmdName = "checkout -b " + name
+	}
+	w.logf(outputGit, false, locales.OutputGitCommand(cmdName))
 	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
 		if create {
 			return r.CreateBranch(ctx, name, "", true)
@@ -191,6 +196,7 @@ func (w *Workbench) chooseBranch(it branchItem) {
 			w.toast(locales.BranchSwitched(name))
 		case errors.Is(err, context.Canceled):
 		default:
+			w.logf(outputGit, true, locales.OutputGitCommandFailed(cmdName, gitMessage(err)))
 			title := locales.BranchCheckoutFailed(name)
 			if create {
 				title = locales.BranchCreateFailed(name)

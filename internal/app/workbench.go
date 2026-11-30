@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
@@ -40,6 +41,14 @@ const (
 type Options struct {
 	// UserData is the directory of settings.json and keybindings.json.
 	UserData string
+	// StateDir is the directory of workspace state and recent folders.
+	// When empty and UserData is set, defaults to UserData/state.
+	StateDir string
+	// HomeDir is the user's home directory, used as default terminal directory
+	// and for ~ display in paths.
+	HomeDir string
+	// Environ returns the process environment; defaults to os.Environ.
+	Environ func() []string
 	// Trasher and Watcher are the workspace's adapters.
 	Trasher workspace.Trasher
 	Watcher workspace.WatchFunc
@@ -88,8 +97,26 @@ type Workbench struct {
 	leftWidth float32
 
 	bottomOpen   bool
+	bottomMax    bool
 	bottomHeight float32
 	section      int
+
+	// term holds the bottom panel's terminal sessions; termHasFocus reports
+	// whether the active terminal view had focus at the start of the frame.
+	term         termState
+	termHasFocus bool
+	output       outputState
+	problems     problemsState
+
+	// saver debounces workspace state writes; sessionReady guards against
+	// saving before a workspace's initial session has been restored.
+	saver         *session.Saver
+	sessionReady  bool
+	lastSession   session.State
+	recentFolders []session.RecentEntry
+	recentGen     uint64
+	projects      projectPicker
+	shutDown      bool
 
 	// ws is the folder open, nil for none; wsGen orders the folders
 	// opened, and stops the results of one closed since; wsStop stops its
@@ -157,9 +184,12 @@ func New(o Options) *Workbench {
 		opts:         o,
 		leftOpen:     true,
 		leftWidth:    theme.LeftPanelWidth,
-		bottomOpen:   true,
+		bottomOpen:   false,
 		bottomHeight: theme.BottomPanelHeight,
 		nextID:       1,
+	}
+	if dir := w.stateDir(); dir != "" {
+		w.saver = session.NewSaver(dir, 0)
 	}
 	w.cmds = w.commands()
 	w.set = settings.Defaults()
@@ -189,31 +219,44 @@ func New(o Options) *Workbench {
 }
 
 // Attach binds the workbench to its window, as it opens: it asks before
-// the window or the app closes with unsaved changes, follows settings.json
-// and opens Options.Open.
+// the window or the app closes with unsaved changes, follows settings.json,
+// installs the macOS application menu, and opens Options.Open or restores
+// the most recent existing workspace.
 func (w *Workbench) Attach(win *mygo.Window) {
 	w.win = win
 	mygo.Theme.SetSource(themeSource(w.mode))
 	setLocale(w.set.Locale)
+	mygo.App.OnLocaleChanged(func(string) {
+		w.update(func() {
+			win.SetTitle(locales.AppName())
+			w.rebuildAppMenu()
+		})
+	})
 	win.OnFocus(func() { w.update(w.gitFocused) })
 	win.OnClose(func(e *mygo.CloseEvent) {
 		if w.allowClose || len(w.dirtyTabs()) == 0 {
+			w.shutdown()
 			return
 		}
 		e.PreventDefault()
-		win.Update(func() { w.askClose(w.tabIDs(), w.quitWindow) })
+		win.Update(func() { w.askCloseWithSave(w.tabIDs(), true, w.quitWindow) })
 	})
+	win.OnClosed(w.shutdown)
 	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
 		if w.allowClose || e.SessionEnding || len(w.dirtyTabs()) == 0 {
+			w.shutdown()
 			return
 		}
 		e.PreventDefault()
-		win.Update(func() { w.askClose(w.tabIDs(), w.quitApp) })
+		win.Update(func() { w.askCloseWithSave(w.tabIDs(), true, w.quitApp) })
 	})
+	w.rebuildAppMenu()
 	w.watchSettings()
 	w.detectGit()
 	if w.opts.Open != "" {
 		w.openFolder(w.opts.Open)
+	} else {
+		w.loadRecent(true)
 	}
 }
 
@@ -225,6 +268,7 @@ func (w *Workbench) View(c *ui.Context) {
 		c.AddToast(t)
 	}
 	w.toasts = w.toasts[:0]
+	w.termHasFocus = w.termFocused(c)
 	w.declareKeys(c)
 	ui.Column(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		w.titleBar(c, p)
@@ -244,6 +288,7 @@ func (w *Workbench) View(c *ui.Context) {
 	})
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
+	w.syncSession()
 }
 
 // toastActionTime is how long a toast with an action shows, as MyGo's
@@ -279,16 +324,6 @@ func (w *Workbench) pickView(v leftView) {
 }
 
 func (w *Workbench) showView(v leftView) { w.view, w.leftOpen = v, true }
-
-// toggleTerminal shows the terminal in the bottom panel, or hides the
-// panel when it shows the terminal already.
-func (w *Workbench) toggleTerminal() {
-	if w.bottomOpen && w.section == sectionTerminal {
-		w.bottomOpen = false
-		return
-	}
-	w.bottomOpen, w.section = true, sectionTerminal
-}
 
 // setMode switches the appearance, and the app's with it, so that the
 // window's controls and menus follow too, and keeps it in settings.json.

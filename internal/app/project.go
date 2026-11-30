@@ -8,6 +8,8 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -36,27 +38,44 @@ func (w *Workbench) chooseFolder() {
 }
 
 // openFolder opens dir as the workspace, in place of the one open. Tabs
-// of another folder close first, asking about their unsaved changes.
+// of another folder close first, asking about their unsaved changes while
+// persisting the outgoing workspace's session beforehand.
 func (w *Workbench) openFolder(dir string) {
-	if w.ws != nil && w.ws.Root() != dir && len(w.tabs) > 0 {
-		w.askClose(w.tabIDs(), func() { w.openFolder(dir) })
+	same := w.ws != nil && fsutil.EqualPath(w.ws.Root(), dir)
+	if w.ws != nil && !same && len(w.tabs) > 0 {
+		w.askCloseWithSave(w.tabIDs(), true, func() { w.openFolder(dir) })
 		return
 	}
-	same := w.ws != nil && w.ws.Root() == dir
+	if w.ws != nil && !same {
+		w.flushSession()
+		w.sessionReady = false
+	}
 	w.closeWorkspace()
 	if !same {
 		w.tree.forgetAll()
 		w.nav = navHistory{}
 		w.recent = nil
 		w.git.msg = ""
+		w.search.query = ""
 	}
 	w.wsGen++
 	gen := w.wsGen
+	stateDir := w.stateDir()
 	o := workspace.Options{
 		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Watcher: w.opts.Watcher,
 	}
 	go func() {
 		ws, err := workspace.Open(dir, o)
+		var st session.State
+		var stErr error
+		var recent []session.RecentEntry
+		if err == nil && stateDir != "" {
+			if !same {
+				st, stErr = session.Load(stateDir, ws.Root())
+			}
+			_ = session.AddRecent(stateDir, ws.Root())
+			recent = session.Recent(stateDir)
+		}
 		w.update(func() {
 			if gen != w.wsGen {
 				if ws != nil {
@@ -68,18 +87,30 @@ func (w *Workbench) openFolder(dir string) {
 				w.toast(locales.OpenFolderFailed(err.Error()))
 				return
 			}
-			w.setWorkspace(ws, gen)
+			if stateDir != "" {
+				w.recentFolders = recent
+			}
+			if stErr != nil {
+				w.logf(outputApp, true, locales.OutputSessionRestoreFailed(stErr.Error()))
+			}
+			w.setWorkspace(ws, gen, st, same)
+			w.rebuildAppMenu()
 		})
 	}()
 }
 
-// setWorkspace makes ws the workspace: the tree lists its folder, and its
-// changes on disk come to applyChanges.
-func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64) {
+// setWorkspace makes ws the workspace: restores its session state, lists its
+// folder, and watches for changes on disk.
+func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session.State, same bool) {
 	w.ws = ws
 	w.degraded = false
 	w.tree.reset()
-	w.view, w.leftOpen = viewFiles, true
+	if !same {
+		w.restoreSession(st)
+		w.logf(outputApp, false, locales.OutputWorkspaceOpened(ws.Root()))
+	}
+	w.sessionReady = true
+	w.lastSession = w.sessionState()
 	w.startIndex()
 	w.openRepo()
 	if ws.Root() != "" {

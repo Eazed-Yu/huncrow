@@ -41,7 +41,7 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 		IconButton{
 			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: w.shortcut("terminal.toggle"),
 			Size: Regular, Quiet: true, On: w.bottomOpen,
-		}.Build(c.Key("rail-terminal")).OnClick(func() { w.bottomOpen = !w.bottomOpen })
+		}.Build(c.Key("rail-terminal")).OnClick(w.toggleTerminalButton)
 		IconButton{
 			Icon: icons.Settings, Label: locales.RailSettings(), Keys: w.shortcut("settings.open"), Size: Regular, Quiet: true,
 		}.Build(c.Key("rail-settings")).PopoverMenuButton(w.settingsMenu, ui.PopoverMenuButtonOptions{

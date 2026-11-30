@@ -190,6 +190,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if s.EditorWordWrap != old.EditorWordWrap {
 		w.wrap = s.EditorWordWrap
 	}
+	if s.TerminalFontSize != old.TerminalFontSize {
+		w.setTerminalFont()
+	}
 	if s.GitPath != old.GitPath {
 		w.detectGit()
 	}

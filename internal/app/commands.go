@@ -19,15 +19,16 @@ func (w *Workbench) commands() map[string]func() {
 		"view.search":      w.focusSearch,
 		"view.git":         func() { w.showView(viewGit) },
 		"panel.left":       func() { w.leftOpen = !w.leftOpen },
-		"panel.bottom":     func() { w.bottomOpen = !w.bottomOpen },
-		"terminal.toggle":  w.toggleTerminal,
-		// Terminal sessions land with M4.
-		"terminal.new": func() {
-			w.bottomOpen, w.section = true, sectionTerminal
-			w.comingSoon()
+		"panel.bottom": func() {
+			w.bottomOpen = !w.bottomOpen
+			if !w.bottomOpen {
+				w.bottomMax = false
+			}
 		},
-		"editor.find":    func() { w.runEditor(editor.Find) },
-		"editor.replace": func() { w.runEditor(editor.FindReplace) },
+		"terminal.toggle": w.toggleTerminal,
+		"terminal.new":    func() { w.newTerminal("") },
+		"editor.find":     func() { w.runEditor(editor.Find) },
+		"editor.replace":  func() { w.runEditor(editor.FindReplace) },
 		// Splitting the editor lands with M2.
 		"editor.split":   w.comingSoon,
 		"nav.back":       w.goBack,

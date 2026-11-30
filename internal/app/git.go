@@ -280,9 +280,13 @@ func (w *Workbench) openRepo() {
 			g.opening = false
 			if err != nil {
 				g.failure, g.failMsg = failureOf(err), gitMessage(err)
+				if g.failure != gitNotRepo {
+					w.logf(outputGit, true, locales.OutputGitCommandFailed("open", g.failMsg))
+				}
 				return
 			}
 			g.wsRoot, g.real, g.sub = root, real, sub
+			w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
 			w.setRepo(repo)
 		})
 	}()
@@ -425,6 +429,7 @@ func (w *Workbench) applyStatus(res statusResult) {
 			g.failure = gitNotRepo
 		default:
 			g.readErr = gitMessage(res.err)
+			w.logf(outputGit, true, locales.OutputGitCommandFailed("status", g.readErr))
 		}
 		return
 	}
@@ -566,11 +571,18 @@ func (w *Workbench) gitWrite(op func(ctx context.Context, r *gitx.Repo) error, d
 // "fetch", names a command that may need credentials, which the user can
 // run in a terminal.
 func (w *Workbench) gitFailed(err error, op string) {
+	if err != nil && !errors.Is(err, context.Canceled) {
+		cmd := op
+		if cmd == "" {
+			cmd = "command"
+		}
+		w.logf(outputGit, true, locales.OutputGitCommandFailed(cmd, gitMessage(err)))
+	}
 	switch {
 	case err == nil, errors.Is(err, context.Canceled):
 	case errors.Is(err, gitx.ErrLocked):
 		w.toast(locales.GitLocked())
-	case errors.Is(err, gitx.ErrAuthRequired) && op != "":
+	case errors.Is(err, gitx.ErrAuthRequired) && (op == "push" || op == "pull" || op == "fetch"):
 		w.authNeeded(op)
 	case errors.Is(err, gitx.ErrPushed):
 		w.toast(locales.GitUndoPushed())
@@ -579,22 +591,30 @@ func (w *Workbench) gitFailed(err error, op string) {
 	}
 }
 
-// authNeeded offers to run a remote command needing credentials in a
-// terminal: until the terminal lands (M4), it copies the command.
+// authNeeded offers to run a remote command needing credentials in an
+// integrated terminal: writes the command without pressing Enter so the
+// user can inspect and confirm it.
 func (w *Workbench) authNeeded(op string) {
 	repo := w.git.repo
 	if repo == nil {
 		return
 	}
-	line := shellLine(repo.CommandLine(op, gitx.RemoteOptions{}), w.goos)
-	if line == "" {
-		w.toast(locales.GitAuthRequired())
-		return
-	}
-	w.toastAction(locales.GitAuthRequired(), locales.GitRunInTerminal(), func() {
-		w.services.WriteClipboard(line)
-		w.toast(locales.GitCommandCopied(line))
-	})
+	gen, dir, goos := w.git.gen, repo.Root(), w.goos
+	go func() {
+		line := shellLine(repo.CommandLine(op, gitx.RemoteOptions{}), goos)
+		w.update(func() {
+			if gen != w.git.gen {
+				return
+			}
+			if line == "" {
+				w.toast(locales.GitAuthRequired())
+				return
+			}
+			w.toastAction(locales.GitAuthRequired(), locales.GitRunInTerminal(), func() {
+				w.runInTerminal(dir, line)
+			})
+		})
+	}()
 }
 
 // shellLine is argv as a line of a shell of goos, quoted where needed.
@@ -626,6 +646,11 @@ func (w *Workbench) toggleStage(f gitx.FileStatus) {
 		paths = append(paths, f.OrigPath)
 	}
 	g.pending[f.Path] = true
+	if unstage {
+		w.logf(outputGit, false, locales.OutputGitCommand("reset HEAD -- "+f.Path))
+	} else {
+		w.logf(outputGit, false, locales.OutputGitCommand("add -- "+f.Path))
+	}
 	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
 		if unstage {
 			return r.Unstage(ctx, paths...)
@@ -633,7 +658,11 @@ func (w *Workbench) toggleStage(f gitx.FileStatus) {
 		return r.Stage(ctx, paths...)
 	}, func(err error) {
 		delete(w.git.pending, f.Path)
-		w.gitFailed(err, "")
+		op := "stage"
+		if unstage {
+			op = "unstage"
+		}
+		w.gitFailed(err, op)
 	})
 }
 
@@ -670,6 +699,11 @@ func (w *Workbench) stageAll() {
 		return
 	}
 	g.busy = true
+	if unstage {
+		w.logf(outputGit, false, locales.OutputGitCommand("reset HEAD -- ."))
+	} else {
+		w.logf(outputGit, false, locales.OutputGitCommand("add --all"))
+	}
 	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
 		if unstage {
 			return r.Unstage(ctx, paths...)
@@ -677,7 +711,11 @@ func (w *Workbench) stageAll() {
 		return r.Stage(ctx, paths...)
 	}, func(err error) {
 		w.git.busy = false
-		w.gitFailed(err, "")
+		op := "stage"
+		if unstage {
+			op = "unstage"
+		}
+		w.gitFailed(err, op)
 	})
 }
 
@@ -705,6 +743,7 @@ func (w *Workbench) discard(files []string) {
 		return
 	}
 	g.busy = true
+	w.logf(outputGit, false, locales.OutputGitCommand("discard "+strings.Join(files, " ")))
 	var undo gitx.Undo
 	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
 		u, err := r.Discard(ctx, files...)
@@ -718,7 +757,7 @@ func (w *Workbench) discard(files []string) {
 			}
 		}
 		if err != nil {
-			w.gitFailed(err, "")
+			w.gitFailed(err, "discard")
 			return
 		}
 		if undo.Empty() {
@@ -737,8 +776,10 @@ func (w *Workbench) restore(undo gitx.Undo) {
 		err := undo.Restore()
 		w.update(func() {
 			if err != nil {
+				w.logf(outputGit, true, locales.OutputGitCommandFailed("restore", gitMessage(err)))
 				w.toast(locales.GitRestoreFailed(shortMessage(err)))
 			} else {
+				w.logf(outputGit, false, locales.OutputGitCommand("restore"))
 				w.toast(locales.GitRestored())
 			}
 			if gen == w.git.gen {
@@ -782,12 +823,13 @@ func (w *Workbench) commit(mode commitMode) {
 		o.All = true
 	}
 	g.busy = true
+	w.logf(outputGit, false, locales.OutputGitCommand("commit"))
 	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
 		return r.Commit(ctx, msg, o)
 	}, func(err error) {
 		w.git.busy = false
 		if err != nil {
-			w.gitFailed(err, "")
+			w.gitFailed(err, "commit")
 			return
 		}
 		if w.git.msg == msg {
@@ -810,12 +852,13 @@ func (w *Workbench) undoCommit() {
 	}
 	subject := g.last.Subject
 	g.busy = true
+	w.logf(outputGit, false, locales.OutputGitCommand("reset --soft HEAD~1"))
 	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
 		return r.UndoLastCommit(ctx)
 	}, func(err error) {
 		w.git.busy = false
 		if err != nil {
-			w.gitFailed(err, "")
+			w.gitFailed(err, "reset")
 			return
 		}
 		if strings.TrimSpace(w.git.msg) == "" {
@@ -835,6 +878,16 @@ func (w *Workbench) runRemote(kind remoteKind) {
 	ctx, cancel := context.WithCancel(g.ctx)
 	op := &remoteOp{kind: kind, cancel: cancel}
 	g.remote = op
+	remoteCmd := "push"
+	switch kind {
+	case remotePull:
+		remoteCmd = "pull"
+	case remoteFetch:
+		remoteCmd = "fetch"
+	case remoteSync:
+		remoteCmd = "fetch && pull"
+	}
+	w.logf(outputGit, false, locales.OutputGitCommand(remoteCmd))
 	var last time.Time
 	progress := func(line string) {
 		if time.Since(last) < progressInterval {
@@ -920,6 +973,7 @@ func (w *Workbench) initRepo() {
 		return
 	}
 	g.busy = true
+	w.logf(outputGit, false, locales.OutputGitCommand("init"))
 	bin, root, gen := w.gitEnv.bin, w.ws.Root(), g.gen
 	go func() {
 		err := bin.Init(root)
@@ -929,7 +983,7 @@ func (w *Workbench) initRepo() {
 			}
 			w.git.busy = false
 			if err != nil {
-				w.gitFailed(err, "")
+				w.gitFailed(err, "init")
 				return
 			}
 			w.openRepo()

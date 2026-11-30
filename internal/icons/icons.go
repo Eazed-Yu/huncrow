@@ -61,6 +61,7 @@ var (
 	Close       = load("close-line")
 	Add         = load("add-line")
 	Maximize    = load("fullscreen-line")
+	Restore     = load("fullscreen-exit-line")
 )
 
 // Status and placeholders.

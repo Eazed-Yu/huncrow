@@ -27,7 +27,8 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 			}
 			ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine()
 		})
-		project.PopoverMenuButton(w.projectMenu, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomStart, Self: ui.AnchorTopStart})
+		project.OnClick(w.toggleProjects)
+		w.projectPanel(c, p, project)
 		if g := &w.git; g.repo != nil && g.loaded {
 			ui.Text(c, "/").TextColor(p.Text3).Margin(0, theme.Space1)
 			branch := switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
@@ -62,18 +63,6 @@ func switcher(c *ui.Context, p *theme.Palette, icon *ui.SVG, label string, conte
 		ui.Icon(c, icons.ChevronDown).FontSize(theme.SwitcherIcon).TextColor(p.Text3)
 	})
 	return b
-}
-
-// projectMenu is the menu of the project switcher until recent projects
-// land (M4): opening a folder.
-func (w *Workbench) projectMenu(m *ui.Menu) {
-	open := m.Item(locales.ActionOpenFolderEllipsis())
-	if s := w.shortcut("folder.open"); s.Single {
-		open.Shortcut(s.Mods, s.Key)
-	}
-	if open.Chosen() {
-		w.chooseFolder()
-	}
 }
 
 // omnibar is the entry of the omnibar, which opens it.

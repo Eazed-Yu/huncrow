@@ -186,10 +186,14 @@ func (w *Workbench) shortcut(action string) Shortcut {
 // declareKeys listens for the keymap's key presses wherever the focus is:
 // the first keys of its chords, and while a chord waits for its second
 // key, the keys that complete it. The editor hears its keys first, in
-// editorInput.
+// editorInput; while a terminal has the focus, keys go to terminal.Options.OnKey
+// so only PassToApp chords reach the workbench.
 func (w *Workbench) declareKeys(c *ui.Context) {
 	if w.chordExpired() {
 		w.pending = nil
+	}
+	if w.termHasFocus {
+		return
 	}
 	for _, p := range w.keyIdx.firsts {
 		c.OnWindowShortcut(p.mods, p.key, func() { w.press(p.km, false) })

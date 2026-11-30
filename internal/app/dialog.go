@@ -14,14 +14,22 @@ import (
 // asks about those, then closes them all, and then runs what waited for
 // them, as closing the window.
 type closeRequest struct {
-	ids, dirty []int
-	then       func()
-	open       bool
+	ids, dirty  []int
+	saveSession bool
+	then        func()
+	open        bool
 }
 
 // askClose closes the tabs of ids and runs then, asking first when some
 // have unsaved changes.
 func (w *Workbench) askClose(ids []int, then func()) {
+	w.askCloseWithSave(ids, false, then)
+}
+
+// askCloseWithSave closes the tabs of ids and runs then; when saveSession is
+// true, the workspace session is flushed before tabs are dropped (used when
+// switching folders or closing the window).
+func (w *Workbench) askCloseWithSave(ids []int, saveSession bool, then func()) {
 	if w.confirm != nil || w.closing != nil {
 		return
 	}
@@ -32,13 +40,17 @@ func (w *Workbench) askClose(ids []int, then func()) {
 		}
 	}
 	if len(dirty) == 0 {
-		w.finishClose(ids, then)
+		w.finishClose(ids, saveSession, then)
 		return
 	}
-	w.confirm = &closeRequest{ids: ids, dirty: dirty, then: then, open: true}
+	w.confirm = &closeRequest{ids: ids, dirty: dirty, saveSession: saveSession, then: then, open: true}
 }
 
-func (w *Workbench) finishClose(ids []int, then func()) {
+func (w *Workbench) finishClose(ids []int, saveSession bool, then func()) {
+	if saveSession {
+		w.flushSession()
+		w.sessionReady = false
+	}
 	w.dropTabs(ids)
 	if then != nil {
 		then()
@@ -78,7 +90,7 @@ func (w *Workbench) continueClose() {
 		}
 	}
 	w.closing = nil
-	w.finishClose(req.ids, req.then)
+	w.finishClose(req.ids, req.saveSession, req.then)
 }
 
 // abortClose gives up the request waiting for t's save, which failed.
@@ -138,7 +150,7 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 			ui.Row(c).Gap(theme.Space8).Margin(theme.Space12, 0, 0, 0).Children(func() {
 				textButton(c.Key("confirm-discard"), p, locales.ActionDontSave(), buttonDanger).OnClick(func() {
 					w.confirm = nil
-					w.finishClose(req.ids, req.then)
+					w.finishClose(req.ids, req.saveSession, req.then)
 				})
 				ui.Spacer(c)
 				textButton(c.Key("confirm-cancel"), p, locales.ActionCancel(), buttonNormal).AutoFocus().

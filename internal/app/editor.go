@@ -368,6 +368,10 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 			t.preview = false
 		}
 		editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Grow(1).MinHeight(0)
+		if t.hasScroll {
+			t.st.SetScrollY(float64(t.goScroll))
+			t.hasScroll, t.goScroll = false, 0
+		}
 	case kindImage:
 		w.imagePreview(c, p, t)
 	case kindBinary:

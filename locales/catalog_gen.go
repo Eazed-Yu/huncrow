@@ -5347,3 +5347,469 @@ func TreeHasChanges() string { return In(i18n.Locale()).TreeHasChanges() }
 func (msgs Messages) TreeHasChanges() string {
 	return Catalog.Format(msgs.locale, "treeHasChanges", nil)
 }
+
+// ActionRestorePanel says "Restore Panel"
+// in the language the app shows.
+//
+// Restores the maximized bottom panel to its previous height.
+func ActionRestorePanel() string { return In(i18n.Locale()).ActionRestorePanel() }
+
+// ActionRestorePanel says "Restore Panel"
+// in the language of msgs.
+//
+// Restores the maximized bottom panel to its previous height.
+func (msgs Messages) ActionRestorePanel() string {
+	return Catalog.Format(msgs.locale, "actionRestorePanel", nil)
+}
+
+// TerminalSessions says "Terminal Sessions"
+// in the language the app shows.
+//
+// Names the list of terminal session capsules in the bottom panel.
+func TerminalSessions() string { return In(i18n.Locale()).TerminalSessions() }
+
+// TerminalSessions says "Terminal Sessions"
+// in the language of msgs.
+//
+// Names the list of terminal session capsules in the bottom panel.
+func (msgs Messages) TerminalSessions() string {
+	return Catalog.Format(msgs.locale, "terminalSessions", nil)
+}
+
+// TerminalLabel says "Terminal: {name}"
+// in the language the app shows.
+//
+// Accessible label of the active terminal view.
+func TerminalLabel(name string) string { return In(i18n.Locale()).TerminalLabel(name) }
+
+// TerminalLabel says "Terminal: {name}"
+// in the language of msgs.
+//
+// Accessible label of the active terminal view.
+func (msgs Messages) TerminalLabel(name string) string {
+	return Catalog.Format(msgs.locale, "terminalLabel", map[string]any{"name": name})
+}
+
+// TerminalEmptyTitle says "No terminal open"
+// in the language the app shows.
+//
+// Heading of the terminal section while no session is open.
+func TerminalEmptyTitle() string { return In(i18n.Locale()).TerminalEmptyTitle() }
+
+// TerminalEmptyTitle says "No terminal open"
+// in the language of msgs.
+//
+// Heading of the terminal section while no session is open.
+func (msgs Messages) TerminalEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "terminalEmptyTitle", nil)
+}
+
+// TerminalStartFailed says "Couldn't start the terminal: {error}"
+// in the language the app shows.
+//
+// A toast and log message when a terminal session fails to start.
+func TerminalStartFailed(error string) string { return In(i18n.Locale()).TerminalStartFailed(error) }
+
+// TerminalStartFailed says "Couldn't start the terminal: {error}"
+// in the language of msgs.
+//
+// A toast and log message when a terminal session fails to start.
+func (msgs Messages) TerminalStartFailed(error string) string {
+	return Catalog.Format(msgs.locale, "terminalStartFailed", map[string]any{"error": error})
+}
+
+// TerminalExited says "Process exited with code {code}. Press any key to close."
+// in the language the app shows.
+//
+// The dim line written to a terminal once its shell has exited.
+func TerminalExited(code string) string { return In(i18n.Locale()).TerminalExited(code) }
+
+// TerminalExited says "Process exited with code {code}. Press any key to close."
+// in the language of msgs.
+//
+// The dim line written to a terminal once its shell has exited.
+func (msgs Messages) TerminalExited(code string) string {
+	return Catalog.Format(msgs.locale, "terminalExited", map[string]any{"code": code})
+}
+
+// TerminalExitCode says "Exited with code {code}"
+// in the language the app shows.
+//
+// Describes an exited terminal session's exit code for assistive
+// technology.
+func TerminalExitCode(code string) string { return In(i18n.Locale()).TerminalExitCode(code) }
+
+// TerminalExitCode says "Exited with code {code}"
+// in the language of msgs.
+//
+// Describes an exited terminal session's exit code for assistive
+// technology.
+func (msgs Messages) TerminalExitCode(code string) string {
+	return Catalog.Format(msgs.locale, "terminalExitCode", map[string]any{"code": code})
+}
+
+// ActionTerminalClear says "Clear"
+// in the language the app shows.
+//
+// Context menu item clearing a terminal session's screen and scrollback.
+func ActionTerminalClear() string { return In(i18n.Locale()).ActionTerminalClear() }
+
+// ActionTerminalClear says "Clear"
+// in the language of msgs.
+//
+// Context menu item clearing a terminal session's screen and scrollback.
+func (msgs Messages) ActionTerminalClear() string {
+	return Catalog.Format(msgs.locale, "actionTerminalClear", nil)
+}
+
+// ActionTerminalSplit says "Split Terminal"
+// in the language the app shows.
+//
+// Context menu item splitting a terminal session, disabled until split
+// views land.
+func ActionTerminalSplit() string { return In(i18n.Locale()).ActionTerminalSplit() }
+
+// ActionTerminalSplit says "Split Terminal"
+// in the language of msgs.
+//
+// Context menu item splitting a terminal session, disabled until split
+// views land.
+func (msgs Messages) ActionTerminalSplit() string {
+	return Catalog.Format(msgs.locale, "actionTerminalSplit", nil)
+}
+
+// ActionTerminalClose says "Close Terminal"
+// in the language the app shows.
+//
+// Context menu item closing a terminal session.
+func ActionTerminalClose() string { return In(i18n.Locale()).ActionTerminalClose() }
+
+// ActionTerminalClose says "Close Terminal"
+// in the language of msgs.
+//
+// Context menu item closing a terminal session.
+func (msgs Messages) ActionTerminalClose() string {
+	return Catalog.Format(msgs.locale, "actionTerminalClose", nil)
+}
+
+// ProblemsEmptyTitle says "No problems"
+// in the language the app shows.
+//
+// Heading of the problems section when there are no diagnostics.
+func ProblemsEmptyTitle() string { return In(i18n.Locale()).ProblemsEmptyTitle() }
+
+// ProblemsEmptyTitle says "No problems"
+// in the language of msgs.
+//
+// Heading of the problems section when there are no diagnostics.
+func (msgs Messages) ProblemsEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "problemsEmptyTitle", nil)
+}
+
+// OutputChannel says "Output Channel"
+// in the language the app shows.
+//
+// Names the channel selector in the output section of the bottom panel.
+func OutputChannel() string { return In(i18n.Locale()).OutputChannel() }
+
+// OutputChannel says "Output Channel"
+// in the language of msgs.
+//
+// Names the channel selector in the output section of the bottom panel.
+func (msgs Messages) OutputChannel() string {
+	return Catalog.Format(msgs.locale, "outputChannel", nil)
+}
+
+// OutputChannelApp says "Huncrow"
+// in the language the app shows.
+//
+// The application log channel in the output panel.
+func OutputChannelApp() string { return In(i18n.Locale()).OutputChannelApp() }
+
+// OutputChannelApp says "Huncrow"
+// in the language of msgs.
+//
+// The application log channel in the output panel.
+func (msgs Messages) OutputChannelApp() string {
+	return Catalog.Format(msgs.locale, "outputChannelApp", nil)
+}
+
+// OutputChannelGit says "Git"
+// in the language the app shows.
+//
+// The Git log channel in the output panel.
+func OutputChannelGit() string { return In(i18n.Locale()).OutputChannelGit() }
+
+// OutputChannelGit says "Git"
+// in the language of msgs.
+//
+// The Git log channel in the output panel.
+func (msgs Messages) OutputChannelGit() string {
+	return Catalog.Format(msgs.locale, "outputChannelGit", nil)
+}
+
+// ActionClearOutput says "Clear Output"
+// in the language the app shows.
+//
+// Clears the log entries of the active output channel.
+func ActionClearOutput() string { return In(i18n.Locale()).ActionClearOutput() }
+
+// ActionClearOutput says "Clear Output"
+// in the language of msgs.
+//
+// Clears the log entries of the active output channel.
+func (msgs Messages) ActionClearOutput() string {
+	return Catalog.Format(msgs.locale, "actionClearOutput", nil)
+}
+
+// OutputEmptyTitle says "No output"
+// in the language the app shows.
+//
+// Heading of the output section when the selected channel has no entries.
+func OutputEmptyTitle() string { return In(i18n.Locale()).OutputEmptyTitle() }
+
+// OutputEmptyTitle says "No output"
+// in the language of msgs.
+//
+// Heading of the output section when the selected channel has no entries.
+func (msgs Messages) OutputEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "outputEmptyTitle", nil)
+}
+
+// OutputTerminalStarted says "Started terminal ({shell}) in {dir}"
+// in the language the app shows.
+//
+// Logged in the Huncrow output channel when a terminal session starts.
+func OutputTerminalStarted(shell string, dir string) string {
+	return In(i18n.Locale()).OutputTerminalStarted(shell, dir)
+}
+
+// OutputTerminalStarted says "Started terminal ({shell}) in {dir}"
+// in the language of msgs.
+//
+// Logged in the Huncrow output channel when a terminal session starts.
+func (msgs Messages) OutputTerminalStarted(shell string, dir string) string {
+	return Catalog.Format(msgs.locale, "outputTerminalStarted", map[string]any{"shell": shell, "dir": dir})
+}
+
+// OutputTerminalExited says "Terminal {name} exited with code {code}"
+// in the language the app shows.
+//
+// Logged in the Huncrow output channel when a terminal session exits.
+func OutputTerminalExited(name string, code string) string {
+	return In(i18n.Locale()).OutputTerminalExited(name, code)
+}
+
+// OutputTerminalExited says "Terminal {name} exited with code {code}"
+// in the language of msgs.
+//
+// Logged in the Huncrow output channel when a terminal session exits.
+func (msgs Messages) OutputTerminalExited(name string, code string) string {
+	return Catalog.Format(msgs.locale, "outputTerminalExited", map[string]any{"name": name, "code": code})
+}
+
+// OutputWorkspaceOpened says "Opened folder {dir}"
+// in the language the app shows.
+//
+// Logged in the Huncrow output channel when a workspace folder opens.
+func OutputWorkspaceOpened(dir string) string { return In(i18n.Locale()).OutputWorkspaceOpened(dir) }
+
+// OutputWorkspaceOpened says "Opened folder {dir}"
+// in the language of msgs.
+//
+// Logged in the Huncrow output channel when a workspace folder opens.
+func (msgs Messages) OutputWorkspaceOpened(dir string) string {
+	return Catalog.Format(msgs.locale, "outputWorkspaceOpened", map[string]any{"dir": dir})
+}
+
+// OutputSessionRestoreFailed says "Couldn't restore workspace session: {error}"
+// in the language the app shows.
+//
+// Logged in the Huncrow output channel when loading saved session state
+// fails.
+func OutputSessionRestoreFailed(error string) string {
+	return In(i18n.Locale()).OutputSessionRestoreFailed(error)
+}
+
+// OutputSessionRestoreFailed says "Couldn't restore workspace session: {error}"
+// in the language of msgs.
+//
+// Logged in the Huncrow output channel when loading saved session state
+// fails.
+func (msgs Messages) OutputSessionRestoreFailed(error string) string {
+	return Catalog.Format(msgs.locale, "outputSessionRestoreFailed", map[string]any{"error": error})
+}
+
+// OutputGitRepoOpened says "Opened Git repository {dir}"
+// in the language the app shows.
+//
+// Logged in the Git output channel when a repository is opened.
+func OutputGitRepoOpened(dir string) string { return In(i18n.Locale()).OutputGitRepoOpened(dir) }
+
+// OutputGitRepoOpened says "Opened Git repository {dir}"
+// in the language of msgs.
+//
+// Logged in the Git output channel when a repository is opened.
+func (msgs Messages) OutputGitRepoOpened(dir string) string {
+	return Catalog.Format(msgs.locale, "outputGitRepoOpened", map[string]any{"dir": dir})
+}
+
+// OutputGitCommand says "git {command}"
+// in the language the app shows.
+//
+// Logged in the Git output channel when the UI runs a Git operation.
+func OutputGitCommand(command string) string { return In(i18n.Locale()).OutputGitCommand(command) }
+
+// OutputGitCommand says "git {command}"
+// in the language of msgs.
+//
+// Logged in the Git output channel when the UI runs a Git operation.
+func (msgs Messages) OutputGitCommand(command string) string {
+	return Catalog.Format(msgs.locale, "outputGitCommand", map[string]any{"command": command})
+}
+
+// OutputGitCommandFailed says "git {command} failed: {error}"
+// in the language the app shows.
+//
+// Logged in the Git output channel when a Git operation fails.
+func OutputGitCommandFailed(command string, error string) string {
+	return In(i18n.Locale()).OutputGitCommandFailed(command, error)
+}
+
+// OutputGitCommandFailed says "git {command} failed: {error}"
+// in the language of msgs.
+//
+// Logged in the Git output channel when a Git operation fails.
+func (msgs Messages) OutputGitCommandFailed(command string, error string) string {
+	return Catalog.Format(msgs.locale, "outputGitCommandFailed", map[string]any{"command": command, "error": error})
+}
+
+// RecentMissing says "Missing"
+// in the language the app shows.
+//
+// Badge shown on a recent folder entry whose path no longer exists on disk.
+func RecentMissing() string { return In(i18n.Locale()).RecentMissing() }
+
+// RecentMissing says "Missing"
+// in the language of msgs.
+//
+// Badge shown on a recent folder entry whose path no longer exists on disk.
+func (msgs Messages) RecentMissing() string {
+	return Catalog.Format(msgs.locale, "recentMissing", nil)
+}
+
+// RecentMissingToast says "This folder no longer exists."
+// in the language the app shows.
+//
+// A toast when the user tries to open a missing recent folder.
+func RecentMissingToast() string { return In(i18n.Locale()).RecentMissingToast() }
+
+// RecentMissingToast says "This folder no longer exists."
+// in the language of msgs.
+//
+// A toast when the user tries to open a missing recent folder.
+func (msgs Messages) RecentMissingToast() string {
+	return Catalog.Format(msgs.locale, "recentMissingToast", nil)
+}
+
+// ActionRemoveRecent says "Remove from Recent"
+// in the language the app shows.
+//
+// Removes a folder from the recent projects list.
+func ActionRemoveRecent() string { return In(i18n.Locale()).ActionRemoveRecent() }
+
+// ActionRemoveRecent says "Remove from Recent"
+// in the language of msgs.
+//
+// Removes a folder from the recent projects list.
+func (msgs Messages) ActionRemoveRecent() string {
+	return Catalog.Format(msgs.locale, "actionRemoveRecent", nil)
+}
+
+// ActionClearRecent says "Clear Recent"
+// in the language the app shows.
+//
+// Clears all entries from the recent projects list.
+func ActionClearRecent() string { return In(i18n.Locale()).ActionClearRecent() }
+
+// ActionClearRecent says "Clear Recent"
+// in the language of msgs.
+//
+// Clears all entries from the recent projects list.
+func (msgs Messages) ActionClearRecent() string {
+	return Catalog.Format(msgs.locale, "actionClearRecent", nil)
+}
+
+// ActionCloseFolder says "Close Folder"
+// in the language the app shows.
+//
+// Closes the currently open workspace folder and returns to the welcome
+// page.
+func ActionCloseFolder() string { return In(i18n.Locale()).ActionCloseFolder() }
+
+// ActionCloseFolder says "Close Folder"
+// in the language of msgs.
+//
+// Closes the currently open workspace folder and returns to the welcome
+// page.
+func (msgs Messages) ActionCloseFolder() string {
+	return Catalog.Format(msgs.locale, "actionCloseFolder", nil)
+}
+
+// MenuFile says "File"
+// in the language the app shows.
+//
+// The File menu in the macOS application menu bar.
+func MenuFile() string { return In(i18n.Locale()).MenuFile() }
+
+// MenuFile says "File"
+// in the language of msgs.
+//
+// The File menu in the macOS application menu bar.
+func (msgs Messages) MenuFile() string {
+	return Catalog.Format(msgs.locale, "menuFile", nil)
+}
+
+// MenuOpenRecent says "Open Recent"
+// in the language the app shows.
+//
+// The Open Recent submenu in the macOS File menu.
+func MenuOpenRecent() string { return In(i18n.Locale()).MenuOpenRecent() }
+
+// MenuOpenRecent says "Open Recent"
+// in the language of msgs.
+//
+// The Open Recent submenu in the macOS File menu.
+func (msgs Messages) MenuOpenRecent() string {
+	return Catalog.Format(msgs.locale, "menuOpenRecent", nil)
+}
+
+// MenuNoRecent says "No Recent Folders"
+// in the language the app shows.
+//
+// Disabled placeholder item in the Open Recent submenu when the list is
+// empty.
+func MenuNoRecent() string { return In(i18n.Locale()).MenuNoRecent() }
+
+// MenuNoRecent says "No Recent Folders"
+// in the language of msgs.
+//
+// Disabled placeholder item in the Open Recent submenu when the list is
+// empty.
+func (msgs Messages) MenuNoRecent() string {
+	return Catalog.Format(msgs.locale, "menuNoRecent", nil)
+}
+
+// MenuView says "View"
+// in the language the app shows.
+//
+// The View menu in the macOS application menu bar.
+func MenuView() string { return In(i18n.Locale()).MenuView() }
+
+// MenuView says "View"
+// in the language of msgs.
+//
+// The View menu in the macOS application menu bar.
+func (msgs Messages) MenuView() string {
+	return Catalog.Format(msgs.locale, "menuView", nil)
+}
