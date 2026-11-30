@@ -63,3 +63,779 @@ func WelcomeTagline() string { return In(i18n.Locale()).WelcomeTagline() }
 func (msgs Messages) WelcomeTagline() string {
 	return Catalog.Format(msgs.locale, "welcomeTagline", nil)
 }
+
+// TooltipWithShortcut says "{name} ({keys})"
+// in the language the app shows.
+//
+// A tooltip naming a control and its keyboard shortcut, as "Files
+// (⌘⇧E)".
+func TooltipWithShortcut(name string, keys string) string {
+	return In(i18n.Locale()).TooltipWithShortcut(name, keys)
+}
+
+// TooltipWithShortcut says "{name} ({keys})"
+// in the language of msgs.
+//
+// A tooltip naming a control and its keyboard shortcut, as "Files
+// (⌘⇧E)".
+func (msgs Messages) TooltipWithShortcut(name string, keys string) string {
+	return Catalog.Format(msgs.locale, "tooltipWithShortcut", map[string]any{"name": name, "keys": keys})
+}
+
+// TitleSwitchProject says "Switch Project"
+// in the language the app shows.
+//
+// The project switcher at the start of the title bar.
+func TitleSwitchProject() string { return In(i18n.Locale()).TitleSwitchProject() }
+
+// TitleSwitchProject says "Switch Project"
+// in the language of msgs.
+//
+// The project switcher at the start of the title bar.
+func (msgs Messages) TitleSwitchProject() string {
+	return Catalog.Format(msgs.locale, "titleSwitchProject", nil)
+}
+
+// TitleSwitchBranch says "Switch Branch"
+// in the language the app shows.
+//
+// The branch switcher in the title bar.
+func TitleSwitchBranch() string { return In(i18n.Locale()).TitleSwitchBranch() }
+
+// TitleSwitchBranch says "Switch Branch"
+// in the language of msgs.
+//
+// The branch switcher in the title bar.
+func (msgs Messages) TitleSwitchBranch() string {
+	return Catalog.Format(msgs.locale, "titleSwitchBranch", nil)
+}
+
+// TitleUncommitted says "Uncommitted changes"
+// in the language the app shows.
+//
+// Describes the * after the branch name in the title bar.
+func TitleUncommitted() string { return In(i18n.Locale()).TitleUncommitted() }
+
+// TitleUncommitted says "Uncommitted changes"
+// in the language of msgs.
+//
+// Describes the * after the branch name in the title bar.
+func (msgs Messages) TitleUncommitted() string {
+	return Catalog.Format(msgs.locale, "titleUncommitted", nil)
+}
+
+// OmnibarPlaceholder says "Go to file, command, symbol…"
+// in the language the app shows.
+//
+// The placeholder of the omnibar entry in the middle of the title bar.
+func OmnibarPlaceholder() string { return In(i18n.Locale()).OmnibarPlaceholder() }
+
+// OmnibarPlaceholder says "Go to file, command, symbol…"
+// in the language of msgs.
+//
+// The placeholder of the omnibar entry in the middle of the title bar.
+func (msgs Messages) OmnibarPlaceholder() string {
+	return Catalog.Format(msgs.locale, "omnibarPlaceholder", nil)
+}
+
+// ViewFiles says "Files"
+// in the language the app shows.
+//
+// The files view of the left panel: its rail button and title.
+func ViewFiles() string { return In(i18n.Locale()).ViewFiles() }
+
+// ViewFiles says "Files"
+// in the language of msgs.
+//
+// The files view of the left panel: its rail button and title.
+func (msgs Messages) ViewFiles() string {
+	return Catalog.Format(msgs.locale, "viewFiles", nil)
+}
+
+// ViewSearch says "Search"
+// in the language the app shows.
+//
+// The search view of the left panel: its rail button and title.
+func ViewSearch() string { return In(i18n.Locale()).ViewSearch() }
+
+// ViewSearch says "Search"
+// in the language of msgs.
+//
+// The search view of the left panel: its rail button and title.
+func (msgs Messages) ViewSearch() string {
+	return Catalog.Format(msgs.locale, "viewSearch", nil)
+}
+
+// ViewGit says "Git"
+// in the language the app shows.
+//
+// The Git view of the left panel: its rail button and title.
+func ViewGit() string { return In(i18n.Locale()).ViewGit() }
+
+// ViewGit says "Git"
+// in the language of msgs.
+//
+// The Git view of the left panel: its rail button and title.
+func (msgs Messages) ViewGit() string {
+	return Catalog.Format(msgs.locale, "viewGit", nil)
+}
+
+// GitChanges says "{count, plural, one {# change} other {# changes}}"
+// in the language the app shows.
+//
+// Describes the count badge on the Git rail button.
+func GitChanges(count int) string { return In(i18n.Locale()).GitChanges(count) }
+
+// GitChanges says "{count, plural, one {# change} other {# changes}}"
+// in the language of msgs.
+//
+// Describes the count badge on the Git rail button.
+func (msgs Messages) GitChanges(count int) string {
+	return Catalog.Format(msgs.locale, "gitChanges", map[string]any{"count": count})
+}
+
+// RailSettings says "Settings"
+// in the language the app shows.
+//
+// The settings button at the bottom of the rail.
+func RailSettings() string { return In(i18n.Locale()).RailSettings() }
+
+// RailSettings says "Settings"
+// in the language of msgs.
+//
+// The settings button at the bottom of the rail.
+func (msgs Messages) RailSettings() string {
+	return Catalog.Format(msgs.locale, "railSettings", nil)
+}
+
+// MenuAppearance says "Appearance"
+// in the language the app shows.
+//
+// The submenu of the settings menu choosing light, dark or the system's
+// appearance.
+func MenuAppearance() string { return In(i18n.Locale()).MenuAppearance() }
+
+// MenuAppearance says "Appearance"
+// in the language of msgs.
+//
+// The submenu of the settings menu choosing light, dark or the system's
+// appearance.
+func (msgs Messages) MenuAppearance() string {
+	return Catalog.Format(msgs.locale, "menuAppearance", nil)
+}
+
+// ThemeSystem says "Follow System"
+// in the language the app shows.
+//
+// The appearance that follows the system's light or dark mode.
+func ThemeSystem() string { return In(i18n.Locale()).ThemeSystem() }
+
+// ThemeSystem says "Follow System"
+// in the language of msgs.
+//
+// The appearance that follows the system's light or dark mode.
+func (msgs Messages) ThemeSystem() string {
+	return Catalog.Format(msgs.locale, "themeSystem", nil)
+}
+
+// ThemeLight says "Light"
+// in the language the app shows.
+//
+// The light appearance.
+func ThemeLight() string { return In(i18n.Locale()).ThemeLight() }
+
+// ThemeLight says "Light"
+// in the language of msgs.
+//
+// The light appearance.
+func (msgs Messages) ThemeLight() string {
+	return Catalog.Format(msgs.locale, "themeLight", nil)
+}
+
+// ThemeDark says "Dark"
+// in the language the app shows.
+//
+// The dark appearance.
+func ThemeDark() string { return In(i18n.Locale()).ThemeDark() }
+
+// ThemeDark says "Dark"
+// in the language of msgs.
+//
+// The dark appearance.
+func (msgs Messages) ThemeDark() string {
+	return Catalog.Format(msgs.locale, "themeDark", nil)
+}
+
+// ActionNewFile says "New File"
+// in the language the app shows.
+//
+// Creates a file in the files view.
+func ActionNewFile() string { return In(i18n.Locale()).ActionNewFile() }
+
+// ActionNewFile says "New File"
+// in the language of msgs.
+//
+// Creates a file in the files view.
+func (msgs Messages) ActionNewFile() string {
+	return Catalog.Format(msgs.locale, "actionNewFile", nil)
+}
+
+// ActionNewFolder says "New Folder"
+// in the language the app shows.
+//
+// Creates a folder in the files view.
+func ActionNewFolder() string { return In(i18n.Locale()).ActionNewFolder() }
+
+// ActionNewFolder says "New Folder"
+// in the language of msgs.
+//
+// Creates a folder in the files view.
+func (msgs Messages) ActionNewFolder() string {
+	return Catalog.Format(msgs.locale, "actionNewFolder", nil)
+}
+
+// ActionCollapseAll says "Collapse All"
+// in the language the app shows.
+//
+// Collapses every folder of the files view.
+func ActionCollapseAll() string { return In(i18n.Locale()).ActionCollapseAll() }
+
+// ActionCollapseAll says "Collapse All"
+// in the language of msgs.
+//
+// Collapses every folder of the files view.
+func (msgs Messages) ActionCollapseAll() string {
+	return Catalog.Format(msgs.locale, "actionCollapseAll", nil)
+}
+
+// ActionRefresh says "Refresh"
+// in the language the app shows.
+//
+// Refreshes the search results or the Git changes.
+func ActionRefresh() string { return In(i18n.Locale()).ActionRefresh() }
+
+// ActionRefresh says "Refresh"
+// in the language of msgs.
+//
+// Refreshes the search results or the Git changes.
+func (msgs Messages) ActionRefresh() string {
+	return Catalog.Format(msgs.locale, "actionRefresh", nil)
+}
+
+// ActionClearResults says "Clear Results"
+// in the language the app shows.
+//
+// Clears the search results.
+func ActionClearResults() string { return In(i18n.Locale()).ActionClearResults() }
+
+// ActionClearResults says "Clear Results"
+// in the language of msgs.
+//
+// Clears the search results.
+func (msgs Messages) ActionClearResults() string {
+	return Catalog.Format(msgs.locale, "actionClearResults", nil)
+}
+
+// ActionMore says "More Actions"
+// in the language the app shows.
+//
+// Opens a menu of further actions.
+func ActionMore() string { return In(i18n.Locale()).ActionMore() }
+
+// ActionMore says "More Actions"
+// in the language of msgs.
+//
+// Opens a menu of further actions.
+func (msgs Messages) ActionMore() string {
+	return Catalog.Format(msgs.locale, "actionMore", nil)
+}
+
+// FilesEmptyTitle says "No folder open"
+// in the language the app shows.
+//
+// The files view while no folder is open.
+func FilesEmptyTitle() string { return In(i18n.Locale()).FilesEmptyTitle() }
+
+// FilesEmptyTitle says "No folder open"
+// in the language of msgs.
+//
+// The files view while no folder is open.
+func (msgs Messages) FilesEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "filesEmptyTitle", nil)
+}
+
+// FilesEmptyHint says "Open a folder to browse its files here."
+// in the language the app shows.
+//
+// The hint under the empty files view.
+func FilesEmptyHint() string { return In(i18n.Locale()).FilesEmptyHint() }
+
+// FilesEmptyHint says "Open a folder to browse its files here."
+// in the language of msgs.
+//
+// The hint under the empty files view.
+func (msgs Messages) FilesEmptyHint() string {
+	return Catalog.Format(msgs.locale, "filesEmptyHint", nil)
+}
+
+// SearchEmptyTitle says "Search the project"
+// in the language the app shows.
+//
+// The search view before a search.
+func SearchEmptyTitle() string { return In(i18n.Locale()).SearchEmptyTitle() }
+
+// SearchEmptyTitle says "Search the project"
+// in the language of msgs.
+//
+// The search view before a search.
+func (msgs Messages) SearchEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "searchEmptyTitle", nil)
+}
+
+// SearchEmptyHint says "Find and replace text across every file."
+// in the language the app shows.
+//
+// The hint under the empty search view.
+func SearchEmptyHint() string { return In(i18n.Locale()).SearchEmptyHint() }
+
+// SearchEmptyHint says "Find and replace text across every file."
+// in the language of msgs.
+//
+// The hint under the empty search view.
+func (msgs Messages) SearchEmptyHint() string {
+	return Catalog.Format(msgs.locale, "searchEmptyHint", nil)
+}
+
+// GitEmptyTitle says "No repository"
+// in the language the app shows.
+//
+// The Git view while the open folder is no Git repository.
+func GitEmptyTitle() string { return In(i18n.Locale()).GitEmptyTitle() }
+
+// GitEmptyTitle says "No repository"
+// in the language of msgs.
+//
+// The Git view while the open folder is no Git repository.
+func (msgs Messages) GitEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "gitEmptyTitle", nil)
+}
+
+// GitEmptyHint says "Open a folder that is a Git repository to see its changes."
+// in the language the app shows.
+//
+// The hint under the empty Git view.
+func GitEmptyHint() string { return In(i18n.Locale()).GitEmptyHint() }
+
+// GitEmptyHint says "Open a folder that is a Git repository to see its changes."
+// in the language of msgs.
+//
+// The hint under the empty Git view.
+func (msgs Messages) GitEmptyHint() string {
+	return Catalog.Format(msgs.locale, "gitEmptyHint", nil)
+}
+
+// ActionGoBack says "Go Back"
+// in the language the app shows.
+//
+// Goes back to the previous place in the editor.
+func ActionGoBack() string { return In(i18n.Locale()).ActionGoBack() }
+
+// ActionGoBack says "Go Back"
+// in the language of msgs.
+//
+// Goes back to the previous place in the editor.
+func (msgs Messages) ActionGoBack() string {
+	return Catalog.Format(msgs.locale, "actionGoBack", nil)
+}
+
+// ActionGoForward says "Go Forward"
+// in the language the app shows.
+//
+// Goes forward to the next place in the editor.
+func ActionGoForward() string { return In(i18n.Locale()).ActionGoForward() }
+
+// ActionGoForward says "Go Forward"
+// in the language of msgs.
+//
+// Goes forward to the next place in the editor.
+func (msgs Messages) ActionGoForward() string {
+	return Catalog.Format(msgs.locale, "actionGoForward", nil)
+}
+
+// ActionSplitEditor says "Split Editor"
+// in the language the app shows.
+//
+// Splits the editor into two groups.
+func ActionSplitEditor() string { return In(i18n.Locale()).ActionSplitEditor() }
+
+// ActionSplitEditor says "Split Editor"
+// in the language of msgs.
+//
+// Splits the editor into two groups.
+func (msgs Messages) ActionSplitEditor() string {
+	return Catalog.Format(msgs.locale, "actionSplitEditor", nil)
+}
+
+// TabWelcome says "Welcome"
+// in the language the app shows.
+//
+// The title of the welcome tab.
+func TabWelcome() string { return In(i18n.Locale()).TabWelcome() }
+
+// TabWelcome says "Welcome"
+// in the language of msgs.
+//
+// The title of the welcome tab.
+func (msgs Messages) TabWelcome() string {
+	return Catalog.Format(msgs.locale, "tabWelcome", nil)
+}
+
+// ActionFind says "Find"
+// in the language the app shows.
+//
+// Finds text in the current file.
+func ActionFind() string { return In(i18n.Locale()).ActionFind() }
+
+// ActionFind says "Find"
+// in the language of msgs.
+//
+// Finds text in the current file.
+func (msgs Messages) ActionFind() string {
+	return Catalog.Format(msgs.locale, "actionFind", nil)
+}
+
+// ActionWordWrap says "Toggle Word Wrap"
+// in the language the app shows.
+//
+// Turns word wrap on or off in the current file.
+func ActionWordWrap() string { return In(i18n.Locale()).ActionWordWrap() }
+
+// ActionWordWrap says "Toggle Word Wrap"
+// in the language of msgs.
+//
+// Turns word wrap on or off in the current file.
+func (msgs Messages) ActionWordWrap() string {
+	return Catalog.Format(msgs.locale, "actionWordWrap", nil)
+}
+
+// ActionBlame says "Toggle Blame"
+// in the language the app shows.
+//
+// Shows or hides who last changed each line.
+func ActionBlame() string { return In(i18n.Locale()).ActionBlame() }
+
+// ActionBlame says "Toggle Blame"
+// in the language of msgs.
+//
+// Shows or hides who last changed each line.
+func (msgs Messages) ActionBlame() string {
+	return Catalog.Format(msgs.locale, "actionBlame", nil)
+}
+
+// ActionGoToFile says "Go to File"
+// in the language the app shows.
+//
+// Opens the omnibar to find a file.
+func ActionGoToFile() string { return In(i18n.Locale()).ActionGoToFile() }
+
+// ActionGoToFile says "Go to File"
+// in the language of msgs.
+//
+// Opens the omnibar to find a file.
+func (msgs Messages) ActionGoToFile() string {
+	return Catalog.Format(msgs.locale, "actionGoToFile", nil)
+}
+
+// ActionToggleLeftPanel says "Toggle Left Panel"
+// in the language the app shows.
+//
+// Shows or hides the left panel.
+func ActionToggleLeftPanel() string { return In(i18n.Locale()).ActionToggleLeftPanel() }
+
+// ActionToggleLeftPanel says "Toggle Left Panel"
+// in the language of msgs.
+//
+// Shows or hides the left panel.
+func (msgs Messages) ActionToggleLeftPanel() string {
+	return Catalog.Format(msgs.locale, "actionToggleLeftPanel", nil)
+}
+
+// ActionToggleBottomPanel says "Toggle Bottom Panel"
+// in the language the app shows.
+//
+// Shows or hides the bottom panel.
+func ActionToggleBottomPanel() string { return In(i18n.Locale()).ActionToggleBottomPanel() }
+
+// ActionToggleBottomPanel says "Toggle Bottom Panel"
+// in the language of msgs.
+//
+// Shows or hides the bottom panel.
+func (msgs Messages) ActionToggleBottomPanel() string {
+	return Catalog.Format(msgs.locale, "actionToggleBottomPanel", nil)
+}
+
+// ActionToggleTerminal says "Toggle Terminal"
+// in the language the app shows.
+//
+// Shows or hides the terminal in the bottom panel.
+func ActionToggleTerminal() string { return In(i18n.Locale()).ActionToggleTerminal() }
+
+// ActionToggleTerminal says "Toggle Terminal"
+// in the language of msgs.
+//
+// Shows or hides the terminal in the bottom panel.
+func (msgs Messages) ActionToggleTerminal() string {
+	return Catalog.Format(msgs.locale, "actionToggleTerminal", nil)
+}
+
+// PanelSections says "Panel Sections"
+// in the language the app shows.
+//
+// Names the Terminal, Problems and Output switch of the bottom panel.
+func PanelSections() string { return In(i18n.Locale()).PanelSections() }
+
+// PanelSections says "Panel Sections"
+// in the language of msgs.
+//
+// Names the Terminal, Problems and Output switch of the bottom panel.
+func (msgs Messages) PanelSections() string {
+	return Catalog.Format(msgs.locale, "panelSections", nil)
+}
+
+// PanelTerminal says "Terminal"
+// in the language the app shows.
+//
+// The terminal section of the bottom panel, and the rail button showing it.
+func PanelTerminal() string { return In(i18n.Locale()).PanelTerminal() }
+
+// PanelTerminal says "Terminal"
+// in the language of msgs.
+//
+// The terminal section of the bottom panel, and the rail button showing it.
+func (msgs Messages) PanelTerminal() string {
+	return Catalog.Format(msgs.locale, "panelTerminal", nil)
+}
+
+// PanelProblems says "Problems"
+// in the language the app shows.
+//
+// The problems section of the bottom panel.
+func PanelProblems() string { return In(i18n.Locale()).PanelProblems() }
+
+// PanelProblems says "Problems"
+// in the language of msgs.
+//
+// The problems section of the bottom panel.
+func (msgs Messages) PanelProblems() string {
+	return Catalog.Format(msgs.locale, "panelProblems", nil)
+}
+
+// PanelOutput says "Output"
+// in the language the app shows.
+//
+// The output section of the bottom panel.
+func PanelOutput() string { return In(i18n.Locale()).PanelOutput() }
+
+// PanelOutput says "Output"
+// in the language of msgs.
+//
+// The output section of the bottom panel.
+func (msgs Messages) PanelOutput() string {
+	return Catalog.Format(msgs.locale, "panelOutput", nil)
+}
+
+// ActionMaximizePanel says "Maximize Panel"
+// in the language the app shows.
+//
+// Makes the bottom panel fill the editor area.
+func ActionMaximizePanel() string { return In(i18n.Locale()).ActionMaximizePanel() }
+
+// ActionMaximizePanel says "Maximize Panel"
+// in the language of msgs.
+//
+// Makes the bottom panel fill the editor area.
+func (msgs Messages) ActionMaximizePanel() string {
+	return Catalog.Format(msgs.locale, "actionMaximizePanel", nil)
+}
+
+// ActionClosePanel says "Close Panel"
+// in the language the app shows.
+//
+// Hides the bottom panel.
+func ActionClosePanel() string { return In(i18n.Locale()).ActionClosePanel() }
+
+// ActionClosePanel says "Close Panel"
+// in the language of msgs.
+//
+// Hides the bottom panel.
+func (msgs Messages) ActionClosePanel() string {
+	return Catalog.Format(msgs.locale, "actionClosePanel", nil)
+}
+
+// TerminalEmpty says "Terminal sessions will appear here."
+// in the language the app shows.
+//
+// The terminal section before a session starts.
+func TerminalEmpty() string { return In(i18n.Locale()).TerminalEmpty() }
+
+// TerminalEmpty says "Terminal sessions will appear here."
+// in the language of msgs.
+//
+// The terminal section before a session starts.
+func (msgs Messages) TerminalEmpty() string {
+	return Catalog.Format(msgs.locale, "terminalEmpty", nil)
+}
+
+// ProblemsEmpty says "No problems have been detected."
+// in the language the app shows.
+//
+// The problems section without diagnostics.
+func ProblemsEmpty() string { return In(i18n.Locale()).ProblemsEmpty() }
+
+// ProblemsEmpty says "No problems have been detected."
+// in the language of msgs.
+//
+// The problems section without diagnostics.
+func (msgs Messages) ProblemsEmpty() string {
+	return Catalog.Format(msgs.locale, "problemsEmpty", nil)
+}
+
+// OutputEmpty says "No output yet."
+// in the language the app shows.
+//
+// The output section before anything is logged.
+func OutputEmpty() string { return In(i18n.Locale()).OutputEmpty() }
+
+// OutputEmpty says "No output yet."
+// in the language of msgs.
+//
+// The output section before anything is logged.
+func (msgs Messages) OutputEmpty() string {
+	return Catalog.Format(msgs.locale, "outputEmpty", nil)
+}
+
+// ResizeLeftPanel says "Resize Left Panel"
+// in the language the app shows.
+//
+// The divider between the left panel and the editor.
+func ResizeLeftPanel() string { return In(i18n.Locale()).ResizeLeftPanel() }
+
+// ResizeLeftPanel says "Resize Left Panel"
+// in the language of msgs.
+//
+// The divider between the left panel and the editor.
+func (msgs Messages) ResizeLeftPanel() string {
+	return Catalog.Format(msgs.locale, "resizeLeftPanel", nil)
+}
+
+// ResizeBottomPanel says "Resize Bottom Panel"
+// in the language the app shows.
+//
+// The divider above the bottom panel.
+func ResizeBottomPanel() string { return In(i18n.Locale()).ResizeBottomPanel() }
+
+// ResizeBottomPanel says "Resize Bottom Panel"
+// in the language of msgs.
+//
+// The divider above the bottom panel.
+func (msgs Messages) ResizeBottomPanel() string {
+	return Catalog.Format(msgs.locale, "resizeBottomPanel", nil)
+}
+
+// StatusErrors says "{count, plural, one {# error} other {# errors}}"
+// in the language the app shows.
+//
+// The error count in the status bar, for assistive technology.
+func StatusErrors(count int) string { return In(i18n.Locale()).StatusErrors(count) }
+
+// StatusErrors says "{count, plural, one {# error} other {# errors}}"
+// in the language of msgs.
+//
+// The error count in the status bar, for assistive technology.
+func (msgs Messages) StatusErrors(count int) string {
+	return Catalog.Format(msgs.locale, "statusErrors", map[string]any{"count": count})
+}
+
+// StatusWarnings says "{count, plural, one {# warning} other {# warnings}}"
+// in the language the app shows.
+//
+// The warning count in the status bar, for assistive technology.
+func StatusWarnings(count int) string { return In(i18n.Locale()).StatusWarnings(count) }
+
+// StatusWarnings says "{count, plural, one {# warning} other {# warnings}}"
+// in the language of msgs.
+//
+// The warning count in the status bar, for assistive technology.
+func (msgs Messages) StatusWarnings(count int) string {
+	return Catalog.Format(msgs.locale, "statusWarnings", map[string]any{"count": count})
+}
+
+// StatusCursor says "Ln {line}, Col {column}"
+// in the language the app shows.
+//
+// The caret's line and column in the status bar.
+func StatusCursor(line int, column int) string { return In(i18n.Locale()).StatusCursor(line, column) }
+
+// StatusCursor says "Ln {line}, Col {column}"
+// in the language of msgs.
+//
+// The caret's line and column in the status bar.
+func (msgs Messages) StatusCursor(line int, column int) string {
+	return Catalog.Format(msgs.locale, "statusCursor", map[string]any{"line": line, "column": column})
+}
+
+// StatusIndent says "Tab {size}"
+// in the language the app shows.
+//
+// The indentation in the status bar: tabs of a width.
+func StatusIndent(size int) string { return In(i18n.Locale()).StatusIndent(size) }
+
+// StatusIndent says "Tab {size}"
+// in the language of msgs.
+//
+// The indentation in the status bar: tabs of a width.
+func (msgs Messages) StatusIndent(size int) string {
+	return Catalog.Format(msgs.locale, "statusIndent", map[string]any{"size": size})
+}
+
+// StatusEncodingUTF8 says "UTF-8"
+// in the language the app shows.
+//
+// The UTF-8 encoding in the status bar.
+func StatusEncodingUTF8() string { return In(i18n.Locale()).StatusEncodingUTF8() }
+
+// StatusEncodingUTF8 says "UTF-8"
+// in the language of msgs.
+//
+// The UTF-8 encoding in the status bar.
+func (msgs Messages) StatusEncodingUTF8() string {
+	return Catalog.Format(msgs.locale, "statusEncodingUTF8", nil)
+}
+
+// StatusEOLLF says "LF"
+// in the language the app shows.
+//
+// Line feed line endings in the status bar.
+func StatusEOLLF() string { return In(i18n.Locale()).StatusEOLLF() }
+
+// StatusEOLLF says "LF"
+// in the language of msgs.
+//
+// Line feed line endings in the status bar.
+func (msgs Messages) StatusEOLLF() string {
+	return Catalog.Format(msgs.locale, "statusEOLLF", nil)
+}
+
+// StatusPlainText says "Plain Text"
+// in the language the app shows.
+//
+// The language of a file without one, in the status bar.
+func StatusPlainText() string { return In(i18n.Locale()).StatusPlainText() }
+
+// StatusPlainText says "Plain Text"
+// in the language of msgs.
+//
+// The language of a file without one, in the status bar.
+func (msgs Messages) StatusPlainText() string {
+	return Catalog.Format(msgs.locale, "statusPlainText", nil)
+}

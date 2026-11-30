@@ -1,0 +1,305 @@
+// Package theme holds Huncrow's design tokens: the colors of the light and
+// dark palettes, the sizes of the workbench's regions and components, radii,
+// font sizes and shadows. Views take every color and metric from here.
+package theme
+
+import (
+	"fmt"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/fonts"
+)
+
+// Mode is the appearance the user chose.
+type Mode int
+
+// Modes.
+const (
+	// ModeSystem follows the system's light or dark appearance.
+	ModeSystem Mode = iota
+	ModeLight
+	ModeDark
+)
+
+// Palette is one appearance's colors.
+type Palette struct {
+	Dark bool
+
+	// Base fills the editor and the docks; Chrome the title bar, rail, tab
+	// bar and status bar; Elev popovers, inputs and cards.
+	Base, Chrome, Elev ui.Color
+	// Line is the hairline between regions; Guide the indent guides of trees.
+	Line, Guide ui.Color
+	// Text is primary text, Text2 secondary, Text3 tertiary (hints,
+	// placeholders, idle icons).
+	Text, Text2, Text3 ui.Color
+	// Hover is the translucent gray behind what the pointer is over.
+	Hover ui.Color
+	// Select is the translucent accent behind selected rows and text.
+	Select ui.Color
+	// CurLine tints the editor's current line.
+	CurLine ui.Color
+	// Accent is the brand amber: carets, focus, primary buttons, badges.
+	Accent ui.Color
+	// AccentText is the accent dark or light enough for text and icons, as
+	// a selected rail icon.
+	AccentText ui.Color
+	// OnAccent is text on the accent.
+	OnAccent ui.Color
+	// Added, Modified and Deleted are Git's colors; Deleted is also danger.
+	Added, Modified, Deleted ui.Color
+	// ErrSoft is the faint fill behind inline errors.
+	ErrSoft ui.Color
+	// Warning colors warnings.
+	Warning ui.Color
+	// Shadow tints shadows.
+	Shadow ui.Color
+}
+
+// Brand is the brand color, the accent of both palettes.
+var Brand = ui.Hex("#F2A93B")
+
+// Light is the light palette.
+var Light = Palette{
+	Base:       ui.Hex("#fcfbf8"),
+	Chrome:     ui.Hex("#f4f2ed"),
+	Elev:       ui.Hex("#ffffff"),
+	Line:       ui.Hex("#e6e3dc"),
+	Guide:      ui.Hex("#ebe8e1"),
+	Text:       ui.Hex("#1d1c1a"),
+	Text2:      ui.Hex("#5d5a54"),
+	Text3:      ui.Hex("#8f8b83"),
+	Hover:      ui.RGBA(60, 50, 30, 0.055),
+	Select:     ui.RGBA(242, 169, 59, 0.20),
+	CurLine:    ui.RGBA(60, 50, 30, 0.03),
+	Accent:     Brand,
+	AccentText: ui.Hex("#9a5c07"),
+	OnAccent:   ui.Hex("#1d1305"),
+	Added:      ui.Hex("#2f9e44"),
+	Modified:   ui.Hex("#2f7fd6"),
+	Deleted:    ui.Hex("#d9443a"),
+	ErrSoft:    ui.RGBA(217, 68, 58, 0.08),
+	Warning:    ui.Hex("#b26a00"),
+	Shadow:     ui.RGB(0, 0, 0),
+}
+
+// Dark is the dark palette.
+var Dark = Palette{
+	Dark:       true,
+	Base:       ui.Hex("#141517"),
+	Chrome:     ui.Hex("#0f1012"),
+	Elev:       ui.Hex("#1d1f22"),
+	Line:       ui.Hex("#25282c"),
+	Guide:      ui.Hex("#212428"),
+	Text:       ui.Hex("#e5e3de"),
+	Text2:      ui.Hex("#a4a19a"),
+	Text3:      ui.Hex("#6f6c66"),
+	Hover:      ui.RGBA(255, 255, 255, 0.05),
+	Select:     ui.RGBA(242, 169, 59, 0.20),
+	CurLine:    ui.RGBA(255, 255, 255, 0.03),
+	Accent:     Brand,
+	AccentText: ui.Hex("#f5b957"),
+	OnAccent:   ui.Hex("#1d1305"),
+	Added:      ui.Hex("#4cbb5c"),
+	Modified:   ui.Hex("#5a9ff0"),
+	Deleted:    ui.Hex("#ef5f55"),
+	ErrSoft:    ui.RGBA(239, 95, 85, 0.10),
+	Warning:    ui.Hex("#f0b24a"),
+	Shadow:     ui.RGB(0, 0, 0),
+}
+
+// Sizes of the workbench's regions, in DIPs.
+const (
+	TitleBarHeight  float32 = 40
+	TabBarHeight    float32 = 40
+	PathBarHeight   float32 = 28
+	StatusBarHeight float32 = 26
+	DockHeadHeight  float32 = 40
+	PanelHeadHeight float32 = 36
+	TreeRowHeight   float32 = 24
+
+	RailWidth  float32 = 36
+	RailButton float32 = 26
+	RailGap    float32 = 2
+
+	LeftPanelWidth float32 = 280
+	LeftPanelMin   float32 = 200
+	LeftPanelMax   float32 = 600
+
+	BottomPanelHeight float32 = 200
+	BottomPanelMin    float32 = 100
+	// BottomPanelEditorMin is the room the editor keeps above the bottom
+	// panel.
+	BottomPanelEditorMin float32 = 120
+)
+
+// Sizes of components, in DIPs.
+const (
+	IconSize          float32 = 15
+	IconSmall         float32 = 13
+	IconButtonSmall   float32 = 24
+	IconButtonRegular float32 = 26
+	FileIconSize      float32 = 16
+	TabIconSize       float32 = 15
+	EmptyIconSize     float32 = 28
+	WelcomeIconSize   float32 = 40
+
+	BadgeHeight float32 = 13
+	BadgeRing   float32 = 2
+
+	SwitcherHeight float32 = 26
+	SwitcherIcon   float32 = 14
+	OmniWidth      float32 = 420
+	OmniHeight     float32 = 26
+	// TitleBarEndWidth balances the title bar's start so the omnibar sits
+	// in the middle of the window.
+	TitleBarEndWidth float32 = 236
+
+	TabHeight      float32 = 28
+	TabCloseSize   float32 = 18
+	SeparatorH     float32 = 16
+	PillHeight     float32 = 22
+	StatusItemH    float32 = 20
+	SplitterGrip   float32 = 7
+	Hairline       float32 = 1
+	KbdBottomWidth float32 = 2
+	DotSize        float32 = 7
+)
+
+// Spacing, on a 4 DIP grid with the half and odd steps the workbench uses.
+const (
+	Space1  float32 = 1
+	Space2  float32 = 2
+	Space3  float32 = 3
+	Space4  float32 = 4
+	Space5  float32 = 5
+	Space6  float32 = 6
+	Space7  float32 = 7
+	Space8  float32 = 8
+	Space10 float32 = 10
+	Space12 float32 = 12
+	Space14 float32 = 14
+	Space16 float32 = 16
+	Space24 float32 = 24
+)
+
+// Radii.
+const (
+	RadiusS  float32 = 5 // tree rows, small buttons
+	RadiusM  float32 = 7 // capsule tabs, buttons, inputs
+	RadiusL  float32 = 9 // cards, popovers
+	RadiusXL float32 = 12
+	// RadiusFull rounds a box into a pill.
+	RadiusFull float32 = 999
+)
+
+// Font sizes.
+const (
+	FontTitle   float32 = 15 // empty states and welcome headings
+	FontBody    float32 = 13 // dock titles, MyGo's controls
+	FontUI      float32 = 12.5
+	FontSmall   float32 = 12
+	FontCaption float32 = 11.5
+	FontKbd     float32 = 11
+	FontCount   float32 = 10.5
+	FontBadge   float32 = 8.5
+	FontCode    float32 = 13
+	FontHero    float32 = 22
+)
+
+// Font weights.
+const (
+	WeightSemibold = 600
+	WeightBold     = 700
+)
+
+// CodeFont is the family of code, terminals and key caps: the embedded
+// JetBrains Mono, then the system's monospaced font.
+const CodeFont = fonts.Family + ", monospace"
+
+// Shadow is a box shadow.
+type Shadow struct {
+	X, Y, Blur, Spread float32
+	Alpha              float32
+}
+
+// The three shadows of the design system, and the pill's lift.
+var (
+	ShadowTab     = Shadow{Y: 1, Blur: 2, Alpha: 0.05}
+	ShadowPill    = Shadow{Y: 1, Blur: 2, Alpha: 0.08}
+	ShadowPopover = Shadow{Y: 10, Blur: 26, Alpha: 0.15}
+	ShadowDialog  = Shadow{Y: 12, Blur: 32, Alpha: 0.20}
+)
+
+// On casts s on e in p's shadow color.
+func (s Shadow) On(e ui.Element, p *Palette) ui.Element {
+	return e.Shadow(s.X, s.Y, s.Blur, s.Spread, p.Shadow.Alpha(s.Alpha))
+}
+
+// For returns the palette of the dark or the light appearance.
+func For(dark bool) *Palette {
+	if dark {
+		return &Dark
+	}
+	return &Light
+}
+
+// Of returns the palette of the theme c builds with.
+func Of(c *ui.Context) *Palette { return For(c.Theme().Dark) }
+
+// Apply themes the window for mode and returns the palette it chose. Call
+// it first in the view: in ModeSystem it reads the system's appearance from
+// the default theme MyGo gives the frame.
+func Apply(c *ui.Context, mode Mode) *Palette {
+	dark := c.Theme().Dark
+	switch mode {
+	case ModeLight:
+		dark = false
+	case ModeDark:
+		dark = true
+	}
+	p := For(dark)
+	c.SetTheme(MyGo(p, c.Preferences()))
+	return p
+}
+
+// MyGo returns a MyGo theme in p's colors, so that MyGo's own controls
+// (menus, tooltips, inputs, scroll bars, focus rings) match the workbench.
+// It follows the desktop's contrast and text size, but keeps the brand
+// accent over the desktop's.
+func MyGo(p *Palette, prefs ui.Preferences) *ui.Theme {
+	base := ui.LightTheme()
+	if p.Dark {
+		base = ui.DarkTheme()
+	}
+	prefs.Accent = ui.Color{}
+	t := base.WithPreferences(prefs).WithAccent(p.Accent)
+	t.Background = p.Base
+	t.Surface = p.Elev
+	t.SurfaceHover = p.Hover.Over(p.Elev)
+	t.SurfacePressed = p.Hover.Over(t.SurfaceHover)
+	t.Border = p.Line
+	t.Text = p.Text
+	t.TextMuted = p.Text2
+	t.AccentText = p.OnAccent
+	t.Danger = p.Deleted
+	t.Success = p.Added
+	t.Warning = p.Warning
+	t.Selection = p.Select
+	t.Focus = p.Accent.Alpha(0.55)
+	t.Inverse, t.InverseText = p.Text, p.Base
+	t.Scrollbar = p.Text3.Alpha(0.45)
+	t.Radius = RadiusM
+	t.FontSize = FontBody
+	return t
+}
+
+// WindowBackground is the window's fill until the first frame paints, in
+// the syntax of mygo.WindowOptions.BackgroundColor: the base of the
+// appearance the window opens in.
+func WindowBackground() string {
+	return "light-dark(" + hex(Light.Base) + ", " + hex(Dark.Base) + ")"
+}
+
+func hex(c ui.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }

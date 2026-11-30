@@ -1,7 +1,275 @@
 {
   "@@locale": "en",
   "appName": "Huncrow",
-  "@appName": { "description": "The product name, in the window title and menus." },
+  "@appName": {
+    "description": "The product name, in the window title and menus."
+  },
   "welcomeTagline": "A hungry crow that opens your files fast.",
-  "@welcomeTagline": { "description": "The one-line tagline on the empty window." }
+  "@welcomeTagline": {
+    "description": "The one-line tagline on the empty window."
+  },
+  "tooltipWithShortcut": "{name} ({keys})",
+  "@tooltipWithShortcut": {
+    "description": "A tooltip naming a control and its keyboard shortcut, as \"Files (⌘⇧E)\".",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Files"
+      },
+      "keys": {
+        "type": "String",
+        "example": "⌘⇧E"
+      }
+    }
+  },
+  "titleSwitchProject": "Switch Project",
+  "@titleSwitchProject": {
+    "description": "The project switcher at the start of the title bar."
+  },
+  "titleSwitchBranch": "Switch Branch",
+  "@titleSwitchBranch": {
+    "description": "The branch switcher in the title bar."
+  },
+  "titleUncommitted": "Uncommitted changes",
+  "@titleUncommitted": {
+    "description": "Describes the * after the branch name in the title bar."
+  },
+  "omnibarPlaceholder": "Go to file, command, symbol…",
+  "@omnibarPlaceholder": {
+    "description": "The placeholder of the omnibar entry in the middle of the title bar."
+  },
+  "viewFiles": "Files",
+  "@viewFiles": {
+    "description": "The files view of the left panel: its rail button and title."
+  },
+  "viewSearch": "Search",
+  "@viewSearch": {
+    "description": "The search view of the left panel: its rail button and title."
+  },
+  "viewGit": "Git",
+  "@viewGit": {
+    "description": "The Git view of the left panel: its rail button and title."
+  },
+  "gitChanges": "{count, plural, one {# change} other {# changes}}",
+  "@gitChanges": {
+    "description": "Describes the count badge on the Git rail button.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "railSettings": "Settings",
+  "@railSettings": {
+    "description": "The settings button at the bottom of the rail."
+  },
+  "menuAppearance": "Appearance",
+  "@menuAppearance": {
+    "description": "The submenu of the settings menu choosing light, dark or the system's appearance."
+  },
+  "themeSystem": "Follow System",
+  "@themeSystem": {
+    "description": "The appearance that follows the system's light or dark mode."
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+    "description": "The light appearance."
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+    "description": "The dark appearance."
+  },
+  "actionNewFile": "New File",
+  "@actionNewFile": {
+    "description": "Creates a file in the files view."
+  },
+  "actionNewFolder": "New Folder",
+  "@actionNewFolder": {
+    "description": "Creates a folder in the files view."
+  },
+  "actionCollapseAll": "Collapse All",
+  "@actionCollapseAll": {
+    "description": "Collapses every folder of the files view."
+  },
+  "actionRefresh": "Refresh",
+  "@actionRefresh": {
+    "description": "Refreshes the search results or the Git changes."
+  },
+  "actionClearResults": "Clear Results",
+  "@actionClearResults": {
+    "description": "Clears the search results."
+  },
+  "actionMore": "More Actions",
+  "@actionMore": {
+    "description": "Opens a menu of further actions."
+  },
+  "filesEmptyTitle": "No folder open",
+  "@filesEmptyTitle": {
+    "description": "The files view while no folder is open."
+  },
+  "filesEmptyHint": "Open a folder to browse its files here.",
+  "@filesEmptyHint": {
+    "description": "The hint under the empty files view."
+  },
+  "searchEmptyTitle": "Search the project",
+  "@searchEmptyTitle": {
+    "description": "The search view before a search."
+  },
+  "searchEmptyHint": "Find and replace text across every file.",
+  "@searchEmptyHint": {
+    "description": "The hint under the empty search view."
+  },
+  "gitEmptyTitle": "No repository",
+  "@gitEmptyTitle": {
+    "description": "The Git view while the open folder is no Git repository."
+  },
+  "gitEmptyHint": "Open a folder that is a Git repository to see its changes.",
+  "@gitEmptyHint": {
+    "description": "The hint under the empty Git view."
+  },
+  "actionGoBack": "Go Back",
+  "@actionGoBack": {
+    "description": "Goes back to the previous place in the editor."
+  },
+  "actionGoForward": "Go Forward",
+  "@actionGoForward": {
+    "description": "Goes forward to the next place in the editor."
+  },
+  "actionSplitEditor": "Split Editor",
+  "@actionSplitEditor": {
+    "description": "Splits the editor into two groups."
+  },
+  "tabWelcome": "Welcome",
+  "@tabWelcome": {
+    "description": "The title of the welcome tab."
+  },
+  "actionFind": "Find",
+  "@actionFind": {
+    "description": "Finds text in the current file."
+  },
+  "actionWordWrap": "Toggle Word Wrap",
+  "@actionWordWrap": {
+    "description": "Turns word wrap on or off in the current file."
+  },
+  "actionBlame": "Toggle Blame",
+  "@actionBlame": {
+    "description": "Shows or hides who last changed each line."
+  },
+  "actionGoToFile": "Go to File",
+  "@actionGoToFile": {
+    "description": "Opens the omnibar to find a file."
+  },
+  "actionToggleLeftPanel": "Toggle Left Panel",
+  "@actionToggleLeftPanel": {
+    "description": "Shows or hides the left panel."
+  },
+  "actionToggleBottomPanel": "Toggle Bottom Panel",
+  "@actionToggleBottomPanel": {
+    "description": "Shows or hides the bottom panel."
+  },
+  "actionToggleTerminal": "Toggle Terminal",
+  "@actionToggleTerminal": {
+    "description": "Shows or hides the terminal in the bottom panel."
+  },
+  "panelSections": "Panel Sections",
+  "@panelSections": {
+    "description": "Names the Terminal, Problems and Output switch of the bottom panel."
+  },
+  "panelTerminal": "Terminal",
+  "@panelTerminal": {
+    "description": "The terminal section of the bottom panel, and the rail button showing it."
+  },
+  "panelProblems": "Problems",
+  "@panelProblems": {
+    "description": "The problems section of the bottom panel."
+  },
+  "panelOutput": "Output",
+  "@panelOutput": {
+    "description": "The output section of the bottom panel."
+  },
+  "actionMaximizePanel": "Maximize Panel",
+  "@actionMaximizePanel": {
+    "description": "Makes the bottom panel fill the editor area."
+  },
+  "actionClosePanel": "Close Panel",
+  "@actionClosePanel": {
+    "description": "Hides the bottom panel."
+  },
+  "terminalEmpty": "Terminal sessions will appear here.",
+  "@terminalEmpty": {
+    "description": "The terminal section before a session starts."
+  },
+  "problemsEmpty": "No problems have been detected.",
+  "@problemsEmpty": {
+    "description": "The problems section without diagnostics."
+  },
+  "outputEmpty": "No output yet.",
+  "@outputEmpty": {
+    "description": "The output section before anything is logged."
+  },
+  "resizeLeftPanel": "Resize Left Panel",
+  "@resizeLeftPanel": {
+    "description": "The divider between the left panel and the editor."
+  },
+  "resizeBottomPanel": "Resize Bottom Panel",
+  "@resizeBottomPanel": {
+    "description": "The divider above the bottom panel."
+  },
+  "statusErrors": "{count, plural, one {# error} other {# errors}}",
+  "@statusErrors": {
+    "description": "The error count in the status bar, for assistive technology.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "statusWarnings": "{count, plural, one {# warning} other {# warnings}}",
+  "@statusWarnings": {
+    "description": "The warning count in the status bar, for assistive technology.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "0"
+      }
+    }
+  },
+  "statusCursor": "Ln {line}, Col {column}",
+  "@statusCursor": {
+    "description": "The caret's line and column in the status bar.",
+    "placeholders": {
+      "line": {
+        "type": "int",
+        "example": "13"
+      },
+      "column": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "statusIndent": "Tab {size}",
+  "@statusIndent": {
+    "description": "The indentation in the status bar: tabs of a width.",
+    "placeholders": {
+      "size": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "statusEncodingUTF8": "UTF-8",
+  "@statusEncodingUTF8": {
+    "description": "The UTF-8 encoding in the status bar."
+  },
+  "statusEOLLF": "LF",
+  "@statusEOLLF": {
+    "description": "Line feed line endings in the status bar."
+  },
+  "statusPlainText": "Plain Text",
+  "@statusPlainText": {
+    "description": "The language of a file without one, in the status bar."
+  }
 }
