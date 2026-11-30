@@ -36,6 +36,9 @@ func TestLoadFileKindsAndStamps(t *testing.T) {
 			if tc.kind == Text && (doc.Encoding != UTF8BOM || doc.EOL != CRLF || doc.Indent != (Indent{Size: 2})) {
 				t.Errorf("text metadata = %+v", doc)
 			}
+			if tc.kind != Image && (doc.Data != nil || doc.Width != 0 || doc.Height != 0) {
+				t.Errorf("unexpected image metadata = data %x, dimensions %dx%d", doc.Data, doc.Width, doc.Height)
+			}
 			stamp := fixtureStamp(t, path)
 			if doc.Stamp != stamp || stamp.Sum != sha256.Sum256([]byte(tc.raw)) || stamp.Size != int64(len(tc.raw)) {
 				t.Errorf("loaded stamp = %+v, disk stamp = %+v", doc.Stamp, stamp)

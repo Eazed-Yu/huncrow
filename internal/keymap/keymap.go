@@ -29,7 +29,8 @@ type Keymap struct {
 }
 
 // New compiles bindings and applies user overrides and removals to the defaults.
-// Invalid entries are skipped and reported by Warnings.
+// Entries with no keys are inactive unless they specify a removal. Invalid
+// entries are skipped and reported by Warnings.
 func New(goos string, defaults, user []Binding) *Keymap {
 	keymap := &Keymap{}
 	compile := func(index int, binding Binding, removal bool) (compiledBinding, bool) {
@@ -41,7 +42,7 @@ func New(goos string, defaults, user []Binding) *Keymap {
 	}
 	activeDefaults := make([]compiledBinding, 0, len(defaults))
 	for i, binding := range defaults {
-		if entry, ok := compile(i, binding, false); ok {
+		if entry, ok := compile(i, binding, false); ok && len(entry.chord) != 0 {
 			activeDefaults = append(activeDefaults, entry)
 		}
 	}
@@ -56,6 +57,9 @@ func New(goos string, defaults, user []Binding) *Keymap {
 			activeDefaults = slices.DeleteFunc(activeDefaults, func(other compiledBinding) bool {
 				return other.binding.Action == action && (len(entry.chord) == 0 || slices.Equal(entry.chord, other.chord))
 			})
+			continue
+		}
+		if len(entry.chord) == 0 {
 			continue
 		}
 		activeDefaults = slices.DeleteFunc(activeDefaults, func(other compiledBinding) bool {
@@ -77,7 +81,7 @@ func compileBinding(goos string, binding Binding, removal bool) (compiledBinding
 		return compiledBinding{}, fmt.Errorf("unknown action %q", action)
 	}
 	var chord Chord
-	if !removal || strings.TrimSpace(binding.Keys) != "" {
+	if strings.TrimSpace(binding.Keys) != "" {
 		var err error
 		chord, err = Parse(binding.Keys, goos)
 		if err != nil {

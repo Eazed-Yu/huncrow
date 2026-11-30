@@ -60,6 +60,9 @@ type Doc struct {
 	Path     string
 	Kind     Kind
 	Text     string // LF-normalized for text and SVG documents.
+	Data     []byte // Original bytes for images, nil for other kinds.
+	Width    int    // Image width in pixels, zero if unknown.
+	Height   int    // Image height in pixels, zero if unknown.
 	Encoding Encoding
 	EOL      EOL
 	Indent   Indent
@@ -110,7 +113,8 @@ func Load(path string, o LoadOptions) (*Doc, error) {
 			return nil, err
 		}
 	}
-	if doc.Kind == Text || (doc.Kind == Image && strings.EqualFold(filepath.Ext(path), ".svg")) {
+	ext := strings.ToLower(filepath.Ext(path))
+	if doc.Kind == Text || (doc.Kind == Image && ext == ".svg") {
 		decoded, encoding, err := decodeText(data, o.Encoding, o.Fallback)
 		if err != nil {
 			return nil, err
@@ -118,6 +122,14 @@ func Load(path string, o LoadOptions) (*Doc, error) {
 		doc.Encoding = encoding
 		doc.Text, doc.EOL = normalizeEOL(decoded)
 		doc.Indent = detectIndent(doc.Text)
+	}
+	if doc.Kind == Image {
+		doc.Data = data
+		if ext == ".svg" {
+			doc.Width, doc.Height = svgDimensions(doc.Text)
+		} else {
+			doc.Width, doc.Height = rasterDimensions(ext, data)
+		}
 	}
 	return doc, nil
 }

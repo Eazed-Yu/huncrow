@@ -88,15 +88,15 @@ func detectIndent(text string) Indent {
 	return Indent{Size: size}
 }
 
-func prepareText(text string, eol EOL, o SaveOptions) string {
+// PrepareText normalizes CRLF to LF and applies the requested text cleanup.
+// Save uses the returned text before converting line endings and encoding it.
+func PrepareText(text string, o SaveOptions) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	if o.TrimTrailingSpace {
 		text = trimTrailingSpace(text)
 	}
 	if o.FinalNewline && text != "" {
 		text = strings.TrimRight(text, "\n") + "\n"
-	}
-	if eol == CRLF {
-		text = strings.ReplaceAll(text, "\n", "\r\n")
 	}
 	return text
 }

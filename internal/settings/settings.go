@@ -12,9 +12,12 @@ import (
 type Theme string
 
 const (
-	themeSystem Theme = "system"
-	themeLight  Theme = "light"
-	themeDark   Theme = "dark"
+	// ThemeSystem follows the system color scheme.
+	ThemeSystem Theme = "system"
+	// ThemeLight selects the light color scheme.
+	ThemeLight Theme = "light"
+	// ThemeDark selects the dark color scheme.
+	ThemeDark Theme = "dark"
 )
 
 // Settings is a mutable snapshot. Callers must synchronize shared access.
@@ -48,7 +51,7 @@ type Settings struct {
 // Defaults returns a fresh snapshot with the application's default settings.
 func Defaults() Settings {
 	return Settings{
-		Theme:              themeSystem,
+		Theme:              ThemeSystem,
 		EditorFontSize:     13,
 		EditorTabSize:      4,
 		EditorInsertSpaces: true,

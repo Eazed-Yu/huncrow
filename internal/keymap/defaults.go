@@ -39,9 +39,16 @@ var actionDefaults = [...]struct {
 	{"editor.definition", "f12", "f12", "", false},
 	{"git.commit", "mod+enter", "ctrl+enter", "gitCommitFocus", false},
 	{"settings.open", "mod+,", "ctrl+,", "", true},
+	{"tree.rename", "enter", "f2", "treeFocus", false},
+	{"tree.open", "mod+down", "enter", "treeFocus", false},
+	{"tree.delete", "mod+backspace", "delete", "treeFocus", false},
+	{"tree.newFile", "", "", "treeFocus", false},
+	{"tree.newFolder", "", "", "treeFocus", false},
+	{"tree.collapseAll", "", "", "treeFocus", false},
 }
 
-// Defaults returns the default bindings for goos in action table order.
+// Defaults returns the default bindings for goos in action table order,
+// including actions without a default shortcut.
 func Defaults(goos string) []Binding {
 	bindings := make([]Binding, 0, len(actionDefaults))
 	for _, action := range actionDefaults {

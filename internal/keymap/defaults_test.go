@@ -35,6 +35,12 @@ func TestDefaults(t *testing.T) {
 		{"editor.definition", "f12", "f12", "", false},
 		{"git.commit", "mod+enter", "ctrl+enter", "gitCommitFocus", false},
 		{"settings.open", "mod+,", "ctrl+,", "", true},
+		{"tree.rename", "enter", "f2", "treeFocus", false},
+		{"tree.open", "mod+down", "enter", "treeFocus", false},
+		{"tree.delete", "mod+backspace", "delete", "treeFocus", false},
+		{"tree.newFile", "", "", "treeFocus", false},
+		{"tree.newFolder", "", "", "treeFocus", false},
+		{"tree.collapseAll", "", "", "treeFocus", false},
 	}
 	if actions := Actions(); len(actions) != len(want) {
 		t.Fatalf("Actions length = %d, want %d", len(actions), len(want))
@@ -55,6 +61,15 @@ func TestDefaults(t *testing.T) {
 			if len(keymap.Warnings()) != 0 || len(keymap.Conflicts()) != 0 {
 				t.Errorf("invalid defaults: warnings=%v, conflicts=%v", keymap.Warnings(), keymap.Conflicts())
 			}
+			active := keymap.Bindings()
+			wantActive := slices.DeleteFunc(slices.Clone(bindings), func(binding Binding) bool { return binding.Keys == "" })
+			if !slices.Equal(active, wantActive) {
+				t.Errorf("Bindings = %v, want %v", active, wantActive)
+			}
+			focused := Context{"gitCommitFocus": true, "treeFocus": true}
+			if got, pending := keymap.Resolve(nil, focused); got != "" || pending {
+				t.Errorf("Resolve(nil) = (%q, %v), want empty action and false", got, pending)
+			}
 			for i, tt := range want {
 				keys := tt.other
 				if goos == "darwin" {
@@ -63,15 +78,26 @@ func TestDefaults(t *testing.T) {
 				if expected := (Binding{tt.action, keys, tt.when}); bindings[i] != expected {
 					t.Errorf("Defaults[%d] = %v, want %v", i, bindings[i], expected)
 				}
+				if keys == "" {
+					if got := keymap.KeysFor(tt.action); got != nil {
+						t.Errorf("KeysFor(%q) = %v, want nil", tt.action, got)
+					}
+					continue
+				}
 				chord := mustParse(t, keys, goos)
 				if got := keymap.PassToApp(chord); got != tt.passes {
 					t.Errorf("PassToApp(%q) = %v, want %v", keys, got, tt.passes)
 				}
-				if got, pending := keymap.Resolve(chord, Context{"gitCommitFocus": true}); got != tt.action || pending {
+				if got, pending := keymap.Resolve(chord, focused); got != tt.action || pending {
 					t.Errorf("Resolve(%q) = (%q, %v), want (%q, false)", keys, got, pending, tt.action)
 				}
+				if tt.when == "treeFocus" {
+					if got, pending := keymap.Resolve(chord, Context{"treeFocus": false}); got != "" || pending {
+						t.Errorf("Resolve(%q) outside the tree = (%q, %v), want empty action and false", keys, got, pending)
+					}
+				}
 			}
-			checkStandardKeys(t, goos, bindings)
+			checkStandardKeys(t, goos, active)
 		})
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -24,7 +25,11 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 	if eol != LF && eol != CRLF {
 		return Stamp{}, fmt.Errorf("document: unsupported end of line %q", eol)
 	}
-	data, err := encodeText(prepareText(text, eol, o), enc)
+	text = PrepareText(text, o)
+	if eol == CRLF {
+		text = strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	data, err := encodeText(text, enc)
 	if err != nil {
 		return Stamp{}, err
 	}

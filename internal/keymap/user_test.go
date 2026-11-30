@@ -43,6 +43,32 @@ func TestLoadUserJSONC(t *testing.T) {
 	}
 }
 
+func TestLoadUserTreeBinding(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "keybindings.json")
+	data := `[{"key":"mod+shift+n","command":"tree.newFile","when":"treeFocus"}]`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := LoadUser(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keymap := New("darwin", Defaults("darwin"), bindings)
+	if warnings, conflicts := keymap.Warnings(), keymap.Conflicts(); len(warnings) != 0 || len(conflicts) != 0 {
+		t.Fatalf("unexpected warnings=%v, conflicts=%v", warnings, conflicts)
+	}
+	chord := mustParse(t, "mod+shift+n", "darwin")
+	if got := keymap.KeysFor("tree.newFile"); len(got) != 1 || !slices.Equal(got[0], chord) {
+		t.Errorf("KeysFor(tree.newFile) = %v, want [%v]", got, chord)
+	}
+	if got, pending := keymap.Resolve(chord, Context{"treeFocus": true}); got != "tree.newFile" || pending {
+		t.Errorf("Resolve with tree focus = (%q, %v), want (tree.newFile, false)", got, pending)
+	}
+	if got, pending := keymap.Resolve(chord, Context{"treeFocus": false}); got != "" || pending {
+		t.Errorf("Resolve outside the tree = (%q, %v), want empty action and false", got, pending)
+	}
+}
+
 func TestLoadUserMissingAndIOError(t *testing.T) {
 	dir := t.TempDir()
 	if bindings, err := LoadUser(filepath.Join(dir, "missing.jsonc")); bindings != nil || err != nil {

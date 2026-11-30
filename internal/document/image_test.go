@@ -1,0 +1,199 @@
+package document
+
+import (
+	"bytes"
+	"encoding/binary"
+	"image"
+	"image/gif"
+	"image/jpeg"
+	"image/png"
+	"io"
+	"math"
+	"strconv"
+	"strings"
+	"testing"
+	"unicode/utf16"
+)
+
+type imageFixture struct {
+	name          string
+	raw           string
+	width, height int
+}
+
+func TestLoadStandardRasterMetadata(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 23, 17))
+	for _, tt := range []struct {
+		name   string
+		encode func(io.Writer, image.Image) error
+	}{
+		{"valid.PNG", png.Encode},
+		{"valid.jpeg", func(w io.Writer, img image.Image) error { return jpeg.Encode(w, img, nil) }},
+		{"valid.GIF", func(w io.Writer, img image.Image) error { return gif.Encode(w, img, nil) }},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var data bytes.Buffer
+			if err := tt.encode(&data, img); err != nil {
+				t.Fatal(err)
+			}
+			loadImageFixture(t, imageFixture{tt.name, data.String(), 23, 17})
+		})
+	}
+	for _, tt := range []imageFixture{
+		{"short.png", "\x89PNG\r\n\x1a\n", 0, 0},
+		{"short.jpg", "\xff\xd8\xff", 0, 0},
+		{"short.gif", "GIF89a", 0, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) { loadImageFixture(t, tt) })
+	}
+}
+
+func TestLoadWebPMetadata(t *testing.T) {
+	const lossyKey = "\x10\x00\x00\x9d\x01\x2a\x2c\xc1\x11\x40"
+	const width, height = 301, 427
+	lossless := binary.LittleEndian.AppendUint32([]byte{0x2f}, (width-1)|((height-1)<<14)|(1<<28))
+	const extendedCanvas = "\xc0\x01\x02\x03\x03\x02\x01\x04\x01\x00"
+	validLossless := webPFixture("VP8L", string(lossless))
+	validExtended := webPFixture("VP8X", extendedCanvas)
+	prefixed := []byte(webPFixture("JUNK", "a") + validExtended[12:])
+	binary.LittleEndian.PutUint32(prefixed[4:8], uint32(len(prefixed)-8))
+	for _, tt := range []imageFixture{
+		{"lossy.webp", webPFixture("VP8 ", lossyKey), 300, 17},
+		{"lossless.webp", validLossless, width, height},
+		{"extended.webp", validExtended, 0x10204, 0x105},
+		{"prefixed.webp", string(prefixed), 0x10204, 0x105},
+		{"truncated-riff.webp", validLossless[:len(validLossless)-1], 0, 0},
+		{"bad-riff-size.webp", "RIFF\x04\x00\x00\x00" + validExtended[8:], 0, 0},
+		{"bad-chunk-size.webp", validExtended[:16] + "\xff\xff\xff\xff" + validExtended[20:], 0, 0},
+		{"bad-chunk-padding.webp", validLossless[:len(validLossless)-1] + "\x01", 0, 0},
+		{"bad-vp8-key-code.webp", webPFixture("VP8 ", lossyKey[:3]+"XXX"+lossyKey[6:]), 0, 0},
+		{"bad-vp8-frame-type.webp", webPFixture("VP8 ", "\x11"+lossyKey[1:]), 0, 0},
+		{"bad-vp8l-version.webp", webPFixture("VP8L", string(lossless[:4])+string(lossless[4]|0x20)), 0, 0},
+		{"bad-vp8l-signature.webp", webPFixture("VP8L", "\x00"+string(lossless[1:])), 0, 0},
+		{"short-vp8x.webp", webPFixture("VP8X", extendedCanvas[:9]), 0, 0},
+		{"oversize-vp8x.webp", webPFixture("VP8X", "\x00\x00\x00\x00\xff\xff\xff\xff\xff\xff"), 0, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) { loadImageFixture(t, tt) })
+	}
+}
+
+func TestLoadBMPAndICOMetadata(t *testing.T) {
+	icon := make([]byte, 6+2*16)
+	copy(icon, "\x00\x00\x01\x00\x02\x00\x00\x20")
+	copy(icon[22:], "\x40\x00")
+	minHeightWidth, minHeight := 0, 0
+	if strconv.IntSize == 64 {
+		absMin := int64(1) << 31
+		minHeightWidth, minHeight = 70000, int(absMin)
+	}
+	for _, tt := range []imageFixture{
+		{"bottom-up.bmp", bmpFixture(70000, 42), 70000, 42},
+		{"top-down.bmp", bmpFixture(70000, -42), 70000, 42},
+		{"min-height.bmp", bmpFixture(70000, math.MinInt32), minHeightWidth, minHeight},
+		{"short.bmp", bmpFixture(70000, 42)[:26], 0, 0},
+		{"invalid-width.bmp", bmpFixture(-1, 42), 0, 0},
+		{"invalid-dib-size.bmp", bmpFixture(70000, 42)[:14] + "\x0c\x00\x00\x00" + bmpFixture(70000, 42)[18:], 0, 0},
+		{"first-frame.ico", string(icon), 256, 32},
+		{"zero-height.ico", string(icon[:4]) + "\x01\x00" + string(icon[22:]), 64, 256},
+		{"short.ico", string(icon[:21]), 0, 0},
+		{"incomplete-directory.ico", string(icon[:22]), 0, 0},
+		{"empty-directory.ico", string(icon[:4]) + "\x00\x00" + string(icon[6:]), 0, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) { loadImageFixture(t, tt) })
+	}
+}
+
+func TestLoadSVGMetadata(t *testing.T) {
+	for _, tt := range []imageFixture{
+		{"units.SVG", `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="34px"/>`, 12, 34},
+		{"fractional.svg", `<svg width="12.5px" height="34.4"/>`, 13, 34},
+		{"viewbox.svg", `<svg viewBox="-5, 10 20.5,3.35e1"/>`, 21, 34},
+		{"missing-width.svg", `<svg viewBox="0 0 80 60" height="12"/>`, 80, 12},
+		{"missing-height.svg", `<svg viewBox="0 0 80 60" width="12px"/>`, 12, 60},
+		{"percentage.svg", `<svg viewBox="0 0 80 60" width="50%"/>`, 0, 60},
+		{"unsupported-unit.svg", `<svg viewBox="0 0 80 60" width="1em" height="12px"/>`, 0, 12},
+		{"explicit-empty.svg", `<svg viewBox="0 0 80 60" width="" height="12px"/>`, 0, 12},
+		{"invalid-number.svg", `<svg width="0x1p4" height="-2"/>`, 0, 0},
+		{"out-of-range.svg", `<svg width="1e99" height="12px"/>`, 0, 12},
+		{"invalid-viewbox.svg", `<svg width="12" viewBox="0,,0,80,60"/>`, 12, 0},
+		{"missing.svg", `<svg width="12"/>`, 12, 0},
+		{"no-root-dimensions.svg", `<svg><svg width="12" height="34"/></svg>`, 0, 0},
+		{"non-svg-root.svg", `<wrapper><svg width="12" height="34"/></wrapper>`, 0, 0},
+		{"broken-element.svg", `<svg width="12" height="34"><broken></svg>`, 0, 0},
+		{"truncated.svg", `<svg width="12" height="34"`, 0, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) { loadImageFixture(t, tt) })
+	}
+}
+
+func TestLoadSVGPreservesTextAndOriginalEncoding(t *testing.T) {
+	const text = "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<svg height=\"23\" width=\"12\"><title>測試</title></svg>\r\n"
+	data := []byte{0xff, 0xfe}
+	for _, unit := range utf16.Encode([]rune(text)) {
+		data = binary.LittleEndian.AppendUint16(data, unit)
+	}
+	doc := loadImageFixture(t, imageFixture{"utf16.svg", string(data), 12, 23})
+	want := strings.ReplaceAll(text, "\r\n", "\n")
+	if doc.Text != want || doc.Encoding != UTF16LE || doc.EOL != CRLF {
+		t.Errorf("Load = (%q, %q, %q), want (%q, %q, %q)", doc.Text, doc.Encoding, doc.EOL, want, UTF16LE, CRLF)
+	}
+}
+
+func TestLoadImageDataSizeLimit(t *testing.T) {
+	const raw = `<svg width="12" height="23"/>`
+	path := writeFixture(t, "limited.svg", raw)
+	doc, err := Load(path, LoadOptions{MaxSize: int64(len(raw)) - 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Kind != TooLarge || doc.Data != nil || doc.Width != 0 || doc.Height != 0 || !doc.ReadOnly {
+		t.Errorf("Load over MaxSize = %+v", doc)
+	}
+	doc, err = Load(path, LoadOptions{MaxSize: int64(len(raw)), ReadOnlyOver: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Kind != Image || string(doc.Data) != raw || doc.Width != 12 || doc.Height != 23 || !doc.ReadOnly {
+		t.Errorf("Load at MaxSize = %+v", doc)
+	}
+}
+
+func loadImageFixture(t *testing.T, fixture imageFixture) *Doc {
+	t.Helper()
+	doc, err := Load(writeFixture(t, fixture.name, fixture.raw), LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Kind != Image || doc.Width != fixture.width || doc.Height != fixture.height {
+		t.Errorf("Load = kind %v, size %dx%d, want image %dx%d", doc.Kind, doc.Width, doc.Height, fixture.width, fixture.height)
+	}
+	if doc.Data == nil || string(doc.Data) != fixture.raw {
+		t.Errorf("Load returned different image bytes for %s", fixture.name)
+	}
+	return doc
+}
+
+func webPFixture(kind, payload string) string {
+	padding := len(payload) % 2
+	data := binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(12+len(payload)+padding))
+	data = append(data, "WEBP"+kind...)
+	data = binary.LittleEndian.AppendUint32(data, uint32(len(payload)))
+	data = append(data, payload...)
+	if padding != 0 {
+		data = append(data, 0)
+	}
+	return string(data)
+}
+
+func bmpFixture(width, height int32) string {
+	data := make([]byte, 54)
+	copy(data, "BM")
+	binary.LittleEndian.PutUint32(data[2:6], uint32(len(data)))
+	binary.LittleEndian.PutUint32(data[10:14], 54)
+	binary.LittleEndian.PutUint32(data[14:18], 40)
+	binary.LittleEndian.PutUint32(data[18:22], uint32(width))
+	binary.LittleEndian.PutUint32(data[22:26], uint32(height))
+	binary.LittleEndian.PutUint16(data[26:28], 1)
+	binary.LittleEndian.PutUint16(data[28:30], 32)
+	return string(data)
+}

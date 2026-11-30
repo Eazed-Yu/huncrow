@@ -30,6 +30,24 @@ func TestSaveNewFile(t *testing.T) {
 	assertLoadedSettings(t, path, settings, nil)
 }
 
+func TestSaveThemeRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.jsonc")
+	settings := Defaults()
+	for _, step := range []struct {
+		theme Theme
+		want  string
+	}{
+		{ThemeSystem, "{}\n"},
+		{ThemeLight, "{\n  \"workbench.theme\": \"light\"\n}\n"},
+		{ThemeDark, "{\n  \"workbench.theme\": \"dark\"\n}\n"},
+		{ThemeSystem, "{\n}\n"},
+	} {
+		settings.Theme = step.theme
+		saveAndCheck(t, path, settings, step.want)
+		assertLoadedSettings(t, path, settings, nil)
+	}
+}
+
 func TestSavePreservesCommentsAndUnknownKeys(t *testing.T) {
 	path := writeSettings(t, `/* file note */
 {

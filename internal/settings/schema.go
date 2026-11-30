@@ -19,7 +19,7 @@ type settingField struct {
 
 var fields = [...]settingField{
 	field("workbench.locale", func(s *Settings) *string { return &s.Locale }, validateLocale),
-	enumField("workbench.theme", func(s *Settings) *Theme { return &s.Theme }, string(themeSystem), string(themeLight), string(themeDark)),
+	enumField("workbench.theme", func(s *Settings) *Theme { return &s.Theme }, string(ThemeSystem), string(ThemeLight), string(ThemeDark)),
 	field("editor.fontSize", func(s *Settings) *float32 { return &s.EditorFontSize }, validateFontSize),
 	field("editor.fontFamily", func(s *Settings) *string { return &s.EditorFontFamily }, nil),
 	field("editor.tabSize", func(s *Settings) *int { return &s.EditorTabSize }, intRange(1, 16)),

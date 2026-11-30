@@ -102,7 +102,7 @@ func TestSaveTextCleanup(t *testing.T) {
 		{"add-final-newline", "abc", LF, SaveOptions{FinalNewline: true}, "abc\n"},
 		{"empty-text", "", CRLF, SaveOptions{FinalNewline: true}, ""},
 		{"one-final-crlf", "first \t\n second\r \t\n\n\n", CRLF, SaveOptions{TrimTrailingSpace: true, FinalNewline: true}, "first\r\n second\r\r\n"},
-		{"keep-stray-cr", "a\r\nb\rc\n", CRLF, SaveOptions{}, "a\r\r\nb\rc\r\n"},
+		{"keep-stray-cr", "a\r\nb\rc\n", CRLF, SaveOptions{}, "a\r\nb\rc\r\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -111,6 +111,68 @@ func TestSaveTextCleanup(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertEncodingFixture(t, path, tt.raw)
+		})
+	}
+}
+
+func TestPrepareText(t *testing.T) {
+	tests := []struct {
+		name    string
+		text    string
+		options SaveOptions
+		want    string
+	}{
+		{"normalize-mixed-eol", "a\nb\r\nc\rd\r\n", SaveOptions{}, "a\nb\nc\rd\n"},
+		{"trim", " a \t\r\n\tb\t\n\tc ", SaveOptions{TrimTrailingSpace: true}, " a\n\tb\n\tc"},
+		{"final-newline", "abc \t", SaveOptions{FinalNewline: true}, "abc \t\n"},
+		{"trim-and-final-newline", "first \r\n second\r \t\n\n\n", SaveOptions{TrimTrailingSpace: true, FinalNewline: true}, "first\n second\r\n"},
+		{"empty", "", SaveOptions{TrimTrailingSpace: true, FinalNewline: true}, ""},
+		{"trim-to-empty", " \t", SaveOptions{TrimTrailingSpace: true, FinalNewline: true}, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := PrepareText(tt.text, tt.options); got != tt.want {
+				t.Errorf("PrepareText = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSaveMatchesPreparedText(t *testing.T) {
+	const text = "café \t\r\n\tolé  \r\n\r\n"
+	options := SaveOptions{TrimTrailingSpace: true, FinalNewline: true}
+	prepared := PrepareText(text, options)
+	for _, tt := range []struct {
+		eol EOL
+		raw string
+	}{
+		{LF, "caf\xe9\n\tol\xe9\n"},
+		{CRLF, "caf\xe9\r\n\tol\xe9\r\n"},
+	} {
+		t.Run(string(tt.eol), func(t *testing.T) {
+			wantText := prepared
+			if tt.eol == CRLF {
+				wantText = strings.ReplaceAll(wantText, "\n", "\r\n")
+			}
+			want, err := encodeText(wantText, Latin1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(want) != tt.raw {
+				t.Fatalf("encoded PrepareText = %x, want %x", want, tt.raw)
+			}
+			path := filepath.Join(t.TempDir(), "saved.txt")
+			if _, err := Save(path, text, Latin1, tt.eol, Stamp{}, options); err != nil {
+				t.Fatal(err)
+			}
+			assertEncodingFixture(t, path, string(want))
+			doc, err := Load(path, LoadOptions{Fallback: Latin1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if doc.Text != prepared || doc.EOL != tt.eol || doc.Encoding != Latin1 {
+				t.Errorf("Load = (%q, %q, %q), want (%q, %q, %q)", doc.Text, doc.EOL, doc.Encoding, prepared, tt.eol, Latin1)
+			}
 		})
 	}
 }

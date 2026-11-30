@@ -96,8 +96,12 @@ func TestUserOverridesAndRemovals(t *testing.T) {
 		{"-file.save", "ALT+S", ""},
 		{"-folder.open", "", ""},
 		{"-file.new", "alt+n", ""},
+		{"tab.close", " \t ", ""},
 	}
 	keymap := New("linux", defaults, user)
+	if warnings := keymap.Warnings(); len(warnings) != 0 {
+		t.Errorf("Warnings = %v, want none", warnings)
+	}
 	want := append([]Binding{defaults[4], defaults[5], defaults[8]}, user[:4]...)
 	if got := keymap.Bindings(); !slices.Equal(got, want) {
 		t.Errorf("Bindings = %v, want %v", got, want)
@@ -116,6 +120,8 @@ func TestNewWarnings(t *testing.T) {
 		{"file.save", "ctrl+s", ""},
 		{"file.new", "f25", ""},
 		{"unknown", "alt+n", ""},
+		{"unknown", "", "treeFocus"},
+		{"tree.newFile", "", "(treeFocus"},
 	}
 	user := []Binding{
 		{"-unknown", "", ""},
@@ -125,8 +131,8 @@ func TestNewWarnings(t *testing.T) {
 	}
 	keymap := New("linux", defaults, user)
 	warnings := keymap.Warnings()
-	bindings := []Binding{defaults[1], defaults[2], user[0], user[1], user[2]}
-	indices := []int{1, 2, 0, 1, 2}
+	bindings := []Binding{defaults[1], defaults[2], defaults[3], defaults[4], user[0], user[1], user[2]}
+	indices := []int{1, 2, 3, 4, 0, 1, 2}
 	if len(warnings) != len(bindings) {
 		t.Fatalf("Warnings = %v, want %d warnings", warnings, len(bindings))
 	}
@@ -173,6 +179,15 @@ func TestConflicts(t *testing.T) {
 		{bindings[7], bindings[8]},
 		{bindings[9], bindings[10]},
 	}
+	if got := keymap.Conflicts(); !reflect.DeepEqual(got, want) {
+		t.Errorf("Conflicts = %v, want %v", got, want)
+	}
+}
+
+func TestTreeEnterConflictsWithUnconditionalBinding(t *testing.T) {
+	global := Binding{"file.save", "ENTER", ""}
+	keymap := New("darwin", Defaults("darwin"), []Binding{global})
+	want := [][]Binding{{{"tree.rename", "enter", "treeFocus"}, global}}
 	if got := keymap.Conflicts(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Conflicts = %v, want %v", got, want)
 	}
