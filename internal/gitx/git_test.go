@@ -258,12 +258,15 @@ func TestGitRunnerCancellationClosesInheritedPipes(t *testing.T) {
 
 func TestOpenGitRepository(t *testing.T) {
 	repo := newTestRepo(t)
+	if repo.CommonDir() != repo.GitDir() {
+		t.Fatalf("CommonDir = %q, want GitDir %q", repo.CommonDir(), repo.GitDir())
+	}
 	dir := filepath.Join(repo.Root(), "nested")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	opened, err := repo.git.Open(dir)
-	if err != nil || opened.Root() != repo.Root() || opened.GitDir() != repo.GitDir() {
+	if err != nil || opened.Root() != repo.Root() || opened.GitDir() != repo.GitDir() || opened.CommonDir() != repo.CommonDir() {
 		t.Fatalf("Open = %+v, %v", opened, err)
 	}
 	if _, err := repo.git.Open(t.TempDir()); !errors.Is(err, ErrNotRepo) {
@@ -286,8 +289,14 @@ func TestWriterSerializesLinkedWorktrees(t *testing.T) {
 	linkedDir := filepath.Join(t.TempDir(), "linked")
 	repoGit(t, repo, "worktree", "add", "-b", "linked", linkedDir)
 	linked, err := repo.git.Open(linkedDir)
-	if err != nil || linked.GitDir() == repo.GitDir() {
+	if err != nil {
 		t.Fatalf("Open linked working tree = %+v, %v", linked, err)
+	}
+	if want := filepath.Join(repo.GitDir(), "worktrees", "linked"); linked.GitDir() != want {
+		t.Fatalf("linked GitDir = %q, want %q", linked.GitDir(), want)
+	}
+	if linked.CommonDir() != repo.GitDir() {
+		t.Fatalf("linked CommonDir = %q, want main GitDir %q", linked.CommonDir(), repo.GitDir())
 	}
 	putGitFile(t, linked, "example", "content")
 	err = repo.write(t.Context(), func() error {

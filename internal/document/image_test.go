@@ -158,9 +158,30 @@ func TestLoadImageDataSizeLimit(t *testing.T) {
 	}
 }
 
+func TestDecodeOwnsImageData(t *testing.T) {
+	const raw = `<svg width="12" height="23"/>`
+	data := []byte(raw)
+	doc, err := Decode("icon.svg", data, LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != raw || string(doc.Data) != raw {
+		t.Fatalf("Decode left input %q and retained %q, want %q", data, doc.Data, raw)
+	}
+	data[0] = '!'
+	if string(doc.Data) != raw {
+		t.Errorf("changing input changed decoded image bytes to %q", doc.Data)
+	}
+	doc.Data[1] = '!'
+	if string(data[1:]) != raw[1:] {
+		t.Errorf("changing decoded image bytes changed input to %q", data)
+	}
+}
+
 func loadImageFixture(t *testing.T, fixture imageFixture) *Doc {
 	t.Helper()
-	doc, err := Load(writeFixture(t, fixture.name, fixture.raw), LoadOptions{})
+	path := writeFixture(t, fixture.name, fixture.raw)
+	doc, err := Load(path, LoadOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,6 +191,7 @@ func loadImageFixture(t *testing.T, fixture imageFixture) *Doc {
 	if doc.Data == nil || string(doc.Data) != fixture.raw {
 		t.Errorf("Load returned different image bytes for %s", fixture.name)
 	}
+	assertDecodeMatchesLoad(t, path, fixture.raw, LoadOptions{}, doc)
 	return doc
 }
 

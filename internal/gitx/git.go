@@ -156,6 +156,9 @@ func (r *Repo) Root() string { return r.root }
 // GitDir returns the absolute directory holding per-worktree metadata.
 func (r *Repo) GitDir() string { return r.gitDir }
 
+// CommonDir returns the absolute directory holding shared Git refs and objects.
+func (r *Repo) CommonDir() string { return r.commonDir }
+
 // Keys exist only while a writer owns a lock. Closing its channel wakes callers
 // which have been waiting for the same repository's shared Git directory.
 var repoWriters sync.Map // map[string]chan struct{}

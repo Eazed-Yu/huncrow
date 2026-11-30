@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 // Undo holds the backups from Discard. Copies share the same restoration state.
@@ -21,6 +22,7 @@ type Undo struct {
 
 type discardUndo struct {
 	repo    *Repo
+	mu      sync.Mutex
 	dir     string
 	backups []discardBackup
 	trashed []string
@@ -106,6 +108,17 @@ func copyDiscardBackup(root *os.Root, name string, expected fs.FileInfo, destina
 	return err
 }
 
+// Empty reports whether there are any tracked backups left to restore.
+// Untracked files can be recovered by the user from the platform trash.
+func (u Undo) Empty() bool {
+	if u.state == nil {
+		return true
+	}
+	u.state.mu.Lock()
+	defer u.state.mu.Unlock()
+	return len(u.state.backups) == 0
+}
+
 // Restore writes back tracked backups and reports files moved to the system trash.
 // If restoring a tracked file fails, another call resumes at that file.
 func (u Undo) Restore() error {
@@ -117,6 +130,9 @@ func (u Undo) Restore() error {
 }
 
 func (u *discardUndo) restore() (err error) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
 	if len(u.trashed) > 0 {
 		defer func() {
 			err = errors.Join(err, fmt.Errorf("gitx: recover these files from the platform trash: %s", strings.Join(u.trashed, ", ")))

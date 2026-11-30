@@ -35,6 +35,10 @@ func TestDiscardTrackedRetainsIndex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	copiedUndo := undo
+	if undo.Empty() {
+		t.Fatal("tracked discard returned no recoverable backup")
+	}
 	wantWorktree(t, repo, file, "head "+file)
 	wantWorktree(t, repo, "tracked1.txt", "sibling working")
 	if got := repoGit(t, repo, "show", ":"+file); string(got) != "staged" {
@@ -44,8 +48,11 @@ func TestDiscardTrackedRetainsIndex(t *testing.T) {
 	if err != nil || len(entries) != 1 {
 		t.Fatalf("backup directory entries = %v, %v", entries, err)
 	}
-	if err := undo.Restore(); err != nil {
+	if err := copiedUndo.Restore(); err != nil {
 		t.Fatal(err)
+	}
+	if !undo.Empty() || !copiedUndo.Empty() {
+		t.Fatal("a successful Restore left a recoverable backup")
 	}
 	wantWorktree(t, repo, file, "working")
 	if runtime.GOOS != "windows" {
@@ -210,11 +217,25 @@ func TestDiscardUsesTrashForUntrackedReplacement(t *testing.T) {
 	if err != nil || !called {
 		t.Fatalf("Discard = %v, trash called = %v", err, called)
 	}
+	if !undo.Empty() {
+		t.Fatal("trash-only discard returned a recoverable backup")
+	}
 	if status := readGitStatus(t, repo); len(status.Files) != 1 || status.Files[0] != (FileStatus{Path: "file", Index: 'D', Worktree: '.'}) {
 		t.Fatalf("staged deletion after trash = %+v", status)
 	}
 	if err := undo.Restore(); err == nil || !strings.Contains(err.Error(), "platform trash: file") {
 		t.Fatalf("Restore = %v", err)
+	}
+}
+
+func TestDiscardUndoEmptyWithoutTargets(t *testing.T) {
+	if !(Undo{}).Empty() {
+		t.Fatal("zero-value Undo contains a recoverable backup")
+	}
+	repo := newTestRepo(t)
+	undo, err := repo.Discard(t.Context())
+	if err != nil || !undo.Empty() {
+		t.Fatalf("Discard without paths returned a backup or error: %v", err)
 	}
 }
 
@@ -235,6 +256,9 @@ func TestDiscardUndoResumesAfterPartialRestore(t *testing.T) {
 	}
 	if err := undo.Restore(); err == nil {
 		t.Fatal("Restore overwrote a directory")
+	}
+	if undo.Empty() {
+		t.Fatal("partial Restore lost a remaining backup")
 	}
 	wantWorktree(t, repo, "first", "working first")
 	putGitFile(t, repo, "first", "new edit after restore")

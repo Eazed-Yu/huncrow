@@ -1,7 +1,8 @@
-// Package document loads, saves, and checks local documents.
+// Package document decodes documents and loads, saves, and checks local files.
 package document
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -85,8 +86,59 @@ var (
 
 // Load reads a regular file, identifies its kind and decodes text when present.
 func Load(path string, o LoadOptions) (*Doc, error) {
+	o, err := normalizeLoadOptions(o)
+	if err != nil {
+		return nil, err
+	}
+	data, info, err := readDocument(path, o.MaxSize)
+	if err != nil {
+		return nil, err
+	}
+	stamp := metadataStamp(info)
+	size := int64(len(data))
+	if stamp.Size > o.MaxSize || size > o.MaxSize {
+		return &Doc{Path: path, Kind: TooLarge, ReadOnly: true, Stamp: stamp}, nil
+	}
+	stamp.Size = size
+	stamp.Sum = sha256.Sum256(data)
+	readOnly := size > o.ReadOnlyOver
+	if !readOnly {
+		readOnly, err = readOnlyFile(path, info.Mode())
+		if err != nil {
+			return nil, err
+		}
+	}
+	doc, err := decodeDocument(path, data, o)
+	if err != nil {
+		return nil, err
+	}
+	doc.Path, doc.Stamp, doc.ReadOnly = path, stamp, readOnly
+	return doc, nil
+}
+
+// Decode identifies and decodes an in-memory document using the extension in name.
+// Path and Stamp are zero values. Images retain an independent copy of data.
+func Decode(name string, data []byte, o LoadOptions) (*Doc, error) {
+	o, err := normalizeLoadOptions(o)
+	if err != nil {
+		return nil, err
+	}
+	size := int64(len(data))
+	if size > o.MaxSize {
+		return &Doc{Kind: TooLarge, ReadOnly: true}, nil
+	}
+	doc, err := decodeDocument(name, data, o)
+	if err != nil {
+		return nil, err
+	}
+	doc.ReadOnly = size > o.ReadOnlyOver
+	doc.Data = bytes.Clone(doc.Data)
+	return doc, nil
+}
+
+func normalizeLoadOptions(o LoadOptions) (LoadOptions, error) {
 	if o.MaxSize < 0 || o.ReadOnlyOver < 0 {
-		return nil, fmt.Errorf("document: negative size limit (MaxSize %d, ReadOnlyOver %d)", o.MaxSize, o.ReadOnlyOver)
+		return LoadOptions{}, fmt.Errorf("document: negative size limit (MaxSize %d, ReadOnlyOver %d)", o.MaxSize, o.ReadOnlyOver)
 	}
 	if o.MaxSize == 0 {
 		o.MaxSize = defaultMaxSize
@@ -94,26 +146,12 @@ func Load(path string, o LoadOptions) (*Doc, error) {
 	if o.ReadOnlyOver == 0 {
 		o.ReadOnlyOver = defaultReadOnlyOver
 	}
-	data, info, err := readDocument(path, o.MaxSize)
-	if err != nil {
-		return nil, err
-	}
-	doc := &Doc{Path: path, Stamp: metadataStamp(info)}
-	if info.Size() > o.MaxSize || int64(len(data)) > o.MaxSize {
-		doc.Kind, doc.ReadOnly = TooLarge, true
-		return doc, nil
-	}
-	doc.Stamp.Size = int64(len(data))
-	doc.Stamp.Sum = sha256.Sum256(data)
-	doc.Kind = detectKind(path, data)
-	doc.ReadOnly = doc.Stamp.Size > o.ReadOnlyOver
-	if !doc.ReadOnly {
-		doc.ReadOnly, err = readOnlyFile(path, info.Mode())
-		if err != nil {
-			return nil, err
-		}
-	}
-	ext := strings.ToLower(filepath.Ext(path))
+	return o, nil
+}
+
+func decodeDocument(name string, data []byte, o LoadOptions) (*Doc, error) {
+	doc := &Doc{Kind: detectKind(name, data)}
+	ext := strings.ToLower(filepath.Ext(name))
 	if doc.Kind == Text || (doc.Kind == Image && ext == ".svg") {
 		decoded, encoding, err := decodeText(data, o.Encoding, o.Fallback)
 		if err != nil {

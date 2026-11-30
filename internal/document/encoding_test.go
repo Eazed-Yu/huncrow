@@ -28,13 +28,15 @@ func TestEncodingRoundTrip(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(string(tt.encoding), func(t *testing.T) {
 			path := writeEncodingFixture(t, tt.raw)
-			doc, err := Load(path, LoadOptions{Fallback: tt.fallback})
+			options := LoadOptions{Fallback: tt.fallback}
+			doc, err := Load(path, options)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if doc.Kind != Text || doc.Encoding != tt.encoding || doc.EOL != CRLF || doc.Text != tt.text {
 				t.Fatalf("Load = kind %v, encoding %q, EOL %q, text %q", doc.Kind, doc.Encoding, doc.EOL, doc.Text)
 			}
+			assertDecodeMatchesLoad(t, path, tt.raw, options, doc)
 			_, err = Save(path, doc.Text, doc.Encoding, doc.EOL, doc.Stamp, SaveOptions{})
 			if err != nil {
 				t.Fatal(err)
@@ -78,6 +80,9 @@ func TestDocumentEncodingSelection(t *testing.T) {
 	for _, o := range []LoadOptions{{Encoding: "other"}, {Fallback: "other"}} {
 		if _, err := Load(path, o); !errors.Is(err, ErrUnsupported) {
 			t.Errorf("Load with %+v returned %v, want ErrUnsupported", o, err)
+		}
+		if _, err := Decode("encoding.txt", []byte("\xff"), o); !errors.Is(err, ErrUnsupported) {
+			t.Errorf("Decode with %+v returned %v, want ErrUnsupported", o, err)
 		}
 	}
 }

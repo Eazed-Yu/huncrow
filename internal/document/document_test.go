@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"testing"
 	"time"
@@ -26,7 +27,8 @@ func TestLoadFileKindsAndStamps(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			path := writeFixture(t, tc.name, tc.raw)
-			doc, err := Load(path, LoadOptions{MaxSize: math.MaxInt64})
+			options := LoadOptions{MaxSize: math.MaxInt64}
+			doc, err := Load(path, options)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -44,6 +46,7 @@ func TestLoadFileKindsAndStamps(t *testing.T) {
 				t.Errorf("loaded stamp = %+v, disk stamp = %+v", doc.Stamp, stamp)
 			}
 			assertState(t, path, doc.Stamp, Unchanged)
+			assertDecodeMatchesLoad(t, path, tc.raw, options, doc)
 		})
 	}
 }
@@ -72,11 +75,15 @@ func TestLoadThresholds(t *testing.T) {
 				t.Errorf("oversized document = %+v", doc)
 			}
 			assertState(t, path, doc.Stamp, Unchanged)
+			assertDecodeMatchesLoad(t, path, "four", tc.options, doc)
 		})
 	}
 	for _, options := range []LoadOptions{{MaxSize: -1}, {ReadOnlyOver: -1}} {
 		if _, err := Load(path, options); err == nil {
 			t.Errorf("Load accepted negative size limit %+v", options)
+		}
+		if _, err := Decode(path, []byte("four"), options); err == nil {
+			t.Errorf("Decode accepted negative size limit %+v", options)
 		}
 	}
 }
@@ -130,6 +137,13 @@ func TestLoadReadOnlyPermissions(t *testing.T) {
 			}
 			if !doc.ReadOnly || doc.Text != "readable" {
 				t.Errorf("read-only document = %+v", doc)
+			}
+			decoded, err := Decode(path, []byte("in memory"), LoadOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if decoded.ReadOnly || decoded.Text != "in memory" {
+				t.Errorf("Decode with read-only file name = %+v", decoded)
 			}
 		})
 	}
@@ -242,5 +256,20 @@ func assertState(t *testing.T, path string, stamp Stamp, want State) {
 	t.Helper()
 	if got, err := Check(path, stamp); err != nil || got != want {
 		t.Errorf("Check = (%v, %v), want (%v, nil)", got, err, want)
+	}
+}
+
+func assertDecodeMatchesLoad(t *testing.T, path, raw string, options LoadOptions, loaded *Doc) {
+	t.Helper()
+	// Keep the extension but give Decode a name for a file that does not exist.
+	name := filepath.Join(filepath.Dir(path), "absent", filepath.Base(path))
+	decoded, err := Decode(name, []byte(raw), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := *loaded
+	want.Path, want.Stamp = "", Stamp{}
+	if !reflect.DeepEqual(*decoded, want) {
+		t.Errorf("Decode = %+v, want %+v", *decoded, want)
 	}
 }
