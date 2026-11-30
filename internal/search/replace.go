@@ -1,0 +1,183 @@
+package search
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+type ReplaceTarget struct {
+	Path  string
+	Stamp document.Stamp
+}
+
+type ReplaceSummary struct {
+	Files, Replacements int
+	Skipped             []Skipped
+}
+
+type Skipped struct {
+	Path   string
+	Reason error
+}
+
+// Replace applies q to the specified files and skips targets that changed on disk.
+func Replace(ctx context.Context, root string, q Query, repl string, targets []ReplaceTarget) (ReplaceSummary, error) {
+	var summary ReplaceSummary
+	if err := ctx.Err(); err != nil || q.Pattern == "" {
+		return summary, err
+	}
+	m, err := newLineMatcher(q)
+	if err != nil {
+		return summary, err
+	}
+	load, err := loadOptions(q.MaxFileSize)
+	if err != nil {
+		return summary, err
+	}
+	// Latin-1 marks invalid UTF-8 without a BOM so their original bytes
+	// can be checked for conflicts before rejecting an unrecognized encoding.
+	load.Fallback = document.Latin1
+	root, err = resolveRoot(root)
+	if err != nil {
+		return summary, err
+	}
+	plan := replacement{matcher: m, regex: q.Regex, text: repl, load: load}
+	for _, target := range targets {
+		if err := ctx.Err(); err != nil {
+			return summary, err
+		}
+		n, err := plan.replaceFile(ctx, root, target)
+		if err != nil {
+			if ctx.Err() != nil {
+				return summary, ctx.Err()
+			}
+			summary.Skipped = append(summary.Skipped, Skipped{Path: target.Path, Reason: err})
+			continue
+		}
+		if n > 0 {
+			summary.Files++
+			summary.Replacements += n
+		}
+	}
+	return summary, ctx.Err()
+}
+
+type replacement struct {
+	matcher lineMatcher
+	regex   bool
+	text    string
+	load    document.LoadOptions
+}
+
+func (r replacement) replaceFile(ctx context.Context, root string, target ReplaceTarget) (int, error) {
+	path, err := replacementPath(root, target.Path)
+	if err != nil {
+		return 0, conflictIfMissing(err)
+	}
+	doc, err := document.Load(path, r.load)
+	if err != nil {
+		return 0, conflictIfMissing(err)
+	}
+	if !sameStamp(doc.Stamp, target.Stamp) {
+		return 0, document.ErrConflict
+	}
+	if !searchable(doc) {
+		return 0, document.ErrNotText
+	}
+	if doc.Encoding == document.Latin1 {
+		return 0, fmt.Errorf("%w: cannot determine original file encoding", document.ErrUnsupported)
+	}
+	updated, n := r.apply(ctx, doc.Text)
+	if err := ctx.Err(); err != nil || n == 0 {
+		return 0, err
+	}
+	// Write through the already resolved path. A new symlink on that path
+	// must still pass the workspace boundary check before Save follows it.
+	destination, err := replacementPath(root, path)
+	if err != nil {
+		return 0, conflictIfMissing(err)
+	}
+	if destination != path {
+		return 0, document.ErrConflict
+	}
+	_, err = document.Save(path, updated, doc.Encoding, doc.EOL, target.Stamp, document.SaveOptions{})
+	if err != nil {
+		return 0, conflictIfMissing(err)
+	}
+	return n, nil
+}
+
+func sameStamp(a, b document.Stamp) bool {
+	return a.Size == b.Size && a.Sum == b.Sum && a.ModTime.Equal(b.ModTime)
+}
+
+func conflictIfMissing(err error) error {
+	if missingEntry(err) || errors.Is(err, document.ErrNotText) {
+		return errors.Join(document.ErrConflict, err)
+	}
+	return err
+}
+
+func replacementPath(root, path string) (string, error) {
+	if !filepath.IsAbs(path) {
+		if !filepath.IsLocal(path) {
+			return "", fmt.Errorf("%w: %q", fsutil.ErrOutside, path)
+		}
+		// Keep component order so that a symlink before .. is resolved first.
+		path = root + string(filepath.Separator) + path
+	}
+	path, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	for ancestor := filepath.Dir(path); ; ancestor = filepath.Dir(ancestor) {
+		if root == ancestor {
+			return path, nil
+		}
+		if fsutil.EqualPath(root, ancestor) {
+			// A case-sensitive directory may have distinct paths differing only by case.
+			rootInfo, rootErr := os.Stat(root)
+			otherInfo, otherErr := os.Stat(ancestor)
+			if err := errors.Join(rootErr, otherErr); err != nil {
+				return "", err
+			}
+			if os.SameFile(rootInfo, otherInfo) {
+				return path, nil
+			}
+		}
+		if filepath.Dir(ancestor) == ancestor {
+			return "", fmt.Errorf("%w: %q", fsutil.ErrOutside, path)
+		}
+	}
+}
+
+func (r replacement) apply(ctx context.Context, text string) (string, int) {
+	var updated []byte
+	previous, count := 0, 0
+	for hit := range r.matcher.matches(ctx, text, r.regex) {
+		if updated == nil {
+			updated = make([]byte, 0, len(text))
+		}
+		updated = append(updated, text[previous:hit.offset+hit.indices[0]]...)
+		if r.regex {
+			updated = r.matcher.original.ExpandString(updated, r.text, hit.line, hit.indices)
+		} else {
+			updated = append(updated, r.text...)
+		}
+		previous = hit.offset + hit.indices[1]
+		count++
+	}
+	if count == 0 {
+		return "", 0
+	}
+	updated = append(updated, text[previous:]...)
+	// Save expects LF-normalized text and restores the document's EOL style.
+	return strings.ReplaceAll(string(updated), "\r\n", "\n"), count
+}

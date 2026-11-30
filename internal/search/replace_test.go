@@ -1,0 +1,184 @@
+package search
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+func readSearchFixture(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func TestReplaceRegexKeepsEncodingAndEOL(t *testing.T) {
+	root := searchTempDir(t)
+	path := filepath.Join(root, "target.txt")
+	if _, err := document.Save(path, " cat-猫 cat-狗\n", document.UTF16LE, document.CRLF, document.Stamp{}, document.SaveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	other := writeSearchFixture(t, root, "untouched.txt", "cat-猫")
+	q := Query{Pattern: `(cat)-(?P<animal>\pL)`, Regex: true, WholeWord: true, Include: []string{"target.txt"}, MaxResults: 1}
+	result, summary := collectSearch(t, root, q)
+	if len(result) != 1 || len(result[0].Matches) != 1 || !summary.Truncated {
+		t.Fatalf("Run = %+v, %+v", result, summary)
+	}
+	got, err := Replace(t.Context(), root, q, "$1/${animal}/$$\r\n", []ReplaceTarget{{Path: result[0].Path, Stamp: result[0].Stamp}})
+	if err != nil || got.Files != 1 || got.Replacements != 2 || len(got.Skipped) != 0 {
+		t.Fatalf("Replace = %+v, %v", got, err)
+	}
+	doc, err := document.Load(path, document.LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Encoding != document.UTF16LE || doc.EOL != document.CRLF || doc.Text != " cat/猫/$\n cat/狗/$\n\n" {
+		t.Fatalf("updated document = %+v", doc)
+	}
+	if contents := readSearchFixture(t, other); contents != "cat-猫" {
+		t.Fatalf("untargeted file = %q", contents)
+	}
+}
+
+func TestReplaceLiteralAndZeroWidth(t *testing.T) {
+	root := searchTempDir(t)
+	path := writeSearchFixture(t, root, "text.txt", "FOO foo\nbar")
+	q := Query{Pattern: "foo", WholeWord: true}
+	result, _ := collectSearch(t, root, q)
+	got, err := Replace(t.Context(), root, q, "$1 $$ ${name}", []ReplaceTarget{{Path: path, Stamp: result[0].Stamp}})
+	if err != nil || got.Files != 1 || got.Replacements != 2 || len(got.Skipped) != 0 {
+		t.Fatalf("literal Replace = %+v, %v", got, err)
+	}
+	q = Query{Pattern: `^|$`, Regex: true}
+	result, _ = collectSearch(t, root, q)
+	got, err = Replace(t.Context(), root, q, "|", []ReplaceTarget{{Path: path, Stamp: result[0].Stamp}})
+	if err != nil || got.Replacements != 4 || len(got.Skipped) != 0 {
+		t.Fatalf("zero-width Replace = %+v, %v", got, err)
+	}
+	if contents := readSearchFixture(t, path); contents != "|$1 $$ ${name} $1 $$ ${name}|\n|bar|" {
+		t.Fatalf("replaced file = %q", contents)
+	}
+}
+
+func TestReplaceSkipsChangedAndDeletedTargets(t *testing.T) {
+	root := searchTempDir(t)
+	changed := writeSearchFixture(t, root, "changed.txt", "foo")
+	deleted := writeSearchFixture(t, root, "deleted.txt", "foo")
+	untouched := writeSearchFixture(t, root, "untouched.txt", "foo")
+	mtime := time.Unix(1_700_000_000, 0)
+	if err := os.Chtimes(changed, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	q := Query{Pattern: "foo"}
+	results, _ := collectSearch(t, root, q)
+	var targets []ReplaceTarget
+	for _, result := range results {
+		if result.Path != untouched {
+			targets = append(targets, ReplaceTarget{Path: result.Path, Stamp: result.Stamp})
+		}
+	}
+	writeSearchFixture(t, root, "changed.txt", "fOo")
+	if err := os.Chtimes(changed, mtime, mtime); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(deleted); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Replace(t.Context(), root, q, "bar", targets)
+	if err != nil || got.Files != 0 || got.Replacements != 0 || len(got.Skipped) != 2 {
+		t.Fatalf("Replace = %+v, %v", got, err)
+	}
+	for _, skipped := range got.Skipped {
+		if !errors.Is(skipped.Reason, document.ErrConflict) {
+			t.Fatalf("%q skip = %v", skipped.Path, skipped.Reason)
+		}
+	}
+	if contents := readSearchFixture(t, changed); contents != "fOo" {
+		t.Fatalf("changed file was overwritten: %q", contents)
+	}
+	if contents := readSearchFixture(t, untouched); contents != "foo" {
+		t.Fatalf("untargeted file was overwritten: %q", contents)
+	}
+	if _, err := os.Stat(deleted); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("deleted file stat = %v", err)
+	}
+}
+
+func TestReplaceSkipsUndetectedEncoding(t *testing.T) {
+	root := searchTempDir(t)
+	original := "foo caf\xe9\n"
+	path := writeSearchFixture(t, root, "unknown.txt", original)
+	q := Query{Pattern: "foo"}
+	results, _ := collectSearch(t, root, q)
+	if len(results) != 1 || results[0].Path != path {
+		t.Fatalf("Run = %+v", results)
+	}
+	targets := []ReplaceTarget{{Path: path, Stamp: results[0].Stamp}}
+	got, err := Replace(t.Context(), root, q, "bar", targets)
+	if err != nil || got.Files != 0 || got.Replacements != 0 || len(got.Skipped) != 1 ||
+		!errors.Is(got.Skipped[0].Reason, document.ErrUnsupported) || errors.Is(got.Skipped[0].Reason, document.ErrConflict) {
+		t.Fatalf("unsupported encoding Replace = %+v, %v", got, err)
+	}
+	if contents := readSearchFixture(t, path); contents != original {
+		t.Fatalf("original bytes changed to %q", contents)
+	}
+	changed := "foo caf\xe8\n"
+	writeSearchFixture(t, root, "unknown.txt", changed)
+	got, err = Replace(t.Context(), root, q, "bar", targets)
+	if err != nil || len(got.Skipped) != 1 || !errors.Is(got.Skipped[0].Reason, document.ErrConflict) {
+		t.Fatalf("stale target Replace = %+v, %v", got, err)
+	}
+	if contents := readSearchFixture(t, path); contents != changed {
+		t.Fatalf("current bytes changed to %q", contents)
+	}
+}
+
+func TestReplaceRejectsOutsideTargets(t *testing.T) {
+	root := searchTempDir(t)
+	outside := writeSearchFixture(t, searchTempDir(t), "real.txt", "foo")
+	stamp, err := document.Stat(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := Query{Pattern: "foo"}
+	targets := []ReplaceTarget{{Path: outside, Stamp: stamp}}
+	got, err := Replace(t.Context(), root, q, "bar", targets)
+	if err != nil || len(got.Skipped) != 1 || !errors.Is(got.Skipped[0].Reason, fsutil.ErrOutside) || got.Files != 0 {
+		t.Fatalf("outside path Replace = %+v, %v", got, err)
+	}
+	t.Run("symlink", func(t *testing.T) {
+		link := filepath.Join(root, "link.txt")
+		if err := os.Symlink(outside, link); err != nil {
+			t.Skipf("symlink unavailable: %v", err)
+		}
+		got, err := Replace(t.Context(), root, q, "bar", []ReplaceTarget{{Path: link, Stamp: stamp}})
+		if err != nil || len(got.Skipped) != 1 || !errors.Is(got.Skipped[0].Reason, fsutil.ErrOutside) || got.Files != 0 {
+			t.Fatalf("outside symlink Replace = %+v, %v", got, err)
+		}
+	})
+	if contents := readSearchFixture(t, outside); contents != "foo" {
+		t.Fatalf("outside file was overwritten: %q", contents)
+	}
+}
+
+func TestReplaceCanceledBeforeWriting(t *testing.T) {
+	root := searchTempDir(t)
+	path := writeSearchFixture(t, root, "text.txt", "foo")
+	q := Query{Pattern: "foo"}
+	result, _ := collectSearch(t, root, q)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	got, err := Replace(ctx, root, q, "bar", []ReplaceTarget{{Path: path, Stamp: result[0].Stamp}})
+	if !errors.Is(err, context.Canceled) || got.Files != 0 || readSearchFixture(t, path) != "foo" {
+		t.Fatalf("canceled Replace = %+v, %v", got, err)
+	}
+}
