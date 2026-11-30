@@ -1,0 +1,121 @@
+package lsp
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Licoy/huncrow/internal/shellenv"
+)
+
+func TestGoplsSmoke(t *testing.T) {
+	const source = `package smoke
+
+func use() {
+	_ = "中😀"; _ = Target
+	_ = "中😀"; _ = Tar
+}
+`
+	const target = `package smoke
+
+const marker = "中😀"; func Target() int { return 1 }
+`
+	m, root := newGoplsSmoke(t, source, target)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	path := filepath.Join(root, "source.go")
+	targetPath := filepath.Join(root, "target.go")
+	diagnostic := make(chan Diagnostic, 1)
+	prefixStart := strings.LastIndex(source, "Tar")
+	prefix := Range{prefixStart, prefixStart + len("Tar")}
+	m.OnDiagnostics(func(p string, version int, diagnostics []Diagnostic) {
+		if p != path || version != 1 {
+			return
+		}
+		for _, d := range diagnostics {
+			if strings.Contains(d.Message, "Tar") {
+				select {
+				case diagnostic <- d:
+				default:
+				}
+			}
+		}
+	})
+	m.Open(path, "go", 1, source)
+
+	items, err := m.Completion(ctx, path, prefix.End)
+	if err != nil {
+		t.Fatalf("gopls completion: %v, status: %+v", err, m.Status()[0])
+	}
+	i := slices.IndexFunc(items, func(item CompletionItem) bool { return item.Label == "Target" })
+	if i < 0 || items[i].Replace == nil || *items[i].Replace != prefix {
+		t.Fatalf("gopls completion at byte %d: got %+v, want Target with byte range %+v", prefix.End, items, prefix)
+	}
+	useStart := strings.Index(source, "Target")
+	use := Range{useStart, useStart + len("Target")}
+	hover, err := m.Hover(ctx, path, use.Start+1)
+	if err != nil || hover == nil || !strings.Contains(hover.Contents, "Target") || hover.Range == nil || *hover.Range != use {
+		t.Fatalf("gopls hover got %+v with %v, want Target at byte range %+v", hover, err, use)
+	}
+	defStart := strings.Index(target, "Target")
+	want := Location{Path: targetPath, Range: Range{defStart, defStart + len("Target")}}
+	locations, err := m.Definition(ctx, path, use.Start+1)
+	if err != nil || !slices.Equal(locations, []Location{want}) {
+		t.Fatalf("gopls definition got %+v with %v, want %+v", locations, err, want)
+	}
+	select {
+	case d := <-diagnostic:
+		if d.Range != prefix || d.Severity != 1 {
+			t.Fatalf("gopls diagnostic got %+v, want error at byte range %+v", d, prefix)
+		}
+	case <-ctx.Done():
+		t.Fatalf("gopls did not publish the undefined Tar diagnostic: %v", ctx.Err())
+	}
+}
+
+func newGoplsSmoke(t *testing.T, source, target string) (*Manager, string) {
+	t.Helper()
+	env := os.Environ()
+	if _, err := shellenv.LookPath(env, "gopls"); err != nil {
+		t.Skipf("gopls unavailable: %v", err)
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, contents := range map[string]string{
+		"go.mod":    "module example.com/huncrow/lsp-smoke\n\ngo 1.23\n",
+		"source.go": source,
+		"target.go": target,
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log, err := os.CreateTemp(root, "gopls-stderr-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	env = append(env, "GOENV=off", "GOFLAGS=", "GOTOOLCHAIN=local", "GOWORK=off", "GOPROXY=off", "GOSUMDB=off", "GOPLSCACHE="+root)
+	m := NewManager(root, env, nil)
+	m.SetLog(log)
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := m.Shutdown(ctx); err != nil {
+			t.Errorf("gopls shutdown: %v", err)
+		}
+		if t.Failed() {
+			if output, err := os.ReadFile(log.Name()); err == nil {
+				t.Logf("gopls stderr:\n%s", output)
+			}
+		}
+		log.Close()
+	})
+	return m, root
+}

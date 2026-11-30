@@ -1,0 +1,284 @@
+package lsp
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+)
+
+type document struct {
+	server *server
+	lang   string
+	versionedText
+	history []versionedText
+}
+
+type versionedText struct {
+	version int
+	text    string
+}
+
+type documentEvent struct {
+	method         string
+	path           string
+	lang           string
+	previous, text string
+	version        int
+	edits          []Edit
+}
+
+func openEvent(path string, doc *document) documentEvent {
+	return documentEvent{method: "textDocument/didOpen", path: path, lang: doc.lang, version: doc.version, text: doc.text}
+}
+
+func (m *Manager) documentPath(path string) string {
+	if !filepath.IsAbs(path) {
+		return filepath.Join(m.root, path)
+	}
+	return filepath.Clean(path)
+}
+
+// Open tracks a document and asynchronously starts its language server.
+func (m *Manager) Open(path, lang string, version int, text string) {
+	if path == "" {
+		return
+	}
+	path = m.documentPath(path)
+	if lang == "" {
+		lang = LanguageForPath(path)
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closing || m.docs[path] != nil {
+		return
+	}
+	doc := &document{lang: lang, versionedText: versionedText{version, text}}
+	m.docs[path] = doc
+	for _, s := range m.servers {
+		if !slices.Contains(s.spec.Languages, lang) {
+			continue
+		}
+		doc.server = s
+		if s.run == nil && s.status.State == Stopped {
+			s.path = path
+			m.startLocked(s)
+		} else {
+			m.sendLocked(s, openEvent(path, doc))
+		}
+		return
+	}
+}
+
+// Change updates an open document if version is newer than its current version.
+func (m *Manager) Change(path string, version int, edits []Edit, full string) {
+	path = m.documentPath(path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	doc := m.docs[path]
+	if doc == nil || version <= doc.version {
+		return
+	}
+	if doc.server == nil {
+		doc.versionedText = versionedText{version, full}
+		return
+	}
+	event := documentEvent{
+		method: "textDocument/didChange", path: path, version: version, edits: slices.Clone(edits),
+		previous: doc.text, text: full,
+	}
+	doc.remember()
+	doc.versionedText = versionedText{version, full}
+	m.sendLocked(doc.server, event)
+}
+
+// Save reports a save for an open document.
+func (m *Manager) Save(path string, text string) {
+	path = m.documentPath(path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if doc := m.docs[path]; doc != nil && doc.server != nil {
+		m.sendLocked(doc.server, documentEvent{method: "textDocument/didSave", path: path, text: text})
+	}
+}
+
+// Close stops tracking a document and sends its close notification.
+func (m *Manager) Close(path string) {
+	path = m.documentPath(path)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if doc := m.docs[path]; doc != nil {
+		delete(m.docs, path)
+		if doc.server != nil {
+			doc.server.signalChanged()
+			m.sendLocked(doc.server, documentEvent{method: "textDocument/didClose", path: path})
+		}
+	}
+}
+
+func (m *Manager) sendLocked(s *server, event documentEvent) {
+	if s.session != nil {
+		if err := s.session.send(event); err != nil {
+			m.enqueueEvent(func() { m.report(fmt.Errorf("lsp: %s: %w", event.method, err)) })
+		}
+	} else if s.pending != nil {
+		s.pending = append(s.pending, event)
+	}
+}
+
+func (s *serverSession) send(event documentEvent) error {
+	document := map[string]any{"uri": fileURI(event.path)}
+	params := map[string]any{"textDocument": document}
+	switch event.method {
+	case "textDocument/didOpen", "textDocument/didClose":
+		if !s.sync.OpenClose {
+			return nil
+		}
+		if event.method == "textDocument/didOpen" {
+			document["languageId"], document["version"], document["text"] = event.lang, event.version, event.text
+		}
+	case "textDocument/didChange":
+		if s.sync.Change == 0 {
+			return nil
+		}
+		document["version"] = event.version
+		changes := []contentChange{{Text: event.text}}
+		if s.sync.Change == 2 {
+			changes = incrementalChanges(event.previous, event.text, event.edits, s.enc)
+		}
+		params["contentChanges"] = changes
+	case "textDocument/didSave":
+		if !s.sync.didSave {
+			return nil
+		}
+		if s.sync.saveText {
+			params["text"] = event.text
+		}
+	}
+	return s.rpc.notify(event.method, params)
+}
+
+type contentChange struct {
+	Range *protocolRange `json:"range,omitempty"`
+	Text  string         `json:"text"`
+}
+
+func incrementalChanges(previous, full string, edits []Edit, encoding PosEncoding) []contentChange {
+	// Apply original ranges right-to-left so edits at a larger offset do not
+	// move the coordinates of earlier edits. Equal-offset inserts retain their
+	// input order in the resulting text.
+	slices.SortStableFunc(edits, func(a, b Edit) int {
+		if a.Range.Start != b.Range.Start {
+			return cmp.Compare(a.Range.Start, b.Range.Start)
+		}
+		return cmp.Compare(a.Range.End, b.Range.End)
+	})
+
+	changes := make([]contentChange, len(edits))
+	remaining, cursor := full, 0
+	for i, edit := range edits {
+		r := edit.Range
+		if r.Start < cursor || r.End < r.Start || r.End > len(previous) {
+			return replaceDocument(previous, full, encoding)
+		}
+		var ok bool
+		remaining, ok = strings.CutPrefix(remaining, previous[cursor:r.Start])
+		if !ok {
+			return replaceDocument(previous, full, encoding)
+		}
+		// A right-hand edit can combine a standalone CR with an LF. At a
+		// shared boundary that would move the earlier edit's wire endpoint.
+		if i > 0 && r.Start == cursor && cursor > 0 && previous[cursor-1] == '\r' && strings.HasPrefix(remaining, "\n") {
+			return replaceDocument(previous, full, encoding)
+		}
+		remaining, ok = strings.CutPrefix(remaining, edit.Text)
+		if !ok {
+			return replaceDocument(previous, full, encoding)
+		}
+		wire := protocolRange{Start: OffsetToPosition(previous, r.Start, encoding), End: OffsetToPosition(previous, r.End, encoding)}
+		if wire.offsets(previous, encoding) != r {
+			return replaceDocument(previous, full, encoding)
+		}
+		changes[len(edits)-i-1] = contentChange{Range: &wire, Text: edit.Text}
+		cursor = r.End
+	}
+	if len(changes) == 0 || remaining != previous[cursor:] {
+		return replaceDocument(previous, full, encoding)
+	}
+	return changes
+}
+
+func replaceDocument(previous, full string, encoding PosEncoding) []contentChange {
+	// A ranged replacement preserves incremental sync when the supplied edits
+	// target a skipped version or cannot be represented as LSP positions.
+	return []contentChange{{Range: &protocolRange{End: OffsetToPosition(previous, len(previous), encoding)}, Text: full}}
+}
+
+func (m *Manager) query(ctx context.Context, path string, offset int, method string) (json.RawMessage, string, PosEncoding, error) {
+	path = m.documentPath(path)
+	m.mu.Lock()
+	doc := m.docs[path]
+	if doc != nil && doc.server == nil {
+		m.mu.Unlock()
+		return nil, "", "", fmt.Errorf("lsp: no server for document language %q", doc.lang)
+	}
+	for doc != nil && m.docs[path] == doc && doc.server.status.State == Starting {
+		changed := doc.server.changed
+		m.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, "", "", ctx.Err()
+		case <-changed:
+		}
+		m.mu.Lock()
+	}
+	if doc == nil || m.docs[path] != doc {
+		m.mu.Unlock()
+		return nil, "", "", fmt.Errorf("lsp: document %q is not open", path)
+	}
+	session := doc.server.session
+	if session == nil {
+		m.mu.Unlock()
+		return nil, "", "", errors.New("lsp: server is not ready")
+	}
+	text, enc := doc.text, session.enc
+	// Queue the request under the same lock as didChange. Its position and
+	// the document the server sees must refer to the same snapshot.
+	await, err := session.rpc.beginCall(ctx, method, map[string]any{
+		"textDocument": map[string]string{"uri": fileURI(path)},
+		"position":     OffsetToPosition(text, offset, enc),
+	})
+	m.mu.Unlock()
+	if err != nil {
+		return nil, text, enc, err
+	}
+	var result json.RawMessage
+	err = await(&result)
+	return result, text, enc, err
+}
+
+func (m *Manager) targetText(path string) (string, error) {
+	path = m.documentPath(path)
+	m.mu.Lock()
+	doc := m.docs[path]
+	if doc != nil {
+		text := doc.text
+		m.mu.Unlock()
+		return text, nil
+	}
+	m.mu.Unlock()
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("lsp: definition target %q is not a regular file", path)
+	}
+	data, err := os.ReadFile(path)
+	return string(data), err
+}

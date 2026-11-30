@@ -1,0 +1,260 @@
+package lsp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+// Completion requests completion items at a byte offset in an open document.
+func (m *Manager) Completion(ctx context.Context, path string, offset int) ([]CompletionItem, error) {
+	raw, text, enc, err := m.query(ctx, path, offset, "textDocument/completion")
+	if err != nil {
+		return nil, err
+	}
+	return decodeCompletion(raw, text, enc)
+}
+
+type protocolCompletion struct {
+	Label         *string         `json:"label"`
+	Detail        string          `json:"detail"`
+	Documentation json.RawMessage `json:"documentation"`
+	Kind          int             `json:"kind"`
+	InsertText    *string         `json:"insertText"`
+	InsertFormat  int             `json:"insertTextFormat"`
+	SortText      string          `json:"sortText"`
+	FilterText    string          `json:"filterText"`
+	TextEdit      *struct {
+		Range   *protocolRange `json:"range"`
+		Insert  *protocolRange `json:"insert"`
+		NewText *string        `json:"newText"`
+	} `json:"textEdit"`
+}
+
+func decodeCompletion(raw json.RawMessage, text string, enc PosEncoding) ([]CompletionItem, error) {
+	raw = bytes.TrimSpace(raw)
+	var items []protocolCompletion
+	if len(raw) > 0 && raw[0] == '{' {
+		var list struct {
+			Items []protocolCompletion `json:"items"`
+		}
+		if err := json.Unmarshal(raw, &list); err != nil {
+			return nil, err
+		}
+		if list.Items == nil {
+			return nil, fmt.Errorf("completion list is missing items")
+		}
+		items = list.Items
+	} else if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		return nil, nil
+	}
+	result := make([]CompletionItem, len(items))
+	for i, item := range items {
+		decoded, err := item.decode(text, enc)
+		if err != nil {
+			return nil, fmt.Errorf("decode completion item %d: %w", i, err)
+		}
+		result[i] = decoded
+	}
+	return result, nil
+}
+
+func (item protocolCompletion) decode(text string, enc PosEncoding) (CompletionItem, error) {
+	if item.Label == nil {
+		return CompletionItem{}, fmt.Errorf("missing label")
+	}
+	result := CompletionItem{
+		Label: *item.Label, Detail: item.Detail, Kind: item.Kind,
+		InsertText: *item.Label, Snippet: item.InsertFormat == 2,
+		SortText: item.SortText, FilterText: item.FilterText,
+	}
+	if item.InsertText != nil {
+		result.InsertText = *item.InsertText
+	}
+	if edit := item.TextEdit; edit != nil {
+		span := edit.Range
+		if edit.Insert != nil {
+			span = edit.Insert
+		}
+		if span == nil || edit.NewText == nil {
+			return CompletionItem{}, fmt.Errorf("incomplete text edit")
+		}
+		replace := span.offsets(text, enc)
+		result.Replace = &replace
+		result.InsertText = *edit.NewText
+	}
+	if len(item.Documentation) > 0 && !bytes.Equal(item.Documentation, []byte("null")) {
+		doc, _, err := decodeContent(item.Documentation, false)
+		if err != nil {
+			return CompletionItem{}, err
+		}
+		result.Documentation = doc
+	}
+	return result, nil
+}
+
+// Hover requests hover content at a byte offset in an open document.
+func (m *Manager) Hover(ctx context.Context, path string, offset int) (*HoverResult, error) {
+	raw, text, enc, err := m.query(ctx, path, offset, "textDocument/hover")
+	if err != nil {
+		return nil, err
+	}
+	return decodeHover(raw, text, enc)
+}
+
+func decodeHover(raw json.RawMessage, text string, enc PosEncoding) (*HoverResult, error) {
+	var hover *struct {
+		Contents json.RawMessage `json:"contents"`
+		Range    *protocolRange  `json:"range"`
+	}
+	if err := json.Unmarshal(raw, &hover); err != nil || hover == nil {
+		return nil, err
+	}
+	contents, markdown, err := decodeHoverContent(hover.Contents)
+	if err != nil {
+		return nil, err
+	}
+	result := &HoverResult{Contents: contents, Markdown: markdown}
+	if hover.Range != nil {
+		span := hover.Range.offsets(text, enc)
+		result.Range = &span
+	}
+	return result, nil
+}
+
+func decodeHoverContent(raw json.RawMessage) (string, bool, error) {
+	raw = bytes.TrimSpace(raw)
+	if len(raw) == 0 || raw[0] != '[' {
+		return decodeContent(raw, true)
+	}
+	var contents []json.RawMessage
+	if err := json.Unmarshal(raw, &contents); err != nil {
+		return "", false, err
+	}
+	sections := make([]string, len(contents))
+	for i, content := range contents {
+		value, _, err := decodeContent(content, true)
+		if err != nil {
+			return "", false, err
+		}
+		sections[i] = value
+	}
+	return strings.Join(sections, "\n\n"), true, nil
+}
+
+func decodeContent(raw json.RawMessage, marked bool) (string, bool, error) {
+	if len(raw) > 0 && raw[0] == '"' {
+		var value string
+		err := json.Unmarshal(raw, &value)
+		return value, marked, err
+	}
+	var content struct {
+		Kind     string  `json:"kind"`
+		Language *string `json:"language"`
+		Value    *string `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &content); err != nil {
+		return "", false, err
+	}
+	if content.Value == nil {
+		return "", false, fmt.Errorf("LSP content is missing a value")
+	}
+	switch content.Kind {
+	case "markdown", "plaintext":
+		return *content.Value, content.Kind == "markdown", nil
+	case "":
+		if marked && content.Language != nil && !strings.ContainsAny(*content.Language, "`\r\n") {
+			return fencedCode(*content.Language, *content.Value), true, nil
+		}
+	}
+	return "", false, fmt.Errorf("invalid LSP content format")
+}
+
+func fencedCode(language, code string) string {
+	length, run := 3, 0
+	for _, c := range code {
+		if c == '`' {
+			run++
+			length = max(length, run+1)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", length)
+	return fence + language + "\n" + code + "\n" + fence
+}
+
+// Definition requests definition locations at a byte offset in an open document.
+func (m *Manager) Definition(ctx context.Context, path string, offset int) ([]Location, error) {
+	raw, text, enc, err := m.query(ctx, path, offset, "textDocument/definition")
+	if err != nil {
+		return nil, err
+	}
+	source := m.documentPath(path)
+	return decodeDefinition(ctx, raw, enc, func(target string) (string, error) {
+		if target == source {
+			return text, nil
+		}
+		return m.targetText(target)
+	})
+}
+
+type protocolLocation struct {
+	URI                  string         `json:"uri"`
+	Range                *protocolRange `json:"range"`
+	TargetURI            string         `json:"targetUri"`
+	TargetSelectionRange *protocolRange `json:"targetSelectionRange"`
+}
+
+func decodeDefinition(ctx context.Context, raw json.RawMessage, enc PosEncoding, textForPath func(string) (string, error)) ([]Location, error) {
+	raw = bytes.TrimSpace(raw)
+	var items []protocolLocation
+	if len(raw) > 0 && raw[0] == '{' {
+		var item protocolLocation
+		if err := json.Unmarshal(raw, &item); err != nil {
+			return nil, err
+		}
+		items = []protocolLocation{item}
+	} else if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, err
+	}
+	if items == nil {
+		return nil, nil
+	}
+	locations := make([]Location, 0, len(items))
+	for _, item := range items {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		location, err := item.location(enc, textForPath)
+		if err != nil {
+			return nil, err
+		}
+		locations = append(locations, location)
+	}
+	return locations, nil
+}
+
+func (item protocolLocation) location(enc PosEncoding, textForPath func(string) (string, error)) (Location, error) {
+	uri, span := item.URI, item.Range
+	if item.TargetURI != "" {
+		uri, span = item.TargetURI, item.TargetSelectionRange
+	}
+	if span == nil {
+		return Location{}, fmt.Errorf("definition location is missing a range")
+	}
+	path, err := uriPath(uri)
+	if err != nil {
+		return Location{}, err
+	}
+	text, err := textForPath(path)
+	if err != nil {
+		return Location{}, err
+	}
+	return Location{Path: path, Range: span.offsets(text, enc)}, nil
+}

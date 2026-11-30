@@ -1,0 +1,237 @@
+package lsp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+)
+
+// Manager owns language servers and their open documents. Its methods are safe
+// for concurrent use. Call Shutdown to release its resources.
+type Manager struct {
+	root    string
+	rootErr error
+	env     []string
+	servers []*server
+
+	mu          sync.Mutex
+	docs        map[string]*document
+	closing     bool
+	stopped     chan struct{}
+	force       context.Context
+	forceStop   context.CancelFunc
+	workers     sync.WaitGroup
+	shutdownErr error
+
+	diagFn   func(string, int, []Diagnostic)
+	statusFn func([]ServerStatus)
+	events   []func()
+	event    *sync.Cond
+
+	logMu sync.Mutex
+	log   io.Writer
+}
+
+type server struct {
+	spec    ServerSpec
+	status  ServerStatus
+	path    string
+	run     *serverRun
+	session *serverSession
+	pending []documentEvent
+	changed chan struct{}
+}
+
+// NewManager takes an independent copy of env and specs. Nil env uses the
+// process environment, and nil specs uses Builtin.
+func NewManager(root string, env []string, specs []ServerSpec) *Manager {
+	if env == nil {
+		env = os.Environ()
+	}
+	if specs == nil {
+		specs = Builtin()
+	}
+	root, rootErr := filepath.Abs(root)
+	force, forceStop := context.WithCancel(context.Background())
+	m := &Manager{
+		root: root, rootErr: rootErr, env: slices.Clone(env),
+		docs: make(map[string]*document), stopped: make(chan struct{}),
+		force: force, forceStop: forceStop,
+	}
+	for _, spec := range specs {
+		spec.Languages = slices.Clone(spec.Languages)
+		spec.RootMarkers = slices.Clone(spec.RootMarkers)
+		spec.Command = slices.Clone(spec.Command)
+		spec.InitOptions = slices.Clone(spec.InitOptions)
+		m.servers = append(m.servers, &server{spec: spec, changed: make(chan struct{}), status: ServerStatus{
+			Name: spec.Name, Languages: spec.Languages, InstallHint: spec.InstallHint, State: Stopped,
+		}})
+	}
+	m.event = sync.NewCond(&m.mu)
+	go m.dispatch()
+	return m
+}
+
+// OnStatus replaces the callback for future status changes. Callbacks execute
+// serially on the manager's dispatcher and may call back into the manager.
+func (m *Manager) OnStatus(fn func([]ServerStatus)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.statusFn = fn
+}
+
+// Status returns an independent snapshot in specification order.
+func (m *Manager) Status() []ServerStatus {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.statusLocked()
+}
+
+func (m *Manager) statusLocked() []ServerStatus {
+	result := make([]ServerStatus, 0, len(m.servers))
+	for _, s := range m.servers {
+		status := s.status
+		status.Languages = slices.Clone(status.Languages)
+		result = append(result, status)
+	}
+	return result
+}
+
+func (m *Manager) setStatus(s *server, state State, version string, err error) {
+	message := ""
+	if err != nil {
+		message = err.Error()
+	}
+	if s.status.State == state && s.status.Version == version && s.status.Err == message {
+		return
+	}
+	if s.status.State != state {
+		s.signalChanged()
+	}
+	s.status.State, s.status.Version, s.status.Err = state, version, message
+	m.publishStatus()
+}
+
+// signalChanged wakes waiters while Manager.mu is held.
+func (s *server) signalChanged() {
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+func (m *Manager) publishStatus() {
+	if fn := m.statusFn; fn != nil {
+		status := m.statusLocked()
+		m.enqueueEvent(func() { fn(status) })
+	}
+}
+
+func (m *Manager) enqueueEvent(fn func()) {
+	m.events = append(m.events, fn)
+	m.event.Signal()
+}
+
+func (m *Manager) dispatch() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for {
+		for len(m.events) == 0 && !m.closing {
+			m.event.Wait()
+		}
+		if len(m.events) == 0 {
+			return
+		}
+		fn := m.events[0]
+		m.events[0] = nil
+		m.events = m.events[1:]
+		m.mu.Unlock()
+		fn()
+		m.mu.Lock()
+	}
+}
+
+// SetLog sets the destination for server stderr and notification errors.
+// A nil writer discards logs.
+func (m *Manager) SetLog(w io.Writer) {
+	m.logMu.Lock()
+	defer m.logMu.Unlock()
+	m.log = w
+}
+
+func (m *Manager) writeLog(data []byte) (int, error) {
+	m.logMu.Lock()
+	defer m.logMu.Unlock()
+	if m.log == nil {
+		return len(data), nil
+	}
+	return m.log.Write(data)
+}
+
+func (m *Manager) report(err error) {
+	if err != nil {
+		_, _ = m.writeLog([]byte(err.Error() + "\n"))
+	}
+}
+
+// Restart stops the named server if necessary and starts a fresh process even
+// after the automatic restart allowance has been exhausted.
+func (m *Manager) Restart(name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closing {
+		return errors.New("lsp: manager is shut down")
+	}
+	for _, s := range m.servers {
+		if s.spec.Name != name {
+			continue
+		}
+		if s.run == nil {
+			m.startLocked(s)
+		} else {
+			s.run.replaced = true
+			s.session, s.pending = nil, nil
+			m.updateStarting(s, 0, nil)
+			s.run.force()
+			s.run.stop()
+		}
+		return nil
+	}
+	return fmt.Errorf("lsp: unknown server %q", name)
+}
+
+// Shutdown shuts down running servers and waits for them to be reaped. A
+// deadline forces their termination. Shutdown may be called concurrently.
+func (m *Manager) Shutdown(ctx context.Context) error {
+	m.mu.Lock()
+	if !m.closing {
+		m.closing = true
+		clear(m.docs)
+		for _, s := range m.servers {
+			if s.run != nil {
+				s.run.stop()
+			}
+			s.session, s.pending = nil, nil
+			m.setStatus(s, Stopped, "", nil)
+		}
+		m.event.Broadcast()
+		go func() {
+			m.workers.Wait()
+			m.forceStop()
+			close(m.stopped)
+		}()
+	}
+	m.mu.Unlock()
+
+	select {
+	case <-m.stopped:
+		return m.shutdownErr
+	case <-ctx.Done():
+		m.forceStop()
+		<-m.stopped
+		return ctx.Err()
+	}
+}

@@ -1,0 +1,225 @@
+package lsp
+
+import (
+	"bufio"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"testing"
+	"time"
+)
+
+const fakeServerEnv = "HUNCROW_TEST_LSP_SERVER"
+
+type fakeConfig struct {
+	Transcript       string
+	Gate             string
+	Sync             json.RawMessage
+	Encoding         PosEncoding
+	DefinitionURI    string
+	Diagnostic       *int
+	CrashImmediately bool
+	CrashAt          int
+	CrashFirstOnly   bool
+	IgnoreShutdown   bool
+}
+
+type fakeEvent struct {
+	Method string          `json:"method"`
+	PID    int             `json:"pid"`
+	Time   time.Time       `json:"time"`
+	Params json.RawMessage `json:"params,omitempty"`
+}
+
+func TestMain(m *testing.M) {
+	if value := os.Getenv(fakeServerEnv); value != "" {
+		var config fakeConfig
+		err := json.Unmarshal([]byte(value), &config)
+		if err == nil {
+			err = runFakeServer(config)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	os.Exit(m.Run())
+}
+
+func runFakeServer(config fakeConfig) error {
+	log, err := os.OpenFile(config.Transcript, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer log.Close()
+	info, err := log.Stat()
+	if err != nil {
+		return err
+	}
+	first := info.Size() == 0
+	server := fakeServer{config: config, log: json.NewEncoder(log), wire: bufio.NewWriter(os.Stdout)}
+	if err := server.record("start", nil); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "fake server stderr")
+	if config.CrashImmediately {
+		return errors.New("intentional startup crash")
+	}
+	if !config.CrashFirstOnly || first {
+		server.crashAt = config.CrashAt
+	}
+	input := bufio.NewReader(os.Stdin)
+	for {
+		frame, err := readFrame(input)
+		if err != nil {
+			return err
+		}
+		var message struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+			Params json.RawMessage `json:"params"`
+		}
+		if err := json.Unmarshal(frame, &message); err != nil {
+			return err
+		}
+		if err := server.record(message.Method, message.Params); err != nil {
+			return err
+		}
+		if message.Method == "exit" && !config.IgnoreShutdown {
+			return nil
+		}
+		if err := server.handle(message.Method, message.ID, message.Params); err != nil {
+			return err
+		}
+	}
+}
+
+type fakeServer struct {
+	config  fakeConfig
+	log     *json.Encoder
+	wire    *bufio.Writer
+	crashAt int
+	queries int
+}
+
+func (s *fakeServer) record(method string, params json.RawMessage) error {
+	return s.log.Encode(fakeEvent{Method: method, PID: os.Getpid(), Time: time.Now(), Params: params})
+}
+
+func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
+	var params struct {
+		TextDocument struct{ URI string }
+	}
+	if len(raw) != 0 {
+		if err := json.Unmarshal(raw, &params); err != nil {
+			return err
+		}
+	}
+	const completion = "textDocument/completion"
+	const hover = "textDocument/hover"
+	const definition = "textDocument/definition"
+	if slices.Contains([]string{completion, hover, definition}, method) {
+		s.queries++
+		if s.queries == s.crashAt {
+			return errors.New("intentional request crash")
+		}
+	}
+	switch method {
+	case "initialize":
+		return s.initialize(id)
+	case "textDocument/didChange":
+		return s.publishDiagnostics(params.TextDocument.URI)
+	case completion:
+		return s.respond(id, []map[string]any{{"label": "fake", "insertText": "fake()"}})
+	case hover:
+		return s.respond(id, map[string]any{"contents": map[string]string{"kind": "markdown", "value": "**fake**"}})
+	case definition:
+		uri := s.config.DefinitionURI
+		if uri == "" {
+			uri = params.TextDocument.URI
+		}
+		return s.respond(id, []map[string]any{{"uri": uri, "range": protocolRange{End: Position{Character: 1}}}})
+	case "shutdown":
+		if !s.config.IgnoreShutdown {
+			return s.respond(id, nil)
+		}
+	}
+	return nil
+}
+
+func (s *fakeServer) initialize(id json.RawMessage) error {
+	if gate := s.config.Gate; gate != "" {
+		for {
+			if _, err := os.Stat(gate); err == nil {
+				break
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+	}
+	sync := s.config.Sync
+	if len(sync) == 0 || string(sync) == "null" {
+		sync = json.RawMessage("2")
+	}
+	return s.respond(id, map[string]any{
+		"capabilities": map[string]any{"textDocumentSync": sync, "positionEncoding": s.config.Encoding},
+		"serverInfo":   map[string]string{"name": "test", "version": "1.2.3"},
+	})
+}
+
+func (s *fakeServer) publishDiagnostics(uri string) error {
+	if s.config.Diagnostic == nil {
+		return nil
+	}
+	return s.send(map[string]any{
+		"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics",
+		"params": map[string]any{
+			"uri": uri, "version": *s.config.Diagnostic,
+			"diagnostics": []map[string]any{{
+				"range":    protocolRange{Start: Position{Character: 1}, End: Position{Character: 3}},
+				"severity": 2, "message": "fake diagnostic", "source": "test", "code": 42,
+			}},
+		},
+	})
+}
+
+func (s *fakeServer) respond(id json.RawMessage, result any) error {
+	return s.send(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
+}
+
+func (s *fakeServer) send(message map[string]any) error {
+	data, err := json.Marshal(message)
+	if err != nil {
+		return err
+	}
+	return writeFrame(s.wire, data)
+}
+
+func readFakeEvents(path string) ([]fakeEvent, error) {
+	log, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer log.Close()
+	decoder := json.NewDecoder(log)
+	var events []fakeEvent
+	for {
+		var event fakeEvent
+		err := decoder.Decode(&event)
+		if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+			return events, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, event)
+	}
+}

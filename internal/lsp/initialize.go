@@ -1,0 +1,129 @@
+package lsp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+type initializeResult struct {
+	Capabilities struct {
+		PositionEncoding PosEncoding     `json:"positionEncoding"`
+		TextDocumentSync json.RawMessage `json:"textDocumentSync"`
+	} `json:"capabilities"`
+	ServerInfo struct {
+		Version string `json:"version"`
+	} `json:"serverInfo"`
+}
+
+func (m *Manager) initialize(ctx context.Context, s *server, session *serverSession, root string) error {
+	rootURI := fileURI(root)
+	params := map[string]any{
+		"processId": os.Getpid(),
+		"rootUri":   rootURI,
+		"workspaceFolders": []map[string]string{
+			{"uri": rootURI, "name": filepath.Base(root)},
+		},
+		"capabilities": map[string]any{
+			"general":   map[string]any{"positionEncodings": []PosEncoding{PositionUTF8, PositionUTF16}},
+			"workspace": map[string]any{"configuration": true},
+			"textDocument": map[string]any{
+				"synchronization":    map[string]any{"didSave": true},
+				"publishDiagnostics": map[string]any{"versionSupport": true},
+				"completion": map[string]any{"completionItem": map[string]any{
+					"snippetSupport": true, "insertReplaceSupport": true,
+					"documentationFormat": []string{"markdown", "plaintext"},
+				}},
+				"hover":      map[string]any{"contentFormat": []string{"markdown", "plaintext"}},
+				"definition": map[string]any{"linkSupport": true},
+			},
+		},
+	}
+	if len(s.spec.InitOptions) != 0 {
+		params["initializationOptions"] = s.spec.InitOptions
+	}
+	var result initializeResult
+	if err := session.rpc.call(ctx, "initialize", params, &result); err != nil {
+		return err
+	}
+	return m.activate(ctx, s, session, result)
+}
+
+func (m *Manager) activate(ctx context.Context, s *server, session *serverSession, result initializeResult) error {
+	session.enc = result.Capabilities.PositionEncoding
+	switch session.enc {
+	case "":
+		session.enc = PositionUTF16
+	case PositionUTF8, PositionUTF16, PositionUTF32:
+	default:
+		return fmt.Errorf("lsp: unsupported position encoding %q", session.enc)
+	}
+	var err error
+	session.sync, err = decodeTextSync(result.Capabilities.TextDocumentSync)
+	if err != nil {
+		return err
+	}
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := session.rpc.notify("initialized", struct{}{}); err != nil {
+		return err
+	}
+	if m.closing {
+		return nil
+	}
+	for _, event := range s.pending {
+		if err := session.send(event); err != nil {
+			return err
+		}
+	}
+	s.session, s.pending = session, nil
+	m.setStatus(s, Ready, result.ServerInfo.Version, nil)
+	return nil
+}
+
+type textSync struct {
+	OpenClose bool            `json:"openClose"`
+	Change    int             `json:"change"`
+	Save      json.RawMessage `json:"save"`
+	didSave   bool
+	saveText  bool
+}
+
+func decodeTextSync(raw json.RawMessage) (textSync, error) {
+	var options textSync
+	switch raw = bytes.TrimSpace(raw); {
+	case len(raw) == 0 || bytes.Equal(raw, []byte("null")):
+		return options, nil
+	case raw[0] == '{':
+		if err := json.Unmarshal(raw, &options); err != nil {
+			return options, fmt.Errorf("lsp: decode textDocumentSync: %w", err)
+		}
+	default:
+		if err := json.Unmarshal(raw, &options.Change); err != nil {
+			return options, fmt.Errorf("lsp: decode textDocumentSync: %w", err)
+		}
+		options.OpenClose = options.Change != 0
+	}
+	switch save := strings.TrimSpace(string(options.Save)); save {
+	case "", "null", "false":
+	case "true":
+		options.didSave = true
+	default:
+		var value struct {
+			IncludeText bool `json:"includeText"`
+		}
+		if err := json.Unmarshal(options.Save, &value); err != nil {
+			return options, fmt.Errorf("lsp: decode textDocumentSync.save: %w", err)
+		}
+		options.didSave, options.saveText = true, value.IncludeText
+	}
+	return options, nil
+}
