@@ -44,9 +44,11 @@ func TestListingGit(t *testing.T) {
 	o := listOptions{git: git, env: env, useIgnoreFiles: true}
 	checkListing(t, root, o, want...)
 	o.useIgnoreFiles = false
-	if relative, err := filepath.Rel(root, git); err == nil {
-		o.git = relative
-	}
+	// A bare name is looked up on the caller's PATH, never in the workspace.
+	o.git = filepath.Base(git)
+	o.env = append(append([]string(nil), env...), "PATH="+filepath.Dir(git))
+	writeListingFile(t, root, o.git, "#!/bin/sh\nexit 1\n")
+	want = append(want, o.git)
 	checkListing(t, root, o, append(want, "workspace.txt", "nested/extra.txt")...)
 }
 

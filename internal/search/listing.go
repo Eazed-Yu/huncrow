@@ -9,8 +9,9 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"runtime"
 	"strings"
+
+	"github.com/Licoy/huncrow/internal/shellenv"
 )
 
 type listOptions struct {
@@ -45,17 +46,18 @@ func listFiles(ctx context.Context, root string, o listOptions, visit func(rel s
 func gitFiles(ctx context.Context, root string, o listOptions) ([]byte, error) {
 	executable := o.git
 	if !filepath.IsAbs(executable) {
-		executable = filepath.Join(root, executable)
+		// Never resolve a bare name against the workspace: a file named git
+		// in an untrusted folder must not run.
+		found, err := shellenv.LookPath(o.env, executable)
+		if err != nil {
+			return nil, err
+		}
+		executable = found
 	}
 	cmd := exec.CommandContext(ctx, executable, "ls-files", "-co", "--exclude-standard", "-z")
 	cmd.Dir = root
-	env := make([]string, 0, len(o.env)+3)
-	if runtime.GOOS == "windows" {
-		// Prevent os/exec from copying SYSTEMROOT from the parent environment.
-		env = append(env, "SYSTEMROOT=")
-	}
-	env = append(env, o.env...)
-	cmd.Env = append(env, "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
+	cmd.Env = append(append([]string(nil), o.env...), "GIT_OPTIONAL_LOCKS=0", "LC_ALL=C")
+	hideConsole(cmd)
 	return cmd.Output()
 }
 
