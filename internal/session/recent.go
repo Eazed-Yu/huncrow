@@ -1,0 +1,121 @@
+package session
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+const recentLimit = 20
+
+// ponytail: serialize updates within this process. Multiple processes sharing
+// a directory would need an interprocess lock around read-modify-write.
+var recentMu sync.Mutex
+
+// RecentEntry records an opened workspace. Mutation must be confined to one goroutine.
+type RecentEntry struct {
+	Path    string    `json:"path"`
+	Missing bool      `json:"-"` // Computed when Recent reads the list.
+	Opened  time.Time `json:"opened"`
+}
+
+// Recent returns recently opened workspaces in most-recently-opened order.
+// An unreadable or invalid list yields no entries.
+func Recent(dir string) []RecentEntry {
+	entries, err := readRecent(dir)
+	if err != nil {
+		return nil
+	}
+	for i := range entries {
+		entries[i].Missing = pathMissing(entries[i].Path)
+	}
+	return entries
+}
+
+// AddRecent moves a workspace to the front of the recent list.
+func AddRecent(dir, root string) error {
+	path, err := fsutil.Abs(root)
+	if err != nil {
+		return err
+	}
+
+	recentMu.Lock()
+	defer recentMu.Unlock()
+	entries, err := readRecent(dir)
+	if err != nil {
+		return err
+	}
+	entries = withoutRecent(entries, path)
+	entries = append([]RecentEntry{{Path: path, Opened: time.Now().UTC()}}, entries...)
+	if len(entries) > recentLimit {
+		entries = entries[:recentLimit]
+	}
+	return writeJSON(recentFilePath(dir), entries)
+}
+
+// RemoveRecent removes a workspace from the recent list if it is present.
+func RemoveRecent(dir, root string) error {
+	path, err := fsutil.Abs(root)
+	if err != nil {
+		return err
+	}
+
+	recentMu.Lock()
+	defer recentMu.Unlock()
+	entries, err := readRecent(dir)
+	if err != nil {
+		return err
+	}
+	count := len(entries)
+	entries = withoutRecent(entries, path)
+	if len(entries) == count {
+		return nil
+	}
+	return writeJSON(recentFilePath(dir), entries)
+}
+
+// ClearRecent removes the recent list, including any invalid list on disk.
+func ClearRecent(dir string) error {
+	recentMu.Lock()
+	defer recentMu.Unlock()
+	return removeFile(recentFilePath(dir))
+}
+
+func recentFilePath(dir string) string {
+	return filepath.Join(dir, "recent.json")
+}
+
+func readRecent(dir string) ([]RecentEntry, error) {
+	path := recentFilePath(dir)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var entries []RecentEntry
+	if err := json.Unmarshal(data, &entries); err != nil {
+		return nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+	for index, entry := range entries {
+		if entry.Path == "" {
+			return nil, fmt.Errorf("decode %s: recent entry %d has no path", path, index)
+		}
+	}
+	return entries, nil
+}
+
+func withoutRecent(entries []RecentEntry, absolutePath string) []RecentEntry {
+	return slices.DeleteFunc(entries, func(entry RecentEntry) bool {
+		return fsutil.EqualPath(entry.Path, absolutePath)
+	})
+}

@@ -1,0 +1,161 @@
+// Package session persists workspace state and recently opened workspaces.
+package session
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"syscall"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+const stateVersion = 1
+
+// ErrCorrupt indicates that a workspace state file could not be decoded.
+var ErrCorrupt = errors.New("session: state file is corrupt")
+
+// Tab describes an open editor. Mutation must be confined to one goroutine.
+type Tab struct {
+	Path   string  `json:"path"`   // Absolute file path.
+	Pinned bool    `json:"pinned"` // False for a preview tab.
+	Group  int     `json:"group"`  // Editor group 0 or 1.
+	Line   int     `json:"line"`   // Zero-based cursor line.
+	Col    int     `json:"col"`    // Zero-based cursor column.
+	Scroll float32 `json:"scroll"`
+}
+
+// State holds a workspace snapshot. Mutation must be confined to one goroutine.
+type State struct {
+	Version     int      `json:"version"`
+	Root        string   `json:"root"` // Absolute workspace root.
+	Tabs        []Tab    `json:"tabs"`
+	Active      [2]int   `json:"active"` // Index into Tabs for each editor group, or -1.
+	Split       bool     `json:"split"`
+	SplitRatio  float32  `json:"splitRatio"` // Zero uses the default of 0.5.
+	SidebarW    float32  `json:"sidebarW"`   // Zero uses the default width.
+	SidebarOpen bool     `json:"sidebarOpen"`
+	PanelH      float32  `json:"panelH"`
+	PanelOpen   bool     `json:"panelOpen"`
+	PanelView   string   `json:"panelView"`
+	View        string   `json:"view"`
+	Expanded    []string `json:"expanded"` // Slash-separated paths relative to Root.
+	SearchQuery string   `json:"searchQuery"`
+}
+
+// Load reads a workspace snapshot, dropping tabs whose files have disappeared.
+// Missing and corrupt snapshots return an empty state for root.
+func Load(dir, root string) (State, error) {
+	empty := State{Root: root, Version: stateVersion, Active: [2]int{-1, -1}}
+	path, err := stateFilePath(dir, root, runtime.GOOS)
+	if err != nil {
+		return empty, err
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return empty, nil
+	}
+	if err != nil {
+		return empty, err
+	}
+	state := empty
+	loaded := &state
+	if err := json.Unmarshal(data, &loaded); err != nil {
+		return empty, fmt.Errorf("%w: %s: %w", ErrCorrupt, path, err)
+	}
+	if loaded == nil {
+		return empty, fmt.Errorf("%w: %s: expected a JSON object", ErrCorrupt, path)
+	}
+	state.dropMissingTabs()
+	state.deduplicateExpanded()
+	return state, nil
+}
+
+// Save atomically persists a workspace snapshot under dir.
+func Save(dir string, s State) error {
+	path, err := stateFilePath(dir, s.Root, runtime.GOOS)
+	if err != nil {
+		return err
+	}
+	return writeJSON(path, s)
+}
+
+// Delete removes the workspace snapshot if it exists.
+func Delete(dir, root string) error {
+	path, err := stateFilePath(dir, root, runtime.GOOS)
+	if err != nil {
+		return err
+	}
+	return removeFile(path)
+}
+
+func stateFilePath(dir, root, goos string) (string, error) {
+	root, err := fsutil.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	if goos == "darwin" || goos == "windows" {
+		root = strings.ToLower(root)
+	}
+	sum := sha256.Sum256([]byte(root))
+	return filepath.Join(dir, "workspaces", hex.EncodeToString(sum[:8])+".json"), nil
+}
+
+func (s *State) dropMissingTabs() {
+	tabs := s.Tabs[:0]
+	active := [2]int{-1, -1}
+	for i, tab := range s.Tabs {
+		if pathMissing(tab.Path) {
+			continue
+		}
+		group := tab.Group
+		if group >= 0 && group < len(active) && s.Active[group] == i {
+			active[group] = len(tabs)
+		}
+		tabs = append(tabs, tab)
+	}
+	s.Tabs, s.Active = tabs, active
+}
+
+func (s *State) deduplicateExpanded() {
+	seen := make(map[string]bool, len(s.Expanded))
+	expanded := s.Expanded[:0]
+	for _, path := range s.Expanded {
+		if !seen[path] {
+			seen[path] = true
+			expanded = append(expanded, path)
+		}
+	}
+	s.Expanded = expanded
+}
+
+func pathMissing(path string) bool {
+	_, err := os.Stat(path)
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
+func writeJSON(path string, value any) error {
+	encoded, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return fsutil.WriteFileAtomic(path, append(encoded, '\n'), 0o600)
+}
+
+func removeFile(path string) error {
+	err := os.Remove(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
