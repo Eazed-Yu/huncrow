@@ -1,0 +1,185 @@
+package keymap
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
+// Mods represents the modifiers held for a key.
+type Mods uint8
+
+const (
+	Ctrl Mods = 1 << iota
+	Alt
+	Shift
+	Meta
+)
+
+// Key is a key press with a canonical lowercase code.
+type Key struct {
+	Mods Mods
+	Code string
+}
+
+// Chord is a sequence of one or two key presses. Callers must synchronize
+// concurrent mutations of the slice.
+type Chord []Key
+
+var modifiers = [...]struct {
+	flag   Mods
+	symbol rune
+	label  string
+}{
+	{Ctrl, '⌃', "Ctrl"},
+	{Alt, '⌥', "Alt"},
+	{Shift, '⇧', "Shift"},
+	{Meta, '⌘', "Win"},
+}
+
+var namedKeys = [...]struct {
+	code, label, macLabel string
+}{
+	{"enter", "Enter", "↵"},
+	{"escape", "Esc", "⎋"},
+	{"tab", "Tab", "⇥"},
+	{"space", "Space", "Space"},
+	{"backspace", "Backspace", "⌫"},
+	{"delete", "Delete", "⌦"},
+	{"up", "↑", "↑"},
+	{"down", "↓", "↓"},
+	{"left", "←", "←"},
+	{"right", "→", "→"},
+	{"home", "Home", "Home"},
+	{"end", "End", "End"},
+	{"pageup", "PageUp", "PageUp"},
+	{"pagedown", "PageDown", "PageDown"},
+	{"insert", "Insert", "Insert"},
+}
+
+// Parse reads a single key or a two-key sequence in configuration or display syntax.
+func Parse(s, goos string) (Chord, error) {
+	parts := strings.Fields(s)
+	if len(parts) < 1 || len(parts) > 2 {
+		return nil, fmt.Errorf("shortcut %q must contain one or two keys", s)
+	}
+	chord := make(Chord, 0, len(parts))
+	for _, part := range parts {
+		key, err := parseKey(part, goos)
+		if err != nil {
+			return nil, fmt.Errorf("shortcut key %q: %w", part, err)
+		}
+		chord = append(chord, key)
+	}
+	return chord, nil
+}
+
+func parseKey(part, goos string) (Key, error) {
+	var mods Mods
+	var keyStart int
+	for offset, symbol := range part {
+		var flag Mods
+		for _, modifier := range modifiers {
+			if modifier.symbol == symbol {
+				flag = modifier.flag
+				break
+			}
+		}
+		if flag == 0 {
+			break
+		}
+		if mods&flag != 0 {
+			return Key{}, fmt.Errorf("duplicate modifier %q", symbol)
+		}
+		mods |= flag
+		keyStart = offset + len(string(symbol))
+	}
+	parts := strings.Split(strings.ToLower(part[keyStart:]), "+")
+	for _, part := range parts[:len(parts)-1] {
+		flag := parseModifier(part, goos)
+		if flag == 0 {
+			return Key{}, fmt.Errorf("unknown modifier %q", part)
+		}
+		if mods&flag != 0 {
+			return Key{}, fmt.Errorf("duplicate modifier %q", part)
+		}
+		mods |= flag
+	}
+	code := parseCode(parts[len(parts)-1])
+	if code == "" {
+		return Key{}, fmt.Errorf("unknown key code %q", parts[len(parts)-1])
+	}
+	return Key{Mods: mods, Code: code}, nil
+}
+
+func parseModifier(name, goos string) Mods {
+	switch name {
+	case "mod":
+		if goos == "darwin" {
+			return Meta
+		}
+		return Ctrl
+	case "ctrl", "control":
+		return Ctrl
+	case "alt", "opt", "option":
+		return Alt
+	case "shift":
+		return Shift
+	case "meta", "cmd", "command", "super", "win":
+		return Meta
+	}
+	return 0
+}
+
+func parseCode(code string) string {
+	if len(code) == 1 && strings.Contains("abcdefghijklmnopqrstuvwxyz0123456789`-=[]\\;',./", code) {
+		return code
+	}
+	if suffix, ok := strings.CutPrefix(code, "f"); ok {
+		number, err := strconv.Atoi(suffix)
+		if err == nil && number >= 1 && number <= 24 && suffix == strconv.Itoa(number) {
+			return code
+		}
+	}
+	for _, named := range namedKeys {
+		if code == named.code || code == strings.ToLower(named.label) || code == named.macLabel {
+			return named.code
+		}
+	}
+	return ""
+}
+
+// Format renders the chord with the platform's modifier labels.
+func Format(c Chord, goos string) string {
+	var formatted strings.Builder
+	for i, key := range c {
+		if i > 0 {
+			formatted.WriteByte(' ')
+		}
+		for _, modifier := range modifiers {
+			if key.Mods&modifier.flag == 0 {
+				continue
+			}
+			if goos == "darwin" {
+				formatted.WriteRune(modifier.symbol)
+			} else {
+				formatted.WriteString(modifier.label)
+				formatted.WriteByte('+')
+			}
+		}
+		formatted.WriteString(formatCode(key.Code, goos))
+	}
+	return formatted.String()
+}
+
+func formatCode(code, goos string) string {
+	for _, named := range namedKeys {
+		if code == named.code {
+			if goos == "darwin" {
+				return named.macLabel
+			}
+			return named.label
+		}
+	}
+	return strings.ToUpper(code)
+}

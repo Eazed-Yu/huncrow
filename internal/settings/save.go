@@ -1,0 +1,229 @@
+package settings
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+// Save validates settings and atomically persists values that differ from the defaults.
+func Save(path string, settings Settings) error {
+	values, err := nonDefaultValues(&settings)
+	if err != nil {
+		return err
+	}
+	source, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if err == nil {
+		file, warning := parseDocument(source)
+		if warning == nil {
+			if edited, ok := editDocument(source, file, values); ok {
+				if bytes.Equal(edited, source) {
+					return nil
+				}
+				return fsutil.WriteFileAtomic(path, edited, 0o600)
+			}
+			for _, property := range file.properties {
+				if _, known := fieldsByKey[property.key]; !known {
+					values[property.key] = property.value
+				}
+			}
+		}
+	}
+	encoded, err := json.MarshalIndent(values, "", "  ")
+	if err != nil {
+		return err
+	}
+	return fsutil.WriteFileAtomic(path, append(encoded, '\n'), 0o600)
+}
+
+func nonDefaultValues(settings *Settings) (map[string]json.RawMessage, error) {
+	defaults := Defaults()
+	values := make(map[string]json.RawMessage)
+	var validated Settings
+	for _, field := range fields {
+		encoded, err := field.encode(settings)
+		if err != nil {
+			return nil, fmt.Errorf("encode %s: %w", field.key, err)
+		}
+		if bytes.Equal(encoded, defaultJSON(field, &defaults)) {
+			continue
+		}
+		if err := field.decode(&validated, encoded); err != nil {
+			return nil, fmt.Errorf("validate %s: %w", field.key, err)
+		}
+		values[field.key] = encoded
+	}
+	return values, nil
+}
+
+type textEdit struct {
+	start, end int
+	text       []byte
+}
+
+func editDocument(source []byte, file document, values map[string]json.RawMessage) ([]byte, bool) {
+	var edits []textEdit
+	var lastRemaining *property
+	seen := make(map[string]bool, len(values))
+	for i := range file.properties {
+		property := &file.properties[i]
+		field, known := fieldsByKey[property.key]
+		value := values[property.key]
+		if known {
+			edit, ok := editProperty(file, *property, field, value)
+			if !ok {
+				return nil, false
+			}
+			edits = append(edits, edit...)
+		}
+		if !known || value != nil {
+			lastRemaining = property
+		}
+		seen[property.key] = true
+	}
+	additions := newProperties(values, seen)
+	hadTrailing := len(file.properties) > 0 && file.properties[len(file.properties)-1].comma >= 0
+	if lastRemaining != nil {
+		edits = append(edits, editComma(*lastRemaining, len(additions) > 0 || hadTrailing)...)
+	}
+	if len(additions) > 0 {
+		edits = append(edits, insertProperties(source, file.close, additions, hadTrailing))
+	}
+	if len(edits) == 0 {
+		return source, true
+	}
+	edited, ok := applyEdits(source, edits)
+	if !ok {
+		return nil, false
+	}
+	_, warning := parseDocument(edited)
+	return edited, warning == nil
+}
+
+func editProperty(file document, property property, field settingField, value json.RawMessage) ([]textEdit, bool) {
+	if value != nil && equivalentValue(property.value, field, value) {
+		return nil, true
+	}
+	if bytes.IndexAny(file.masked[property.start:property.end], lineBreaks) >= 0 {
+		return nil, false
+	}
+	if value != nil {
+		return []textEdit{{property.valueStart, property.end, value}}, true
+	}
+	return removeProperty(file, property)
+}
+
+func equivalentValue(raw []byte, field settingField, value []byte) bool {
+	if bytes.Equal(raw, value) {
+		return true
+	}
+	var parsed Settings
+	if err := field.decode(&parsed, raw); err != nil {
+		return false
+	}
+	encoded, err := field.encode(&parsed)
+	return err == nil && bytes.Equal(value, encoded)
+}
+
+func removeProperty(file document, property property) ([]textEdit, bool) {
+	masked := file.masked
+	start := lineStart(masked, property.start)
+	end := len(masked)
+	if nextLine := bytes.IndexAny(masked[property.end:], lineBreaks); nextLine >= 0 {
+		end = afterLineBreak(masked, property.end+nextLine)
+	}
+	for _, comment := range file.multilineComments {
+		if start < comment.end && end > comment.start {
+			return nil, false
+		}
+	}
+	lastToken := property.end
+	if property.comma >= 0 && property.comma < end {
+		lastToken = property.comma + 1
+	}
+	if skipSpace(masked, start) != property.start || skipSpace(masked, lastToken) < end {
+		return nil, false
+	}
+	edits := []textEdit{{start: start, end: end}}
+	if property.comma >= end {
+		edits = append(edits, textEdit{start: property.comma, end: property.comma + 1})
+	}
+	return edits, true
+}
+
+func editComma(property property, wanted bool) []textEdit {
+	switch {
+	case wanted && property.comma < 0:
+		return []textEdit{{property.end, property.end, []byte{','}}}
+	case !wanted && property.comma >= 0:
+		return []textEdit{{start: property.comma, end: property.comma + 1}}
+	default:
+		return nil
+	}
+}
+
+func newProperties(values map[string]json.RawMessage, seen map[string]bool) []string {
+	var properties []string
+	for _, field := range fields {
+		if value := values[field.key]; value != nil && !seen[field.key] {
+			properties = append(properties, "  "+strconv.Quote(field.key)+": "+string(value))
+		}
+	}
+	return properties
+}
+
+func insertProperties(source []byte, close int, properties []string, trailing bool) textEdit {
+	newline := "\n"
+	if firstBreak := bytes.IndexAny(source, lineBreaks); firstBreak >= 0 {
+		newline = string(source[firstBreak:afterLineBreak(source, firstBreak)])
+	}
+	pos := lineStart(source, close)
+	content := strings.Join(properties, ","+newline)
+	if trailing {
+		content += ","
+	}
+	if skipSpace(source, pos) < close {
+		pos = close
+		content = newline + content
+	}
+	return textEdit{pos, pos, []byte(content + newline)}
+}
+
+func lineStart(source []byte, offset int) int {
+	return bytes.LastIndexAny(source[:offset], lineBreaks) + 1
+}
+
+func afterLineBreak(source []byte, offset int) int {
+	if source[offset] == '\r' && offset+1 < len(source) && source[offset+1] == '\n' {
+		return offset + 2
+	}
+	return offset + 1
+}
+
+func applyEdits(source []byte, edits []textEdit) ([]byte, bool) {
+	slices.SortStableFunc(edits, func(a, b textEdit) int {
+		return a.start - b.start
+	})
+	var result []byte
+	offset := 0
+	for _, edit := range edits {
+		if edit.start < offset {
+			return nil, false
+		}
+		result = append(result, source[offset:edit.start]...)
+		result = append(result, edit.text...)
+		offset = edit.end
+	}
+	return append(result, source[offset:]...), true
+}
