@@ -1,0 +1,74 @@
+[
+  {
+    "prefix": "def",
+    "label": "def function",
+    "body": "def ${1:name}(${2:params}):\n    ${0:pass}",
+    "description": "Declare a function."
+  },
+  {
+    "prefix": "async",
+    "label": "async function",
+    "body": "async def ${1:name}(${2:params}):\n    ${0:pass}",
+    "description": "Declare an async function."
+  },
+  {
+    "prefix": "method",
+    "label": "method declaration",
+    "body": "def ${1:name}(self):\n    ${0:pass}",
+    "description": "Declare an instance method."
+  },
+  {
+    "prefix": "if",
+    "label": "if block",
+    "body": "if ${1:condition}:\n    ${0:pass}",
+    "description": "Run a block conditionally."
+  },
+  {
+    "prefix": "for",
+    "label": "for loop",
+    "body": "for ${1:item} in ${2:items}:\n    ${0:pass}",
+    "description": "Iterate over an iterable."
+  },
+  {
+    "prefix": "while",
+    "label": "while loop",
+    "body": "while ${1:condition}:\n    ${0:pass}",
+    "description": "Loop while a condition is true."
+  },
+  {
+    "prefix": "match",
+    "label": "match statement",
+    "body": "match ${1:value}:\n    case ${2:0}:\n        ${0:pass}\n    case _:\n        pass",
+    "description": "Match a subject against patterns."
+  },
+  {
+    "prefix": "try",
+    "label": "try except",
+    "body": "try:\n    ${1:operation()}\nexcept ${2:Exception} as ${3:exc}:\n    ${0:pass}",
+    "description": "Handle exceptions raised by an operation."
+  },
+  {
+    "prefix": "class",
+    "label": "class declaration",
+    "body": "class ${1:Name}:\n    def __init__(self, ${2:value}):\n        self.$2 = $2\n    $0",
+    "description": "Declare a class with an initializer."
+  },
+  {
+    "prefix": "import",
+    "label": "import from module",
+    "body": "from ${1:module} import ${2:name}\n$0",
+    "description": "Import a name from a module."
+  },
+  {
+    "prefix": "with",
+    "label": "with context manager",
+    "body": "with ${1:open('path')} as ${2:handle}:\n    ${0:pass}",
+    "description": "Run a block inside a context manager."
+  },
+  {
+    "prefix": "test",
+    "label": "test function",
+    "body": "def test_${1:name}():\n    assert ${2:condition}\n    $0",
+    "description": "Declare a test function with an assertion."
+  }
+]

@@ -1,0 +1,74 @@
+[
+  {
+    "prefix": "fn",
+    "label": "fn declaration",
+    "body": "fn ${1:name}(${2:value: i32}) {\n    $0\n}",
+    "description": "Declare a function."
+  },
+  {
+    "prefix": "method",
+    "label": "method declaration",
+    "body": "fn ${1:name}(&self) {\n    $0\n}",
+    "description": "Declare a method borrowing self."
+  },
+  {
+    "prefix": "if",
+    "label": "if block",
+    "body": "if ${1:condition} {\n    $0\n}",
+    "description": "Run a block conditionally."
+  },
+  {
+    "prefix": "for",
+    "label": "for loop",
+    "body": "for ${1:item} in ${2:items} {\n    $0\n}",
+    "description": "Iterate over an iterable."
+  },
+  {
+    "prefix": "while",
+    "label": "while loop",
+    "body": "while ${1:condition} {\n    $0\n}",
+    "description": "Loop while a condition is true."
+  },
+  {
+    "prefix": "match",
+    "label": "match expression",
+    "body": "match ${1:value} {\n    ${2:0} => { $0 },\n    _ => {},\n}",
+    "description": "Branch on a value with pattern matching."
+  },
+  {
+    "prefix": "result",
+    "label": "result match",
+    "body": "match ${1:result} {\n    Ok(${2:value}) => { $0 },\n    Err(${3:err}) => return Err($3.into()),\n}",
+    "description": "Unwrap a successful result or propagate its error."
+  },
+  {
+    "prefix": "struct",
+    "label": "struct declaration",
+    "body": "struct ${1:Name} {\n    ${2:field}: ${3:String},\n    $0\n}",
+    "description": "Declare a struct with a named field."
+  },
+  {
+    "prefix": "enum",
+    "label": "enum declaration",
+    "body": "enum ${1:Name} {\n    ${2:Variant},\n    $0\n}",
+    "description": "Declare an enum with a variant."
+  },
+  {
+    "prefix": "impl",
+    "label": "impl block",
+    "body": "impl ${1:Name} {\n    $0\n}",
+    "description": "Implement methods for a type."
+  },
+  {
+    "prefix": "use",
+    "label": "use declaration",
+    "body": "use ${1:std::collections::HashMap};\n$0",
+    "description": "Import a name into scope."
+  },
+  {
+    "prefix": "test",
+    "label": "test function",
+    "body": "#[test]\nfn ${1:name}() {\n    $0\n}",
+    "description": "Declare a unit test."
+  }
+]

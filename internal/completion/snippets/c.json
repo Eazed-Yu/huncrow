@@ -1,0 +1,74 @@
+[
+  {
+    "prefix": "fn",
+    "label": "fn declaration",
+    "body": "${1:void} ${2:name}(${3:void}) {\n    $0\n}",
+    "description": "Define a function."
+  },
+  {
+    "prefix": "main",
+    "label": "main function",
+    "body": "int main(void) {\n    $0\n    return 0;\n}",
+    "description": "Define the program entry point."
+  },
+  {
+    "prefix": "if",
+    "label": "if block",
+    "body": "if (${1:condition}) {\n    $0\n}",
+    "description": "Run a block conditionally."
+  },
+  {
+    "prefix": "for",
+    "label": "for loop",
+    "body": "for (size_t ${1:i} = 0; $1 < ${2:count}; ++$1) {\n    $0\n}",
+    "description": "Iterate with an index."
+  },
+  {
+    "prefix": "while",
+    "label": "while loop",
+    "body": "while (${1:condition}) {\n    $0\n}",
+    "description": "Loop while a condition is true."
+  },
+  {
+    "prefix": "switch",
+    "label": "switch statement",
+    "body": "switch (${1:value}) {\ncase ${2:match}:\n    $0\n    break;\ndefault:\n    break;\n}",
+    "description": "Branch on a value with switch."
+  },
+  {
+    "prefix": "struct",
+    "label": "struct declaration",
+    "body": "struct ${1:Name} {\n    ${2:int} ${3:field};\n    $0\n};",
+    "description": "Declare a struct with a field."
+  },
+  {
+    "prefix": "typedef",
+    "label": "typedef declaration",
+    "body": "typedef ${1:unsigned int} ${2:Name};\n$0",
+    "description": "Declare an alias for a type."
+  },
+  {
+    "prefix": "include",
+    "label": "include header",
+    "body": "#include <${1:stddef.h}>\n$0",
+    "description": "Include a system header."
+  },
+  {
+    "prefix": "guard",
+    "label": "guard header",
+    "body": "#ifndef ${1:HEADER_H}\n#define $1\n\n$0\n\n#endif",
+    "description": "Guard a header against repeated inclusion."
+  },
+  {
+    "prefix": "error",
+    "label": "error check",
+    "body": "if (${1:result} == ${2:NULL}) {\n    $0\n}",
+    "description": "Handle a failed operation."
+  },
+  {
+    "prefix": "test",
+    "label": "test function",
+    "body": "static void test_${1:name}(void) {\n    assert(${2:condition});\n    $0\n}",
+    "description": "Define a test function with an assertion."
+  }
+]

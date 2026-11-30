@@ -1,0 +1,80 @@
+[
+  {
+    "prefix": "function",
+    "label": "function declaration",
+    "body": "function ${1:name}(${2:value}: ${3:unknown}): ${4:void} {\n  $0\n}",
+    "description": "Declare a function with parameter and return types."
+  },
+  {
+    "prefix": "arrow",
+    "label": "arrow function",
+    "body": "const ${1:name} = (${2:value}: ${3:unknown}): ${4:void} => {\n  $0\n};",
+    "description": "Declare a typed arrow function."
+  },
+  {
+    "prefix": "async",
+    "label": "async function",
+    "body": "async function ${1:name}(${2:value}: ${3:unknown}): Promise<${4:void}> {\n  $0\n}",
+    "description": "Declare an async function with a typed promise."
+  },
+  {
+    "prefix": "method",
+    "label": "method declaration",
+    "body": "${1:name}(${2:value}: ${3:unknown}): ${4:void} {\n  $0\n}",
+    "description": "Declare a typed class method."
+  },
+  {
+    "prefix": "if",
+    "label": "if block",
+    "body": "if (${1:condition}) {\n  $0\n}",
+    "description": "Run a block conditionally."
+  },
+  {
+    "prefix": "forof",
+    "label": "forof loop",
+    "body": "for (const ${1:item} of ${2:items}) {\n  $0\n}",
+    "description": "Iterate over an iterable."
+  },
+  {
+    "prefix": "switch",
+    "label": "switch statement",
+    "body": "switch (${1:value}) {\n  case ${2:match}:\n    $0\n    break;\n  default:\n    break;\n}",
+    "description": "Branch on a value with switch."
+  },
+  {
+    "prefix": "try",
+    "label": "try catch",
+    "body": "try {\n  ${1:operation()};\n} catch (${2:error}) {\n  $0\n}",
+    "description": "Handle exceptions raised by an operation."
+  },
+  {
+    "prefix": "class",
+    "label": "class declaration",
+    "body": "class ${1:Name} {\n  constructor(public readonly ${2:value}: ${3:unknown}) {}\n  $0\n}",
+    "description": "Declare a class with a parameter property."
+  },
+  {
+    "prefix": "interface",
+    "label": "interface declaration",
+    "body": "interface ${1:Name} {\n  ${2:property}: ${3:string};\n  $0\n}",
+    "description": "Declare an interface with a property."
+  },
+  {
+    "prefix": "type",
+    "label": "type alias",
+    "body": "type ${1:Name} = ${2:unknown};\n$0",
+    "description": "Declare a type alias."
+  },
+  {
+    "prefix": "import",
+    "label": "import named binding",
+    "body": "import { ${1:name} } from '${2:module}';\n$0",
+    "description": "Import a named export from a module."
+  },
+  {
+    "prefix": "test",
+    "label": "test case",
+    "body": "test('${1:description}', () => {\n  $0\n});",
+    "description": "Declare a test with the project's test runner."
+  }
+]
