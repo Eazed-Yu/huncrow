@@ -50,28 +50,31 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// settingsMenu is the menu of the settings button until the settings page
-// lands (F2-1): the appearance.
+// settingsMenu is the menu of the settings button: the settings page,
+// settings.json, the appearance and the language.
 func (w *Workbench) settingsMenu(m *ui.Menu) {
-	open := m.Item(locales.ActionOpenSettings()).Disabled(w.opts.UserData == "")
+	open := m.Item(locales.ActionOpenSettings())
 	if s := w.shortcut("settings.open"); s.Single {
 		open.Shortcut(s.Mods, s.Key)
 	}
 	if open.Chosen() {
+		w.openSettingsPage()
+	}
+	if m.Item(locales.ActionOpenSettingsJSON()).Disabled(w.opts.UserData == "").Chosen() {
 		w.openSettings()
 	}
 	m.Separator()
 	m.Submenu(locales.MenuAppearance(), func(m *ui.Menu) {
-		for _, it := range []struct {
-			mode  theme.Mode
-			label string
-		}{
-			{theme.ModeSystem, locales.ThemeSystem()},
-			{theme.ModeLight, locales.ThemeLight()},
-			{theme.ModeDark, locales.ThemeDark()},
-		} {
-			if m.Item(it.label).Radio(w.mode == it.mode).Chosen() {
-				w.setMode(it.mode)
+		for _, mode := range []theme.Mode{theme.ModeSystem, theme.ModeLight, theme.ModeDark} {
+			if m.Item(modeName(mode)).Radio(w.mode == mode).Chosen() {
+				w.setMode(mode)
+			}
+		}
+	})
+	m.Submenu(locales.MenuLanguage(), func(m *ui.Menu) {
+		for _, tag := range localeTags {
+			if m.Item(localeName(tag)).Radio(w.set.Locale == tag).Chosen() {
+				w.setLocaleSetting(tag)
 			}
 		}
 	})

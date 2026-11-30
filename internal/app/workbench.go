@@ -73,6 +73,14 @@ type Workbench struct {
 	// that its directory is watched.
 	settingsGen      uint64
 	watchingSettings bool
+	// applied is the settings as they were applied last; settingsSaving
+	// tells that a write of them runs, settingsResave that they changed
+	// since it began.
+	applied        settings.Settings
+	settingsSaving bool
+	settingsResave bool
+	// page is the state of the settings page.
+	page settingsPage
 
 	mode theme.Mode
 
@@ -114,6 +122,21 @@ type Workbench struct {
 	closing    *closeRequest
 	allowClose bool
 
+	// search is the search panel's state, omni the omnibar's.
+	search searchState
+	omni   omniState
+	// index is the index of the folder's files, nil before Git is found;
+	// indexGen orders the indexes made. recent is the folder's files
+	// opened lately, relative to it, the latest first.
+	index    *fileIndex
+	indexGen uint64
+	recent   []string
+	// git is Git as search runs it, once gitReady; gitGen orders its
+	// detections.
+	git      gitEnv
+	gitReady bool
+	gitGen   uint64
+
 	// toasts wait for the next frame, which has a context to show them.
 	toasts []string
 }
@@ -139,6 +162,7 @@ func New(o Options) *Workbench {
 			w.toasts = append(w.toasts, locales.SettingsInvalid())
 		}
 	}
+	w.applied = cloneSettings(w.set)
 	w.mode = modeOf(w.set.Theme)
 	w.wrap = w.set.EditorWordWrap
 	var user []keymap.Binding
@@ -152,7 +176,7 @@ func New(o Options) *Workbench {
 	if len(w.keys.Warnings()) > 0 {
 		w.toasts = append(w.toasts, locales.KeybindingsInvalid())
 	}
-	w.keyIdx = indexKeys(w.keys)
+	w.keyIdx = indexKeys(w.keys, w.goos)
 	return w
 }
 
@@ -162,9 +186,7 @@ func New(o Options) *Workbench {
 func (w *Workbench) Attach(win *mygo.Window) {
 	w.win = win
 	mygo.Theme.SetSource(themeSource(w.mode))
-	if w.set.Locale != "" {
-		setLocale(w.set.Locale)
-	}
+	setLocale(w.set.Locale)
 	win.OnClose(func(e *mygo.CloseEvent) {
 		if w.allowClose || len(w.dirtyTabs()) == 0 {
 			return
@@ -180,6 +202,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 		win.Update(func() { w.askClose(w.tabIDs(), w.quitApp) })
 	})
 	w.watchSettings()
+	w.detectGit()
 	if w.opts.Open != "" {
 		w.openFolder(w.opts.Open)
 	}
@@ -249,10 +272,8 @@ func (w *Workbench) toggleTerminal() {
 // setMode switches the appearance, and the app's with it, so that the
 // window's controls and menus follow too, and keeps it in settings.json.
 func (w *Workbench) setMode(m theme.Mode) {
-	w.mode = m
-	mygo.Theme.SetSource(themeSource(m))
 	w.set.Theme = themeSetting(m)
-	w.saveSettings()
+	w.commitSettings()
 }
 
 func themeSource(m theme.Mode) mygo.ThemeSource {

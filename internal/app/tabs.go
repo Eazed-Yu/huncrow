@@ -25,6 +25,8 @@ const (
 	kindBinary
 	kindTooLarge
 	kindFailed
+	// kindSettings is the settings page's tab, of no file.
+	kindSettings
 )
 
 // tabInfo is a note on how a text file opened, which the info banner
@@ -53,8 +55,10 @@ type docTab struct {
 	kind    tabKind
 	err     string
 	st      *editor.State
-	svg     *ui.SVG
-	info    tabInfo
+	img     ui.ImageSource
+	// imgW and imgH are the image's size in pixels, 0 when unknown.
+	imgW, imgH int
+	info       tabInfo
 
 	// The file as loaded or last saved.
 	enc    document.Encoding
@@ -74,11 +78,19 @@ type docTab struct {
 	deleted, conflict, force bool
 	// goTo is where the caret goes once the file is loaded.
 	goTo *editor.Pos
+	// goLen is how many bytes after goTo get selected, as a match of the
+	// search opens.
+	goLen int
 }
 
 func (t *docTab) dirty() bool { return t.st != nil && t.st.Buffer.Modified() }
 
-func (t *docTab) name() string { return filepath.Base(t.path) }
+func (t *docTab) name() string {
+	if t.kind == kindSettings {
+		return locales.SettingsTitle()
+	}
+	return filepath.Base(t.path)
+}
 
 func (w *Workbench) tab(id int) *docTab {
 	for _, t := range w.tabs {
@@ -137,6 +149,7 @@ func (w *Workbench) place() navEntry {
 // openFile shows path in a tab: the tab showing it already, else the
 // preview tab in its place, or a new tab after the active one.
 func (w *Workbench) openFile(path string, preview bool) {
+	w.noteRecent(path)
 	if t := w.tabFor(path); t != nil {
 		if !preview {
 			t.preview = false
@@ -194,6 +207,10 @@ func (w *Workbench) goForward() {
 // goPlace shows a place of the history, opening its file again when its
 // tab closed.
 func (w *Workbench) goPlace(e navEntry) {
+	if e.Path == settingsPagePath {
+		w.openSettingsPage()
+		return
+	}
 	pos := editor.Pos{Line: e.Line, Col: e.Col}
 	t := w.tabFor(e.Path)
 	if t == nil {
@@ -298,7 +315,12 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
 	name := t.name()
 	b := ui.ButtonBase(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(1).
 		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
-		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name).Tooltip(w.relPath(t.path))
+		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name)
+	if t.kind == kindSettings {
+		b.Tooltip(name)
+	} else {
+		b.Tooltip(w.relPath(t.path))
+	}
 	if on {
 		b.Selected(true)
 	}
@@ -312,7 +334,11 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
 		b.Background(p.Hover)
 	}
 	b.Children(func() {
-		ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+		if t.kind == kindSettings {
+			ui.Icon(c, icons.Settings).FontSize(theme.TabIconSize).TextColor(p.Text2).Shrink(0)
+		} else {
+			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
+		}
 		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Shrink(1).
 			MaxWidth(theme.TabTitleMax)
 		if t.preview {

@@ -108,32 +108,50 @@ type keyPress struct {
 }
 
 // keyIndex lists the key presses of the keymap's chords: their first keys,
-// and the keys that complete a chord after each first key.
+// and the keys that complete a chord after each first key. Bindings with a
+// When condition wait for the view whose focus it names: tree lists the
+// first keys of those of the file tree (treeFocus).
 type keyIndex struct {
 	firsts []keyPress
 	then   map[keymap.Key][]keyPress
+	tree   []keyPress
 }
 
-func indexKeys(k *keymap.Keymap) keyIndex {
+// treeFocus is the When condition of the file tree's bindings.
+const treeFocus = "treeFocus"
+
+func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 	idx := keyIndex{then: map[keymap.Key][]keyPress{}}
 	seen := map[keymap.Key]bool{}
-	for _, action := range keymap.Actions() {
-		for _, chord := range k.KeysFor(action) {
-			if len(chord) == 0 {
-				continue
+	seenTree := map[keymap.Key]bool{}
+	for _, b := range k.Bindings() {
+		chord, err := keymap.Parse(b.Keys, goos)
+		if err != nil || len(chord) == 0 {
+			continue
+		}
+		m, key, ok := uiKey(chord[0])
+		if !ok {
+			continue
+		}
+		switch b.When {
+		case "":
+		case treeFocus:
+			if len(chord) == 1 && !seenTree[chord[0]] {
+				seenTree[chord[0]] = true
+				idx.tree = append(idx.tree, keyPress{m, key, chord[0]})
 			}
-			m, key, ok := uiKey(chord[0])
-			if !ok {
-				continue
-			}
-			if !seen[chord[0]] {
-				seen[chord[0]] = true
-				idx.firsts = append(idx.firsts, keyPress{m, key, chord[0]})
-			}
-			if len(chord) > 1 {
-				if m, key, ok := uiKey(chord[1]); ok && !slices.ContainsFunc(idx.then[chord[0]], func(p keyPress) bool { return p.km == chord[1] }) {
-					idx.then[chord[0]] = append(idx.then[chord[0]], keyPress{m, key, chord[1]})
-				}
+			continue
+		default:
+			// Bindings of views still to come, as the commit box's.
+			continue
+		}
+		if !seen[chord[0]] {
+			seen[chord[0]] = true
+			idx.firsts = append(idx.firsts, keyPress{m, key, chord[0]})
+		}
+		if len(chord) > 1 {
+			if m, key, ok := uiKey(chord[1]); ok && !slices.ContainsFunc(idx.then[chord[0]], func(p keyPress) bool { return p.km == chord[1] }) {
+				idx.then[chord[0]] = append(idx.then[chord[0]], keyPress{m, key, chord[1]})
 			}
 		}
 	}
@@ -179,7 +197,7 @@ func (w *Workbench) chordExpired() bool {
 // key when one waits, and runs the action it completes. It reports whether
 // the press was the keymap's: an action's key, or the first of a chord.
 func (w *Workbench) press(k keymap.Key, inEditor bool) bool {
-	ctx := keymap.Context{"editorFocus": inEditor}
+	ctx := keymap.Context{"editorFocus": inEditor, treeFocus: false}
 	if w.chordExpired() {
 		w.pending = nil
 	}
@@ -244,4 +262,12 @@ func (w *Workbench) editorInput(ev ui.InputEvent) bool {
 		return false
 	}
 	return w.press(k, true)
+}
+
+// pressTree resolves a key press of the file tree, which has the focus,
+// against the keymap's bindings of the tree.
+func (w *Workbench) pressTree(k keymap.Key) {
+	if action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{treeFocus: true}); action != "" {
+		w.run(action)
+	}
 }

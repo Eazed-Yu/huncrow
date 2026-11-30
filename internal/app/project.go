@@ -47,6 +47,7 @@ func (w *Workbench) openFolder(dir string) {
 	if !same {
 		w.tree = fileTree{}
 		w.nav = navHistory{}
+		w.recent = nil
 	}
 	w.wsGen++
 	gen := w.wsGen
@@ -78,6 +79,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64) {
 	w.degraded = false
 	w.tree.reset()
 	w.view, w.leftOpen = viewFiles, true
+	w.startIndex()
 	if ws.Root() != "" {
 		w.listDir(ws.Root())
 		for dir := range w.tree.state.Open.All() {
@@ -104,6 +106,8 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64) {
 
 // closeWorkspace stops the workspace open, if any.
 func (w *Workbench) closeWorkspace() {
+	w.stopIndex()
+	w.dropResults()
 	if w.wsStop != nil {
 		w.wsStop()
 		w.wsStop = nil
@@ -138,6 +142,7 @@ func (w *Workbench) relPath(path string) string {
 // applyChanges follows changes on disk: the folders of the tree they are
 // in list again, and the tabs of files changed check them.
 func (w *Workbench) applyChanges(changes []workspace.Change) {
+	w.indexChanges(changes)
 	dirs := map[string]bool{}
 	files := map[string]bool{}
 	for _, ch := range changes {

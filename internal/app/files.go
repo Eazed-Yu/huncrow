@@ -78,6 +78,9 @@ type fileTree struct {
 	spring     string
 	springAt   time.Time
 	springSeen bool
+	// doubled tells that a row was double-clicked in this frame, which
+	// the outline reports as Enter is.
+	doubled bool
 }
 
 // reset forgets the folders listed, keeping those open, as the folder
@@ -236,10 +239,11 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		return d
 	}
 	t.state.Prefix = func(r ui.OutlineRow) { treePrefix(c, p, r) }
-	t.springSeen = false
+	t.springSeen, t.doubled = false, false
+	var outline ui.Element
 	ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
 		Background(ui.Transparent).Children(func() {
-		ui.Outline(c, &t.state, w.treeChildren(root), w.treeChildren, func(path string) {
+		outline = ui.Outline(c, &t.state, w.treeChildren(root), w.treeChildren, func(path string) {
 			w.treeRow(c, p, path)
 		}).Grow(1).Padding(0, theme.Space6, theme.Space6, theme.Space6).Label(locales.ViewFiles()).
 			ContextMenu(func(m *ui.Menu) { w.treeMenu(c, m, root) })
@@ -247,7 +251,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	if !t.springSeen {
 		t.spring = ""
 	}
-	w.treeKeys(c)
+	w.treeKeys(c, outline)
 	w.afterTree(root)
 }
 
@@ -330,6 +334,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 	}
 	switch {
 	case row.RowDoubleClicked():
+		t.doubled = true
 		if !e.IsDir {
 			w.openFile(path, false)
 		}
@@ -397,14 +402,16 @@ func (w *Workbench) treeMenu(c *ui.Context, m *ui.Menu, path string) {
 		w.startCreateAt(path, true)
 	}
 	m.Separator()
-	if m.Item(locales.ActionRename()).Shortcut(0, ui.KeyF2).Disabled(root).Chosen() {
+	rename := m.Item(locales.ActionRename()).Disabled(root)
+	if s := w.shortcut("tree.rename"); s.Single {
+		rename.Shortcut(s.Mods, s.Key)
+	}
+	if rename.Chosen() {
 		w.startRename(path)
 	}
 	del := m.Item(locales.ActionDelete()).Disabled(root)
-	if w.goos == "darwin" {
-		del.Shortcut(ui.Super, ui.KeyBackspace)
-	} else {
-		del.Shortcut(0, ui.KeyDelete)
+	if s := w.shortcut("tree.delete"); s.Single {
+		del.Shortcut(s.Mods, s.Key)
 	}
 	if del.Chosen() {
 		w.trash(path)
@@ -435,25 +442,45 @@ func (w *Workbench) revealLabel() string {
 	return locales.ActionRevealFileManager()
 }
 
-// treeKeys are the tree's own keys, while it has the focus: F2 (and Enter
-// on macOS) renames the entry chosen, Delete (and Cmd+Backspace on macOS)
-// moves it to the trash, and Enter elsewhere opens it. The keymap has no
-// actions of the tree yet.
-func (w *Workbench) treeKeys(c *ui.Context) {
+// treeKeys are the tree's own keys, while it has the focus: those the
+// keymap binds while the tree has the focus (treeFocus), as renaming,
+// opening and moving the entry chosen to the trash.
+//
+// The outline takes Enter itself, which it reports as Submitted, as it
+// does a double click.
+func (w *Workbench) treeKeys(c *ui.Context, outline ui.Element) {
 	l := &w.tree.state.List
 	if w.tree.edit != nil {
 		return
 	}
-	mac := w.goos == "darwin"
+	enter := outline.Submitted() && !w.tree.doubled
+	for _, p := range w.keyIdx.tree {
+		pressed := false
+		if p.mods == 0 && p.key == ui.KeyEnter {
+			pressed = enter
+		} else {
+			pressed = l.Shortcut(c, p.mods, p.key)
+		}
+		if pressed {
+			w.pressTree(p.km)
+		}
+	}
+}
+
+// openSelected opens the entry chosen in the tree: a file in a tab, a
+// folder in the tree.
+func (w *Workbench) openSelected() {
 	path := w.selectedPath()
-	if l.Shortcut(c, 0, ui.KeyF2) || mac && l.Shortcut(c, 0, ui.KeyEnter) {
-		w.startRename(path)
-	}
-	if !mac && l.Shortcut(c, 0, ui.KeyEnter) && path != "" && !w.isDir(path) {
+	switch {
+	case path == "":
+	case w.isDir(path):
+		if w.tree.state.Open.Has(path) {
+			w.tree.state.Open.Remove(path)
+		} else {
+			w.tree.state.Open.Add(path)
+		}
+	default:
 		w.openFile(path, false)
-	}
-	if l.Shortcut(c, 0, ui.KeyDelete) || mac && l.Shortcut(c, ui.Super, ui.KeyBackspace) {
-		w.trash(path)
 	}
 }
 

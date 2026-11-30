@@ -80,3 +80,11 @@ var (
 	Binary   = load("file-forbid-line")
 	TooLarge = load("file-warning-line")
 )
+
+// Search.
+var (
+	Replace       = load("exchange-line")
+	ReplaceInFile = load("find-replace-line")
+	ReplaceAll    = load("check-double-line")
+	Exclude       = load("subtract-line")
+)

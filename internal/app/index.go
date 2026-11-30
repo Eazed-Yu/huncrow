@@ -1,0 +1,173 @@
+package app
+
+import (
+	"context"
+	"os"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/search"
+	"github.com/Licoy/huncrow/internal/shellenv"
+	"github.com/Licoy/huncrow/internal/workspace"
+)
+
+// shellEnvTimeout is how long the login shell may take to give its
+// environment, in which Git is looked for.
+const shellEnvTimeout = 5 * time.Second
+
+// gitEnv is Git as search and the index run it: its path, "" when it is
+// not installed, and the environment it runs in.
+type gitEnv struct {
+	path string
+	env  []string
+}
+
+// detectGit finds Git in the background, in the login shell's
+// environment, at the path the settings give or else on its PATH. The
+// folder's file index waits for it.
+func (w *Workbench) detectGit() {
+	w.gitGen++
+	gen := w.gitGen
+	w.gitReady = false
+	path := w.set.GitPath
+	go func() {
+		env, err := shellenv.Resolve(context.Background(), shellEnvTimeout)
+		if err != nil || len(env) == 0 {
+			env = os.Environ()
+		}
+		g := gitEnv{env: env}
+		if git, err := gitx.Detect(env, path); err == nil {
+			g.path = git.Path
+		}
+		w.update(func() {
+			if gen != w.gitGen {
+				return
+			}
+			w.git, w.gitReady = g, true
+			if w.ws != nil {
+				w.startIndex()
+			}
+		})
+	}()
+}
+
+// fileIndex is the index of the folder's files the omnibar finds files
+// in, and the worker keeping it: it refreshes the index as it starts, then
+// applies the workspace's changes in their order, refreshing it again when
+// they ask for it.
+type fileIndex struct {
+	ix     *search.Index
+	stop   context.CancelFunc
+	mu     sync.Mutex
+	queue  [][]workspace.Change
+	wake   chan struct{}
+	gen    uint64
+	ready  bool
+	failed bool
+}
+
+// startIndex indexes the folder open in the background, in place of the
+// index of the one before, once Git is found.
+func (w *Workbench) startIndex() {
+	w.stopIndex()
+	if w.ws == nil || !w.gitReady {
+		return
+	}
+	w.indexGen++
+	ix := search.NewIndex(w.ws.Root(), search.IndexOptions{
+		Exclude:        slices.Concat(w.set.FilesExclude, w.set.SearchExclude),
+		UseIgnoreFiles: w.set.SearchUseIgnore,
+		Git:            w.git.path,
+		Env:            w.git.env,
+	})
+	ix.SetRecent(w.recent)
+	ctx, stop := context.WithCancel(context.Background())
+	fi := &fileIndex{ix: ix, stop: stop, wake: make(chan struct{}, 1), gen: w.indexGen}
+	w.index = fi
+	go w.runIndex(ctx, fi)
+}
+
+func (w *Workbench) stopIndex() {
+	if w.index != nil {
+		w.index.stop()
+		w.index = nil
+	}
+}
+
+// runIndex is fi's worker.
+func (w *Workbench) runIndex(ctx context.Context, fi *fileIndex) {
+	refresh := func() {
+		err := fi.ix.Refresh(ctx)
+		if ctx.Err() != nil {
+			return
+		}
+		w.update(func() {
+			if w.index != fi {
+				return
+			}
+			fi.ready, fi.failed = true, err != nil
+			w.omniIndexed()
+		})
+	}
+	refresh()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-fi.wake:
+		}
+		fi.mu.Lock()
+		batches := fi.queue
+		fi.queue = nil
+		fi.mu.Unlock()
+		for _, changes := range batches {
+			fi.ix.Apply(changes)
+		}
+		if fi.ix.NeedsRefresh() {
+			refresh()
+		} else {
+			w.update(func() {
+				if w.index == fi {
+					w.omniIndexed()
+				}
+			})
+		}
+	}
+}
+
+// indexChanges hands the workspace's changes to the index's worker.
+func (w *Workbench) indexChanges(changes []workspace.Change) {
+	fi := w.index
+	if fi == nil {
+		return
+	}
+	fi.mu.Lock()
+	fi.queue = append(fi.queue, changes)
+	fi.mu.Unlock()
+	select {
+	case fi.wake <- struct{}{}:
+	default:
+	}
+}
+
+// recentLimit is how many files opened lately the omnibar remembers.
+const recentLimit = 50
+
+// noteRecent puts path, relative to the folder, first among the files
+// opened lately, which the omnibar shows first.
+func (w *Workbench) noteRecent(path string) {
+	if w.ws == nil || !inside(path, w.ws.Root()) {
+		return
+	}
+	rel := w.relPath(path)
+	w.recent = slices.DeleteFunc(w.recent, func(p string) bool { return p == rel })
+	w.recent = slices.Insert(w.recent, 0, rel)
+	if len(w.recent) > recentLimit {
+		w.recent = w.recent[:recentLimit]
+	}
+	if w.index != nil {
+		w.index.ix.SetRecent(w.recent)
+	}
+}

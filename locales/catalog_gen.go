@@ -1656,16 +1656,16 @@ func (msgs Messages) ActionCancel() string {
 	return Catalog.Format(msgs.locale, "actionCancel", nil)
 }
 
-// ActionOpenSettings says "Open Settings (JSON)"
+// ActionOpenSettings says "Open Settings"
 // in the language the app shows.
 //
-// The settings menu item opening settings.json in a tab.
+// The settings menu item opening the settings page.
 func ActionOpenSettings() string { return In(i18n.Locale()).ActionOpenSettings() }
 
-// ActionOpenSettings says "Open Settings (JSON)"
+// ActionOpenSettings says "Open Settings"
 // in the language of msgs.
 //
-// The settings menu item opening settings.json in a tab.
+// The settings menu item opening the settings page.
 func (msgs Messages) ActionOpenSettings() string {
 	return Catalog.Format(msgs.locale, "actionOpenSettings", nil)
 }
@@ -1766,4 +1766,2198 @@ func StatusEOLCRLF() string { return In(i18n.Locale()).StatusEOLCRLF() }
 // Carriage return and line feed line endings in the status bar.
 func (msgs Messages) StatusEOLCRLF() string {
 	return Catalog.Format(msgs.locale, "statusEOLCRLF", nil)
+}
+
+// ActionOmnibarFiles says "Go to File"
+// in the language the app shows.
+//
+// The command opening the omnibar on files.
+func ActionOmnibarFiles() string { return In(i18n.Locale()).ActionOmnibarFiles() }
+
+// ActionOmnibarFiles says "Go to File"
+// in the language of msgs.
+//
+// The command opening the omnibar on files.
+func (msgs Messages) ActionOmnibarFiles() string {
+	return Catalog.Format(msgs.locale, "actionOmnibarFiles", nil)
+}
+
+// ActionOmnibarCommands says "Show All Commands"
+// in the language the app shows.
+//
+// The command opening the omnibar on commands.
+func ActionOmnibarCommands() string { return In(i18n.Locale()).ActionOmnibarCommands() }
+
+// ActionOmnibarCommands says "Show All Commands"
+// in the language of msgs.
+//
+// The command opening the omnibar on commands.
+func (msgs Messages) ActionOmnibarCommands() string {
+	return Catalog.Format(msgs.locale, "actionOmnibarCommands", nil)
+}
+
+// ActionOmnibarSymbols says "Go to Symbol"
+// in the language the app shows.
+//
+// The command opening the omnibar on symbols.
+func ActionOmnibarSymbols() string { return In(i18n.Locale()).ActionOmnibarSymbols() }
+
+// ActionOmnibarSymbols says "Go to Symbol"
+// in the language of msgs.
+//
+// The command opening the omnibar on symbols.
+func (msgs Messages) ActionOmnibarSymbols() string {
+	return Catalog.Format(msgs.locale, "actionOmnibarSymbols", nil)
+}
+
+// ActionOmnibarLine says "Go to Line"
+// in the language the app shows.
+//
+// The command opening the omnibar on line numbers.
+func ActionOmnibarLine() string { return In(i18n.Locale()).ActionOmnibarLine() }
+
+// ActionOmnibarLine says "Go to Line"
+// in the language of msgs.
+//
+// The command opening the omnibar on line numbers.
+func (msgs Messages) ActionOmnibarLine() string {
+	return Catalog.Format(msgs.locale, "actionOmnibarLine", nil)
+}
+
+// ActionFileSave says "Save"
+// in the language the app shows.
+//
+// The command saving the active file.
+func ActionFileSave() string { return In(i18n.Locale()).ActionFileSave() }
+
+// ActionFileSave says "Save"
+// in the language of msgs.
+//
+// The command saving the active file.
+func (msgs Messages) ActionFileSave() string {
+	return Catalog.Format(msgs.locale, "actionFileSave", nil)
+}
+
+// ActionFileSaveAll says "Save All"
+// in the language the app shows.
+//
+// The command saving every file with unsaved changes.
+func ActionFileSaveAll() string { return In(i18n.Locale()).ActionFileSaveAll() }
+
+// ActionFileSaveAll says "Save All"
+// in the language of msgs.
+//
+// The command saving every file with unsaved changes.
+func (msgs Messages) ActionFileSaveAll() string {
+	return Catalog.Format(msgs.locale, "actionFileSaveAll", nil)
+}
+
+// ActionTabClose says "Close Tab"
+// in the language the app shows.
+//
+// The command closing the active tab.
+func ActionTabClose() string { return In(i18n.Locale()).ActionTabClose() }
+
+// ActionTabClose says "Close Tab"
+// in the language of msgs.
+//
+// The command closing the active tab.
+func (msgs Messages) ActionTabClose() string {
+	return Catalog.Format(msgs.locale, "actionTabClose", nil)
+}
+
+// ActionFileNew says "New File"
+// in the language the app shows.
+//
+// The command creating a new file in the folder.
+func ActionFileNew() string { return In(i18n.Locale()).ActionFileNew() }
+
+// ActionFileNew says "New File"
+// in the language of msgs.
+//
+// The command creating a new file in the folder.
+func (msgs Messages) ActionFileNew() string {
+	return Catalog.Format(msgs.locale, "actionFileNew", nil)
+}
+
+// ActionFolderOpen says "Open Folder"
+// in the language the app shows.
+//
+// The command choosing a folder to open.
+func ActionFolderOpen() string { return In(i18n.Locale()).ActionFolderOpen() }
+
+// ActionFolderOpen says "Open Folder"
+// in the language of msgs.
+//
+// The command choosing a folder to open.
+func (msgs Messages) ActionFolderOpen() string {
+	return Catalog.Format(msgs.locale, "actionFolderOpen", nil)
+}
+
+// ActionViewFiles says "Show Files"
+// in the language the app shows.
+//
+// The command showing the files view in the left panel.
+func ActionViewFiles() string { return In(i18n.Locale()).ActionViewFiles() }
+
+// ActionViewFiles says "Show Files"
+// in the language of msgs.
+//
+// The command showing the files view in the left panel.
+func (msgs Messages) ActionViewFiles() string {
+	return Catalog.Format(msgs.locale, "actionViewFiles", nil)
+}
+
+// ActionViewSearch says "Search in Folder"
+// in the language the app shows.
+//
+// The command showing the search view with the focus in its query.
+func ActionViewSearch() string { return In(i18n.Locale()).ActionViewSearch() }
+
+// ActionViewSearch says "Search in Folder"
+// in the language of msgs.
+//
+// The command showing the search view with the focus in its query.
+func (msgs Messages) ActionViewSearch() string {
+	return Catalog.Format(msgs.locale, "actionViewSearch", nil)
+}
+
+// ActionViewGit says "Show Git"
+// in the language the app shows.
+//
+// The command showing the Git view in the left panel.
+func ActionViewGit() string { return In(i18n.Locale()).ActionViewGit() }
+
+// ActionViewGit says "Show Git"
+// in the language of msgs.
+//
+// The command showing the Git view in the left panel.
+func (msgs Messages) ActionViewGit() string {
+	return Catalog.Format(msgs.locale, "actionViewGit", nil)
+}
+
+// ActionPanelLeft says "Toggle Left Panel"
+// in the language the app shows.
+//
+// The command showing or hiding the left panel.
+func ActionPanelLeft() string { return In(i18n.Locale()).ActionPanelLeft() }
+
+// ActionPanelLeft says "Toggle Left Panel"
+// in the language of msgs.
+//
+// The command showing or hiding the left panel.
+func (msgs Messages) ActionPanelLeft() string {
+	return Catalog.Format(msgs.locale, "actionPanelLeft", nil)
+}
+
+// ActionPanelBottom says "Toggle Bottom Panel"
+// in the language the app shows.
+//
+// The command showing or hiding the bottom panel.
+func ActionPanelBottom() string { return In(i18n.Locale()).ActionPanelBottom() }
+
+// ActionPanelBottom says "Toggle Bottom Panel"
+// in the language of msgs.
+//
+// The command showing or hiding the bottom panel.
+func (msgs Messages) ActionPanelBottom() string {
+	return Catalog.Format(msgs.locale, "actionPanelBottom", nil)
+}
+
+// ActionTerminalToggle says "Toggle Terminal"
+// in the language the app shows.
+//
+// The command showing or hiding the terminal.
+func ActionTerminalToggle() string { return In(i18n.Locale()).ActionTerminalToggle() }
+
+// ActionTerminalToggle says "Toggle Terminal"
+// in the language of msgs.
+//
+// The command showing or hiding the terminal.
+func (msgs Messages) ActionTerminalToggle() string {
+	return Catalog.Format(msgs.locale, "actionTerminalToggle", nil)
+}
+
+// ActionTerminalNew says "New Terminal"
+// in the language the app shows.
+//
+// The command opening a new terminal session.
+func ActionTerminalNew() string { return In(i18n.Locale()).ActionTerminalNew() }
+
+// ActionTerminalNew says "New Terminal"
+// in the language of msgs.
+//
+// The command opening a new terminal session.
+func (msgs Messages) ActionTerminalNew() string {
+	return Catalog.Format(msgs.locale, "actionTerminalNew", nil)
+}
+
+// ActionEditorFind says "Find"
+// in the language the app shows.
+//
+// The command finding in the active editor.
+func ActionEditorFind() string { return In(i18n.Locale()).ActionEditorFind() }
+
+// ActionEditorFind says "Find"
+// in the language of msgs.
+//
+// The command finding in the active editor.
+func (msgs Messages) ActionEditorFind() string {
+	return Catalog.Format(msgs.locale, "actionEditorFind", nil)
+}
+
+// ActionEditorReplace says "Replace"
+// in the language the app shows.
+//
+// The command replacing in the active editor.
+func ActionEditorReplace() string { return In(i18n.Locale()).ActionEditorReplace() }
+
+// ActionEditorReplace says "Replace"
+// in the language of msgs.
+//
+// The command replacing in the active editor.
+func (msgs Messages) ActionEditorReplace() string {
+	return Catalog.Format(msgs.locale, "actionEditorReplace", nil)
+}
+
+// ActionEditorSplit says "Split Editor"
+// in the language the app shows.
+//
+// The command splitting the editor.
+func ActionEditorSplit() string { return In(i18n.Locale()).ActionEditorSplit() }
+
+// ActionEditorSplit says "Split Editor"
+// in the language of msgs.
+//
+// The command splitting the editor.
+func (msgs Messages) ActionEditorSplit() string {
+	return Catalog.Format(msgs.locale, "actionEditorSplit", nil)
+}
+
+// ActionNavBack says "Go Back"
+// in the language the app shows.
+//
+// The command going back to the previous place.
+func ActionNavBack() string { return In(i18n.Locale()).ActionNavBack() }
+
+// ActionNavBack says "Go Back"
+// in the language of msgs.
+//
+// The command going back to the previous place.
+func (msgs Messages) ActionNavBack() string {
+	return Catalog.Format(msgs.locale, "actionNavBack", nil)
+}
+
+// ActionNavForward says "Go Forward"
+// in the language the app shows.
+//
+// The command going forward to the next place.
+func ActionNavForward() string { return In(i18n.Locale()).ActionNavForward() }
+
+// ActionNavForward says "Go Forward"
+// in the language of msgs.
+//
+// The command going forward to the next place.
+func (msgs Messages) ActionNavForward() string {
+	return Catalog.Format(msgs.locale, "actionNavForward", nil)
+}
+
+// ActionEditorSuggest says "Trigger Suggestions"
+// in the language the app shows.
+//
+// The command showing completions in the editor.
+func ActionEditorSuggest() string { return In(i18n.Locale()).ActionEditorSuggest() }
+
+// ActionEditorSuggest says "Trigger Suggestions"
+// in the language of msgs.
+//
+// The command showing completions in the editor.
+func (msgs Messages) ActionEditorSuggest() string {
+	return Catalog.Format(msgs.locale, "actionEditorSuggest", nil)
+}
+
+// ActionEditorDefinition says "Go to Definition"
+// in the language the app shows.
+//
+// The command going to the definition of the symbol under the caret.
+func ActionEditorDefinition() string { return In(i18n.Locale()).ActionEditorDefinition() }
+
+// ActionEditorDefinition says "Go to Definition"
+// in the language of msgs.
+//
+// The command going to the definition of the symbol under the caret.
+func (msgs Messages) ActionEditorDefinition() string {
+	return Catalog.Format(msgs.locale, "actionEditorDefinition", nil)
+}
+
+// ActionGitCommit says "Git: Commit"
+// in the language the app shows.
+//
+// The command committing the staged changes.
+func ActionGitCommit() string { return In(i18n.Locale()).ActionGitCommit() }
+
+// ActionGitCommit says "Git: Commit"
+// in the language of msgs.
+//
+// The command committing the staged changes.
+func (msgs Messages) ActionGitCommit() string {
+	return Catalog.Format(msgs.locale, "actionGitCommit", nil)
+}
+
+// ActionSettingsOpen says "Open Settings"
+// in the language the app shows.
+//
+// The command opening the settings page.
+func ActionSettingsOpen() string { return In(i18n.Locale()).ActionSettingsOpen() }
+
+// ActionSettingsOpen says "Open Settings"
+// in the language of msgs.
+//
+// The command opening the settings page.
+func (msgs Messages) ActionSettingsOpen() string {
+	return Catalog.Format(msgs.locale, "actionSettingsOpen", nil)
+}
+
+// ActionTreeRename says "Files: Rename"
+// in the language the app shows.
+//
+// The command renaming the file selected in the tree.
+func ActionTreeRename() string { return In(i18n.Locale()).ActionTreeRename() }
+
+// ActionTreeRename says "Files: Rename"
+// in the language of msgs.
+//
+// The command renaming the file selected in the tree.
+func (msgs Messages) ActionTreeRename() string {
+	return Catalog.Format(msgs.locale, "actionTreeRename", nil)
+}
+
+// ActionTreeOpen says "Files: Open"
+// in the language the app shows.
+//
+// The command opening the file selected in the tree.
+func ActionTreeOpen() string { return In(i18n.Locale()).ActionTreeOpen() }
+
+// ActionTreeOpen says "Files: Open"
+// in the language of msgs.
+//
+// The command opening the file selected in the tree.
+func (msgs Messages) ActionTreeOpen() string {
+	return Catalog.Format(msgs.locale, "actionTreeOpen", nil)
+}
+
+// ActionTreeDelete says "Files: Move to Trash"
+// in the language the app shows.
+//
+// The command moving the file selected in the tree to the trash.
+func ActionTreeDelete() string { return In(i18n.Locale()).ActionTreeDelete() }
+
+// ActionTreeDelete says "Files: Move to Trash"
+// in the language of msgs.
+//
+// The command moving the file selected in the tree to the trash.
+func (msgs Messages) ActionTreeDelete() string {
+	return Catalog.Format(msgs.locale, "actionTreeDelete", nil)
+}
+
+// ActionTreeNewFile says "Files: New File"
+// in the language the app shows.
+//
+// The command creating a file in the tree.
+func ActionTreeNewFile() string { return In(i18n.Locale()).ActionTreeNewFile() }
+
+// ActionTreeNewFile says "Files: New File"
+// in the language of msgs.
+//
+// The command creating a file in the tree.
+func (msgs Messages) ActionTreeNewFile() string {
+	return Catalog.Format(msgs.locale, "actionTreeNewFile", nil)
+}
+
+// ActionTreeNewFolder says "Files: New Folder"
+// in the language the app shows.
+//
+// The command creating a folder in the tree.
+func ActionTreeNewFolder() string { return In(i18n.Locale()).ActionTreeNewFolder() }
+
+// ActionTreeNewFolder says "Files: New Folder"
+// in the language of msgs.
+//
+// The command creating a folder in the tree.
+func (msgs Messages) ActionTreeNewFolder() string {
+	return Catalog.Format(msgs.locale, "actionTreeNewFolder", nil)
+}
+
+// ActionTreeCollapseAll says "Files: Collapse All"
+// in the language the app shows.
+//
+// The command collapsing every folder of the tree.
+func ActionTreeCollapseAll() string { return In(i18n.Locale()).ActionTreeCollapseAll() }
+
+// ActionTreeCollapseAll says "Files: Collapse All"
+// in the language of msgs.
+//
+// The command collapsing every folder of the tree.
+func (msgs Messages) ActionTreeCollapseAll() string {
+	return Catalog.Format(msgs.locale, "actionTreeCollapseAll", nil)
+}
+
+// ActionOpenSettingsJSON says "Open settings.json"
+// in the language the app shows.
+//
+// A command and button opening settings.json in an editor tab.
+func ActionOpenSettingsJSON() string { return In(i18n.Locale()).ActionOpenSettingsJSON() }
+
+// ActionOpenSettingsJSON says "Open settings.json"
+// in the language of msgs.
+//
+// A command and button opening settings.json in an editor tab.
+func (msgs Messages) ActionOpenSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "actionOpenSettingsJSON", nil)
+}
+
+// ActionOpenKeybindingsJSON says "Open keybindings.json"
+// in the language the app shows.
+//
+// A command and button opening keybindings.json in an editor tab.
+func ActionOpenKeybindingsJSON() string { return In(i18n.Locale()).ActionOpenKeybindingsJSON() }
+
+// ActionOpenKeybindingsJSON says "Open keybindings.json"
+// in the language of msgs.
+//
+// A command and button opening keybindings.json in an editor tab.
+func (msgs Messages) ActionOpenKeybindingsJSON() string {
+	return Catalog.Format(msgs.locale, "actionOpenKeybindingsJSON", nil)
+}
+
+// ActionEditInSettingsJSON says "Edit in settings.json"
+// in the language the app shows.
+//
+// The button of a setting the settings page cannot edit, opening
+// settings.json.
+func ActionEditInSettingsJSON() string { return In(i18n.Locale()).ActionEditInSettingsJSON() }
+
+// ActionEditInSettingsJSON says "Edit in settings.json"
+// in the language of msgs.
+//
+// The button of a setting the settings page cannot edit, opening
+// settings.json.
+func (msgs Messages) ActionEditInSettingsJSON() string {
+	return Catalog.Format(msgs.locale, "actionEditInSettingsJSON", nil)
+}
+
+// ToastComingSoon says "Coming soon"
+// in the language the app shows.
+//
+// A toast when a command's feature is not built yet.
+func ToastComingSoon() string { return In(i18n.Locale()).ToastComingSoon() }
+
+// ToastComingSoon says "Coming soon"
+// in the language of msgs.
+//
+// A toast when a command's feature is not built yet.
+func (msgs Messages) ToastComingSoon() string {
+	return Catalog.Format(msgs.locale, "toastComingSoon", nil)
+}
+
+// CommandPickTheme says "Change Theme…"
+// in the language the app shows.
+//
+// The command choosing the appearance in the omnibar.
+func CommandPickTheme() string { return In(i18n.Locale()).CommandPickTheme() }
+
+// CommandPickTheme says "Change Theme…"
+// in the language of msgs.
+//
+// The command choosing the appearance in the omnibar.
+func (msgs Messages) CommandPickTheme() string {
+	return Catalog.Format(msgs.locale, "commandPickTheme", nil)
+}
+
+// CommandPickLocale says "Change Language…"
+// in the language the app shows.
+//
+// The command choosing the language in the omnibar.
+func CommandPickLocale() string { return In(i18n.Locale()).CommandPickLocale() }
+
+// CommandPickLocale says "Change Language…"
+// in the language of msgs.
+//
+// The command choosing the language in the omnibar.
+func (msgs Messages) CommandPickLocale() string {
+	return Catalog.Format(msgs.locale, "commandPickLocale", nil)
+}
+
+// LocaleSystem says "Follow System"
+// in the language the app shows.
+//
+// The choice of the language that follows the system's.
+func LocaleSystem() string { return In(i18n.Locale()).LocaleSystem() }
+
+// LocaleSystem says "Follow System"
+// in the language of msgs.
+//
+// The choice of the language that follows the system's.
+func (msgs Messages) LocaleSystem() string {
+	return Catalog.Format(msgs.locale, "localeSystem", nil)
+}
+
+// MenuLanguage says "Language"
+// in the language the app shows.
+//
+// The submenu of the settings menu choosing the language.
+func MenuLanguage() string { return In(i18n.Locale()).MenuLanguage() }
+
+// MenuLanguage says "Language"
+// in the language of msgs.
+//
+// The submenu of the settings menu choosing the language.
+func (msgs Messages) MenuLanguage() string {
+	return Catalog.Format(msgs.locale, "menuLanguage", nil)
+}
+
+// OmniNoFolder says "Open a folder to go to its files"
+// in the language the app shows.
+//
+// The omnibar's row while no folder is open.
+func OmniNoFolder() string { return In(i18n.Locale()).OmniNoFolder() }
+
+// OmniNoFolder says "Open a folder to go to its files"
+// in the language of msgs.
+//
+// The omnibar's row while no folder is open.
+func (msgs Messages) OmniNoFolder() string {
+	return Catalog.Format(msgs.locale, "omniNoFolder", nil)
+}
+
+// OmniIndexing says "Indexing files…"
+// in the language the app shows.
+//
+// The omnibar's row while the folder's files are being indexed.
+func OmniIndexing() string { return In(i18n.Locale()).OmniIndexing() }
+
+// OmniIndexing says "Indexing files…"
+// in the language of msgs.
+//
+// The omnibar's row while the folder's files are being indexed.
+func (msgs Messages) OmniIndexing() string {
+	return Catalog.Format(msgs.locale, "omniIndexing", nil)
+}
+
+// OmniNoFiles says "No matching files"
+// in the language the app shows.
+//
+// The omnibar's row when no file matches.
+func OmniNoFiles() string { return In(i18n.Locale()).OmniNoFiles() }
+
+// OmniNoFiles says "No matching files"
+// in the language of msgs.
+//
+// The omnibar's row when no file matches.
+func (msgs Messages) OmniNoFiles() string {
+	return Catalog.Format(msgs.locale, "omniNoFiles", nil)
+}
+
+// OmniNoCommands says "No matching commands"
+// in the language the app shows.
+//
+// The omnibar's row when no command matches.
+func OmniNoCommands() string { return In(i18n.Locale()).OmniNoCommands() }
+
+// OmniNoCommands says "No matching commands"
+// in the language of msgs.
+//
+// The omnibar's row when no command matches.
+func (msgs Messages) OmniNoCommands() string {
+	return Catalog.Format(msgs.locale, "omniNoCommands", nil)
+}
+
+// OmniSymbolsNeedLSP says "Symbols need a language service"
+// in the language the app shows.
+//
+// The omnibar's row in symbol mode, until language services land.
+func OmniSymbolsNeedLSP() string { return In(i18n.Locale()).OmniSymbolsNeedLSP() }
+
+// OmniSymbolsNeedLSP says "Symbols need a language service"
+// in the language of msgs.
+//
+// The omnibar's row in symbol mode, until language services land.
+func (msgs Messages) OmniSymbolsNeedLSP() string {
+	return Catalog.Format(msgs.locale, "omniSymbolsNeedLSP", nil)
+}
+
+// OmniNoEditor says "Open a file to go to a line"
+// in the language the app shows.
+//
+// The omnibar's row in line mode while no text file is active.
+func OmniNoEditor() string { return In(i18n.Locale()).OmniNoEditor() }
+
+// OmniNoEditor says "Open a file to go to a line"
+// in the language of msgs.
+//
+// The omnibar's row in line mode while no text file is active.
+func (msgs Messages) OmniNoEditor() string {
+	return Catalog.Format(msgs.locale, "omniNoEditor", nil)
+}
+
+// OmniLineHint says "Type a line from 1 to {count}, or line:column"
+// in the language the app shows.
+//
+// The omnibar's hint in line mode.
+func OmniLineHint(count int) string { return In(i18n.Locale()).OmniLineHint(count) }
+
+// OmniLineHint says "Type a line from 1 to {count}, or line:column"
+// in the language of msgs.
+//
+// The omnibar's hint in line mode.
+func (msgs Messages) OmniLineHint(count int) string {
+	return Catalog.Format(msgs.locale, "omniLineHint", map[string]any{"count": count})
+}
+
+// OmniGoToLine says "Go to line {line}"
+// in the language the app shows.
+//
+// The omnibar's row going to a line.
+func OmniGoToLine(line int) string { return In(i18n.Locale()).OmniGoToLine(line) }
+
+// OmniGoToLine says "Go to line {line}"
+// in the language of msgs.
+//
+// The omnibar's row going to a line.
+func (msgs Messages) OmniGoToLine(line int) string {
+	return Catalog.Format(msgs.locale, "omniGoToLine", map[string]any{"line": line})
+}
+
+// OmniGoToLineCol says "Go to line {line}, column {column}"
+// in the language the app shows.
+//
+// The omnibar's row going to a line and column.
+func OmniGoToLineCol(line int, column int) string {
+	return In(i18n.Locale()).OmniGoToLineCol(line, column)
+}
+
+// OmniGoToLineCol says "Go to line {line}, column {column}"
+// in the language of msgs.
+//
+// The omnibar's row going to a line and column.
+func (msgs Messages) OmniGoToLineCol(line int, column int) string {
+	return Catalog.Format(msgs.locale, "omniGoToLineCol", map[string]any{"line": line, "column": column})
+}
+
+// OmniSearchHint says "Type text to search the folder for"
+// in the language the app shows.
+//
+// The omnibar's hint in search mode.
+func OmniSearchHint() string { return In(i18n.Locale()).OmniSearchHint() }
+
+// OmniSearchHint says "Type text to search the folder for"
+// in the language of msgs.
+//
+// The omnibar's hint in search mode.
+func (msgs Messages) OmniSearchHint() string {
+	return Catalog.Format(msgs.locale, "omniSearchHint", nil)
+}
+
+// OmniSearchFor says "Search the folder for “{query}”"
+// in the language the app shows.
+//
+// The omnibar's row searching the folder.
+func OmniSearchFor(query string) string { return In(i18n.Locale()).OmniSearchFor(query) }
+
+// OmniSearchFor says "Search the folder for “{query}”"
+// in the language of msgs.
+//
+// The omnibar's row searching the folder.
+func (msgs Messages) OmniSearchFor(query string) string {
+	return Catalog.Format(msgs.locale, "omniSearchFor", map[string]any{"query": query})
+}
+
+// OmniHelpFiles says "Go to file"
+// in the language the app shows.
+//
+// The omnibar's help row of the files mode (no prefix).
+func OmniHelpFiles() string { return In(i18n.Locale()).OmniHelpFiles() }
+
+// OmniHelpFiles says "Go to file"
+// in the language of msgs.
+//
+// The omnibar's help row of the files mode (no prefix).
+func (msgs Messages) OmniHelpFiles() string {
+	return Catalog.Format(msgs.locale, "omniHelpFiles", nil)
+}
+
+// OmniHelpCommands says "Run a command"
+// in the language the app shows.
+//
+// The omnibar's help row of the > prefix.
+func OmniHelpCommands() string { return In(i18n.Locale()).OmniHelpCommands() }
+
+// OmniHelpCommands says "Run a command"
+// in the language of msgs.
+//
+// The omnibar's help row of the > prefix.
+func (msgs Messages) OmniHelpCommands() string {
+	return Catalog.Format(msgs.locale, "omniHelpCommands", nil)
+}
+
+// OmniHelpSymbols says "Go to symbol"
+// in the language the app shows.
+//
+// The omnibar's help row of the @ prefix.
+func OmniHelpSymbols() string { return In(i18n.Locale()).OmniHelpSymbols() }
+
+// OmniHelpSymbols says "Go to symbol"
+// in the language of msgs.
+//
+// The omnibar's help row of the @ prefix.
+func (msgs Messages) OmniHelpSymbols() string {
+	return Catalog.Format(msgs.locale, "omniHelpSymbols", nil)
+}
+
+// OmniHelpLine says "Go to line"
+// in the language the app shows.
+//
+// The omnibar's help row of the : prefix.
+func OmniHelpLine() string { return In(i18n.Locale()).OmniHelpLine() }
+
+// OmniHelpLine says "Go to line"
+// in the language of msgs.
+//
+// The omnibar's help row of the : prefix.
+func (msgs Messages) OmniHelpLine() string {
+	return Catalog.Format(msgs.locale, "omniHelpLine", nil)
+}
+
+// OmniHelpSearch says "Search in folder"
+// in the language the app shows.
+//
+// The omnibar's help row of the # prefix.
+func OmniHelpSearch() string { return In(i18n.Locale()).OmniHelpSearch() }
+
+// OmniHelpSearch says "Search in folder"
+// in the language of msgs.
+//
+// The omnibar's help row of the # prefix.
+func (msgs Messages) OmniHelpSearch() string {
+	return Catalog.Format(msgs.locale, "omniHelpSearch", nil)
+}
+
+// OmniHelpHelp says "Show these prefixes"
+// in the language the app shows.
+//
+// The omnibar's help row of the ? prefix.
+func OmniHelpHelp() string { return In(i18n.Locale()).OmniHelpHelp() }
+
+// OmniHelpHelp says "Show these prefixes"
+// in the language of msgs.
+//
+// The omnibar's help row of the ? prefix.
+func (msgs Messages) OmniHelpHelp() string {
+	return Catalog.Format(msgs.locale, "omniHelpHelp", nil)
+}
+
+// OmniHelpNoPrefix says "…"
+// in the language the app shows.
+//
+// The key cap of the files mode in the omnibar's help, which has no prefix.
+func OmniHelpNoPrefix() string { return In(i18n.Locale()).OmniHelpNoPrefix() }
+
+// OmniHelpNoPrefix says "…"
+// in the language of msgs.
+//
+// The key cap of the files mode in the omnibar's help, which has no prefix.
+func (msgs Messages) OmniHelpNoPrefix() string {
+	return Catalog.Format(msgs.locale, "omniHelpNoPrefix", nil)
+}
+
+// OmniCurrent says "Current"
+// in the language the app shows.
+//
+// Marks the choice in use in the omnibar's pickers.
+func OmniCurrent() string { return In(i18n.Locale()).OmniCurrent() }
+
+// OmniCurrent says "Current"
+// in the language of msgs.
+//
+// Marks the choice in use in the omnibar's pickers.
+func (msgs Messages) OmniCurrent() string {
+	return Catalog.Format(msgs.locale, "omniCurrent", nil)
+}
+
+// OmniFooterChoose says "{keys} to choose"
+// in the language the app shows.
+//
+// The omnibar's footer: the keys moving the selection.
+func OmniFooterChoose(keys string) string { return In(i18n.Locale()).OmniFooterChoose(keys) }
+
+// OmniFooterChoose says "{keys} to choose"
+// in the language of msgs.
+//
+// The omnibar's footer: the keys moving the selection.
+func (msgs Messages) OmniFooterChoose(keys string) string {
+	return Catalog.Format(msgs.locale, "omniFooterChoose", map[string]any{"keys": keys})
+}
+
+// OmniFooterOpen says "{keys} to open"
+// in the language the app shows.
+//
+// The omnibar's footer: the key opening the row selected.
+func OmniFooterOpen(keys string) string { return In(i18n.Locale()).OmniFooterOpen(keys) }
+
+// OmniFooterOpen says "{keys} to open"
+// in the language of msgs.
+//
+// The omnibar's footer: the key opening the row selected.
+func (msgs Messages) OmniFooterOpen(keys string) string {
+	return Catalog.Format(msgs.locale, "omniFooterOpen", map[string]any{"keys": keys})
+}
+
+// OmniFooterSide says "{keys} to open to the side"
+// in the language the app shows.
+//
+// The omnibar's footer: the keys opening the row beside the editor.
+func OmniFooterSide(keys string) string { return In(i18n.Locale()).OmniFooterSide(keys) }
+
+// OmniFooterSide says "{keys} to open to the side"
+// in the language of msgs.
+//
+// The omnibar's footer: the keys opening the row beside the editor.
+func (msgs Messages) OmniFooterSide(keys string) string {
+	return Catalog.Format(msgs.locale, "omniFooterSide", map[string]any{"keys": keys})
+}
+
+// OmniFooterClose says "{keys} to close"
+// in the language the app shows.
+//
+// The omnibar's footer: the key closing it.
+func OmniFooterClose(keys string) string { return In(i18n.Locale()).OmniFooterClose(keys) }
+
+// OmniFooterClose says "{keys} to close"
+// in the language of msgs.
+//
+// The omnibar's footer: the key closing it.
+func (msgs Messages) OmniFooterClose(keys string) string {
+	return Catalog.Format(msgs.locale, "omniFooterClose", map[string]any{"keys": keys})
+}
+
+// SearchToggleReplace says "Toggle Replace"
+// in the language the app shows.
+//
+// The button showing or hiding the replace box of the search view.
+func SearchToggleReplace() string { return In(i18n.Locale()).SearchToggleReplace() }
+
+// SearchToggleReplace says "Toggle Replace"
+// in the language of msgs.
+//
+// The button showing or hiding the replace box of the search view.
+func (msgs Messages) SearchToggleReplace() string {
+	return Catalog.Format(msgs.locale, "searchToggleReplace", nil)
+}
+
+// SearchPlaceholder says "Search"
+// in the language the app shows.
+//
+// The placeholder of the search view's query.
+func SearchPlaceholder() string { return In(i18n.Locale()).SearchPlaceholder() }
+
+// SearchPlaceholder says "Search"
+// in the language of msgs.
+//
+// The placeholder of the search view's query.
+func (msgs Messages) SearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "searchPlaceholder", nil)
+}
+
+// SearchReplacePlaceholder says "Replace"
+// in the language the app shows.
+//
+// The placeholder of the search view's replacement.
+func SearchReplacePlaceholder() string { return In(i18n.Locale()).SearchReplacePlaceholder() }
+
+// SearchReplacePlaceholder says "Replace"
+// in the language of msgs.
+//
+// The placeholder of the search view's replacement.
+func (msgs Messages) SearchReplacePlaceholder() string {
+	return Catalog.Format(msgs.locale, "searchReplacePlaceholder", nil)
+}
+
+// SearchReplaceAll says "Replace All"
+// in the language the app shows.
+//
+// The button replacing every match of the search's results.
+func SearchReplaceAll() string { return In(i18n.Locale()).SearchReplaceAll() }
+
+// SearchReplaceAll says "Replace All"
+// in the language of msgs.
+//
+// The button replacing every match of the search's results.
+func (msgs Messages) SearchReplaceAll() string {
+	return Catalog.Format(msgs.locale, "searchReplaceAll", nil)
+}
+
+// SearchReplaceInFile says "Replace in File"
+// in the language the app shows.
+//
+// The button replacing the matches of one file of the results.
+func SearchReplaceInFile() string { return In(i18n.Locale()).SearchReplaceInFile() }
+
+// SearchReplaceInFile says "Replace in File"
+// in the language of msgs.
+//
+// The button replacing the matches of one file of the results.
+func (msgs Messages) SearchReplaceInFile() string {
+	return Catalog.Format(msgs.locale, "searchReplaceInFile", nil)
+}
+
+// SearchMatchCase says "Match Case"
+// in the language the app shows.
+//
+// The toggle making the search case-sensitive.
+func SearchMatchCase() string { return In(i18n.Locale()).SearchMatchCase() }
+
+// SearchMatchCase says "Match Case"
+// in the language of msgs.
+//
+// The toggle making the search case-sensitive.
+func (msgs Messages) SearchMatchCase() string {
+	return Catalog.Format(msgs.locale, "searchMatchCase", nil)
+}
+
+// SearchWholeWord says "Match Whole Word"
+// in the language the app shows.
+//
+// The toggle making the search match whole words only.
+func SearchWholeWord() string { return In(i18n.Locale()).SearchWholeWord() }
+
+// SearchWholeWord says "Match Whole Word"
+// in the language of msgs.
+//
+// The toggle making the search match whole words only.
+func (msgs Messages) SearchWholeWord() string {
+	return Catalog.Format(msgs.locale, "searchWholeWord", nil)
+}
+
+// SearchRegex says "Use Regular Expression"
+// in the language the app shows.
+//
+// The toggle making the query a regular expression.
+func SearchRegex() string { return In(i18n.Locale()).SearchRegex() }
+
+// SearchRegex says "Use Regular Expression"
+// in the language of msgs.
+//
+// The toggle making the query a regular expression.
+func (msgs Messages) SearchRegex() string {
+	return Catalog.Format(msgs.locale, "searchRegex", nil)
+}
+
+// SearchInclude says "Files to include"
+// in the language the app shows.
+//
+// The chip and input of the globs of the files to search.
+func SearchInclude() string { return In(i18n.Locale()).SearchInclude() }
+
+// SearchInclude says "Files to include"
+// in the language of msgs.
+//
+// The chip and input of the globs of the files to search.
+func (msgs Messages) SearchInclude() string {
+	return Catalog.Format(msgs.locale, "searchInclude", nil)
+}
+
+// SearchExclude says "Files to exclude"
+// in the language the app shows.
+//
+// The chip and input of the globs of the files not to search.
+func SearchExclude() string { return In(i18n.Locale()).SearchExclude() }
+
+// SearchExclude says "Files to exclude"
+// in the language of msgs.
+//
+// The chip and input of the globs of the files not to search.
+func (msgs Messages) SearchExclude() string {
+	return Catalog.Format(msgs.locale, "searchExclude", nil)
+}
+
+// SearchGlobPlaceholder says "e.g. *.go, src/**"
+// in the language the app shows.
+//
+// The placeholder of the include and exclude inputs.
+func SearchGlobPlaceholder() string { return In(i18n.Locale()).SearchGlobPlaceholder() }
+
+// SearchGlobPlaceholder says "e.g. *.go, src/**"
+// in the language of msgs.
+//
+// The placeholder of the include and exclude inputs.
+func (msgs Messages) SearchGlobPlaceholder() string {
+	return Catalog.Format(msgs.locale, "searchGlobPlaceholder", nil)
+}
+
+// SearchFailed says "Search failed: {error}"
+// in the language the app shows.
+//
+// The search view's summary when the search fails.
+func SearchFailed(error string) string { return In(i18n.Locale()).SearchFailed(error) }
+
+// SearchFailed says "Search failed: {error}"
+// in the language of msgs.
+//
+// The search view's summary when the search fails.
+func (msgs Messages) SearchFailed(error string) string {
+	return Catalog.Format(msgs.locale, "searchFailed", map[string]any{"error": error})
+}
+
+// SearchNoFolder says "Open a folder to search it"
+// in the language the app shows.
+//
+// The search view's summary while no folder is open.
+func SearchNoFolder() string { return In(i18n.Locale()).SearchNoFolder() }
+
+// SearchNoFolder says "Open a folder to search it"
+// in the language of msgs.
+//
+// The search view's summary while no folder is open.
+func (msgs Messages) SearchNoFolder() string {
+	return Catalog.Format(msgs.locale, "searchNoFolder", nil)
+}
+
+// SearchRunning says "Searching… {count, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}"
+// in the language the app shows.
+//
+// The search view's summary while the search runs.
+func SearchRunning(count int, files int) string { return In(i18n.Locale()).SearchRunning(count, files) }
+
+// SearchRunning says "Searching… {count, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}"
+// in the language of msgs.
+//
+// The search view's summary while the search runs.
+func (msgs Messages) SearchRunning(count int, files int) string {
+	return Catalog.Format(msgs.locale, "searchRunning", map[string]any{"count": count, "files": files})
+}
+
+// SearchNoResults says "No results"
+// in the language the app shows.
+//
+// The search view's summary when nothing matches.
+func SearchNoResults() string { return In(i18n.Locale()).SearchNoResults() }
+
+// SearchNoResults says "No results"
+// in the language of msgs.
+//
+// The search view's summary when nothing matches.
+func (msgs Messages) SearchNoResults() string {
+	return Catalog.Format(msgs.locale, "searchNoResults", nil)
+}
+
+// SearchSummary says "{count, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}"
+// in the language the app shows.
+//
+// The search view's summary of its results.
+func SearchSummary(count int, files int) string { return In(i18n.Locale()).SearchSummary(count, files) }
+
+// SearchSummary says "{count, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}"
+// in the language of msgs.
+//
+// The search view's summary of its results.
+func (msgs Messages) SearchSummary(count int, files int) string {
+	return Catalog.Format(msgs.locale, "searchSummary", map[string]any{"count": count, "files": files})
+}
+
+// SearchTruncated says "Showing the first {count} results only. Narrow the search to see more."
+// in the language the app shows.
+//
+// The notice when the search stopped at its limit of results.
+func SearchTruncated(count int) string { return In(i18n.Locale()).SearchTruncated(count) }
+
+// SearchTruncated says "Showing the first {count} results only. Narrow the search to see more."
+// in the language of msgs.
+//
+// The notice when the search stopped at its limit of results.
+func (msgs Messages) SearchTruncated(count int) string {
+	return Catalog.Format(msgs.locale, "searchTruncated", map[string]any{"count": count})
+}
+
+// SearchResults says "Search results"
+// in the language the app shows.
+//
+// The accessible name of the list of the search's results.
+func SearchResults() string { return In(i18n.Locale()).SearchResults() }
+
+// SearchResults says "Search results"
+// in the language of msgs.
+//
+// The accessible name of the list of the search's results.
+func (msgs Messages) SearchResults() string {
+	return Catalog.Format(msgs.locale, "searchResults", nil)
+}
+
+// ReplaceFailed says "Couldn't replace: {error}"
+// in the language the app shows.
+//
+// A toast when replacing fails.
+func ReplaceFailed(error string) string { return In(i18n.Locale()).ReplaceFailed(error) }
+
+// ReplaceFailed says "Couldn't replace: {error}"
+// in the language of msgs.
+//
+// A toast when replacing fails.
+func (msgs Messages) ReplaceFailed(error string) string {
+	return Catalog.Format(msgs.locale, "replaceFailed", map[string]any{"error": error})
+}
+
+// ReplaceDone says "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}"
+// in the language the app shows.
+//
+// A toast after replacing.
+func ReplaceDone(count int, files int) string { return In(i18n.Locale()).ReplaceDone(count, files) }
+
+// ReplaceDone says "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}"
+// in the language of msgs.
+//
+// A toast after replacing.
+func (msgs Messages) ReplaceDone(count int, files int) string {
+	return Catalog.Format(msgs.locale, "replaceDone", map[string]any{"count": count, "files": files})
+}
+
+// ReplaceDoneSkipped says "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}; skipped {…"
+// in the language the app shows.
+//
+// A toast after replacing, when files changed on disk since the search were
+// skipped.
+func ReplaceDoneSkipped(count int, files int, skipped int) string {
+	return In(i18n.Locale()).ReplaceDoneSkipped(count, files, skipped)
+}
+
+// ReplaceDoneSkipped says "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}; skipped {…"
+// in the language of msgs.
+//
+// A toast after replacing, when files changed on disk since the search were
+// skipped.
+func (msgs Messages) ReplaceDoneSkipped(count int, files int, skipped int) string {
+	return Catalog.Format(msgs.locale, "replaceDoneSkipped", map[string]any{"count": count, "files": files, "skipped": skipped})
+}
+
+// ReplaceDoneFailed says "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}; {failed, …"
+// in the language the app shows.
+//
+// A toast after replacing, when some files could not be written.
+func ReplaceDoneFailed(count int, files int, failed int) string {
+	return In(i18n.Locale()).ReplaceDoneFailed(count, files, failed)
+}
+
+// ReplaceDoneFailed says "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}; {failed, …"
+// in the language of msgs.
+//
+// A toast after replacing, when some files could not be written.
+func (msgs Messages) ReplaceDoneFailed(count int, files int, failed int) string {
+	return Catalog.Format(msgs.locale, "replaceDoneFailed", map[string]any{"count": count, "files": files, "failed": failed})
+}
+
+// SettingsTitle says "Settings"
+// in the language the app shows.
+//
+// The title of the settings page and its tab.
+func SettingsTitle() string { return In(i18n.Locale()).SettingsTitle() }
+
+// SettingsTitle says "Settings"
+// in the language of msgs.
+//
+// The title of the settings page and its tab.
+func (msgs Messages) SettingsTitle() string {
+	return Catalog.Format(msgs.locale, "settingsTitle", nil)
+}
+
+// SettingsFilter says "Search settings"
+// in the language the app shows.
+//
+// The placeholder of the settings page's filter.
+func SettingsFilter() string { return In(i18n.Locale()).SettingsFilter() }
+
+// SettingsFilter says "Search settings"
+// in the language of msgs.
+//
+// The placeholder of the settings page's filter.
+func (msgs Messages) SettingsFilter() string {
+	return Catalog.Format(msgs.locale, "settingsFilter", nil)
+}
+
+// SettingsNoMatch says "No settings match"
+// in the language the app shows.
+//
+// The settings page when no setting matches the filter.
+func SettingsNoMatch() string { return In(i18n.Locale()).SettingsNoMatch() }
+
+// SettingsNoMatch says "No settings match"
+// in the language of msgs.
+//
+// The settings page when no setting matches the filter.
+func (msgs Messages) SettingsNoMatch() string {
+	return Catalog.Format(msgs.locale, "settingsNoMatch", nil)
+}
+
+// SettingsAddGlob says "Add a glob…"
+// in the language the app shows.
+//
+// The placeholder of a list setting's input of a new glob.
+func SettingsAddGlob() string { return In(i18n.Locale()).SettingsAddGlob() }
+
+// SettingsAddGlob says "Add a glob…"
+// in the language of msgs.
+//
+// The placeholder of a list setting's input of a new glob.
+func (msgs Messages) SettingsAddGlob() string {
+	return Catalog.Format(msgs.locale, "settingsAddGlob", nil)
+}
+
+// SettingsCatAppearance says "Appearance"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatAppearance() string { return In(i18n.Locale()).SettingsCatAppearance() }
+
+// SettingsCatAppearance says "Appearance"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatAppearance() string {
+	return Catalog.Format(msgs.locale, "settingsCatAppearance", nil)
+}
+
+// SettingsCatEditor says "Editor"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatEditor() string { return In(i18n.Locale()).SettingsCatEditor() }
+
+// SettingsCatEditor says "Editor"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatEditor() string {
+	return Catalog.Format(msgs.locale, "settingsCatEditor", nil)
+}
+
+// SettingsCatFiles says "Files"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatFiles() string { return In(i18n.Locale()).SettingsCatFiles() }
+
+// SettingsCatFiles says "Files"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatFiles() string {
+	return Catalog.Format(msgs.locale, "settingsCatFiles", nil)
+}
+
+// SettingsCatSearch says "Search"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatSearch() string { return In(i18n.Locale()).SettingsCatSearch() }
+
+// SettingsCatSearch says "Search"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatSearch() string {
+	return Catalog.Format(msgs.locale, "settingsCatSearch", nil)
+}
+
+// SettingsCatGit says "Git"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatGit() string { return In(i18n.Locale()).SettingsCatGit() }
+
+// SettingsCatGit says "Git"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatGit() string {
+	return Catalog.Format(msgs.locale, "settingsCatGit", nil)
+}
+
+// SettingsCatTerminal says "Terminal"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatTerminal() string { return In(i18n.Locale()).SettingsCatTerminal() }
+
+// SettingsCatTerminal says "Terminal"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatTerminal() string {
+	return Catalog.Format(msgs.locale, "settingsCatTerminal", nil)
+}
+
+// SettingsCatLSP says "Language Services"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatLSP() string { return In(i18n.Locale()).SettingsCatLSP() }
+
+// SettingsCatLSP says "Language Services"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatLSP() string {
+	return Catalog.Format(msgs.locale, "settingsCatLSP", nil)
+}
+
+// SettingsCatKeys says "Keyboard Shortcuts"
+// in the language the app shows.
+//
+// A category of the settings page.
+func SettingsCatKeys() string { return In(i18n.Locale()).SettingsCatKeys() }
+
+// SettingsCatKeys says "Keyboard Shortcuts"
+// in the language of msgs.
+//
+// A category of the settings page.
+func (msgs Messages) SettingsCatKeys() string {
+	return Catalog.Format(msgs.locale, "settingsCatKeys", nil)
+}
+
+// SettingsKeysHint says "Shortcuts change in keybindings.json, which applies on the next launch."
+// in the language the app shows.
+//
+// The note above the list of shortcuts in the settings page.
+func SettingsKeysHint() string { return In(i18n.Locale()).SettingsKeysHint() }
+
+// SettingsKeysHint says "Shortcuts change in keybindings.json, which applies on the next launch."
+// in the language of msgs.
+//
+// The note above the list of shortcuts in the settings page.
+func (msgs Messages) SettingsKeysHint() string {
+	return Catalog.Format(msgs.locale, "settingsKeysHint", nil)
+}
+
+// KeySourceDefault says "Default"
+// in the language the app shows.
+//
+// Marks a shortcut the app gives.
+func KeySourceDefault() string { return In(i18n.Locale()).KeySourceDefault() }
+
+// KeySourceDefault says "Default"
+// in the language of msgs.
+//
+// Marks a shortcut the app gives.
+func (msgs Messages) KeySourceDefault() string {
+	return Catalog.Format(msgs.locale, "keySourceDefault", nil)
+}
+
+// KeySourceUser says "User"
+// in the language the app shows.
+//
+// Marks a shortcut keybindings.json gives.
+func KeySourceUser() string { return In(i18n.Locale()).KeySourceUser() }
+
+// KeySourceUser says "User"
+// in the language of msgs.
+//
+// Marks a shortcut keybindings.json gives.
+func (msgs Messages) KeySourceUser() string {
+	return Catalog.Format(msgs.locale, "keySourceUser", nil)
+}
+
+// KeyNone says "No shortcut"
+// in the language the app shows.
+//
+// An action without a shortcut in the settings page.
+func KeyNone() string { return In(i18n.Locale()).KeyNone() }
+
+// KeyNone says "No shortcut"
+// in the language of msgs.
+//
+// An action without a shortcut in the settings page.
+func (msgs Messages) KeyNone() string {
+	return Catalog.Format(msgs.locale, "keyNone", nil)
+}
+
+// KeyConflict says "Same keys as {actions}"
+// in the language the app shows.
+//
+// The tooltip of a shortcut shared with other actions.
+func KeyConflict(actions string) string { return In(i18n.Locale()).KeyConflict(actions) }
+
+// KeyConflict says "Same keys as {actions}"
+// in the language of msgs.
+//
+// The tooltip of a shortcut shared with other actions.
+func (msgs Messages) KeyConflict(actions string) string {
+	return Catalog.Format(msgs.locale, "keyConflict", map[string]any{"actions": actions})
+}
+
+// KeyConflictShort says "Conflict"
+// in the language the app shows.
+//
+// The mark of a shortcut shared with other actions.
+func KeyConflictShort() string { return In(i18n.Locale()).KeyConflictShort() }
+
+// KeyConflictShort says "Conflict"
+// in the language of msgs.
+//
+// The mark of a shortcut shared with other actions.
+func (msgs Messages) KeyConflictShort() string {
+	return Catalog.Format(msgs.locale, "keyConflictShort", nil)
+}
+
+// ListSeparator says ", "
+// in the language the app shows.
+//
+// Separates the items of a list in a sentence.
+func ListSeparator() string { return In(i18n.Locale()).ListSeparator() }
+
+// ListSeparator says ", "
+// in the language of msgs.
+//
+// Separates the items of a list in a sentence.
+func (msgs Messages) ListSeparator() string {
+	return Catalog.Format(msgs.locale, "listSeparator", nil)
+}
+
+// SettingValueAuto says "Auto"
+// in the language the app shows.
+//
+// The value of files.eol that keeps each file's own line endings.
+func SettingValueAuto() string { return In(i18n.Locale()).SettingValueAuto() }
+
+// SettingValueAuto says "Auto"
+// in the language of msgs.
+//
+// The value of files.eol that keeps each file's own line endings.
+func (msgs Messages) SettingValueAuto() string {
+	return Catalog.Format(msgs.locale, "settingValueAuto", nil)
+}
+
+// SettingValueOff says "Off"
+// in the language the app shows.
+//
+// The value of files.autoSave that never saves by itself.
+func SettingValueOff() string { return In(i18n.Locale()).SettingValueOff() }
+
+// SettingValueOff says "Off"
+// in the language of msgs.
+//
+// The value of files.autoSave that never saves by itself.
+func (msgs Messages) SettingValueOff() string {
+	return Catalog.Format(msgs.locale, "settingValueOff", nil)
+}
+
+// SettingValueAfterDelay says "After Delay"
+// in the language the app shows.
+//
+// The value of files.autoSave saving after a delay.
+func SettingValueAfterDelay() string { return In(i18n.Locale()).SettingValueAfterDelay() }
+
+// SettingValueAfterDelay says "After Delay"
+// in the language of msgs.
+//
+// The value of files.autoSave saving after a delay.
+func (msgs Messages) SettingValueAfterDelay() string {
+	return Catalog.Format(msgs.locale, "settingValueAfterDelay", nil)
+}
+
+// SettingValueOnFocusChange says "On Focus Change"
+// in the language the app shows.
+//
+// The value of files.autoSave saving as the focus leaves.
+func SettingValueOnFocusChange() string { return In(i18n.Locale()).SettingValueOnFocusChange() }
+
+// SettingValueOnFocusChange says "On Focus Change"
+// in the language of msgs.
+//
+// The value of files.autoSave saving as the focus leaves.
+func (msgs Messages) SettingValueOnFocusChange() string {
+	return Catalog.Format(msgs.locale, "settingValueOnFocusChange", nil)
+}
+
+// SettingWorkbenchLocale says "Language"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingWorkbenchLocale() string { return In(i18n.Locale()).SettingWorkbenchLocale() }
+
+// SettingWorkbenchLocale says "Language"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingWorkbenchLocale() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchLocale", nil)
+}
+
+// SettingWorkbenchLocaleHint says "The language of the interface."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingWorkbenchLocaleHint() string { return In(i18n.Locale()).SettingWorkbenchLocaleHint() }
+
+// SettingWorkbenchLocaleHint says "The language of the interface."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingWorkbenchLocaleHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchLocaleHint", nil)
+}
+
+// SettingWorkbenchTheme says "Theme"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingWorkbenchTheme() string { return In(i18n.Locale()).SettingWorkbenchTheme() }
+
+// SettingWorkbenchTheme says "Theme"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingWorkbenchTheme() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchTheme", nil)
+}
+
+// SettingWorkbenchThemeHint says "Light, dark, or following the system's appearance."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingWorkbenchThemeHint() string { return In(i18n.Locale()).SettingWorkbenchThemeHint() }
+
+// SettingWorkbenchThemeHint says "Light, dark, or following the system's appearance."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingWorkbenchThemeHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchThemeHint", nil)
+}
+
+// SettingEditorFontSize says "Font Size"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingEditorFontSize() string { return In(i18n.Locale()).SettingEditorFontSize() }
+
+// SettingEditorFontSize says "Font Size"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingEditorFontSize() string {
+	return Catalog.Format(msgs.locale, "settingEditorFontSize", nil)
+}
+
+// SettingEditorFontSizeHint says "The size of the editor's text, in points."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingEditorFontSizeHint() string { return In(i18n.Locale()).SettingEditorFontSizeHint() }
+
+// SettingEditorFontSizeHint says "The size of the editor's text, in points."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingEditorFontSizeHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorFontSizeHint", nil)
+}
+
+// SettingEditorFontFamily says "Font Family"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingEditorFontFamily() string { return In(i18n.Locale()).SettingEditorFontFamily() }
+
+// SettingEditorFontFamily says "Font Family"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingEditorFontFamily() string {
+	return Catalog.Format(msgs.locale, "settingEditorFontFamily", nil)
+}
+
+// SettingEditorFontFamilyHint says "The editor's font; empty for the default."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingEditorFontFamilyHint() string { return In(i18n.Locale()).SettingEditorFontFamilyHint() }
+
+// SettingEditorFontFamilyHint says "The editor's font; empty for the default."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingEditorFontFamilyHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorFontFamilyHint", nil)
+}
+
+// SettingEditorTabSize says "Tab Size"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingEditorTabSize() string { return In(i18n.Locale()).SettingEditorTabSize() }
+
+// SettingEditorTabSize says "Tab Size"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingEditorTabSize() string {
+	return Catalog.Format(msgs.locale, "settingEditorTabSize", nil)
+}
+
+// SettingEditorTabSizeHint says "How many columns a tab takes."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingEditorTabSizeHint() string { return In(i18n.Locale()).SettingEditorTabSizeHint() }
+
+// SettingEditorTabSizeHint says "How many columns a tab takes."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingEditorTabSizeHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorTabSizeHint", nil)
+}
+
+// SettingEditorInsertSpaces says "Insert Spaces"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingEditorInsertSpaces() string { return In(i18n.Locale()).SettingEditorInsertSpaces() }
+
+// SettingEditorInsertSpaces says "Insert Spaces"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingEditorInsertSpaces() string {
+	return Catalog.Format(msgs.locale, "settingEditorInsertSpaces", nil)
+}
+
+// SettingEditorInsertSpacesHint says "Indent with spaces instead of tabs."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingEditorInsertSpacesHint() string { return In(i18n.Locale()).SettingEditorInsertSpacesHint() }
+
+// SettingEditorInsertSpacesHint says "Indent with spaces instead of tabs."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingEditorInsertSpacesHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorInsertSpacesHint", nil)
+}
+
+// SettingEditorDetectIndentation says "Detect Indentation"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingEditorDetectIndentation() string {
+	return In(i18n.Locale()).SettingEditorDetectIndentation()
+}
+
+// SettingEditorDetectIndentation says "Detect Indentation"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingEditorDetectIndentation() string {
+	return Catalog.Format(msgs.locale, "settingEditorDetectIndentation", nil)
+}
+
+// SettingEditorDetectIndentationHint says "Follow each file's own indentation."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingEditorDetectIndentationHint() string {
+	return In(i18n.Locale()).SettingEditorDetectIndentationHint()
+}
+
+// SettingEditorDetectIndentationHint says "Follow each file's own indentation."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingEditorDetectIndentationHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorDetectIndentationHint", nil)
+}
+
+// SettingEditorWordWrap says "Word Wrap"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingEditorWordWrap() string { return In(i18n.Locale()).SettingEditorWordWrap() }
+
+// SettingEditorWordWrap says "Word Wrap"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingEditorWordWrap() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrap", nil)
+}
+
+// SettingEditorWordWrapHint says "Wrap long lines at the editor's width."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingEditorWordWrapHint() string { return In(i18n.Locale()).SettingEditorWordWrapHint() }
+
+// SettingEditorWordWrapHint says "Wrap long lines at the editor's width."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingEditorWordWrapHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrapHint", nil)
+}
+
+// SettingEditorLineNumbers says "Line Numbers"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingEditorLineNumbers() string { return In(i18n.Locale()).SettingEditorLineNumbers() }
+
+// SettingEditorLineNumbers says "Line Numbers"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingEditorLineNumbers() string {
+	return Catalog.Format(msgs.locale, "settingEditorLineNumbers", nil)
+}
+
+// SettingEditorLineNumbersHint says "Show line numbers in the gutter."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingEditorLineNumbersHint() string { return In(i18n.Locale()).SettingEditorLineNumbersHint() }
+
+// SettingEditorLineNumbersHint says "Show line numbers in the gutter."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingEditorLineNumbersHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorLineNumbersHint", nil)
+}
+
+// SettingFilesEncoding says "Encoding"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingFilesEncoding() string { return In(i18n.Locale()).SettingFilesEncoding() }
+
+// SettingFilesEncoding says "Encoding"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingFilesEncoding() string {
+	return Catalog.Format(msgs.locale, "settingFilesEncoding", nil)
+}
+
+// SettingFilesEncodingHint says "The encoding of new files, and of files whose encoding is not detected."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingFilesEncodingHint() string { return In(i18n.Locale()).SettingFilesEncodingHint() }
+
+// SettingFilesEncodingHint says "The encoding of new files, and of files whose encoding is not detected."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingFilesEncodingHint() string {
+	return Catalog.Format(msgs.locale, "settingFilesEncodingHint", nil)
+}
+
+// SettingFilesEol says "Line Endings"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingFilesEol() string { return In(i18n.Locale()).SettingFilesEol() }
+
+// SettingFilesEol says "Line Endings"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingFilesEol() string {
+	return Catalog.Format(msgs.locale, "settingFilesEol", nil)
+}
+
+// SettingFilesEolHint says "The line endings of new files."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingFilesEolHint() string { return In(i18n.Locale()).SettingFilesEolHint() }
+
+// SettingFilesEolHint says "The line endings of new files."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingFilesEolHint() string {
+	return Catalog.Format(msgs.locale, "settingFilesEolHint", nil)
+}
+
+// SettingFilesTrimTrailingWhitespace says "Trim Trailing Whitespace"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingFilesTrimTrailingWhitespace() string {
+	return In(i18n.Locale()).SettingFilesTrimTrailingWhitespace()
+}
+
+// SettingFilesTrimTrailingWhitespace says "Trim Trailing Whitespace"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingFilesTrimTrailingWhitespace() string {
+	return Catalog.Format(msgs.locale, "settingFilesTrimTrailingWhitespace", nil)
+}
+
+// SettingFilesTrimTrailingWhitespaceHint says "Remove spaces at the ends of lines when saving."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingFilesTrimTrailingWhitespaceHint() string {
+	return In(i18n.Locale()).SettingFilesTrimTrailingWhitespaceHint()
+}
+
+// SettingFilesTrimTrailingWhitespaceHint says "Remove spaces at the ends of lines when saving."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingFilesTrimTrailingWhitespaceHint() string {
+	return Catalog.Format(msgs.locale, "settingFilesTrimTrailingWhitespaceHint", nil)
+}
+
+// SettingFilesInsertFinalNewline says "Insert Final Newline"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingFilesInsertFinalNewline() string {
+	return In(i18n.Locale()).SettingFilesInsertFinalNewline()
+}
+
+// SettingFilesInsertFinalNewline says "Insert Final Newline"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingFilesInsertFinalNewline() string {
+	return Catalog.Format(msgs.locale, "settingFilesInsertFinalNewline", nil)
+}
+
+// SettingFilesInsertFinalNewlineHint says "End files with a newline when saving."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingFilesInsertFinalNewlineHint() string {
+	return In(i18n.Locale()).SettingFilesInsertFinalNewlineHint()
+}
+
+// SettingFilesInsertFinalNewlineHint says "End files with a newline when saving."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingFilesInsertFinalNewlineHint() string {
+	return Catalog.Format(msgs.locale, "settingFilesInsertFinalNewlineHint", nil)
+}
+
+// SettingFilesAutoSave says "Auto Save"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingFilesAutoSave() string { return In(i18n.Locale()).SettingFilesAutoSave() }
+
+// SettingFilesAutoSave says "Auto Save"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingFilesAutoSave() string {
+	return Catalog.Format(msgs.locale, "settingFilesAutoSave", nil)
+}
+
+// SettingFilesAutoSaveHint says "When files save by themselves."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingFilesAutoSaveHint() string { return In(i18n.Locale()).SettingFilesAutoSaveHint() }
+
+// SettingFilesAutoSaveHint says "When files save by themselves."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingFilesAutoSaveHint() string {
+	return Catalog.Format(msgs.locale, "settingFilesAutoSaveHint", nil)
+}
+
+// SettingFilesAutoSaveDelay says "Auto Save Delay"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingFilesAutoSaveDelay() string { return In(i18n.Locale()).SettingFilesAutoSaveDelay() }
+
+// SettingFilesAutoSaveDelay says "Auto Save Delay"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingFilesAutoSaveDelay() string {
+	return Catalog.Format(msgs.locale, "settingFilesAutoSaveDelay", nil)
+}
+
+// SettingFilesAutoSaveDelayHint says "Milliseconds after the last edit before saving, with After Delay."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingFilesAutoSaveDelayHint() string { return In(i18n.Locale()).SettingFilesAutoSaveDelayHint() }
+
+// SettingFilesAutoSaveDelayHint says "Milliseconds after the last edit before saving, with After Delay."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingFilesAutoSaveDelayHint() string {
+	return Catalog.Format(msgs.locale, "settingFilesAutoSaveDelayHint", nil)
+}
+
+// SettingFilesExclude says "Excluded Files"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingFilesExclude() string { return In(i18n.Locale()).SettingFilesExclude() }
+
+// SettingFilesExclude says "Excluded Files"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingFilesExclude() string {
+	return Catalog.Format(msgs.locale, "settingFilesExclude", nil)
+}
+
+// SettingFilesExcludeHint says "Globs of the files and folders the file tree hides."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingFilesExcludeHint() string { return In(i18n.Locale()).SettingFilesExcludeHint() }
+
+// SettingFilesExcludeHint says "Globs of the files and folders the file tree hides."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingFilesExcludeHint() string {
+	return Catalog.Format(msgs.locale, "settingFilesExcludeHint", nil)
+}
+
+// SettingSearchExclude says "Search Exclusions"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingSearchExclude() string { return In(i18n.Locale()).SettingSearchExclude() }
+
+// SettingSearchExclude says "Search Exclusions"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingSearchExclude() string {
+	return Catalog.Format(msgs.locale, "settingSearchExclude", nil)
+}
+
+// SettingSearchExcludeHint says "Globs of the files search and Go to File skip."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingSearchExcludeHint() string { return In(i18n.Locale()).SettingSearchExcludeHint() }
+
+// SettingSearchExcludeHint says "Globs of the files search and Go to File skip."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingSearchExcludeHint() string {
+	return Catalog.Format(msgs.locale, "settingSearchExcludeHint", nil)
+}
+
+// SettingSearchUseIgnoreFiles says "Use Ignore Files"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingSearchUseIgnoreFiles() string { return In(i18n.Locale()).SettingSearchUseIgnoreFiles() }
+
+// SettingSearchUseIgnoreFiles says "Use Ignore Files"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingSearchUseIgnoreFiles() string {
+	return Catalog.Format(msgs.locale, "settingSearchUseIgnoreFiles", nil)
+}
+
+// SettingSearchUseIgnoreFilesHint says "Skip what .gitignore and .ignore list."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingSearchUseIgnoreFilesHint() string {
+	return In(i18n.Locale()).SettingSearchUseIgnoreFilesHint()
+}
+
+// SettingSearchUseIgnoreFilesHint says "Skip what .gitignore and .ignore list."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingSearchUseIgnoreFilesHint() string {
+	return Catalog.Format(msgs.locale, "settingSearchUseIgnoreFilesHint", nil)
+}
+
+// SettingGitPath says "Git Path"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingGitPath() string { return In(i18n.Locale()).SettingGitPath() }
+
+// SettingGitPath says "Git Path"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingGitPath() string {
+	return Catalog.Format(msgs.locale, "settingGitPath", nil)
+}
+
+// SettingGitPathHint says "The Git executable; empty to find it on the PATH."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingGitPathHint() string { return In(i18n.Locale()).SettingGitPathHint() }
+
+// SettingGitPathHint says "The Git executable; empty to find it on the PATH."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingGitPathHint() string {
+	return Catalog.Format(msgs.locale, "settingGitPathHint", nil)
+}
+
+// SettingGitAutofetch says "Auto Fetch"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingGitAutofetch() string { return In(i18n.Locale()).SettingGitAutofetch() }
+
+// SettingGitAutofetch says "Auto Fetch"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingGitAutofetch() string {
+	return Catalog.Format(msgs.locale, "settingGitAutofetch", nil)
+}
+
+// SettingGitAutofetchHint says "Fetch from the remotes now and then."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingGitAutofetchHint() string { return In(i18n.Locale()).SettingGitAutofetchHint() }
+
+// SettingGitAutofetchHint says "Fetch from the remotes now and then."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingGitAutofetchHint() string {
+	return Catalog.Format(msgs.locale, "settingGitAutofetchHint", nil)
+}
+
+// SettingTerminalShell says "Shell"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingTerminalShell() string { return In(i18n.Locale()).SettingTerminalShell() }
+
+// SettingTerminalShell says "Shell"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingTerminalShell() string {
+	return Catalog.Format(msgs.locale, "settingTerminalShell", nil)
+}
+
+// SettingTerminalShellHint says "The terminal's shell; empty for the login shell."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingTerminalShellHint() string { return In(i18n.Locale()).SettingTerminalShellHint() }
+
+// SettingTerminalShellHint says "The terminal's shell; empty for the login shell."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingTerminalShellHint() string {
+	return Catalog.Format(msgs.locale, "settingTerminalShellHint", nil)
+}
+
+// SettingTerminalFontSize says "Font Size"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingTerminalFontSize() string { return In(i18n.Locale()).SettingTerminalFontSize() }
+
+// SettingTerminalFontSize says "Font Size"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingTerminalFontSize() string {
+	return Catalog.Format(msgs.locale, "settingTerminalFontSize", nil)
+}
+
+// SettingTerminalFontSizeHint says "The size of the terminal's text, in points."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingTerminalFontSizeHint() string { return In(i18n.Locale()).SettingTerminalFontSizeHint() }
+
+// SettingTerminalFontSizeHint says "The size of the terminal's text, in points."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingTerminalFontSizeHint() string {
+	return Catalog.Format(msgs.locale, "settingTerminalFontSizeHint", nil)
+}
+
+// SettingLspServers says "Language Servers"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingLspServers() string { return In(i18n.Locale()).SettingLspServers() }
+
+// SettingLspServers says "Language Servers"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingLspServers() string {
+	return Catalog.Format(msgs.locale, "settingLspServers", nil)
+}
+
+// SettingLspServersHint says "The command of each language's server."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingLspServersHint() string { return In(i18n.Locale()).SettingLspServersHint() }
+
+// SettingLspServersHint says "The command of each language's server."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingLspServersHint() string {
+	return Catalog.Format(msgs.locale, "settingLspServersHint", nil)
+}
+
+// SettingLspEnabled says "Language Services"
+// in the language the app shows.
+//
+// The name of a setting on the settings page.
+func SettingLspEnabled() string { return In(i18n.Locale()).SettingLspEnabled() }
+
+// SettingLspEnabled says "Language Services"
+// in the language of msgs.
+//
+// The name of a setting on the settings page.
+func (msgs Messages) SettingLspEnabled() string {
+	return Catalog.Format(msgs.locale, "settingLspEnabled", nil)
+}
+
+// SettingLspEnabledHint says "Run language servers for completion, diagnostics and navigation."
+// in the language the app shows.
+//
+// The description of a setting on the settings page.
+func SettingLspEnabledHint() string { return In(i18n.Locale()).SettingLspEnabledHint() }
+
+// SettingLspEnabledHint says "Run language servers for completion, diagnostics and navigation."
+// in the language of msgs.
+//
+// The description of a setting on the settings page.
+func (msgs Messages) SettingLspEnabledHint() string {
+	return Catalog.Format(msgs.locale, "settingLspEnabledHint", nil)
 }

@@ -28,7 +28,7 @@ func (w *Workbench) leftPanel(c *ui.Context, p *theme.Palette, width float32) {
 		case viewFiles:
 			w.filesView(c, p)
 		case viewSearch:
-			emptyState(c, p, icons.Search, locales.SearchEmptyTitle(), locales.SearchEmptyHint())
+			w.searchView(c, p)
 		case viewGit:
 			emptyState(c, p, icons.Git, locales.GitEmptyTitle(), locales.GitEmptyHint())
 		}
@@ -46,7 +46,7 @@ func (w *Workbench) viewTitle() string {
 }
 
 // viewActions are the buttons of the left panel's head, for its view.
-// Those of Search and Git do nothing until their views land (M2, M3).
+// Those of Git do nothing until its view lands (M3).
 func (w *Workbench) viewActions(c *ui.Context) {
 	type action struct {
 		key   string
@@ -68,8 +68,8 @@ func (w *Workbench) viewActions(c *ui.Context) {
 		}
 	case viewSearch:
 		actions = []action{
-			{"search-refresh", icons.Refresh, locales.ActionRefresh(), Shortcut{}, nil},
-			{"search-clear", icons.Clear, locales.ActionClearResults(), Shortcut{}, nil},
+			{"search-refresh", icons.Refresh, locales.ActionRefresh(), Shortcut{}, w.runSearch},
+			{"search-clear", icons.Clear, locales.ActionClearResults(), Shortcut{}, w.clearSearch},
 		}
 	case viewGit:
 		actions = []action{

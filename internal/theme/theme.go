@@ -219,6 +219,39 @@ const (
 	// past.
 	DialogListMax float32 = 160
 	WelcomeWidth  float32 = 340
+
+	// The omnibar's panel, which opens over its entry: its width, the
+	// height of its input and its rows, and the height its list scrolls
+	// past.
+	OmniPanelWidth  float32 = 560
+	OmniInputHeight float32 = 38
+	OmniRowHeight   float32 = 30
+	OmniListMax     float32 = 360
+	// OmniPrefixWidth is the column of the prefixes the help lists.
+	OmniPrefixWidth float32 = 28
+
+	// The search view: the rows of the query box, its toggles (Aa, ab,
+	// .*), the include and exclude chips, a file's row and a match's, the
+	// column of line numbers, and the count of a file's matches.
+	SearchBoxRow     float32 = 30
+	SearchToggleH    float32 = 20
+	SearchToggleW    float32 = 22
+	ChipHeight       float32 = 22
+	SearchFileRow    float32 = 26
+	SearchHitRow     float32 = 22
+	SearchLineNo     float32 = 36
+	CountHeight      float32 = 16
+	SearchInputIcon  float32 = 14
+	SearchFilterRowH float32 = 26
+
+	// The settings page: the width of its categories, the widest its
+	// content grows, and the width of an item's control.
+	SettingsNavWidth   float32 = 184
+	SettingsContentMax float32 = 720
+	SettingControl     float32 = 240
+	SettingsSearchH    float32 = 30
+	SettingsNavItemH   float32 = 28
+	KeyActionWidth     float32 = 260
 )
 
 // Spacing, on a 4 DIP grid with the half and odd steps the workbench uses.
@@ -241,6 +274,7 @@ const (
 
 // Radii.
 const (
+	RadiusXS float32 = 3 // highlights of matches in text
 	RadiusS  float32 = 5 // tree rows, small buttons
 	RadiusM  float32 = 7 // capsule tabs, buttons, inputs
 	RadiusL  float32 = 9 // cards, popovers
@@ -261,6 +295,10 @@ const (
 	FontBadge   float32 = 8.5
 	FontCode    float32 = 13
 	FontHero    float32 = 22
+	// FontHit is a search match's preview, FontLineNo its line number.
+	FontHit    float32 = 12
+	FontLineNo float32 = 11
+	FontToggle float32 = 11
 )
 
 // Font weights.

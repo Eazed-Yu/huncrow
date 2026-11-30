@@ -3,37 +3,47 @@ package app
 import "github.com/egoist/mygo/ui/editor"
 
 // commands is the workbench's command table: what each action of the
-// keymap does. Actions of views still to come do nothing yet.
+// keymap does. Actions of features still to come say so.
 func (w *Workbench) commands() map[string]func() {
 	return map[string]func(){
-		// The omnibar lands with F2-1.
-		"omnibar.files":    func() {},
-		"omnibar.commands": func() {},
-		"omnibar.symbols":  func() {},
-		"omnibar.line":     func() { w.runEditor(editor.GoToLine) },
+		"omnibar.files":    func() { w.openOmni("") },
+		"omnibar.commands": func() { w.openOmni(prefixCommands) },
+		"omnibar.symbols":  func() { w.openOmni(prefixSymbols) },
+		"omnibar.line":     func() { w.openOmni(prefixLine) },
 		"file.save":        w.saveActive,
 		"file.saveAll":     w.saveAll,
 		"tab.close":        w.closeActive,
 		"file.new":         func() { w.startCreate(false) },
 		"folder.open":      w.chooseFolder,
 		"view.files":       func() { w.showView(viewFiles) },
-		"view.search":      func() { w.showView(viewSearch) },
+		"view.search":      w.focusSearch,
 		"view.git":         func() { w.showView(viewGit) },
 		"panel.left":       func() { w.leftOpen = !w.leftOpen },
 		"panel.bottom":     func() { w.bottomOpen = !w.bottomOpen },
 		"terminal.toggle":  w.toggleTerminal,
-		"terminal.new":     func() { w.bottomOpen, w.section = true, sectionTerminal },
-		"editor.find":      func() { w.runEditor(editor.Find) },
-		"editor.replace":   func() { w.runEditor(editor.FindReplace) },
+		// Terminal sessions land with M4.
+		"terminal.new": func() {
+			w.bottomOpen, w.section = true, sectionTerminal
+			w.comingSoon()
+		},
+		"editor.find":    func() { w.runEditor(editor.Find) },
+		"editor.replace": func() { w.runEditor(editor.FindReplace) },
 		// Splitting the editor lands with M2.
-		"editor.split":      func() {},
-		"nav.back":          w.goBack,
-		"nav.forward":       w.goForward,
-		"editor.suggest":    func() { w.runEditor(editor.ShowCompletions) },
-		"editor.definition": func() { w.runEditor(editor.GoToDefinition) },
+		"editor.split":   w.comingSoon,
+		"nav.back":       w.goBack,
+		"nav.forward":    w.goForward,
+		"editor.suggest": func() { w.runEditor(editor.ShowCompletions) },
+		// Definitions wait for the language servers (M5).
+		"editor.definition": w.comingSoon,
 		// The commit box lands with M3.
-		"git.commit":    func() {},
-		"settings.open": w.openSettings,
+		"git.commit":       w.comingSoon,
+		"settings.open":    w.openSettingsPage,
+		"tree.rename":      func() { w.startRename(w.selectedPath()) },
+		"tree.open":        w.openSelected,
+		"tree.delete":      func() { w.trash(w.selectedPath()) },
+		"tree.newFile":     func() { w.startCreate(false) },
+		"tree.newFolder":   func() { w.startCreate(true) },
+		"tree.collapseAll": w.collapseAll,
 	}
 }
 

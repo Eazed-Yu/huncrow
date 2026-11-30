@@ -568,9 +568,9 @@
   "@actionCancel": {
     "description": "The dialog's button closing it, doing nothing."
   },
-  "actionOpenSettings": "Open Settings (JSON)",
+  "actionOpenSettings": "Open Settings",
   "@actionOpenSettings": {
-    "description": "The settings menu item opening settings.json in a tab."
+    "description": "The settings menu item opening the settings page."
   },
   "settingsInvalid": "settings.json has problems: the defaults apply to what is wrong.",
   "@settingsInvalid": {
@@ -617,5 +617,759 @@
   "statusEOLCRLF": "CRLF",
   "@statusEOLCRLF": {
     "description": "Carriage return and line feed line endings in the status bar."
+  },
+  "actionOmnibarFiles": "Go to File",
+  "@actionOmnibarFiles": {
+    "description": "The command opening the omnibar on files."
+  },
+  "actionOmnibarCommands": "Show All Commands",
+  "@actionOmnibarCommands": {
+    "description": "The command opening the omnibar on commands."
+  },
+  "actionOmnibarSymbols": "Go to Symbol",
+  "@actionOmnibarSymbols": {
+    "description": "The command opening the omnibar on symbols."
+  },
+  "actionOmnibarLine": "Go to Line",
+  "@actionOmnibarLine": {
+    "description": "The command opening the omnibar on line numbers."
+  },
+  "actionFileSave": "Save",
+  "@actionFileSave": {
+    "description": "The command saving the active file."
+  },
+  "actionFileSaveAll": "Save All",
+  "@actionFileSaveAll": {
+    "description": "The command saving every file with unsaved changes."
+  },
+  "actionTabClose": "Close Tab",
+  "@actionTabClose": {
+    "description": "The command closing the active tab."
+  },
+  "actionFileNew": "New File",
+  "@actionFileNew": {
+    "description": "The command creating a new file in the folder."
+  },
+  "actionFolderOpen": "Open Folder",
+  "@actionFolderOpen": {
+    "description": "The command choosing a folder to open."
+  },
+  "actionViewFiles": "Show Files",
+  "@actionViewFiles": {
+    "description": "The command showing the files view in the left panel."
+  },
+  "actionViewSearch": "Search in Folder",
+  "@actionViewSearch": {
+    "description": "The command showing the search view with the focus in its query."
+  },
+  "actionViewGit": "Show Git",
+  "@actionViewGit": {
+    "description": "The command showing the Git view in the left panel."
+  },
+  "actionPanelLeft": "Toggle Left Panel",
+  "@actionPanelLeft": {
+    "description": "The command showing or hiding the left panel."
+  },
+  "actionPanelBottom": "Toggle Bottom Panel",
+  "@actionPanelBottom": {
+    "description": "The command showing or hiding the bottom panel."
+  },
+  "actionTerminalToggle": "Toggle Terminal",
+  "@actionTerminalToggle": {
+    "description": "The command showing or hiding the terminal."
+  },
+  "actionTerminalNew": "New Terminal",
+  "@actionTerminalNew": {
+    "description": "The command opening a new terminal session."
+  },
+  "actionEditorFind": "Find",
+  "@actionEditorFind": {
+    "description": "The command finding in the active editor."
+  },
+  "actionEditorReplace": "Replace",
+  "@actionEditorReplace": {
+    "description": "The command replacing in the active editor."
+  },
+  "actionEditorSplit": "Split Editor",
+  "@actionEditorSplit": {
+    "description": "The command splitting the editor."
+  },
+  "actionNavBack": "Go Back",
+  "@actionNavBack": {
+    "description": "The command going back to the previous place."
+  },
+  "actionNavForward": "Go Forward",
+  "@actionNavForward": {
+    "description": "The command going forward to the next place."
+  },
+  "actionEditorSuggest": "Trigger Suggestions",
+  "@actionEditorSuggest": {
+    "description": "The command showing completions in the editor."
+  },
+  "actionEditorDefinition": "Go to Definition",
+  "@actionEditorDefinition": {
+    "description": "The command going to the definition of the symbol under the caret."
+  },
+  "actionGitCommit": "Git: Commit",
+  "@actionGitCommit": {
+    "description": "The command committing the staged changes."
+  },
+  "actionSettingsOpen": "Open Settings",
+  "@actionSettingsOpen": {
+    "description": "The command opening the settings page."
+  },
+  "actionTreeRename": "Files: Rename",
+  "@actionTreeRename": {
+    "description": "The command renaming the file selected in the tree."
+  },
+  "actionTreeOpen": "Files: Open",
+  "@actionTreeOpen": {
+    "description": "The command opening the file selected in the tree."
+  },
+  "actionTreeDelete": "Files: Move to Trash",
+  "@actionTreeDelete": {
+    "description": "The command moving the file selected in the tree to the trash."
+  },
+  "actionTreeNewFile": "Files: New File",
+  "@actionTreeNewFile": {
+    "description": "The command creating a file in the tree."
+  },
+  "actionTreeNewFolder": "Files: New Folder",
+  "@actionTreeNewFolder": {
+    "description": "The command creating a folder in the tree."
+  },
+  "actionTreeCollapseAll": "Files: Collapse All",
+  "@actionTreeCollapseAll": {
+    "description": "The command collapsing every folder of the tree."
+  },
+  "actionOpenSettingsJSON": "Open settings.json",
+  "@actionOpenSettingsJSON": {
+    "description": "A command and button opening settings.json in an editor tab."
+  },
+  "actionOpenKeybindingsJSON": "Open keybindings.json",
+  "@actionOpenKeybindingsJSON": {
+    "description": "A command and button opening keybindings.json in an editor tab."
+  },
+  "actionEditInSettingsJSON": "Edit in settings.json",
+  "@actionEditInSettingsJSON": {
+    "description": "The button of a setting the settings page cannot edit, opening settings.json."
+  },
+  "toastComingSoon": "Coming soon",
+  "@toastComingSoon": {
+    "description": "A toast when a command's feature is not built yet."
+  },
+  "commandPickTheme": "Change Theme…",
+  "@commandPickTheme": {
+    "description": "The command choosing the appearance in the omnibar."
+  },
+  "commandPickLocale": "Change Language…",
+  "@commandPickLocale": {
+    "description": "The command choosing the language in the omnibar."
+  },
+  "localeSystem": "Follow System",
+  "@localeSystem": {
+    "description": "The choice of the language that follows the system's."
+  },
+  "menuLanguage": "Language",
+  "@menuLanguage": {
+    "description": "The submenu of the settings menu choosing the language."
+  },
+  "omniNoFolder": "Open a folder to go to its files",
+  "@omniNoFolder": {
+    "description": "The omnibar's row while no folder is open."
+  },
+  "omniIndexing": "Indexing files…",
+  "@omniIndexing": {
+    "description": "The omnibar's row while the folder's files are being indexed."
+  },
+  "omniNoFiles": "No matching files",
+  "@omniNoFiles": {
+    "description": "The omnibar's row when no file matches."
+  },
+  "omniNoCommands": "No matching commands",
+  "@omniNoCommands": {
+    "description": "The omnibar's row when no command matches."
+  },
+  "omniSymbolsNeedLSP": "Symbols need a language service",
+  "@omniSymbolsNeedLSP": {
+    "description": "The omnibar's row in symbol mode, until language services land."
+  },
+  "omniNoEditor": "Open a file to go to a line",
+  "@omniNoEditor": {
+    "description": "The omnibar's row in line mode while no text file is active."
+  },
+  "omniLineHint": "Type a line from 1 to {count}, or line:column",
+  "@omniLineHint": {
+    "description": "The omnibar's hint in line mode.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "240"
+      }
+    }
+  },
+  "omniGoToLine": "Go to line {line}",
+  "@omniGoToLine": {
+    "description": "The omnibar's row going to a line.",
+    "placeholders": {
+      "line": {
+        "type": "int",
+        "example": "120"
+      }
+    }
+  },
+  "omniGoToLineCol": "Go to line {line}, column {column}",
+  "@omniGoToLineCol": {
+    "description": "The omnibar's row going to a line and column.",
+    "placeholders": {
+      "line": {
+        "type": "int",
+        "example": "120"
+      },
+      "column": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "omniSearchHint": "Type text to search the folder for",
+  "@omniSearchHint": {
+    "description": "The omnibar's hint in search mode."
+  },
+  "omniSearchFor": "Search the folder for “{query}”",
+  "@omniSearchFor": {
+    "description": "The omnibar's row searching the folder.",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "TODO"
+      }
+    }
+  },
+  "omniHelpFiles": "Go to file",
+  "@omniHelpFiles": {
+    "description": "The omnibar's help row of the files mode (no prefix)."
+  },
+  "omniHelpCommands": "Run a command",
+  "@omniHelpCommands": {
+    "description": "The omnibar's help row of the > prefix."
+  },
+  "omniHelpSymbols": "Go to symbol",
+  "@omniHelpSymbols": {
+    "description": "The omnibar's help row of the @ prefix."
+  },
+  "omniHelpLine": "Go to line",
+  "@omniHelpLine": {
+    "description": "The omnibar's help row of the : prefix."
+  },
+  "omniHelpSearch": "Search in folder",
+  "@omniHelpSearch": {
+    "description": "The omnibar's help row of the # prefix."
+  },
+  "omniHelpHelp": "Show these prefixes",
+  "@omniHelpHelp": {
+    "description": "The omnibar's help row of the ? prefix."
+  },
+  "omniHelpNoPrefix": "…",
+  "@omniHelpNoPrefix": {
+    "description": "The key cap of the files mode in the omnibar's help, which has no prefix."
+  },
+  "omniCurrent": "Current",
+  "@omniCurrent": {
+    "description": "Marks the choice in use in the omnibar's pickers."
+  },
+  "omniFooterChoose": "{keys} to choose",
+  "@omniFooterChoose": {
+    "description": "The omnibar's footer: the keys moving the selection.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "↑↓"
+      }
+    }
+  },
+  "omniFooterOpen": "{keys} to open",
+  "@omniFooterOpen": {
+    "description": "The omnibar's footer: the key opening the row selected.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "↩"
+      }
+    }
+  },
+  "omniFooterSide": "{keys} to open to the side",
+  "@omniFooterSide": {
+    "description": "The omnibar's footer: the keys opening the row beside the editor.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘↩"
+      }
+    }
+  },
+  "omniFooterClose": "{keys} to close",
+  "@omniFooterClose": {
+    "description": "The omnibar's footer: the key closing it.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "Esc"
+      }
+    }
+  },
+  "searchToggleReplace": "Toggle Replace",
+  "@searchToggleReplace": {
+    "description": "The button showing or hiding the replace box of the search view."
+  },
+  "searchPlaceholder": "Search",
+  "@searchPlaceholder": {
+    "description": "The placeholder of the search view's query."
+  },
+  "searchReplacePlaceholder": "Replace",
+  "@searchReplacePlaceholder": {
+    "description": "The placeholder of the search view's replacement."
+  },
+  "searchReplaceAll": "Replace All",
+  "@searchReplaceAll": {
+    "description": "The button replacing every match of the search's results."
+  },
+  "searchReplaceInFile": "Replace in File",
+  "@searchReplaceInFile": {
+    "description": "The button replacing the matches of one file of the results."
+  },
+  "searchMatchCase": "Match Case",
+  "@searchMatchCase": {
+    "description": "The toggle making the search case-sensitive."
+  },
+  "searchWholeWord": "Match Whole Word",
+  "@searchWholeWord": {
+    "description": "The toggle making the search match whole words only."
+  },
+  "searchRegex": "Use Regular Expression",
+  "@searchRegex": {
+    "description": "The toggle making the query a regular expression."
+  },
+  "searchInclude": "Files to include",
+  "@searchInclude": {
+    "description": "The chip and input of the globs of the files to search."
+  },
+  "searchExclude": "Files to exclude",
+  "@searchExclude": {
+    "description": "The chip and input of the globs of the files not to search."
+  },
+  "searchGlobPlaceholder": "e.g. *.go, src/**",
+  "@searchGlobPlaceholder": {
+    "description": "The placeholder of the include and exclude inputs."
+  },
+  "searchFailed": "Search failed: {error}",
+  "@searchFailed": {
+    "description": "The search view's summary when the search fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "invalid regular expression"
+      }
+    }
+  },
+  "searchNoFolder": "Open a folder to search it",
+  "@searchNoFolder": {
+    "description": "The search view's summary while no folder is open."
+  },
+  "searchRunning": "Searching… {count, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}",
+  "@searchRunning": {
+    "description": "The search view's summary while the search runs.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "files": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "searchNoResults": "No results",
+  "@searchNoResults": {
+    "description": "The search view's summary when nothing matches."
+  },
+  "searchSummary": "{count, plural, one {# result} other {# results}} in {files, plural, one {# file} other {# files}}",
+  "@searchSummary": {
+    "description": "The search view's summary of its results.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "files": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "searchTruncated": "Showing the first {count} results only. Narrow the search to see more.",
+  "@searchTruncated": {
+    "description": "The notice when the search stopped at its limit of results.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2000"
+      }
+    }
+  },
+  "searchResults": "Search results",
+  "@searchResults": {
+    "description": "The accessible name of the list of the search's results."
+  },
+  "replaceFailed": "Couldn't replace: {error}",
+  "@replaceFailed": {
+    "description": "A toast when replacing fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "replaceDone": "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}",
+  "@replaceDone": {
+    "description": "A toast after replacing.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "files": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "replaceDoneSkipped": "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}; skipped {skipped, plural, one {# file} other {# files}} changed since the search",
+  "@replaceDoneSkipped": {
+    "description": "A toast after replacing, when files changed on disk since the search were skipped.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "files": {
+        "type": "int",
+        "example": "3"
+      },
+      "skipped": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "replaceDoneFailed": "Replaced {count, plural, one {# match} other {# matches}} in {files, plural, one {# file} other {# files}}; {failed, plural, one {# file} other {# files}} couldn't be written",
+  "@replaceDoneFailed": {
+    "description": "A toast after replacing, when some files could not be written.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "files": {
+        "type": "int",
+        "example": "3"
+      },
+      "failed": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "The title of the settings page and its tab."
+  },
+  "settingsFilter": "Search settings",
+  "@settingsFilter": {
+    "description": "The placeholder of the settings page's filter."
+  },
+  "settingsNoMatch": "No settings match",
+  "@settingsNoMatch": {
+    "description": "The settings page when no setting matches the filter."
+  },
+  "settingsAddGlob": "Add a glob…",
+  "@settingsAddGlob": {
+    "description": "The placeholder of a list setting's input of a new glob."
+  },
+  "settingsCatAppearance": "Appearance",
+  "@settingsCatAppearance": {
+    "description": "A category of the settings page."
+  },
+  "settingsCatEditor": "Editor",
+  "@settingsCatEditor": {
+    "description": "A category of the settings page."
+  },
+  "settingsCatFiles": "Files",
+  "@settingsCatFiles": {
+    "description": "A category of the settings page."
+  },
+  "settingsCatSearch": "Search",
+  "@settingsCatSearch": {
+    "description": "A category of the settings page."
+  },
+  "settingsCatGit": "Git",
+  "@settingsCatGit": {
+    "description": "A category of the settings page."
+  },
+  "settingsCatTerminal": "Terminal",
+  "@settingsCatTerminal": {
+    "description": "A category of the settings page."
+  },
+  "settingsCatLSP": "Language Services",
+  "@settingsCatLSP": {
+    "description": "A category of the settings page."
+  },
+  "settingsCatKeys": "Keyboard Shortcuts",
+  "@settingsCatKeys": {
+    "description": "A category of the settings page."
+  },
+  "settingsKeysHint": "Shortcuts change in keybindings.json, which applies on the next launch.",
+  "@settingsKeysHint": {
+    "description": "The note above the list of shortcuts in the settings page."
+  },
+  "keySourceDefault": "Default",
+  "@keySourceDefault": {
+    "description": "Marks a shortcut the app gives."
+  },
+  "keySourceUser": "User",
+  "@keySourceUser": {
+    "description": "Marks a shortcut keybindings.json gives."
+  },
+  "keyNone": "No shortcut",
+  "@keyNone": {
+    "description": "An action without a shortcut in the settings page."
+  },
+  "keyConflict": "Same keys as {actions}",
+  "@keyConflict": {
+    "description": "The tooltip of a shortcut shared with other actions.",
+    "placeholders": {
+      "actions": {
+        "type": "String",
+        "example": "Save, Save All"
+      }
+    }
+  },
+  "keyConflictShort": "Conflict",
+  "@keyConflictShort": {
+    "description": "The mark of a shortcut shared with other actions."
+  },
+  "listSeparator": ", ",
+  "@listSeparator": {
+    "description": "Separates the items of a list in a sentence."
+  },
+  "settingValueAuto": "Auto",
+  "@settingValueAuto": {
+    "description": "The value of files.eol that keeps each file's own line endings."
+  },
+  "settingValueOff": "Off",
+  "@settingValueOff": {
+    "description": "The value of files.autoSave that never saves by itself."
+  },
+  "settingValueAfterDelay": "After Delay",
+  "@settingValueAfterDelay": {
+    "description": "The value of files.autoSave saving after a delay."
+  },
+  "settingValueOnFocusChange": "On Focus Change",
+  "@settingValueOnFocusChange": {
+    "description": "The value of files.autoSave saving as the focus leaves."
+  },
+  "settingWorkbenchLocale": "Language",
+  "@settingWorkbenchLocale": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingWorkbenchLocaleHint": "The language of the interface.",
+  "@settingWorkbenchLocaleHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingWorkbenchTheme": "Theme",
+  "@settingWorkbenchTheme": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingWorkbenchThemeHint": "Light, dark, or following the system's appearance.",
+  "@settingWorkbenchThemeHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingEditorFontSize": "Font Size",
+  "@settingEditorFontSize": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingEditorFontSizeHint": "The size of the editor's text, in points.",
+  "@settingEditorFontSizeHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingEditorFontFamily": "Font Family",
+  "@settingEditorFontFamily": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingEditorFontFamilyHint": "The editor's font; empty for the default.",
+  "@settingEditorFontFamilyHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingEditorTabSize": "Tab Size",
+  "@settingEditorTabSize": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingEditorTabSizeHint": "How many columns a tab takes.",
+  "@settingEditorTabSizeHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingEditorInsertSpaces": "Insert Spaces",
+  "@settingEditorInsertSpaces": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingEditorInsertSpacesHint": "Indent with spaces instead of tabs.",
+  "@settingEditorInsertSpacesHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingEditorDetectIndentation": "Detect Indentation",
+  "@settingEditorDetectIndentation": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingEditorDetectIndentationHint": "Follow each file's own indentation.",
+  "@settingEditorDetectIndentationHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingEditorWordWrap": "Word Wrap",
+  "@settingEditorWordWrap": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingEditorWordWrapHint": "Wrap long lines at the editor's width.",
+  "@settingEditorWordWrapHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingEditorLineNumbers": "Line Numbers",
+  "@settingEditorLineNumbers": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingEditorLineNumbersHint": "Show line numbers in the gutter.",
+  "@settingEditorLineNumbersHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingFilesEncoding": "Encoding",
+  "@settingFilesEncoding": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingFilesEncodingHint": "The encoding of new files, and of files whose encoding is not detected.",
+  "@settingFilesEncodingHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingFilesEol": "Line Endings",
+  "@settingFilesEol": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingFilesEolHint": "The line endings of new files.",
+  "@settingFilesEolHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingFilesTrimTrailingWhitespace": "Trim Trailing Whitespace",
+  "@settingFilesTrimTrailingWhitespace": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingFilesTrimTrailingWhitespaceHint": "Remove spaces at the ends of lines when saving.",
+  "@settingFilesTrimTrailingWhitespaceHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingFilesInsertFinalNewline": "Insert Final Newline",
+  "@settingFilesInsertFinalNewline": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingFilesInsertFinalNewlineHint": "End files with a newline when saving.",
+  "@settingFilesInsertFinalNewlineHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingFilesAutoSave": "Auto Save",
+  "@settingFilesAutoSave": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingFilesAutoSaveHint": "When files save by themselves.",
+  "@settingFilesAutoSaveHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingFilesAutoSaveDelay": "Auto Save Delay",
+  "@settingFilesAutoSaveDelay": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingFilesAutoSaveDelayHint": "Milliseconds after the last edit before saving, with After Delay.",
+  "@settingFilesAutoSaveDelayHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingFilesExclude": "Excluded Files",
+  "@settingFilesExclude": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingFilesExcludeHint": "Globs of the files and folders the file tree hides.",
+  "@settingFilesExcludeHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingSearchExclude": "Search Exclusions",
+  "@settingSearchExclude": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingSearchExcludeHint": "Globs of the files search and Go to File skip.",
+  "@settingSearchExcludeHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingSearchUseIgnoreFiles": "Use Ignore Files",
+  "@settingSearchUseIgnoreFiles": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingSearchUseIgnoreFilesHint": "Skip what .gitignore and .ignore list.",
+  "@settingSearchUseIgnoreFilesHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingGitPath": "Git Path",
+  "@settingGitPath": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingGitPathHint": "The Git executable; empty to find it on the PATH.",
+  "@settingGitPathHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingGitAutofetch": "Auto Fetch",
+  "@settingGitAutofetch": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingGitAutofetchHint": "Fetch from the remotes now and then.",
+  "@settingGitAutofetchHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingTerminalShell": "Shell",
+  "@settingTerminalShell": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingTerminalShellHint": "The terminal's shell; empty for the login shell.",
+  "@settingTerminalShellHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingTerminalFontSize": "Font Size",
+  "@settingTerminalFontSize": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingTerminalFontSizeHint": "The size of the terminal's text, in points.",
+  "@settingTerminalFontSizeHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingLspServers": "Language Servers",
+  "@settingLspServers": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingLspServersHint": "The command of each language's server.",
+  "@settingLspServersHint": {
+    "description": "The description of a setting on the settings page."
+  },
+  "settingLspEnabled": "Language Services",
+  "@settingLspEnabled": {
+    "description": "The name of a setting on the settings page."
+  },
+  "settingLspEnabledHint": "Run language servers for completion, diagnostics and navigation.",
+  "@settingLspEnabledHint": {
+    "description": "The description of a setting on the settings page."
   }
 }

@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"maps"
 	"path/filepath"
+	"reflect"
 	"slices"
 
 	"github.com/egoist/mygo"
@@ -19,9 +21,9 @@ func (w *Workbench) settingsPath() string { return filepath.Join(w.opts.UserData
 // modeOf returns the appearance a theme setting asks for.
 func modeOf(t settings.Theme) theme.Mode {
 	switch t {
-	case settings.Theme("light"):
+	case settings.ThemeLight:
 		return theme.ModeLight
-	case settings.Theme("dark"):
+	case settings.ThemeDark:
 		return theme.ModeDark
 	}
 	return theme.ModeSystem
@@ -31,11 +33,11 @@ func modeOf(t settings.Theme) theme.Mode {
 func themeSetting(m theme.Mode) settings.Theme {
 	switch m {
 	case theme.ModeLight:
-		return settings.Theme("light")
+		return settings.ThemeLight
 	case theme.ModeDark:
-		return settings.Theme("dark")
+		return settings.ThemeDark
 	}
-	return settings.Theme("system")
+	return settings.ThemeSystem
 }
 
 // setLocale shows the app in the language of tag, which the user wrote in
@@ -45,24 +47,57 @@ func setLocale(tag string) {
 	mygo.App.SetLocale(tag)
 }
 
-// saveSettings writes the settings to settings.json in the background.
+// cloneSettings is a copy of s sharing none of its lists and maps.
+func cloneSettings(s settings.Settings) settings.Settings {
+	s.FilesExclude = slices.Clone(s.FilesExclude)
+	s.SearchExclude = slices.Clone(s.SearchExclude)
+	s.LSPServers = maps.Clone(s.LSPServers)
+	for k, v := range s.LSPServers {
+		s.LSPServers[k] = slices.Clone(v)
+	}
+	return s
+}
+
+// commitSettings applies the changes made to w.set since the settings
+// were applied last, as the settings page or a command changes them, and
+// writes them to settings.json.
+func (w *Workbench) commitSettings() {
+	if reflect.DeepEqual(w.set, w.applied) {
+		return
+	}
+	old := w.applied
+	w.applied = cloneSettings(w.set)
+	w.settingsChanged(old, w.set)
+	w.saveSettings()
+}
+
+// saveSettings writes the settings to settings.json in the background, one
+// write at a time: a change made during a write is written after it.
 func (w *Workbench) saveSettings() {
 	if w.opts.UserData == "" {
 		return
 	}
-	s := w.set
-	s.FilesExclude = slices.Clone(s.FilesExclude)
-	s.SearchExclude = slices.Clone(s.SearchExclude)
+	if w.settingsSaving {
+		w.settingsResave = true
+		return
+	}
+	w.settingsSaving = true
+	s := cloneSettings(w.set)
 	path := w.settingsPath()
 	go func() {
 		err := settings.Save(path, s)
 		w.update(func() {
+			w.settingsSaving = false
 			if err != nil {
 				w.toast(locales.SettingsSaveFailed())
-				return
+			} else {
+				// The first save may have made the directory to watch.
+				w.watchSettings()
 			}
-			// The first save may have made the directory to watch.
-			w.watchSettings()
+			if w.settingsResave {
+				w.settingsResave = false
+				w.saveSettings()
+			}
 		})
 	}()
 }
@@ -111,7 +146,9 @@ func (w *Workbench) reloadSettings() {
 	go func() {
 		s, warnings, err := settings.Load(path)
 		w.update(func() {
-			if gen != w.settingsGen {
+			// A write of the settings changes the file again as it ends,
+			// which loads it again.
+			if gen != w.settingsGen || w.settingsSaving {
 				return
 			}
 			if err != nil {
@@ -126,15 +163,26 @@ func (w *Workbench) reloadSettings() {
 	}()
 }
 
-// applySettings makes s the settings: the appearance, the language, the
-// editors' options, which the editors read as they build, and the files
-// the tree hides, which opens the folder again.
+// applySettings makes s, which settings.json gives, the settings.
 func (w *Workbench) applySettings(s settings.Settings) {
-	old := w.set
-	w.set = s
+	old := w.applied
+	w.set, w.applied = s, cloneSettings(s)
+	w.settingsChanged(old, s)
+}
+
+// settingsChanged follows the settings changing from old to s: the
+// appearance, the language, the editors' options, which the editors read
+// as they build, Git, and the files the tree, the index and search hide,
+// which open the folder again.
+func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if m := modeOf(s.Theme); m != w.mode {
 		w.mode = m
 		mygo.Theme.SetSource(themeSource(m))
+		// The frame building now reads the system's appearance before the
+		// app's switches to the new source: build again once it has.
+		if w.win != nil {
+			w.win.Invalidate()
+		}
 	}
 	if s.Locale != old.Locale {
 		setLocale(s.Locale)
@@ -142,7 +190,24 @@ func (w *Workbench) applySettings(s settings.Settings) {
 	if s.EditorWordWrap != old.EditorWordWrap {
 		w.wrap = s.EditorWordWrap
 	}
-	if w.ws != nil && !slices.Equal(s.FilesExclude, old.FilesExclude) {
-		w.openFolder(w.ws.Root())
+	if s.GitPath != old.GitPath {
+		w.detectGit()
 	}
+	if w.ws == nil {
+		return
+	}
+	if !slices.Equal(s.FilesExclude, old.FilesExclude) {
+		w.openFolder(w.ws.Root())
+		return
+	}
+	if !slices.Equal(s.SearchExclude, old.SearchExclude) || s.SearchUseIgnore != old.SearchUseIgnore {
+		w.startIndex()
+	}
+}
+
+// setLocaleSetting shows the app in the language of tag, "" for the
+// system's, and keeps it in settings.json.
+func (w *Workbench) setLocaleSetting(tag string) {
+	w.set.Locale = tag
+	w.commitSettings()
 }

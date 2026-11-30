@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -78,14 +79,14 @@ func (w *Workbench) load(t *docTab, keep bool) {
 	go func() {
 		doc, err := document.Load(path, o)
 		long := false
-		var svg *ui.SVG
+		var img ui.ImageSource
 		if err == nil {
 			switch doc.Kind {
 			case document.Text:
 				long = longestLine(doc.Text) > longLineSize
 			case document.Image:
-				if doc.Text != "" {
-					svg, _ = ui.ParseSVG([]byte(doc.Text))
+				if len(doc.Data) > 0 {
+					img, _ = ui.DecodeImage(doc.Data)
 				}
 			}
 		}
@@ -93,12 +94,12 @@ func (w *Workbench) load(t *docTab, keep bool) {
 			if t.loadGen != gen || !w.hasTab(t) || t.path != path {
 				return
 			}
-			w.loaded(t, doc, err, long, svg, keep)
+			w.loaded(t, doc, err, long, img, keep)
 		})
 	}()
 }
 
-func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, svg *ui.SVG, keep bool) {
+func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, img ui.ImageSource, keep bool) {
 	if err != nil {
 		if keep && errors.Is(err, fs.ErrNotExist) {
 			t.deleted = true
@@ -112,7 +113,8 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, s
 	switch doc.Kind {
 	case document.Text:
 	case document.Image:
-		t.kind, t.svg, t.st = kindImage, svg, nil
+		t.kind, t.img, t.st = kindImage, img, nil
+		t.imgW, t.imgH = doc.Width, doc.Height
 		return
 	case document.TooLarge:
 		t.kind, t.st = kindTooLarge, nil
@@ -155,8 +157,12 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, s
 	t.st.ReadOnly = doc.ReadOnly || long
 	t.kind = kindText
 	if t.goTo != nil {
-		t.st.GoTo(*t.goTo)
-		t.goTo = nil
+		if t.goLen > 0 {
+			selectRange(t.st, *t.goTo, t.goLen)
+		} else {
+			t.st.GoTo(*t.goTo)
+		}
+		t.goTo, t.goLen = nil, 0
 	}
 }
 
@@ -164,7 +170,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, s
 // it changed: one changed loads again unless t has unsaved changes, which
 // the banner asks about, and one deleted strikes the tab through.
 func (w *Workbench) check(t *docTab) {
-	if t.kind == kindLoading || t.kind == kindFailed {
+	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings {
 		return
 	}
 	if t.saving {
@@ -237,11 +243,14 @@ func (w *Workbench) save(t *docTab) {
 	path := t.path
 	go func() {
 		stamp, err := document.Save(path, text, enc, eol, expect, o)
-		w.update(func() { w.saved(t, path, ver, stamp, err) })
+		// The text as written, which the buffer takes once saved, as
+		// trimmed of trailing space.
+		written := document.PrepareText(text, o)
+		w.update(func() { w.saved(t, path, text, written, ver, stamp, err) })
 	}()
 }
 
-func (w *Workbench) saved(t *docTab, path string, ver uint64, stamp document.Stamp, err error) {
+func (w *Workbench) saved(t *docTab, path, text, written string, ver uint64, stamp document.Stamp, err error) {
 	t.saving = false
 	if !w.hasTab(t) {
 		return
@@ -260,6 +269,9 @@ func (w *Workbench) saved(t *docTab, path string, ver uint64, stamp document.Sta
 	}
 	t.deleted, t.conflict, t.force = false, false, false
 	if t.st.Buffer.Version() == ver {
+		if written != text {
+			t.st.Buffer.Edit(textEdit(text, written))
+		}
 		t.st.Buffer.MarkSaved()
 	}
 	if t.recheck {
@@ -362,6 +374,8 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 		})
 	case kindFailed:
 		notice(c, p, icons.Warning, locales.NoticeFailedTitle(), t.err, nil)
+	case kindSettings:
+		w.settingsView(c, p)
 	}
 }
 
@@ -375,20 +389,24 @@ func (w *Workbench) openExternally(c *ui.Context, p *theme.Palette, t *docTab) {
 }
 
 // imagePreview shows an image in the middle of the editor, as large as
-// fits, with its size; images other than SVG wait for the document to
-// give their pixels.
+// fits, with its size in pixels; one MyGo cannot decode offers to open
+// it in another app.
 func (w *Workbench) imagePreview(c *ui.Context, p *theme.Palette, t *docTab) {
-	if t.svg == nil {
+	if t.img == nil {
 		notice(c, p, icons.Image, locales.NoticeImageTitle(), locales.NoticeImageHint(), func() {
 			w.openExternally(c, p, t)
 		})
 		return
 	}
-	iw, ih := ui.ImageSize(t.svg)
+	iw, ih := t.imgW, t.imgH
+	if iw <= 0 || ih <= 0 {
+		fw, fh := ui.ImageSize(t.img)
+		iw, ih = int(fw), int(fh)
+	}
 	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Gap(theme.Space12).Padding(theme.Space24).Clip().
 		Children(func() {
-			ui.Image(c, t.svg).Fit(ui.ScaleDown).Grow(1).MinHeight(0).Label(t.name())
-			ui.Text(c, locales.ImageSize(int(iw), int(ih))).FontSize(theme.FontSmall).TextColor(p.Text3).
+			ui.Image(c, t.img).Fit(ui.ScaleDown).Grow(1).MinHeight(0).Label(t.name())
+			ui.Text(c, locales.ImageSize(iw, ih)).FontSize(theme.FontSmall).TextColor(p.Text3).
 				TextAlign(ui.Center)
 		})
 }
@@ -467,8 +485,9 @@ func (w *Workbench) pathBar(c *ui.Context, p *theme.Palette) {
 			Build(c.Key("editor-find")).OnClick(func() { w.runEditor(editor.Find) })
 		IconButton{Icon: icons.WordWrap, Label: locales.ActionWordWrap(), On: w.wrap}.
 			Build(c.Key("editor-wrap")).OnClick(func() { w.wrap = !w.wrap })
-		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: t == nil}.Build(c.Key("editor-tools"))
-		if t != nil {
+		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: t == nil || t.kind == kindSettings}.
+			Build(c.Key("editor-tools"))
+		if t != nil && t.kind != kindSettings {
 			more.PopoverMenuButton(func(m *ui.Menu) { w.fileMenu(c, m, t) },
 				ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
 		}
@@ -561,4 +580,24 @@ func (w *Workbench) openSettings() {
 			w.openFile(path, false)
 		})
 	}()
+}
+
+// textEdit is the edit turning old into new: the bytes between what they
+// begin and end with alike, so that the carets outside it stay put.
+func textEdit(old, new string) editor.Edit {
+	start := 0
+	for start < len(old) && start < len(new) && old[start] == new[start] {
+		start++
+	}
+	for start > 0 && (start < len(old) && !utf8.RuneStart(old[start]) || start < len(new) && !utf8.RuneStart(new[start])) {
+		start--
+	}
+	end := 0
+	for end < len(old)-start && end < len(new)-start && old[len(old)-1-end] == new[len(new)-1-end] {
+		end++
+	}
+	for end > 0 && !utf8.RuneStart(old[len(old)-end]) {
+		end--
+	}
+	return editor.Edit{Start: start, End: len(old) - end, Text: new[start : len(new)-end]}
 }

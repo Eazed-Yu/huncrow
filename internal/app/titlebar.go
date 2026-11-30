@@ -34,7 +34,9 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 			ui.Text(c, "*").FontSize(theme.FontCaption).TextColor(p.Text3).Label(locales.TitleUncommitted())
 		})
 		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.Center).Padding(0, theme.Space12).Children(func() {
-			omnibar(c.Key("omnibar"), p, w.shortcut("omnibar.files"))
+			entry := omnibar(c.Key("omnibar"), p, w.shortcut("omnibar.files"))
+			entry.OnClick(func() { w.openOmni("") })
+			w.omniPanel(c, p, entry)
 		})
 		ui.Box(c).Width(theme.TitleBarEndWidth).Shrink(1)
 	})
@@ -68,8 +70,8 @@ func (w *Workbench) projectMenu(m *ui.Menu) {
 	}
 }
 
-// omnibar is the entry of the omnibar, which opens it (F2-1).
-func omnibar(c *ui.Context, p *theme.Palette, keys Shortcut) {
+// omnibar is the entry of the omnibar, which opens it.
+func omnibar(c *ui.Context, p *theme.Palette, keys Shortcut) ui.Element {
 	b := ui.ButtonBase(c).Size(theme.OmniWidth, theme.OmniHeight).MinWidth(0).Shrink(1).
 		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
 		Background(p.Base).Border(theme.Hairline, p.Line).Label(locales.OmnibarPlaceholder())
@@ -86,6 +88,7 @@ func omnibar(c *ui.Context, p *theme.Palette, keys Shortcut) {
 			kbd(c, p, keys.Text)
 		}
 	})
+	return b
 }
 
 // kbd is a key cap showing a shortcut.

@@ -1,0 +1,630 @@
+package app
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// settingsPagePath is the path of the settings page's tab, which no file
+// has.
+const settingsPagePath = "\x00settings"
+
+const keybindingsFile = "keybindings.json"
+
+// settingsCategory is a category of the settings page.
+type settingsCategory int
+
+const (
+	catAppearance settingsCategory = iota
+	catEditor
+	catFiles
+	catSearch
+	catGit
+	catTerminal
+	catLSP
+	catKeys
+	catCount
+)
+
+// categoryOf is the category of a setting's key, by its first part.
+func categoryOf(key string) settingsCategory {
+	switch strings.SplitN(key, ".", 2)[0] {
+	case "editor":
+		return catEditor
+	case "files":
+		return catFiles
+	case "search":
+		return catSearch
+	case "git":
+		return catGit
+	case "terminal":
+		return catTerminal
+	case "lsp":
+		return catLSP
+	}
+	return catAppearance
+}
+
+func categoryName(cat settingsCategory) string {
+	switch cat {
+	case catEditor:
+		return locales.SettingsCatEditor()
+	case catFiles:
+		return locales.SettingsCatFiles()
+	case catSearch:
+		return locales.SettingsCatSearch()
+	case catGit:
+		return locales.SettingsCatGit()
+	case catTerminal:
+		return locales.SettingsCatTerminal()
+	case catLSP:
+		return locales.SettingsCatLSP()
+	case catKeys:
+		return locales.SettingsCatKeys()
+	}
+	return locales.SettingsCatAppearance()
+}
+
+// settingTexts are the names and descriptions of the settings, by key.
+var settingTexts = map[string][2]func() string{
+	"workbench.locale":             {locales.SettingWorkbenchLocale, locales.SettingWorkbenchLocaleHint},
+	"workbench.theme":              {locales.SettingWorkbenchTheme, locales.SettingWorkbenchThemeHint},
+	"editor.fontSize":              {locales.SettingEditorFontSize, locales.SettingEditorFontSizeHint},
+	"editor.fontFamily":            {locales.SettingEditorFontFamily, locales.SettingEditorFontFamilyHint},
+	"editor.tabSize":               {locales.SettingEditorTabSize, locales.SettingEditorTabSizeHint},
+	"editor.insertSpaces":          {locales.SettingEditorInsertSpaces, locales.SettingEditorInsertSpacesHint},
+	"editor.detectIndentation":     {locales.SettingEditorDetectIndentation, locales.SettingEditorDetectIndentationHint},
+	"editor.wordWrap":              {locales.SettingEditorWordWrap, locales.SettingEditorWordWrapHint},
+	"editor.lineNumbers":           {locales.SettingEditorLineNumbers, locales.SettingEditorLineNumbersHint},
+	"files.encoding":               {locales.SettingFilesEncoding, locales.SettingFilesEncodingHint},
+	"files.eol":                    {locales.SettingFilesEol, locales.SettingFilesEolHint},
+	"files.trimTrailingWhitespace": {locales.SettingFilesTrimTrailingWhitespace, locales.SettingFilesTrimTrailingWhitespaceHint},
+	"files.insertFinalNewline":     {locales.SettingFilesInsertFinalNewline, locales.SettingFilesInsertFinalNewlineHint},
+	"files.autoSave":               {locales.SettingFilesAutoSave, locales.SettingFilesAutoSaveHint},
+	"files.autoSaveDelay":          {locales.SettingFilesAutoSaveDelay, locales.SettingFilesAutoSaveDelayHint},
+	"files.exclude":                {locales.SettingFilesExclude, locales.SettingFilesExcludeHint},
+	"search.exclude":               {locales.SettingSearchExclude, locales.SettingSearchExcludeHint},
+	"search.useIgnoreFiles":        {locales.SettingSearchUseIgnoreFiles, locales.SettingSearchUseIgnoreFilesHint},
+	"git.path":                     {locales.SettingGitPath, locales.SettingGitPathHint},
+	"git.autofetch":                {locales.SettingGitAutofetch, locales.SettingGitAutofetchHint},
+	"terminal.shell":               {locales.SettingTerminalShell, locales.SettingTerminalShellHint},
+	"terminal.fontSize":            {locales.SettingTerminalFontSize, locales.SettingTerminalFontSizeHint},
+	"lsp.servers":                  {locales.SettingLspServers, locales.SettingLspServersHint},
+	"lsp.enabled":                  {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
+}
+
+func settingName(key string) string {
+	if t, ok := settingTexts[key]; ok {
+		return t[0]()
+	}
+	return key
+}
+
+func settingHint(key string) string {
+	if t, ok := settingTexts[key]; ok {
+		return t[1]()
+	}
+	return ""
+}
+
+// enumLabels name the values of the settings of a few choices.
+func enumLabel(key, value string) string {
+	switch key + "=" + value {
+	case "files.eol=auto":
+		return locales.SettingValueAuto()
+	case "files.eol=lf":
+		return locales.StatusEOLLF()
+	case "files.eol=crlf":
+		return locales.StatusEOLCRLF()
+	case "files.autoSave=off":
+		return locales.SettingValueOff()
+	case "files.autoSave=afterDelay":
+		return locales.SettingValueAfterDelay()
+	case "files.autoSave=onFocusChange":
+		return locales.SettingValueOnFocusChange()
+	}
+	if key == "files.encoding" {
+		return encodingName(encodingOf(value))
+	}
+	return value
+}
+
+// encodingOf is the document's encoding of the settings' name of one.
+func encodingOf(name string) document.Encoding {
+	names := map[string]document.Encoding{
+		"utf-8-bom": document.UTF8BOM, "utf-16le": document.UTF16LE, "utf-16be": document.UTF16BE,
+		"gbk": document.GBK, "gb18030": document.GB18030, "big5": document.Big5,
+		"shift_jis": document.ShiftJIS, "latin1": document.Latin1,
+	}
+	if e, ok := names[name]; ok {
+		return e
+	}
+	return document.UTF8
+}
+
+// settingsPage is the state of the settings page.
+type settingsPage struct {
+	cat    settingsCategory
+	filter string
+	// nums are the values of the inputs of numbers, seen the settings'
+	// values as last synchronized.
+	nums map[string]*float64
+	seen map[string]float64
+}
+
+// openSettingsPage shows the settings page in its tab.
+func (w *Workbench) openSettingsPage() {
+	if t := w.tabFor(settingsPagePath); t != nil {
+		w.activate(t.id, true)
+		return
+	}
+	w.nav.Visit(w.place())
+	t := &docTab{id: w.nextID, path: settingsPagePath, kind: kindSettings}
+	w.nextID++
+	at := len(w.tabs)
+	if i := slices.Index(w.tabIDs(), w.active); i >= 0 {
+		at = i + 1
+	}
+	w.tabs = slices.Insert(w.tabs, at, t)
+	w.active = t.id
+}
+
+// openKeybindings opens keybindings.json in a tab, writing an empty list
+// there first when it is not there yet.
+func (w *Workbench) openKeybindings() {
+	if w.opts.UserData == "" {
+		return
+	}
+	path := filepath.Join(w.opts.UserData, keybindingsFile)
+	if t := w.tabFor(path); t != nil {
+		w.activate(t.id, true)
+		return
+	}
+	go func() {
+		var err error
+		if _, statErr := document.Stat(path); errors.Is(statErr, fs.ErrNotExist) {
+			_, err = document.Save(path, "[]\n", document.UTF8, document.LF, document.Stamp{}, document.SaveOptions{})
+		}
+		w.update(func() {
+			if err != nil {
+				w.toast(locales.SaveFailed(keybindingsFile, err.Error()))
+				return
+			}
+			w.watchSettings()
+			w.openFile(path, false)
+		})
+	}()
+}
+
+// settingsView is the settings page: its categories at the start, and the
+// settings of the one chosen, or of all matching the filter.
+func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
+	pg := &w.page
+	if pg.nums == nil {
+		pg.nums, pg.seen = map[string]*float64{}, map[string]float64{}
+	}
+	ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+		ui.Column(c).Width(theme.SettingsNavWidth).Shrink(0).Padding(theme.Space16, theme.Space8).Gap(theme.Space2).
+			AlignItems(ui.Stretch).BorderWidth(0, theme.Hairline, 0, 0).BorderColor(p.Line).Role(ui.RoleNavigation).
+			Label(locales.SettingsTitle()).Children(func() {
+			ui.Text(c, locales.SettingsTitle()).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).
+				TextColor(p.Text).Padding(0, theme.Space8, theme.Space10, theme.Space8)
+			for cat := range catCount {
+				on := pg.filter == "" && pg.cat == cat
+				b := ui.ButtonBase(c.Key(cat)).Height(theme.SettingsNavItemH).Padding(0, theme.Space8).
+					Radius(theme.RadiusS).Justify(ui.Start).Label(categoryName(cat)).Selected(on)
+				color := p.Text2
+				switch {
+				case on:
+					// Chosen shows in the text's color, without a background.
+					b.Background(ui.Transparent)
+					color = p.AccentText
+				case b.Hovered() || b.Pressed():
+					b.Background(p.Hover)
+					color = p.Text
+				}
+				b.Children(func() {
+					t := ui.Text(c, categoryName(cat)).FontSize(theme.FontUI).TextColor(color).SingleLine()
+					if on {
+						t.FontWeight(theme.WeightSemibold)
+					}
+				})
+				b.OnClick(func() { pg.cat, pg.filter = cat, "" })
+			}
+		})
+		ui.Column(c).Grow(1).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
+			ui.Row(c).Padding(theme.Space16, theme.Space24, theme.Space8, theme.Space24).Gap(theme.Space12).Children(func() {
+				ui.Row(c).Grow(1).MaxWidth(theme.SettingsContentMax).Height(theme.SettingsSearchH).
+					Padding(0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Elev).
+					Border(theme.Hairline, p.Line).Children(func() {
+					ui.Icon(c, icons.Search).FontSize(theme.SearchInputIcon).TextColor(p.Text3)
+					ui.TextInputBase(c.Key("settings-filter"), &pg.filter).Grow(1).MinWidth(0).FontSize(theme.FontUI).
+						TextColor(p.Text).Placeholder(locales.SettingsFilter()).PlaceholderColor(p.Text3).
+						Label(locales.SettingsFilter())
+				})
+				ui.Spacer(c)
+				textButton(c.Key("settings-open-json"), p, locales.ActionOpenSettingsJSON(), buttonNormal).
+					Disabled(w.opts.UserData == "").OnClick(w.openSettings)
+			})
+			ui.Scroll(c.Key("settings-scroll")).Grow(1).MinHeight(0).Children(func() {
+				ui.Column(c).MaxWidth(theme.SettingsContentMax).Padding(0, theme.Space24, theme.Space24, theme.Space24).
+					AlignItems(ui.Stretch).Children(func() { w.settingsContent(c, p) })
+			})
+		})
+	})
+	w.commitSettings()
+}
+
+// settingsContent is the settings of the category chosen, or those of
+// every category matching the filter, under their categories' names.
+func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
+	pg := &w.page
+	filter := strings.ToLower(strings.TrimSpace(pg.filter))
+	matches := func(texts ...string) bool {
+		if filter == "" {
+			return true
+		}
+		for _, t := range texts {
+			if strings.Contains(strings.ToLower(t), filter) {
+				return true
+			}
+		}
+		return false
+	}
+	found := false
+	for cat := range catCount {
+		if filter == "" && cat != pg.cat {
+			continue
+		}
+		var keys []settings.KeyInfo
+		for _, k := range settings.Keys() {
+			if categoryOf(k.Key) == cat && matches(k.Key, settingName(k.Key), settingHint(k.Key)) {
+				keys = append(keys, k)
+			}
+		}
+		var actions []string
+		if cat == catKeys {
+			for _, a := range keymap.Actions() {
+				if matches(a, actionName(a), categoryName(catKeys)) {
+					actions = append(actions, a)
+				}
+			}
+		}
+		if len(keys) == 0 && len(actions) == 0 {
+			continue
+		}
+		found = true
+		ui.Text(c, categoryName(cat)).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text).
+			Padding(theme.Space16, 0, theme.Space8, 0)
+		for _, k := range keys {
+			w.settingItem(c.Key(k.Key), p, k)
+		}
+		if cat == catKeys {
+			w.keybindingsSection(c, p, actions)
+		}
+	}
+	if !found {
+		ui.Text(c, locales.SettingsNoMatch()).FontSize(theme.FontUI).TextColor(p.Text3).Padding(theme.Space16, 0)
+	}
+}
+
+// settingItem is a setting: its name, key and description, and the
+// control changing it, which applies at once.
+func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
+	wide := strings.HasPrefix(k.Default, "[")
+	ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
+		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+		ui.Row(c).Gap(theme.Space16).Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space3).Children(func() {
+				ui.Text(c, settingName(k.Key)).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+				ui.Text(c, k.Key).Font(theme.CodeFont).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
+				if hint := settingHint(k.Key); hint != "" {
+					ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2)
+				}
+			})
+			if !wide {
+				ui.Row(c).Shrink(0).Justify(ui.End).Children(func() { w.settingControl(c, p, k) })
+			}
+		})
+		if wide {
+			w.settingControl(c, p, k)
+		}
+	})
+}
+
+// settingControl is the control of a setting, by its kind: a switch, a
+// choice, a number, a text or a list; settings it cannot edit open
+// settings.json.
+func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
+	s := &w.set
+	switch k.Key {
+	case "workbench.theme":
+		modes := []theme.Mode{theme.ModeSystem, theme.ModeLight, theme.ModeDark}
+		sel := slices.Index(modes, w.mode)
+		var pills []Pill
+		for _, m := range modes {
+			pills = append(pills, Pill{Text: modeName(m)})
+		}
+		Pills(c.Key("ctl"), settingName(k.Key), &sel, pills)
+		if sel >= 0 && modes[sel] != w.mode {
+			w.setMode(modes[sel])
+		}
+		return
+	case "workbench.locale":
+		sel := max(slices.Index(localeTags, s.Locale), 0)
+		var pills []Pill
+		for _, tag := range localeTags {
+			pills = append(pills, Pill{Text: localeName(tag)})
+		}
+		Pills(c.Key("ctl"), settingName(k.Key), &sel, pills)
+		if localeTags[sel] != s.Locale {
+			w.setLocaleSetting(localeTags[sel])
+		}
+		return
+	}
+	if b := boolSetting(s, k.Key); b != nil {
+		ui.Switch(c.Key("ctl"), b).Label(settingName(k.Key))
+		return
+	}
+	if str := stringSetting(s, k.Key); str != nil {
+		if len(k.Enum) > 0 && len(k.Enum) <= 3 {
+			sel := max(slices.Index(k.Enum, *str), 0)
+			var pills []Pill
+			for _, v := range k.Enum {
+				pills = append(pills, Pill{Text: enumLabel(k.Key, v)})
+			}
+			Pills(c.Key("ctl"), settingName(k.Key), &sel, pills)
+			*str = k.Enum[sel]
+			return
+		}
+		if len(k.Enum) > 0 {
+			enumSelect(c.Key("ctl"), p, k, str)
+			return
+		}
+		ui.TextInput(c.Key("ctl"), str).Width(theme.SettingControl).Placeholder(defaultText(k)).
+			Label(settingName(k.Key))
+		return
+	}
+	if lo, hi, step, ok := numberRange(k.Key); ok {
+		w.numberControl(c.Key("ctl"), k, lo, hi, step)
+		return
+	}
+	if list := listSetting(s, k.Key); list != nil {
+		ui.TokenField(c.Key("ctl"), list, nil).Placeholder(locales.SettingsAddGlob()).Label(settingName(k.Key))
+		return
+	}
+	textButton(c.Key("ctl"), p, locales.ActionEditInSettingsJSON(), buttonNormal).
+		Disabled(w.opts.UserData == "").OnClick(w.openSettings)
+}
+
+// defaultText is a setting's default, as a placeholder: its JSON string's
+// text.
+func defaultText(k settings.KeyInfo) string {
+	var s string
+	if json.Unmarshal([]byte(k.Default), &s) == nil {
+		return s
+	}
+	return ""
+}
+
+// enumSelect chooses a setting among many values.
+func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *string) {
+	sel := ui.SelectBase(c, value)
+	sel.Trigger.Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).Gap(theme.Space6).
+		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(settingName(k.Key))
+	if sel.Trigger.Hovered() {
+		sel.Trigger.Background(p.Hover.Over(p.Elev))
+	}
+	sel.Trigger.Children(func() {
+		ui.Text(c, enumLabel(k.Key, *value)).FontSize(theme.FontUI).TextColor(p.Text).Grow(1).SingleLine()
+		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3)
+	})
+	sel.Popup(func(panel ui.Element) {
+		theme.ShadowPopover.On(panel, p).Width(theme.SettingControl).Margin(theme.Space4, 0, 0, 0).
+			Padding(theme.Space4).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
+		for _, v := range k.Enum {
+			item := sel.Item(v).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Radius(theme.RadiusS)
+			color := p.Text
+			switch {
+			case item.Highlighted():
+				item.Background(p.Select)
+			case v == *value:
+				color = p.AccentText
+			}
+			item.Children(func() { ui.Text(c, enumLabel(k.Key, v)).FontSize(theme.FontUI).TextColor(color) })
+		}
+	})
+}
+
+// numberControl is the input of a number setting, between lo and hi.
+func (w *Workbench) numberControl(c *ui.Context, k settings.KeyInfo, lo, hi, step float64) {
+	pg := &w.page
+	cur := numberSetting(&w.set, k.Key)
+	v := pg.nums[k.Key]
+	if v == nil {
+		v = new(float64)
+		pg.nums[k.Key] = v
+	}
+	if seen, ok := pg.seen[k.Key]; !ok || seen != cur {
+		*v, pg.seen[k.Key] = cur, cur
+	}
+	ui.NumberInput(c, v, lo, hi, step).Width(theme.SettingControl).Label(settingName(k.Key))
+	if *v != cur {
+		setNumberSetting(&w.set, k.Key, *v)
+		pg.seen[k.Key] = numberSetting(&w.set, k.Key)
+	}
+}
+
+// boolSetting, stringSetting and listSetting are the fields of the
+// settings of a key of their kind, nil for a key of another kind.
+func boolSetting(s *settings.Settings, key string) *bool {
+	switch key {
+	case "editor.insertSpaces":
+		return &s.EditorInsertSpaces
+	case "editor.detectIndentation":
+		return &s.EditorDetectIndent
+	case "editor.wordWrap":
+		return &s.EditorWordWrap
+	case "editor.lineNumbers":
+		return &s.EditorLineNumbers
+	case "files.trimTrailingWhitespace":
+		return &s.FilesTrimTrailing
+	case "files.insertFinalNewline":
+		return &s.FilesFinalNewline
+	case "search.useIgnoreFiles":
+		return &s.SearchUseIgnore
+	case "git.autofetch":
+		return &s.GitAutoFetch
+	case "lsp.enabled":
+		return &s.LSPEnabled
+	}
+	return nil
+}
+
+func stringSetting(s *settings.Settings, key string) *string {
+	switch key {
+	case "editor.fontFamily":
+		return &s.EditorFontFamily
+	case "files.encoding":
+		return &s.FilesEncoding
+	case "files.eol":
+		return &s.FilesEOL
+	case "files.autoSave":
+		return &s.FilesAutoSave
+	case "git.path":
+		return &s.GitPath
+	case "terminal.shell":
+		return &s.TerminalShell
+	}
+	return nil
+}
+
+func listSetting(s *settings.Settings, key string) *[]string {
+	switch key {
+	case "files.exclude":
+		return &s.FilesExclude
+	case "search.exclude":
+		return &s.SearchExclude
+	}
+	return nil
+}
+
+// numberRange is the bounds and step of a number setting, as the
+// settings check them.
+func numberRange(key string) (lo, hi, step float64, ok bool) {
+	switch key {
+	case "editor.fontSize", "terminal.fontSize":
+		return 8, 40, 1, true
+	case "editor.tabSize":
+		return 1, 16, 1, true
+	case "files.autoSaveDelay":
+		return 100, 60000, 100, true
+	}
+	return 0, 0, 0, false
+}
+
+func numberSetting(s *settings.Settings, key string) float64 {
+	switch key {
+	case "editor.fontSize":
+		return float64(s.EditorFontSize)
+	case "terminal.fontSize":
+		return float64(s.TerminalFontSize)
+	case "editor.tabSize":
+		return float64(s.EditorTabSize)
+	case "files.autoSaveDelay":
+		return float64(s.FilesAutoSaveDelay)
+	}
+	return 0
+}
+
+func setNumberSetting(s *settings.Settings, key string, v float64) {
+	switch key {
+	case "editor.fontSize":
+		s.EditorFontSize = float32(v)
+	case "terminal.fontSize":
+		s.TerminalFontSize = float32(v)
+	case "editor.tabSize":
+		s.EditorTabSize = int(v)
+	case "files.autoSaveDelay":
+		s.FilesAutoSaveDelay = int(v)
+	}
+}
+
+// keybindingsSection lists the actions of the keymap: their keys, whether
+// the user's keybindings.json gives them, and those sharing keys with
+// another. It only shows them: keybindings.json changes them.
+func (w *Workbench) keybindingsSection(c *ui.Context, p *theme.Palette, actions []string) {
+	defaults := map[string][]string{}
+	for _, b := range keymap.Defaults(w.goos) {
+		if chord, err := keymap.Parse(b.Keys, w.goos); err == nil && len(chord) > 0 {
+			defaults[b.Action] = append(defaults[b.Action], keymap.Format(chord, w.goos))
+		}
+	}
+	conflicts := map[string][]string{}
+	for _, group := range w.keys.Conflicts() {
+		for _, b := range group {
+			for _, o := range group {
+				if o.Action != b.Action && !slices.Contains(conflicts[b.Action], o.Action) {
+					conflicts[b.Action] = append(conflicts[b.Action], o.Action)
+				}
+			}
+		}
+	}
+	ui.Row(c).Gap(theme.Space12).Padding(theme.Space4, 0, theme.Space12, 0).Children(func() {
+		ui.Text(c, locales.SettingsKeysHint()).FontSize(theme.FontSmall).TextColor(p.Text2).Grow(1).MinWidth(0)
+		textButton(c.Key("open-keybindings"), p, locales.ActionOpenKeybindingsJSON(), buttonNormal).
+			Disabled(w.opts.UserData == "").OnClick(w.openKeybindings)
+	})
+	for _, a := range actions {
+		var keys []string
+		for _, chord := range w.keys.KeysFor(a) {
+			keys = append(keys, keymap.Format(chord, w.goos))
+		}
+		source := locales.KeySourceDefault()
+		if !slices.Equal(keys, defaults[a]) {
+			source = locales.KeySourceUser()
+		}
+		ui.Row(c.Key("key-"+a)).Height(theme.OmniRowHeight).Gap(theme.Space12).BorderWidth(0, 0, theme.Hairline, 0).
+			BorderColor(p.Line).Children(func() {
+			ui.Text(c, actionName(a)).FontSize(theme.FontUI).TextColor(p.Text).Width(theme.KeyActionWidth).
+				Shrink(1).MinWidth(0).SingleLine()
+			ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space4).Children(func() {
+				if len(keys) == 0 {
+					ui.Text(c, locales.KeyNone()).FontSize(theme.FontSmall).TextColor(p.Text3)
+				}
+				for _, k := range keys {
+					kbd(c, p, k)
+				}
+				if others := conflicts[a]; len(others) > 0 {
+					names := make([]string, len(others))
+					for i, o := range others {
+						names[i] = actionName(o)
+					}
+					msg := locales.KeyConflict(strings.Join(names, locales.ListSeparator()))
+					ui.Row(c).Gap(theme.Space3).Label(msg).Tooltip(msg).Children(func() {
+						ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning)
+						ui.Text(c, locales.KeyConflictShort()).FontSize(theme.FontCaption).TextColor(p.Warning)
+					})
+				}
+			})
+			color := p.Text3
+			if source == locales.KeySourceUser() {
+				color = p.AccentText
+			}
+			ui.Text(c, source).FontSize(theme.FontCaption).TextColor(color).SingleLine()
+		})
+	}
+}
