@@ -1,0 +1,194 @@
+package workspace
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+// checkedPaths validates both the directory entry and its resolved target.
+// Keeping the entry lets callers rename, copy, or trash an in-root link itself.
+func (w *Workspace) checkedPaths(path string) (entry, target string, err error) {
+	absolute, err := w.absolute(path)
+	if err != nil {
+		return "", "", err
+	}
+	checkErr := fsutil.CheckWithin(w.root, absolute)
+	if errors.Is(checkErr, fsutil.ErrOutside) {
+		return "", "", fmt.Errorf("%w: %w", ErrOutsideWorkspace, checkErr)
+	}
+	if checkErr != nil && !errors.Is(checkErr, fs.ErrNotExist) {
+		return "", "", checkErr
+	}
+
+	entry, err = resolveEntry(absolute)
+	if err != nil {
+		return "", "", err
+	}
+	entry, err = w.inside(entry)
+	if err != nil {
+		return "", "", err
+	}
+	target, err = resolveTarget(entry)
+	if err != nil {
+		return "", "", err
+	}
+	target, err = w.inside(target)
+	if err != nil {
+		return "", "", err
+	}
+	return entry, target, nil
+}
+
+func (w *Workspace) checkedPath(path string) (string, error) {
+	entry, _, err := w.checkedPaths(path)
+	return entry, err
+}
+
+func (w *Workspace) checkedRelative(path string) (string, error) {
+	entry, err := w.checkedPath(path)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Rel(w.root, entry)
+}
+
+func (w *Workspace) absolute(path string) (string, error) {
+	switch {
+	case filepath.IsAbs(path):
+		return path, nil
+	case path == "":
+		return w.root, nil
+	case filepath.VolumeName(path) != "" || os.IsPathSeparator(path[0]):
+		return "", outsidePath(path)
+	default:
+		return appendComponent(w.root, path), nil
+	}
+}
+
+func appendComponent(dir, name string) string {
+	if os.IsPathSeparator(dir[len(dir)-1]) {
+		return dir + name
+	}
+	return dir + string(filepath.Separator) + name
+}
+
+func outsidePath(path string) error {
+	return fmt.Errorf("%w: %w: %q", ErrOutsideWorkspace, fsutil.ErrOutside, path)
+}
+
+// inside uses filesystem identity when an ancestor only matches by case.
+// EqualPath alone also folds case on case-sensitive macOS and Windows volumes.
+func (w *Workspace) inside(path string) (string, error) {
+	for current := path; ; current = filepath.Dir(current) {
+		if current == w.root {
+			return w.rebasePath(current, path)
+		}
+		if fsutil.EqualPath(current, w.root) {
+			info, err := os.Stat(current)
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return "", err
+			}
+			if err == nil && os.SameFile(w.info, info) {
+				return w.rebasePath(current, path)
+			}
+		}
+		if filepath.Dir(current) == current {
+			return "", outsidePath(path)
+		}
+	}
+}
+
+func (w *Workspace) rebasePath(ancestor, path string) (string, error) {
+	rel, err := filepath.Rel(ancestor, path)
+	if err != nil {
+		return "", err
+	}
+	if !filepath.IsLocal(rel) {
+		return "", outsidePath(path)
+	}
+	return filepath.Join(w.root, rel), nil
+}
+
+func resolveEntry(path string) (string, error) {
+	parent, name := splitEntry(path)
+	if parent == "" || name == "" {
+		return resolveExisting(path)
+	}
+	resolved, err := resolveExisting(parent)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(resolved, name), nil
+}
+
+func splitEntry(path string) (string, string) {
+	end := len(path)
+	for end > 0 && os.IsPathSeparator(path[end-1]) {
+		end--
+	}
+	return filepath.Split(path[:end])
+}
+
+// resolveExisting retains missing components while still resolving each symlink
+// before processing subsequent components such as "..".
+func resolveExisting(path string) (string, error) {
+	resolved, err := filepath.EvalSymlinks(path)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return resolved, err
+	}
+	parent, name := splitEntry(path)
+	if parent == "" || name == "" {
+		return "", err
+	}
+	resolvedParent, err := resolveExisting(parent)
+	if err != nil {
+		return "", err
+	}
+	candidate := filepath.Join(resolvedParent, name)
+	resolved, err = filepath.EvalSymlinks(candidate)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return resolved, err
+	}
+	if _, statErr := os.Lstat(candidate); errors.Is(statErr, fs.ErrNotExist) {
+		return candidate, nil
+	} else if statErr != nil {
+		return "", statErr
+	}
+	return "", err
+}
+
+func resolveTarget(entry string) (string, error) {
+	seen := make(map[string]struct{})
+	for {
+		target, err := resolveExisting(entry)
+		if !errors.Is(err, fs.ErrNotExist) {
+			return target, err
+		}
+		if _, repeated := seen[entry]; repeated {
+			return "", err
+		}
+		seen[entry] = struct{}{}
+		link, err := os.Readlink(entry)
+		if err != nil {
+			return "", err
+		}
+		parent := filepath.Dir(entry)
+		switch {
+		case filepath.IsAbs(link):
+			entry = link
+		case link != "" && os.IsPathSeparator(link[0]):
+			entry = filepath.VolumeName(parent) + link
+		default:
+			entry = appendComponent(parent, link)
+		}
+		entry, err = resolveEntry(entry)
+		if err != nil {
+			return "", err
+		}
+	}
+}
