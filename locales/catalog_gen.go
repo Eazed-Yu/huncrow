@@ -6477,3 +6477,391 @@ func TreeRootSelect() string { return In(i18n.Locale()).TreeRootSelect() }
 func (msgs Messages) TreeRootSelect() string {
 	return Catalog.Format(msgs.locale, "treeRootSelect", nil)
 }
+
+// ActionMarkdownPreview says "Fullscreen Preview"
+// in the language the app shows.
+//
+// Switches a Markdown tab to fullscreen rendered preview mode.
+func ActionMarkdownPreview() string { return In(i18n.Locale()).ActionMarkdownPreview() }
+
+// ActionMarkdownPreview says "Fullscreen Preview"
+// in the language of msgs.
+//
+// Switches a Markdown tab to fullscreen rendered preview mode.
+func (msgs Messages) ActionMarkdownPreview() string {
+	return Catalog.Format(msgs.locale, "actionMarkdownPreview", nil)
+}
+
+// ActionMarkdownSplit says "Split Preview"
+// in the language the app shows.
+//
+// Switches a Markdown tab to side-by-side editor and rendered preview mode.
+func ActionMarkdownSplit() string { return In(i18n.Locale()).ActionMarkdownSplit() }
+
+// ActionMarkdownSplit says "Split Preview"
+// in the language of msgs.
+//
+// Switches a Markdown tab to side-by-side editor and rendered preview mode.
+func (msgs Messages) ActionMarkdownSplit() string {
+	return Catalog.Format(msgs.locale, "actionMarkdownSplit", nil)
+}
+
+// ActionMarkdownEdit says "Source Edit"
+// in the language the app shows.
+//
+// Switches a Markdown tab back to raw source editing mode.
+func ActionMarkdownEdit() string { return In(i18n.Locale()).ActionMarkdownEdit() }
+
+// ActionMarkdownEdit says "Source Edit"
+// in the language of msgs.
+//
+// Switches a Markdown tab back to raw source editing mode.
+func (msgs Messages) ActionMarkdownEdit() string {
+	return Catalog.Format(msgs.locale, "actionMarkdownEdit", nil)
+}
+
+// CommandMarkdownPreview says "Markdown: Fullscreen Preview"
+// in the language the app shows.
+//
+// Omnibar command to switch the active Markdown tab to fullscreen preview.
+func CommandMarkdownPreview() string { return In(i18n.Locale()).CommandMarkdownPreview() }
+
+// CommandMarkdownPreview says "Markdown: Fullscreen Preview"
+// in the language of msgs.
+//
+// Omnibar command to switch the active Markdown tab to fullscreen preview.
+func (msgs Messages) CommandMarkdownPreview() string {
+	return Catalog.Format(msgs.locale, "commandMarkdownPreview", nil)
+}
+
+// CommandMarkdownSplit says "Markdown: Split Preview"
+// in the language the app shows.
+//
+// Omnibar command to switch the active Markdown tab to split preview.
+func CommandMarkdownSplit() string { return In(i18n.Locale()).CommandMarkdownSplit() }
+
+// CommandMarkdownSplit says "Markdown: Split Preview"
+// in the language of msgs.
+//
+// Omnibar command to switch the active Markdown tab to split preview.
+func (msgs Messages) CommandMarkdownSplit() string {
+	return Catalog.Format(msgs.locale, "commandMarkdownSplit", nil)
+}
+
+// CommandMarkdownEdit says "Markdown: Source Edit"
+// in the language the app shows.
+//
+// Omnibar command to switch the active Markdown tab back to source edit.
+func CommandMarkdownEdit() string { return In(i18n.Locale()).CommandMarkdownEdit() }
+
+// CommandMarkdownEdit says "Markdown: Source Edit"
+// in the language of msgs.
+//
+// Omnibar command to switch the active Markdown tab back to source edit.
+func (msgs Messages) CommandMarkdownEdit() string {
+	return Catalog.Format(msgs.locale, "commandMarkdownEdit", nil)
+}
+
+// StatusTooltipCursor says "Go to Line/Column"
+// in the language the app shows.
+//
+// Tooltip for the line and column indicator button in the status bar.
+func StatusTooltipCursor() string { return In(i18n.Locale()).StatusTooltipCursor() }
+
+// StatusTooltipCursor says "Go to Line/Column"
+// in the language of msgs.
+//
+// Tooltip for the line and column indicator button in the status bar.
+func (msgs Messages) StatusTooltipCursor() string {
+	return Catalog.Format(msgs.locale, "statusTooltipCursor", nil)
+}
+
+// StatusTooltipIndent says "Select Indentation"
+// in the language the app shows.
+//
+// Tooltip for the indentation button in the status bar.
+func StatusTooltipIndent() string { return In(i18n.Locale()).StatusTooltipIndent() }
+
+// StatusTooltipIndent says "Select Indentation"
+// in the language of msgs.
+//
+// Tooltip for the indentation button in the status bar.
+func (msgs Messages) StatusTooltipIndent() string {
+	return Catalog.Format(msgs.locale, "statusTooltipIndent", nil)
+}
+
+// StatusTooltipEncoding says "Select Encoding"
+// in the language the app shows.
+//
+// Tooltip for the encoding button in the status bar.
+func StatusTooltipEncoding() string { return In(i18n.Locale()).StatusTooltipEncoding() }
+
+// StatusTooltipEncoding says "Select Encoding"
+// in the language of msgs.
+//
+// Tooltip for the encoding button in the status bar.
+func (msgs Messages) StatusTooltipEncoding() string {
+	return Catalog.Format(msgs.locale, "statusTooltipEncoding", nil)
+}
+
+// StatusTooltipEOL says "Select End of Line Sequence"
+// in the language the app shows.
+//
+// Tooltip for the line ending button in the status bar.
+func StatusTooltipEOL() string { return In(i18n.Locale()).StatusTooltipEOL() }
+
+// StatusTooltipEOL says "Select End of Line Sequence"
+// in the language of msgs.
+//
+// Tooltip for the line ending button in the status bar.
+func (msgs Messages) StatusTooltipEOL() string {
+	return Catalog.Format(msgs.locale, "statusTooltipEOL", nil)
+}
+
+// StatusTooltipLanguage says "Select Language Mode"
+// in the language the app shows.
+//
+// Tooltip for the language mode button in the status bar.
+func StatusTooltipLanguage() string { return In(i18n.Locale()).StatusTooltipLanguage() }
+
+// StatusTooltipLanguage says "Select Language Mode"
+// in the language of msgs.
+//
+// Tooltip for the language mode button in the status bar.
+func (msgs Messages) StatusTooltipLanguage() string {
+	return Catalog.Format(msgs.locale, "statusTooltipLanguage", nil)
+}
+
+// StatusIndentUseSpaces says "Indent Using Spaces"
+// in the language the app shows.
+//
+// Menu item to configure the active tab to insert spaces on indent.
+func StatusIndentUseSpaces() string { return In(i18n.Locale()).StatusIndentUseSpaces() }
+
+// StatusIndentUseSpaces says "Indent Using Spaces"
+// in the language of msgs.
+//
+// Menu item to configure the active tab to insert spaces on indent.
+func (msgs Messages) StatusIndentUseSpaces() string {
+	return Catalog.Format(msgs.locale, "statusIndentUseSpaces", nil)
+}
+
+// StatusIndentUseTabs says "Indent Using Tabs"
+// in the language the app shows.
+//
+// Menu item to configure the active tab to insert tabs on indent.
+func StatusIndentUseTabs() string { return In(i18n.Locale()).StatusIndentUseTabs() }
+
+// StatusIndentUseTabs says "Indent Using Tabs"
+// in the language of msgs.
+//
+// Menu item to configure the active tab to insert tabs on indent.
+func (msgs Messages) StatusIndentUseTabs() string {
+	return Catalog.Format(msgs.locale, "statusIndentUseTabs", nil)
+}
+
+// StatusIndentSize says "Indent Size"
+// in the language the app shows.
+//
+// Submenu label to pick the tab/space indentation width.
+func StatusIndentSize() string { return In(i18n.Locale()).StatusIndentSize() }
+
+// StatusIndentSize says "Indent Size"
+// in the language of msgs.
+//
+// Submenu label to pick the tab/space indentation width.
+func (msgs Messages) StatusIndentSize() string {
+	return Catalog.Format(msgs.locale, "statusIndentSize", nil)
+}
+
+// StatusIndentConvertSpaces says "Convert Indentation to Spaces"
+// in the language the app shows.
+//
+// Menu item converting existing leading indentation in the buffer to
+// spaces.
+func StatusIndentConvertSpaces() string { return In(i18n.Locale()).StatusIndentConvertSpaces() }
+
+// StatusIndentConvertSpaces says "Convert Indentation to Spaces"
+// in the language of msgs.
+//
+// Menu item converting existing leading indentation in the buffer to
+// spaces.
+func (msgs Messages) StatusIndentConvertSpaces() string {
+	return Catalog.Format(msgs.locale, "statusIndentConvertSpaces", nil)
+}
+
+// StatusIndentConvertTabs says "Convert Indentation to Tabs"
+// in the language the app shows.
+//
+// Menu item converting existing leading indentation in the buffer to tabs.
+func StatusIndentConvertTabs() string { return In(i18n.Locale()).StatusIndentConvertTabs() }
+
+// StatusIndentConvertTabs says "Convert Indentation to Tabs"
+// in the language of msgs.
+//
+// Menu item converting existing leading indentation in the buffer to tabs.
+func (msgs Messages) StatusIndentConvertTabs() string {
+	return Catalog.Format(msgs.locale, "statusIndentConvertTabs", nil)
+}
+
+// StatusEncodingReopen says "Reopen with Encoding"
+// in the language the app shows.
+//
+// Submenu label to reload the active file from disk using another text
+// encoding.
+func StatusEncodingReopen() string { return In(i18n.Locale()).StatusEncodingReopen() }
+
+// StatusEncodingReopen says "Reopen with Encoding"
+// in the language of msgs.
+//
+// Submenu label to reload the active file from disk using another text
+// encoding.
+func (msgs Messages) StatusEncodingReopen() string {
+	return Catalog.Format(msgs.locale, "statusEncodingReopen", nil)
+}
+
+// StatusEncodingSave says "Save with Encoding"
+// in the language the app shows.
+//
+// Submenu label to save the active file using another text encoding.
+func StatusEncodingSave() string { return In(i18n.Locale()).StatusEncodingSave() }
+
+// StatusEncodingSave says "Save with Encoding"
+// in the language of msgs.
+//
+// Submenu label to save the active file using another text encoding.
+func (msgs Messages) StatusEncodingSave() string {
+	return Catalog.Format(msgs.locale, "statusEncodingSave", nil)
+}
+
+// ConfirmReopenEncodingTitle says "Reopen {name} with {encoding}?"
+// in the language the app shows.
+//
+// Title of the confirmation dialog shown before reopening a dirty file with
+// a new encoding.
+func ConfirmReopenEncodingTitle(name string, encoding string) string {
+	return In(i18n.Locale()).ConfirmReopenEncodingTitle(name, encoding)
+}
+
+// ConfirmReopenEncodingTitle says "Reopen {name} with {encoding}?"
+// in the language of msgs.
+//
+// Title of the confirmation dialog shown before reopening a dirty file with
+// a new encoding.
+func (msgs Messages) ConfirmReopenEncodingTitle(name string, encoding string) string {
+	return Catalog.Format(msgs.locale, "confirmReopenEncodingTitle", map[string]any{"name": name, "encoding": encoding})
+}
+
+// ConfirmReopenEncodingBody says "Unsaved changes in this file will be discarded."
+// in the language the app shows.
+//
+// Body text of the confirmation dialog before reopening a dirty file with a
+// new encoding.
+func ConfirmReopenEncodingBody() string { return In(i18n.Locale()).ConfirmReopenEncodingBody() }
+
+// ConfirmReopenEncodingBody says "Unsaved changes in this file will be discarded."
+// in the language of msgs.
+//
+// Body text of the confirmation dialog before reopening a dirty file with a
+// new encoding.
+func (msgs Messages) ConfirmReopenEncodingBody() string {
+	return Catalog.Format(msgs.locale, "confirmReopenEncodingBody", nil)
+}
+
+// ActionReopen says "Reopen"
+// in the language the app shows.
+//
+// Confirm button label to reopen a file and discard unsaved edits.
+func ActionReopen() string { return In(i18n.Locale()).ActionReopen() }
+
+// ActionReopen says "Reopen"
+// in the language of msgs.
+//
+// Confirm button label to reopen a file and discard unsaved edits.
+func (msgs Messages) ActionReopen() string {
+	return Catalog.Format(msgs.locale, "actionReopen", nil)
+}
+
+// StatusEOLChanged says "Line ending changed to {eol}. Save to apply."
+// in the language the app shows.
+//
+// Toast shown after switching the active file's line ending sequence.
+func StatusEOLChanged(eol string) string { return In(i18n.Locale()).StatusEOLChanged(eol) }
+
+// StatusEOLChanged says "Line ending changed to {eol}. Save to apply."
+// in the language of msgs.
+//
+// Toast shown after switching the active file's line ending sequence.
+func (msgs Messages) StatusEOLChanged(eol string) string {
+	return Catalog.Format(msgs.locale, "statusEOLChanged", map[string]any{"eol": eol})
+}
+
+// StatusSearchLanguage says "Filter languages…"
+// in the language the app shows.
+//
+// Placeholder text in the status bar language mode picker search box.
+func StatusSearchLanguage() string { return In(i18n.Locale()).StatusSearchLanguage() }
+
+// StatusSearchLanguage says "Filter languages…"
+// in the language of msgs.
+//
+// Placeholder text in the status bar language mode picker search box.
+func (msgs Messages) StatusSearchLanguage() string {
+	return Catalog.Format(msgs.locale, "statusSearchLanguage", nil)
+}
+
+// SettingWorkbenchTabsWrap says "Wrap Tabs"
+// in the language the app shows.
+//
+// Name of the workbench.tabsWrap setting.
+func SettingWorkbenchTabsWrap() string { return In(i18n.Locale()).SettingWorkbenchTabsWrap() }
+
+// SettingWorkbenchTabsWrap says "Wrap Tabs"
+// in the language of msgs.
+//
+// Name of the workbench.tabsWrap setting.
+func (msgs Messages) SettingWorkbenchTabsWrap() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchTabsWrap", nil)
+}
+
+// SettingWorkbenchTabsWrapHint says "Wrap open editor tabs onto multiple rows instead of scrolling horizontally."
+// in the language the app shows.
+//
+// Description of the workbench.tabsWrap setting.
+func SettingWorkbenchTabsWrapHint() string { return In(i18n.Locale()).SettingWorkbenchTabsWrapHint() }
+
+// SettingWorkbenchTabsWrapHint says "Wrap open editor tabs onto multiple rows instead of scrolling horizontally."
+// in the language of msgs.
+//
+// Description of the workbench.tabsWrap setting.
+func (msgs Messages) SettingWorkbenchTabsWrapHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchTabsWrapHint", nil)
+}
+
+// ActionOpenTabs says "Open Tabs"
+// in the language the app shows.
+//
+// Tooltip and accessible name for the tab bar overflow dropdown button.
+func ActionOpenTabs() string { return In(i18n.Locale()).ActionOpenTabs() }
+
+// ActionOpenTabs says "Open Tabs"
+// in the language of msgs.
+//
+// Tooltip and accessible name for the tab bar overflow dropdown button.
+func (msgs Messages) ActionOpenTabs() string {
+	return Catalog.Format(msgs.locale, "actionOpenTabs", nil)
+}
+
+// TabsSearchPlaceholder says "Filter open tabs…"
+// in the language the app shows.
+//
+// Placeholder text in the open tabs dropdown search box.
+func TabsSearchPlaceholder() string { return In(i18n.Locale()).TabsSearchPlaceholder() }
+
+// TabsSearchPlaceholder says "Filter open tabs…"
+// in the language of msgs.
+//
+// Placeholder text in the open tabs dropdown search box.
+func (msgs Messages) TabsSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "tabsSearchPlaceholder", nil)
+}

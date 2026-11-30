@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	mygomd "github.com/egoist/mygo/ui/markdown"
 
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/keymap"
@@ -142,6 +143,22 @@ type Workbench struct {
 	nav    navHistory
 	wrap   bool
 
+	// Tab bar horizontal scroll and overflow dropdown state.
+	tabScroll         ui.ScrollState
+	tabRevealID       int
+	tabLastActive     int
+	tabOverflowSearch string
+
+	// Markdown split preview ratio and cached theme.
+	mdSplitPct    float32
+	mdThemeDark   bool
+	mdThemeFont   string
+	mdThemeSize   float32
+	mdThemeCached *mygomd.Theme
+
+	// Status bar language picker search query.
+	statusLangSearch string
+
 	// confirm asks about unsaved changes before tabs close; closing
 	// follows the saves it asked for. allowClose lets the window close.
 	confirm    *closeRequest
@@ -197,6 +214,7 @@ func New(o Options) *Workbench {
 		bottomOpen:   false,
 		bottomHeight: theme.BottomPanelHeight,
 		nextID:       1,
+		mdSplitPct:   theme.MarkdownSplitDefault,
 	}
 	w.lsp.words = completion.NewWords()
 	w.lsp.wordIdx = newWordIndexer(w.lsp.words)

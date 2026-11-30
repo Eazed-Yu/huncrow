@@ -371,7 +371,7 @@ func (w *Workbench) renderSubmenuPanel(c *ui.Context, p *theme.Palette, anchor u
 	hasIcons := menuHasIcons(entries)
 	subPanel := ui.Column(c.Key("popup-submenu-"+strconv.Itoa(parentIdx))).
 		AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorTopStart).
-		Margin(0, 0, 0, theme.Space4).
+		Margin(0, theme.Space4).
 		MinWidth(theme.MenuMinWidth).MaxWidth(theme.MenuMaxWidth).Padding(theme.Space4).
 		AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
 		Role(ui.RoleMenu)

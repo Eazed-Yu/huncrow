@@ -209,9 +209,33 @@ const (
 	DotSize        float32 = 7
 
 	// TabMinWidth is the narrowest a capsule tab shrinks to when the bar
-	// is full; TabTitleMax the widest its title grows.
+	// is full; TabTitleMax the widest its title grows; TabBarPadY is the
+	// vertical padding of the tab bar when multi-row wrapping is enabled.
 	TabMinWidth float32 = 72
 	TabTitleMax float32 = 200
+	TabBarPadY  float32 = 6
+
+	// Markdown preview reading container and split defaults.
+	MarkdownMaxWidth       float32 = 820
+	MarkdownPadX           float32 = 32
+	MarkdownPadY           float32 = 24
+	MarkdownSplitDefault   float32 = 50
+	MarkdownLineHeight     float32 = 1.6
+	MarkdownCodeLineHeight float32 = 1.45
+	MarkdownCodeSize       float32 = 0.875
+	MarkdownBlockSpacing   float32 = 0.85
+	MarkdownItemSpacing    float32 = 0.3
+	MarkdownListIndent     float32 = 1.6
+	MarkdownQuoteBarWidth  float32 = 3
+	MarkdownCodeBlockPad   float32 = 0.85
+	MarkdownTablePadX      float32 = 0.65
+	MarkdownTablePadY      float32 = 0.45
+	MarkdownTableMaxCol    float32 = 24
+
+	// Overflow and status bar popup menus.
+	TabOverflowMenuWidth float32 = 300
+	TabOverflowMaxHeight float32 = 380
+	StatusMenuMaxHeight  float32 = 320
 
 	// A tree row: the inset before its first level, each level's indent,
 	// the chevron's box and where the guide of a level runs in it.
@@ -357,16 +381,17 @@ const (
 
 // Font sizes.
 const (
-	FontTitle   float32 = 15 // empty states and welcome headings
-	FontBody    float32 = 13 // dock titles, MyGo's controls
-	FontUI      float32 = 12.5
-	FontSmall   float32 = 12
-	FontCaption float32 = 11.5
-	FontKbd     float32 = 11
-	FontCount   float32 = 10.5
-	FontBadge   float32 = 8.5
-	FontCode    float32 = 13
-	FontHero    float32 = 22
+	FontTitle        float32 = 15 // empty states and welcome headings
+	FontBody         float32 = 13 // dock titles, MyGo's controls
+	FontUI           float32 = 12.5
+	FontSmall        float32 = 12
+	FontCaption      float32 = 11.5
+	FontKbd          float32 = 11
+	FontCount        float32 = 10.5
+	FontBadge        float32 = 8.5
+	FontCode         float32 = 13
+	FontMarkdownBody float32 = 14.5
+	FontHero         float32 = 22
 	// FontHit is a search match's preview, FontLineNo its line number.
 	FontHit    float32 = 12
 	FontLineNo float32 = 11

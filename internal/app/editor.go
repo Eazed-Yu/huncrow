@@ -68,6 +68,12 @@ func (w *Workbench) newEOL() document.EOL {
 // load reads t's file in the background and shows it; keep keeps the
 // editor's text, caret and scroll for a file loaded again.
 func (w *Workbench) load(t *docTab, keep bool) {
+	w.loadWithEncoding(t, keep, "")
+}
+
+// loadWithEncoding reads t's file in the background using enc (or automatic
+// detection when enc is empty) and updates t on the UI thread.
+func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding) {
 	w.gen++
 	gen := w.gen
 	t.loadGen = gen
@@ -75,7 +81,7 @@ func (w *Workbench) load(t *docTab, keep bool) {
 		t.kind = kindLoading
 	}
 	path := t.path
-	o := document.LoadOptions{Fallback: w.fallbackEncoding()}
+	o := document.LoadOptions{Encoding: enc, Fallback: w.fallbackEncoding()}
 	go func() {
 		doc, err := document.Load(path, o)
 		long := false
@@ -109,7 +115,14 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 		return
 	}
 	t.enc, t.eol, t.indent, t.stamp, t.size = doc.Encoding, doc.EOL, doc.Indent, doc.Stamp, doc.Stamp.Size
+	t.savedEnc, t.savedEOL, t.metaDirty = doc.Encoding, doc.EOL, false
+	t.metaVer++
 	t.deleted, t.conflict, t.force = false, false, false
+	if !keep {
+		t.indentOverride = false
+		t.langOverride = false
+		t.customLang = nil
+	}
 	switch doc.Kind {
 	case document.Text:
 	case document.Image:
@@ -127,6 +140,9 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 		return
 	}
 	lang := editor.LanguageFor(t.path)
+	if keep && t.langOverride {
+		lang = t.customLang
+	}
 	switch {
 	case long:
 		t.info, lang = infoLongLine, nil
@@ -237,12 +253,19 @@ func (w *Workbench) saveAll() {
 // changes only once the user kept theirs, and as a new file once it was
 // deleted.
 func (w *Workbench) save(t *docTab) {
-	if t.kind != kindText || t.st == nil || t.saving || t.st.ReadOnly || !t.dirty() && !t.deleted {
+	w.saveTab(t, false)
+}
+
+// saveTab writes t to disk in the background. When forceWrite is true, it
+// writes even when the buffer has no pending text edits (for example, after
+// choosing "Save with Encoding").
+func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
+	if t.kind != kindText || t.st == nil || t.saving || t.st.ReadOnly || (!forceWrite && !t.dirty() && !t.deleted) {
 		return
 	}
 	t.saving = true
 	t.preview = false
-	text, ver := t.st.Buffer.String(), t.st.Buffer.Version()
+	text, ver, metaVer := t.st.Buffer.String(), t.st.Buffer.Version(), t.metaVer
 	expect := t.stamp
 	if t.deleted {
 		expect = document.Stamp{}
@@ -263,11 +286,11 @@ func (w *Workbench) save(t *docTab) {
 		// The text as written, which the buffer takes once saved, as
 		// trimmed of trailing space.
 		written := document.PrepareText(text, o)
-		w.update(func() { w.saved(t, path, text, written, ver, stamp, err) })
+		w.update(func() { w.saved(t, path, text, written, ver, metaVer, enc, eol, stamp, err) })
 	}()
 }
 
-func (w *Workbench) saved(t *docTab, path, text, written string, ver uint64, stamp document.Stamp, err error) {
+func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer uint64, enc document.Encoding, eol document.EOL, stamp document.Stamp, err error) {
 	t.saving = false
 	if !w.hasTab(t) {
 		return
@@ -285,6 +308,9 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver uint64, sta
 		t.stamp = stamp
 	}
 	t.deleted, t.conflict, t.force = false, false, false
+	if t.metaVer == metaVer {
+		t.savedEnc, t.savedEOL, t.metaDirty = enc, eol, false
+	}
 	if t.st.Buffer.Version() == ver {
 		if written != text {
 			t.st.Buffer.Edit(textEdit(text, written))
@@ -341,8 +367,9 @@ func (w *Workbench) codeFont() ui.Font {
 	return ui.Font{Family: family, Size: size}
 }
 
-// indentOf is how t's editor indents: as its file does when the settings
-// detect it, else as the settings say.
+// indentOf is how t's editor indents: using the tab's explicit status bar
+// override first, then the file's detected indent when enabled, else the
+// user's settings.
 func (w *Workbench) indentOf(t *docTab) (int, editor.IndentStyle) {
 	size := w.set.EditorTabSize
 	if size <= 0 {
@@ -352,10 +379,24 @@ func (w *Workbench) indentOf(t *docTab) (int, editor.IndentStyle) {
 	if w.set.EditorInsertSpaces {
 		style = editor.IndentSpaces
 	}
+	if t.indentOverride {
+		if t.indent.Size > 0 {
+			size = t.indent.Size
+		}
+		if t.indent.Tabs {
+			style = editor.IndentTabs
+		} else {
+			style = editor.IndentSpaces
+		}
+		return size, style
+	}
 	if w.set.EditorDetectIndent {
 		switch {
 		case t.indent.Tabs:
 			style = editor.IndentTabs
+			if t.indent.Size > 0 {
+				size = t.indent.Size
+			}
 		case t.indent.Size > 0:
 			style, size = editor.IndentSpaces, t.indent.Size
 		}
@@ -385,9 +426,19 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 		if t.preview && t.st.Buffer.Modified() {
 			t.preview = false
 		}
-		editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Grow(1).MinHeight(0)
+		if !isMarkdownTab(t) {
+			t.mdMode = mdModeEdit
+		}
+		switch t.mdMode {
+		case mdModeSplit:
+			w.markdownSplitView(c, p, t)
+		case mdModePreview:
+			w.markdownPreviewPane(c, p, t, true)
+		default:
+			editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Grow(1).MinHeight(0)
+		}
 		w.syncTabDocument(t)
-		if t.hasScroll {
+		if t.hasScroll && t.mdMode != mdModePreview {
 			t.st.SetScrollY(float64(t.goScroll))
 			t.hasScroll, t.goScroll = false, 0
 		}
@@ -512,9 +563,22 @@ func (w *Workbench) pathBar(c *ui.Context, p *theme.Palette) {
 			w.crumbs(c, p, t)
 		})
 		text := t != nil && t.kind == kindText
-		IconButton{Icon: icons.Search, Label: locales.ActionFind(), Keys: w.shortcut("editor.find"), Disabled: !text}.
+		if isMarkdownTab(t) {
+			tab := t
+			IconButton{Icon: icons.SplitEditor, Label: locales.ActionMarkdownSplit(), On: tab.mdMode == mdModeSplit}.
+				Build(c.Key("md-split-btn")).OnClick(func() { w.toggleMarkdownSplit(tab) })
+			previewIcon, previewLabel := icons.Preview, locales.ActionMarkdownPreview()
+			if tab.mdMode == mdModePreview {
+				previewIcon, previewLabel = icons.Code, locales.ActionMarkdownEdit()
+			}
+			IconButton{Icon: previewIcon, Label: previewLabel, On: tab.mdMode == mdModePreview}.
+				Build(c.Key("md-preview-btn")).OnClick(func() { w.toggleMarkdownPreview(tab) })
+			separator(c, p)
+		}
+		editorVisible := text && t.mdMode != mdModePreview
+		IconButton{Icon: icons.Search, Label: locales.ActionFind(), Keys: w.shortcut("editor.find"), Disabled: !editorVisible}.
 			Build(c.Key("editor-find")).OnClick(func() { w.runEditor(editor.Find) })
-		IconButton{Icon: icons.WordWrap, Label: locales.ActionWordWrap(), On: w.wrap}.
+		IconButton{Icon: icons.WordWrap, Label: locales.ActionWordWrap(), On: w.wrap, Disabled: !editorVisible}.
 			Build(c.Key("editor-wrap")).OnClick(func() { w.wrap = !w.wrap })
 		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: t == nil || t.kind == kindSettings}.
 			Build(c.Key("editor-tools"))

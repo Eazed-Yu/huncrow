@@ -243,6 +243,14 @@ func (w *Workbench) omniCommands() []omniCommand {
 	if w.ws != nil {
 		cmds = append(cmds, omniCommand{name: locales.ActionCloseFolder(), run: w.closeFolder})
 	}
+	if t := w.activeTab(); isMarkdownTab(t) {
+		tab := t
+		cmds = append(cmds,
+			omniCommand{name: locales.CommandMarkdownPreview(), run: func() { w.setMarkdownMode(tab, mdModePreview) }},
+			omniCommand{name: locales.CommandMarkdownSplit(), run: func() { w.setMarkdownMode(tab, mdModeSplit) }},
+			omniCommand{name: locales.CommandMarkdownEdit(), run: func() { w.setMarkdownMode(tab, mdModeEdit) }},
+		)
+	}
 	return append(cmds,
 		omniCommand{name: locales.CommandPickTheme(), run: func() { w.openPicker(pickTheme) }},
 		omniCommand{name: locales.CommandPickLocale(), run: func() { w.openPicker(pickLocale) }},
@@ -347,6 +355,9 @@ func (w *Workbench) goToLine(t *docTab, line, col int) {
 		return
 	}
 	w.activate(t.id, true)
+	if t.mdMode == mdModePreview {
+		t.mdMode = mdModeEdit
+	}
 	n := max(t.st.Buffer.LineCount(), 1)
 	line = min(max(line, 1), n) - 1
 	text := t.st.Buffer.Line(line)

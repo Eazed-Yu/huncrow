@@ -2447,5 +2447,129 @@
   "treeRootSelect": "Workspace Root",
   "@treeRootSelect": {
     "description": "Tooltip and accessible hint for the clickable workspace root row in the files tree."
+  },
+  "actionMarkdownPreview": "Fullscreen Preview",
+  "@actionMarkdownPreview": {
+    "description": "Switches a Markdown tab to fullscreen rendered preview mode."
+  },
+  "actionMarkdownSplit": "Split Preview",
+  "@actionMarkdownSplit": {
+    "description": "Switches a Markdown tab to side-by-side editor and rendered preview mode."
+  },
+  "actionMarkdownEdit": "Source Edit",
+  "@actionMarkdownEdit": {
+    "description": "Switches a Markdown tab back to raw source editing mode."
+  },
+  "commandMarkdownPreview": "Markdown: Fullscreen Preview",
+  "@commandMarkdownPreview": {
+    "description": "Omnibar command to switch the active Markdown tab to fullscreen preview."
+  },
+  "commandMarkdownSplit": "Markdown: Split Preview",
+  "@commandMarkdownSplit": {
+    "description": "Omnibar command to switch the active Markdown tab to split preview."
+  },
+  "commandMarkdownEdit": "Markdown: Source Edit",
+  "@commandMarkdownEdit": {
+    "description": "Omnibar command to switch the active Markdown tab back to source edit."
+  },
+  "statusTooltipCursor": "Go to Line/Column",
+  "@statusTooltipCursor": {
+    "description": "Tooltip for the line and column indicator button in the status bar."
+  },
+  "statusTooltipIndent": "Select Indentation",
+  "@statusTooltipIndent": {
+    "description": "Tooltip for the indentation button in the status bar."
+  },
+  "statusTooltipEncoding": "Select Encoding",
+  "@statusTooltipEncoding": {
+    "description": "Tooltip for the encoding button in the status bar."
+  },
+  "statusTooltipEOL": "Select End of Line Sequence",
+  "@statusTooltipEOL": {
+    "description": "Tooltip for the line ending button in the status bar."
+  },
+  "statusTooltipLanguage": "Select Language Mode",
+  "@statusTooltipLanguage": {
+    "description": "Tooltip for the language mode button in the status bar."
+  },
+  "statusIndentUseSpaces": "Indent Using Spaces",
+  "@statusIndentUseSpaces": {
+    "description": "Menu item to configure the active tab to insert spaces on indent."
+  },
+  "statusIndentUseTabs": "Indent Using Tabs",
+  "@statusIndentUseTabs": {
+    "description": "Menu item to configure the active tab to insert tabs on indent."
+  },
+  "statusIndentSize": "Indent Size",
+  "@statusIndentSize": {
+    "description": "Submenu label to pick the tab/space indentation width."
+  },
+  "statusIndentConvertSpaces": "Convert Indentation to Spaces",
+  "@statusIndentConvertSpaces": {
+    "description": "Menu item converting existing leading indentation in the buffer to spaces."
+  },
+  "statusIndentConvertTabs": "Convert Indentation to Tabs",
+  "@statusIndentConvertTabs": {
+    "description": "Menu item converting existing leading indentation in the buffer to tabs."
+  },
+  "statusEncodingReopen": "Reopen with Encoding",
+  "@statusEncodingReopen": {
+    "description": "Submenu label to reload the active file from disk using another text encoding."
+  },
+  "statusEncodingSave": "Save with Encoding",
+  "@statusEncodingSave": {
+    "description": "Submenu label to save the active file using another text encoding."
+  },
+  "confirmReopenEncodingTitle": "Reopen {name} with {encoding}?",
+  "@confirmReopenEncodingTitle": {
+    "description": "Title of the confirmation dialog shown before reopening a dirty file with a new encoding.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "notes.txt"
+      },
+      "encoding": {
+        "type": "String",
+        "example": "GBK"
+      }
+    }
+  },
+  "confirmReopenEncodingBody": "Unsaved changes in this file will be discarded.",
+  "@confirmReopenEncodingBody": {
+    "description": "Body text of the confirmation dialog before reopening a dirty file with a new encoding."
+  },
+  "actionReopen": "Reopen",
+  "@actionReopen": {
+    "description": "Confirm button label to reopen a file and discard unsaved edits."
+  },
+  "statusEOLChanged": "Line ending changed to {eol}. Save to apply.",
+  "@statusEOLChanged": {
+    "description": "Toast shown after switching the active file's line ending sequence.",
+    "placeholders": {
+      "eol": {
+        "type": "String",
+        "example": "CRLF"
+      }
+    }
+  },
+  "statusSearchLanguage": "Filter languages…",
+  "@statusSearchLanguage": {
+    "description": "Placeholder text in the status bar language mode picker search box."
+  },
+  "settingWorkbenchTabsWrap": "Wrap Tabs",
+  "@settingWorkbenchTabsWrap": {
+    "description": "Name of the workbench.tabsWrap setting."
+  },
+  "settingWorkbenchTabsWrapHint": "Wrap open editor tabs onto multiple rows instead of scrolling horizontally.",
+  "@settingWorkbenchTabsWrapHint": {
+    "description": "Description of the workbench.tabsWrap setting."
+  },
+  "actionOpenTabs": "Open Tabs",
+  "@actionOpenTabs": {
+    "description": "Tooltip and accessible name for the tab bar overflow dropdown button."
+  },
+  "tabsSearchPlaceholder": "Filter open tabs…",
+  "@tabsSearchPlaceholder": {
+    "description": "Placeholder text in the open tabs dropdown search box."
   }
 }

@@ -1,7 +1,9 @@
 package app
 
 import (
+	"slices"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
@@ -15,8 +17,8 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// statusBar shows status only: diagnostics at the start, the caret and the
-// file's format at the end. It has no panel switches.
+// statusBar shows diagnostics and LSP status at the start, and interactive
+// editor indicators (cursor, indentation, encoding, EOL, language) at the end.
 func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 	ui.Row(c).Height(theme.StatusBarHeight).Shrink(0).Padding(0, theme.Space5).Gap(theme.Space1).
 		Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
@@ -44,32 +46,332 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 		if t == nil || t.kind != kindText || t.st == nil {
 			return
 		}
-		pos := t.st.CursorPos()
-		line := t.st.Buffer.Line(pos.Line)
-		col := utf8.RuneCountInString(line[:min(pos.Col, len(line))]) + 1
-		size, style := w.indentOf(t)
-		indent := locales.StatusIndentSpaces(size)
-		if style == editor.IndentTabs {
-			indent = locales.StatusIndent(size)
-		}
-		eol := locales.StatusEOLLF()
-		if t.eol == document.CRLF {
-			eol = locales.StatusEOLCRLF()
-		}
-		lang := locales.StatusPlainText()
-		if l := t.st.Buffer.Language(); l != nil {
-			lang = l.Name
-		}
-		for _, s := range []struct{ key, text string }{
-			{"status-cursor", locales.StatusCursor(pos.Line+1, col)},
-			{"status-indent", indent},
-			{"status-encoding", encodingName(t.enc)},
-			{"status-eol", eol},
-			{"status-language", lang},
-		} {
-			statusItem(c.Key(s.key), p, "", func() { ui.Text(c, s.text) })
-		}
+		w.statusRightItems(c, p, t)
 	})
+}
+
+func (w *Workbench) statusRightItems(c *ui.Context, p *theme.Palette, t *docTab) {
+	tab := t
+	pos := tab.st.CursorPos()
+	line := tab.st.Buffer.Line(pos.Line)
+	col := utf8.RuneCountInString(line[:min(pos.Col, len(line))]) + 1
+
+	cursorText := locales.StatusCursor(pos.Line+1, col)
+	cursorBtn := statusButton(c.Key("status-cursor"), p, cursorText, locales.StatusTooltipCursor(), func() {
+		ui.Text(c, cursorText)
+	})
+	cursorBtn.OnClick(func() { w.openOmni(prefixLine) })
+
+	size, style := w.indentOf(tab)
+	indentText := locales.StatusIndentSpaces(size)
+	if style == editor.IndentTabs {
+		indentText = locales.StatusIndent(size)
+	}
+	indentBtn := statusButton(c.Key("status-indent"), p, indentText, locales.StatusTooltipIndent(), func() {
+		ui.Text(c, indentText)
+	})
+	w.popupMenu(c, p, indentBtn, popupMenuOptions{
+		ID:           "status-indent",
+		At:           ui.AnchorTopEnd,
+		Self:         ui.AnchorBottomEnd,
+		MarginBottom: theme.Space4,
+	}, func() []menuEntry { return w.statusIndentMenuEntries(tab) })
+
+	encText := encodingName(tab.enc)
+	encBtn := statusButton(c.Key("status-encoding"), p, encText, locales.StatusTooltipEncoding(), func() {
+		ui.Text(c, encText)
+	})
+	w.popupMenu(c, p, encBtn, popupMenuOptions{
+		ID:           "status-encoding",
+		At:           ui.AnchorTopEnd,
+		Self:         ui.AnchorBottomEnd,
+		MarginBottom: theme.Space4,
+	}, func() []menuEntry { return w.statusEncodingMenuEntries(tab) })
+
+	eolText := eolName(tab.eol)
+	eolBtn := statusButton(c.Key("status-eol"), p, eolText, locales.StatusTooltipEOL(), func() {
+		ui.Text(c, eolText)
+	})
+	w.popupMenu(c, p, eolBtn, popupMenuOptions{
+		ID:           "status-eol",
+		At:           ui.AnchorTopEnd,
+		Self:         ui.AnchorBottomEnd,
+		MarginBottom: theme.Space4,
+	}, func() []menuEntry { return w.statusEOLMenuEntries(tab) })
+
+	langText := locales.StatusPlainText()
+	if l := tab.st.Buffer.Language(); l != nil {
+		langText = l.Name
+	}
+	langBtn := statusButton(c.Key("status-language"), p, langText, locales.StatusTooltipLanguage(), func() {
+		ui.Text(c, langText)
+	})
+	w.popupMenu(c, p, langBtn, popupMenuOptions{
+		ID:           "status-language",
+		At:           ui.AnchorTopEnd,
+		Self:         ui.AnchorBottomEnd,
+		MarginBottom: theme.Space4,
+		MinWidth:     theme.MenuMinWidth,
+		MaxHeight:    theme.StatusMenuMaxHeight,
+		OnClose:      func() { w.statusLangSearch = "" },
+	}, func() []menuEntry { return w.statusLanguageMenuEntries(tab) })
+}
+
+func eolName(eol document.EOL) string {
+	if eol == document.CRLF {
+		return locales.StatusEOLCRLF()
+	}
+	return locales.StatusEOLLF()
+}
+
+func effectiveEncoding(e document.Encoding) document.Encoding {
+	if e == "" {
+		return document.UTF8
+	}
+	return e
+}
+
+func (w *Workbench) statusIndentMenuEntries(t *docTab) []menuEntry {
+	if t == nil || t.st == nil {
+		return nil
+	}
+	size, style := w.indentOf(t)
+	useTabs := style == editor.IndentTabs
+	var sizeSub []menuEntry
+	for _, n := range []int{2, 4, 8} {
+		width := n
+		sizeSub = append(sizeSub, menuEntry{
+			Label:   strconv.Itoa(width),
+			Checked: size == width,
+			Do:      func() { w.setTabIndent(t, useTabs, width) },
+		})
+	}
+	return []menuEntry{
+		{
+			Icon:    icons.Indent,
+			Label:   locales.StatusIndentUseSpaces(),
+			Checked: !useTabs,
+			Do:      func() { w.setTabIndent(t, false, size) },
+		},
+		{
+			Icon:    icons.Indent,
+			Label:   locales.StatusIndentUseTabs(),
+			Checked: useTabs,
+			Do:      func() { w.setTabIndent(t, true, size) },
+		},
+		{
+			Icon:  icons.Indent,
+			Label: locales.StatusIndentSize(),
+			Note:  strconv.Itoa(size),
+			Sub:   sizeSub,
+		},
+		{Sep: true},
+		{
+			Icon:     icons.Indent,
+			Label:    locales.StatusIndentConvertSpaces(),
+			Disabled: t.st.ReadOnly,
+			Do:       func() { w.convertTabIndent(t, false) },
+		},
+		{
+			Icon:     icons.Indent,
+			Label:    locales.StatusIndentConvertTabs(),
+			Disabled: t.st.ReadOnly,
+			Do:       func() { w.convertTabIndent(t, true) },
+		},
+	}
+}
+
+func (w *Workbench) statusEncodingMenuEntries(t *docTab) []menuEntry {
+	if t == nil || t.st == nil {
+		return nil
+	}
+	cur := effectiveEncoding(t.enc)
+	encs := document.Encodings()
+	reopenSub := make([]menuEntry, 0, len(encs))
+	saveSub := make([]menuEntry, 0, len(encs))
+	for _, e := range encs {
+		enc := e
+		name := encodingName(enc)
+		reopenSub = append(reopenSub, menuEntry{
+			Label:   name,
+			Checked: cur == enc,
+			Do:      func() { w.requestReopenWithEncoding(t, enc) },
+		})
+		saveSub = append(saveSub, menuEntry{
+			Label:   name,
+			Checked: cur == enc,
+			Do:      func() { w.saveTabWithEncoding(t, enc) },
+		})
+	}
+	return []menuEntry{
+		{
+			Icon:  icons.Refresh,
+			Label: locales.StatusEncodingReopen(),
+			Sub:   reopenSub,
+		},
+		{
+			Icon:     icons.Save,
+			Label:    locales.StatusEncodingSave(),
+			Disabled: t.st.ReadOnly,
+			Sub:      saveSub,
+		},
+	}
+}
+
+func (w *Workbench) statusEOLMenuEntries(t *docTab) []menuEntry {
+	if t == nil || t.st == nil {
+		return nil
+	}
+	isCRLF := t.eol == document.CRLF
+	return []menuEntry{
+		{
+			Icon:     icons.Newline,
+			Label:    locales.StatusEOLLF(),
+			Checked:  !isCRLF,
+			Disabled: t.st.ReadOnly,
+			Do:       func() { w.setTabEOL(t, document.LF) },
+		},
+		{
+			Icon:     icons.Newline,
+			Label:    locales.StatusEOLCRLF(),
+			Checked:  isCRLF,
+			Disabled: t.st.ReadOnly,
+			Do:       func() { w.setTabEOL(t, document.CRLF) },
+		},
+	}
+}
+
+func sortedLanguages() []*editor.Language {
+	langs := slices.Clone(editor.Languages())
+	slices.SortFunc(langs, func(a, b *editor.Language) int {
+		if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return langs
+}
+
+func (w *Workbench) statusLanguageMenuEntries(t *docTab) []menuEntry {
+	if t == nil || t.st == nil {
+		return nil
+	}
+	cur := t.st.Buffer.Language()
+	langs := sortedLanguages()
+	entries := make([]menuEntry, 0, len(langs)+3)
+	entries = append(entries,
+		menuEntry{Search: &w.statusLangSearch, Label: locales.StatusSearchLanguage()},
+		menuEntry{
+			Icon:    icons.OpenFile,
+			Label:   locales.StatusPlainText(),
+			Checked: cur == nil,
+			Do:      func() { w.setTabLanguage(t, nil) },
+		},
+		menuEntry{Sep: true},
+	)
+	for _, l := range langs {
+		lang := l
+		entries = append(entries, menuEntry{
+			Icon:    icons.Code,
+			Label:   lang.Name,
+			Checked: cur != nil && cur.Name == lang.Name,
+			Do:      func() { w.setTabLanguage(t, lang) },
+		})
+	}
+	return entries
+}
+
+// setTabIndent overrides t's indentation style and width and updates its editor state.
+func (w *Workbench) setTabIndent(t *docTab, useTabs bool, size int) {
+	if t == nil || t.kind != kindText || t.st == nil {
+		return
+	}
+	if size <= 0 {
+		size = 4
+	}
+	t.indentOverride = true
+	t.indent = document.Indent{Tabs: useTabs, Size: size}
+	t.st.TabSize, t.st.Indent = w.indentOf(t)
+}
+
+// convertTabIndent rewrites leading indentation in t's buffer via document.ConvertIndent
+// using a single undoable edit, then updates t's indentation mode.
+func (w *Workbench) convertTabIndent(t *docTab, toTabs bool) {
+	if t == nil || t.kind != kindText || t.st == nil || t.st.ReadOnly {
+		return
+	}
+	size, style := w.indentOf(t)
+	from := document.Indent{Tabs: style == editor.IndentTabs, Size: size}
+	to := document.Indent{Tabs: toTabs, Size: size}
+	old := t.st.Buffer.String()
+	converted := document.ConvertIndent(old, from, to)
+	if converted != old {
+		t.st.Buffer.Edit(textEdit(old, converted))
+		t.preview = false
+	}
+	w.setTabIndent(t, toTabs, size)
+}
+
+// requestReopenWithEncoding reloads t from disk using enc, prompting first if t has unsaved edits.
+func (w *Workbench) requestReopenWithEncoding(t *docTab, enc document.Encoding) {
+	if t == nil || t.kind != kindText || t.path == "" {
+		return
+	}
+	if t.dirty() {
+		tab := t
+		w.ask = &askRequest{
+			title:   locales.ConfirmReopenEncodingTitle(tab.name(), encodingName(enc)),
+			body:    locales.ConfirmReopenEncodingBody(),
+			confirm: locales.ActionReopen(),
+			danger:  true,
+			do:      func() { w.loadWithEncoding(tab, true, enc) },
+			open:    true,
+		}
+		return
+	}
+	w.loadWithEncoding(t, true, enc)
+}
+
+// saveTabWithEncoding switches t's target encoding and writes the file immediately.
+func (w *Workbench) saveTabWithEncoding(t *docTab, enc document.Encoding) {
+	if t == nil || t.kind != kindText || t.st == nil || t.st.ReadOnly {
+		return
+	}
+	t.enc = enc
+	t.metaVer++
+	t.metaDirty = true
+	w.saveTab(t, true)
+}
+
+// setTabEOL switches t's target line ending sequence and marks metadata dirty
+// so the next save persists the new line endings to disk.
+func (w *Workbench) setTabEOL(t *docTab, eol document.EOL) {
+	if t == nil || t.kind != kindText || t.st == nil || t.st.ReadOnly {
+		return
+	}
+	if t.eol == eol {
+		return
+	}
+	t.eol = eol
+	t.metaVer++
+	t.preview = false
+	t.metaDirty = (t.savedEOL == "" || t.eol != t.savedEOL) ||
+		(t.savedEnc != "" && effectiveEncoding(t.enc) != effectiveEncoding(t.savedEnc))
+	w.toast(locales.StatusEOLChanged(eolName(eol)))
+}
+
+// setTabLanguage sets the syntax highlighting language of t's buffer and records
+// the override so reloads preserve it.
+func (w *Workbench) setTabLanguage(t *docTab, lang *editor.Language) {
+	if t == nil || t.kind != kindText || t.st == nil {
+		return
+	}
+	t.langOverride = true
+	t.customLang = lang
+	t.st.Buffer.SetLanguage(lang)
+	if !isMarkdownTab(t) {
+		t.mdMode = mdModeEdit
+	}
 }
 
 // encodingName names an encoding in the status bar.

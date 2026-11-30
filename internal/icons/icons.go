@@ -73,6 +73,11 @@ var (
 	Computer    = load("computer-line")
 	Translate   = load("translate-2")
 	FontFamily  = load("font-size")
+	Preview     = load("eye-line")
+	Code        = load("code-s-slash-line")
+	Indent      = load("indent-increase")
+	Newline     = load("corner-down-left-line")
+	Save        = load("save-line")
 )
 
 // Status and placeholders.

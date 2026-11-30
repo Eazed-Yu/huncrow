@@ -1,6 +1,7 @@
 package app
 
 import (
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -8,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
+	mygomd "github.com/egoist/mygo/ui/markdown"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fileicons"
@@ -72,6 +74,26 @@ type docTab struct {
 	stamp  document.Stamp
 	size   int64
 
+	// savedEnc and savedEOL record the metadata last read from or written to
+	// disk; metaDirty and metaVer track pending metadata-only changes (e.g. EOL).
+	savedEnc  document.Encoding
+	savedEOL  document.EOL
+	metaDirty bool
+	metaVer   uint64
+
+	// Status-bar manual overrides for indentation and syntax language.
+	indentOverride bool
+	langOverride   bool
+	customLang     *editor.Language
+
+	// Per-tab native Markdown preview state.
+	mdMode             markdownMode
+	mdOpts             *mygomd.Options
+	mdDir              string
+	mdScroll           ui.ScrollState
+	mdLastEditorScroll float64
+	mdSyncInit         bool
+
 	// loadGen is the generation of the load under way or last done.
 	loadGen uint64
 	// saving tells a save is under way; recheck that the file changed on
@@ -112,7 +134,7 @@ type docTab struct {
 	hover      hoverTabState
 }
 
-func (t *docTab) dirty() bool { return t.st != nil && t.st.Buffer.Modified() }
+func (t *docTab) dirty() bool { return (t.st != nil && t.st.Buffer.Modified()) || t.metaDirty }
 
 func (t *docTab) name() string {
 	switch t.kind {
@@ -319,33 +341,141 @@ func (w *Workbench) dropTabs(ids []int) {
 	}
 }
 
+// clampTabScrollX clamps x within the horizontal scroll range [0, maxX].
+func clampTabScrollX(x, maxX float32) float32 {
+	if maxX <= 0 {
+		return 0
+	}
+	return min(max(x, 0), maxX)
+}
+
 // tabBar is the editor's capsule tabs, after the back and forward buttons.
+// When workbench.tabsWrap is enabled it wraps onto multiple rows; otherwise it
+// scrolls horizontally with mouse wheel and trackpad support plus an overflow
+// dropdown listing all open tabs.
 func (w *Workbench) tabBar(c *ui.Context, p *theme.Palette) {
-	ui.Row(c).Height(theme.TabBarHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space6).Gap(theme.Space4).
-		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
-		IconButton{Icon: icons.ArrowLeft, Label: locales.ActionGoBack(), Keys: w.shortcut("nav.back"),
-			Disabled: !w.nav.CanBack()}.Build(c.Key("nav-back")).OnClick(w.goBack)
-		IconButton{Icon: icons.ArrowRight, Label: locales.ActionGoForward(), Keys: w.shortcut("nav.forward"),
-			Disabled: !w.nav.CanForward()}.Build(c.Key("nav-forward")).OnClick(w.goForward)
-		separator(c, p)
-		ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space4).Clip().Role(ui.RoleTabList).Children(func() {
-			if len(w.tabs) == 0 {
-				welcomeTab(c.Key("tab-welcome"), p)
-			}
-			for _, t := range w.tabs {
-				w.tabButton(c.Key("tab-"+strconv.Itoa(t.id)), p, t)
-			}
+	if w.active != w.tabLastActive {
+		w.tabLastActive = w.active
+		if w.active != 0 {
+			w.tabRevealID = w.active
+		}
+	}
+	wrap := w.set.WorkbenchTabsWrap
+	bar := ui.Row(c).Shrink(0).Gap(theme.Space4).
+		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line)
+	if wrap {
+		bar.MinHeight(theme.TabBarHeight).AlignItems(ui.Start).
+			Padding(theme.TabBarPadY, theme.Space8, theme.TabBarPadY, theme.Space6)
+	} else {
+		bar.Height(theme.TabBarHeight).
+			Padding(0, theme.Space8, 0, theme.Space6)
+	}
+	bar.Children(func() {
+		ui.Row(c).Height(theme.TabHeight).Shrink(0).Gap(theme.Space4).Children(func() {
+			IconButton{Icon: icons.ArrowLeft, Label: locales.ActionGoBack(), Keys: w.shortcut("nav.back"),
+				Disabled: !w.nav.CanBack()}.Build(c.Key("nav-back")).OnClick(w.goBack)
+			IconButton{Icon: icons.ArrowRight, Label: locales.ActionGoForward(), Keys: w.shortcut("nav.forward"),
+				Disabled: !w.nav.CanForward()}.Build(c.Key("nav-forward")).OnClick(w.goForward)
+			separator(c, p)
 		})
-		IconButton{Icon: icons.SplitEditor, Label: locales.ActionSplitEditor(), Keys: w.shortcut("editor.split"),
-			Disabled: true}.Build(c.Key("split-editor"))
-		moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("editor-more"))
-		w.popupMenu(c, p, moreBtn, popupMenuOptions{
-			ID:        "tabs-more",
-			At:        ui.AnchorBottomEnd,
-			Self:      ui.AnchorTopEnd,
-			MarginTop: theme.Space4,
-		}, w.tabsMenuEntries)
+		if wrap {
+			ui.Row(c.Key("tabs-wrap")).Grow(1).MinWidth(0).Wrap().Gap(theme.Space4).Role(ui.RoleTabList).Children(func() {
+				if len(w.tabs) == 0 {
+					welcomeTab(c.Key("tab-welcome"), p)
+				}
+				for _, t := range w.tabs {
+					w.tabButton(c.Key("tab-"+strconv.Itoa(t.id)), p, t)
+				}
+			})
+		} else {
+			tabsScroll := ui.ScrollHorizontal(c.Key("tabs-scroll")).TrackScroll(&w.tabScroll).
+				Scrollbars(false).Grow(1).MinWidth(0).Height(theme.TabBarHeight).
+				AlignItems(ui.Center).Gap(theme.Space4).Role(ui.RoleTabList)
+			tabsScroll.HandleInput(func(ev ui.InputEvent) bool {
+				if ev.Kind == ui.InputScroll && ev.DX == 0 && ev.DY != 0 && w.tabScroll.MaxX > 0 {
+					w.tabScroll.X = clampTabScrollX(w.tabScroll.X+ev.DY, w.tabScroll.MaxX)
+					return true
+				}
+				return false
+			})
+			tabsScroll.Children(func() {
+				if len(w.tabs) == 0 {
+					welcomeTab(c.Key("tab-welcome"), p)
+				}
+				for _, t := range w.tabs {
+					w.tabButton(c.Key("tab-"+strconv.Itoa(t.id)), p, t)
+				}
+			})
+		}
+		ui.Row(c).Height(theme.TabHeight).Shrink(0).Gap(theme.Space4).Children(func() {
+			if !wrap && w.tabScroll.MaxX > 1 {
+				overflowBtn := IconButton{
+					Icon:  icons.ChevronDown,
+					Label: locales.ActionOpenTabs(),
+					Badge: strconv.Itoa(len(w.tabs)),
+				}.Build(c.Key("tabs-overflow"))
+				w.popupMenu(c, p, overflowBtn, popupMenuOptions{
+					ID:        "tabs-overflow",
+					At:        ui.AnchorBottomEnd,
+					Self:      ui.AnchorTopEnd,
+					MarginTop: theme.Space4,
+					MinWidth:  theme.TabOverflowMenuWidth,
+					MaxWidth:  theme.MenuMaxWidth,
+					MaxHeight: theme.TabOverflowMaxHeight,
+					OnClose:   func() { w.tabOverflowSearch = "" },
+				}, w.tabOverflowMenuEntries)
+			}
+			IconButton{Icon: icons.SplitEditor, Label: locales.ActionSplitEditor(), Keys: w.shortcut("editor.split"),
+				Disabled: true}.Build(c.Key("split-editor"))
+			moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("editor-more"))
+			w.popupMenu(c, p, moreBtn, popupMenuOptions{
+				ID:        "tabs-more",
+				At:        ui.AnchorBottomEnd,
+				Self:      ui.AnchorTopEnd,
+				MarginTop: theme.Space4,
+			}, w.tabsMenuEntries)
+		})
 	})
+	w.tabRevealID = 0
+}
+
+// tabOverflowMenuEntries builds the searchable dropdown menu listing all open tabs.
+func (w *Workbench) tabOverflowMenuEntries() []menuEntry {
+	entries := make([]menuEntry, 0, len(w.tabs)+1)
+	entries = append(entries, menuEntry{
+		Search: &w.tabOverflowSearch,
+		Label:  locales.TabsSearchPlaceholder(),
+	})
+	for _, t := range w.tabs {
+		id := t.id
+		name := t.name()
+		entry := menuEntry{
+			Label:   name,
+			Checked: id == w.active,
+			Do: func() {
+				w.activate(id, true)
+				w.tabRevealID = id
+			},
+		}
+		switch t.kind {
+		case kindSettings:
+			entry.Icon = icons.Settings
+		case kindDiff:
+			entry.Icon = icons.Diff
+		default:
+			entry.Image = fileicons.Lookup(name, false, false)
+		}
+		if file := t.file(); file != "" {
+			if dir := path.Dir(w.relPath(file)); dir != "." && dir != "/" {
+				entry.InlineNote = dir
+			}
+		}
+		if t.dirty() {
+			entry.Note = locales.TabUnsaved()
+		}
+		entries = append(entries, entry)
+	}
+	return entries
 }
 
 // tabsMenuEntries builds the menu of the tab bar's More button.
@@ -431,39 +561,78 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 	otherIDs := tabCloseOtherIDs(w.tabs, id)
 	rightIDs := tabCloseRightIDs(w.tabs, id)
 	savedIDs := tabCloseSavedIDs(w.tabs)
-	entries := []menuEntry{
-		{
+	var entries []menuEntry
+	if isMarkdownTab(t) {
+		entries = append(entries,
+			menuEntry{
+				Icon:    icons.Preview,
+				Label:   locales.ActionMarkdownPreview(),
+				Checked: t.mdMode == mdModePreview,
+				Do: func() {
+					if tab := w.tab(id); tab != nil {
+						w.activate(id, true)
+						w.setMarkdownMode(tab, mdModePreview)
+					}
+				},
+			},
+			menuEntry{
+				Icon:    icons.SplitEditor,
+				Label:   locales.ActionMarkdownSplit(),
+				Checked: t.mdMode == mdModeSplit,
+				Do: func() {
+					if tab := w.tab(id); tab != nil {
+						w.activate(id, true)
+						w.setMarkdownMode(tab, mdModeSplit)
+					}
+				},
+			},
+			menuEntry{
+				Icon:    icons.Code,
+				Label:   locales.ActionMarkdownEdit(),
+				Checked: t.mdMode == mdModeEdit,
+				Do: func() {
+					if tab := w.tab(id); tab != nil {
+						w.activate(id, true)
+						w.setMarkdownMode(tab, mdModeEdit)
+					}
+				},
+			},
+			menuEntry{Sep: true},
+		)
+	}
+	entries = append(entries,
+		menuEntry{
 			Icon:     icons.Close,
 			Label:    locales.ActionCloseTab(),
 			Shortcut: w.shortcut("tab.close").Text,
 			Do:       func() { w.closeTabs([]int{id}) },
 		},
-		{
+		menuEntry{
 			Icon:     icons.Clear,
 			Label:    locales.ActionCloseOtherTabs(),
 			Disabled: len(otherIDs) == 0,
 			Do:       func() { w.closeTabs(otherIDs) },
 		},
-		{
+		menuEntry{
 			Icon:     icons.ArrowRight,
 			Label:    locales.ActionCloseTabsToRight(),
 			Disabled: len(rightIDs) == 0,
 			Do:       func() { w.closeTabs(rightIDs) },
 		},
-		{
+		menuEntry{
 			Icon:     icons.Check,
 			Label:    locales.ActionCloseSavedTabs(),
 			Disabled: len(savedIDs) == 0,
 			Do:       func() { w.closeTabs(savedIDs) },
 		},
-		{
+		menuEntry{
 			Icon:     icons.Clear,
 			Label:    locales.ActionCloseAllTabs(),
 			Disabled: len(w.tabs) == 0,
 			Do:       func() { w.closeTabs(w.tabIDs()) },
 		},
-		{Sep: true},
-		{
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:     icons.Pin,
 			Label:    locales.ActionKeepOpen(),
 			Disabled: !t.preview,
@@ -473,7 +642,7 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 				}
 			},
 		},
-	}
+	)
 	if file := t.file(); file != "" {
 		inWorkspace := w.ws != nil && inside(file, w.ws.Root())
 		entries = append(entries,
@@ -523,9 +692,13 @@ func welcomeTab(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
 	on := t.id == w.active
 	name := t.name()
-	b := ui.ButtonBase(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(1).
+	b := ui.ButtonBase(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(0).
 		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
 		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name)
+	if !w.set.WorkbenchTabsWrap && w.tabRevealID != 0 && w.tabRevealID == t.id {
+		b.ScrollIntoView()
+		w.tabRevealID = 0
+	}
 	switch t.kind {
 	case kindSettings:
 		b.Tooltip(name)
@@ -555,7 +728,7 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
 		default:
 			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
 		}
-		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Shrink(1).
+		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().
 			MaxWidth(theme.TabTitleMax)
 		if t.preview {
 			title.Italic()

@@ -83,6 +83,7 @@ func categoryName(cat settingsCategory) string {
 var settingTexts = map[string][2]func() string{
 	"workbench.locale":             {locales.SettingWorkbenchLocale, locales.SettingWorkbenchLocaleHint},
 	"workbench.theme":              {locales.SettingWorkbenchTheme, locales.SettingWorkbenchThemeHint},
+	"workbench.tabsWrap":           {locales.SettingWorkbenchTabsWrap, locales.SettingWorkbenchTabsWrapHint},
 	"editor.fontSize":              {locales.SettingEditorFontSize, locales.SettingEditorFontSizeHint},
 	"editor.fontFamily":            {locales.SettingEditorFontFamily, locales.SettingEditorFontFamilyHint},
 	"editor.tabSize":               {locales.SettingEditorTabSize, locales.SettingEditorTabSizeHint},
@@ -610,6 +611,8 @@ func (w *Workbench) numberControl(c *ui.Context, k settings.KeyInfo, lo, hi, ste
 // settings of a key of their kind, nil for a key of another kind.
 func boolSetting(s *settings.Settings, key string) *bool {
 	switch key {
+	case "workbench.tabsWrap":
+		return &s.WorkbenchTabsWrap
 	case "editor.insertSpaces":
 		return &s.EditorInsertSpaces
 	case "editor.detectIndentation":
