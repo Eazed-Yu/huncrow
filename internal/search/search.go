@@ -30,6 +30,12 @@ type Query struct {
 	MaxFileSize                     int64 // Zero uses 20 MiB.
 	Git                             string
 	Env                             []string
+	// Overlay maps absolute paths to LF-normalized editor text. Run uses it only
+	// for files admitted by traversal and filters. Overlay contents are always
+	// treated as text and MaxFileSize limits their byte length. FileResult.Stamp
+	// still describes the disk file, or is zero if it has disappeared since listing.
+	// Do not mutate the map during Run.
+	Overlay map[string]string
 }
 
 // Match uses zero-based lines and byte offsets in decoded UTF-8 text.
@@ -59,6 +65,7 @@ type searchOptions struct {
 	list    listOptions
 	load    document.LoadOptions
 	limit   int
+	overlay overlayIndex
 }
 
 // Run emits each matching file serially and stops at the match limit or cancellation.
@@ -115,7 +122,7 @@ func searchConfig(q Query) (searchOptions, error) {
 	return searchOptions{
 		matcher: m, include: include, filter: len(q.Include) > 0,
 		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, env: q.Env},
-		load: load, limit: limit,
+		load: load, limit: limit, overlay: newOverlayIndex(q.Overlay),
 	}, nil
 }
 
@@ -226,18 +233,14 @@ func searchWorker(ctx context.Context, o searchOptions, paths <-chan string, res
 }
 
 func searchFile(ctx context.Context, path string, o searchOptions) (FileResult, error) {
-	doc, err := document.Load(path, o.load)
-	if missingEntry(err) || errors.Is(err, document.ErrNotText) {
-		return FileResult{}, nil // The entry can disappear or change during enumeration.
-	}
+	text, result, err := o.fileText(path)
 	if err != nil {
 		return FileResult{}, fmt.Errorf("search: read %q: %w", path, err)
 	}
-	if !searchable(doc) {
+	if result.Path == "" {
 		return FileResult{}, nil
 	}
-	result := FileResult{Path: path, Stamp: doc.Stamp}
-	for hit := range o.matcher.matches(ctx, doc.Text, false) {
+	for hit := range o.matcher.matches(ctx, text, false) {
 		col, end := hit.indices[0], hit.indices[1]
 		preview, previewCol := matchPreview(hit.line, col, end)
 		result.Matches = append(result.Matches, Match{Line: hit.number, Col: col, Len: end - col, Preview: preview, PreviewCol: previewCol})
@@ -246,6 +249,30 @@ func searchFile(ctx context.Context, path string, o searchOptions) (FileResult, 
 		}
 	}
 	return result, ctx.Err()
+}
+
+func (o searchOptions) fileText(path string) (string, FileResult, error) {
+	if text, ok := o.overlay.text(path); ok {
+		if int64(len(text)) > o.load.MaxSize {
+			return "", FileResult{}, nil
+		}
+		stamp, err := document.Stat(path)
+		if missingEntry(err) {
+			return text, FileResult{Path: path}, nil
+		}
+		return text, FileResult{Path: path, Stamp: stamp}, err
+	}
+	doc, err := document.Load(path, o.load)
+	if missingEntry(err) || errors.Is(err, document.ErrNotText) {
+		return "", FileResult{}, nil // The entry can disappear or change during enumeration.
+	}
+	if err != nil {
+		return "", FileResult{}, err
+	}
+	if !searchable(doc) {
+		return "", FileResult{}, nil
+	}
+	return doc.Text, FileResult{Path: path, Stamp: doc.Stamp}, nil
 }
 
 func searchable(doc *document.Doc) bool {

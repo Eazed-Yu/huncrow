@@ -69,6 +69,84 @@ func TestReplaceLiteralAndZeroWidth(t *testing.T) {
 	}
 }
 
+func TestReplaceTextMatchesDisk(t *testing.T) {
+	for _, tt := range []struct {
+		name             string
+		q                Query
+		text, repl, want string
+		count            int
+	}{
+		{"literal", Query{Pattern: "f.o"}, "F.O foo f.o\n", "$1", "$1 foo $1\n", 2},
+		{"case sensitive", Query{Pattern: "foo", CaseSensitive: true}, "FOO foo\n", "x", "FOO x\n", 1},
+		{"whole word", Query{Pattern: "foo", WholeWord: true}, "seafoo foo foo_\n", "x", "seafoo x foo_\n", 1},
+		{"captures", Query{Pattern: `(cat)-(?P<name>\pL)`, Regex: true, WholeWord: true}, "cat-猫 cat-狗\n", "$1/${name}", "cat/猫 cat/狗\n", 2},
+		{"whole word regex", Query{Pattern: `a+b`, Regex: true, WholeWord: true}, "aaab aab\n", "x", "x x\n", 2},
+		{"word boundary alternative", Query{Pattern: `a|ab`, Regex: true, WholeWord: true}, "ab a\n", "x", "x x\n", 2},
+		{"unicode words", Query{Pattern: "cat", WholeWord: true}, "猫cat ²cat cat猫 cat² ，cat。\n", "x", "猫cat ²cat cat猫 cat² ，x。\n", 1},
+		{"zero width", Query{Pattern: `x*`, Regex: true}, "xxaax", "|", "|a|a|", 3},
+		{"multiple lines", Query{Pattern: `^a`, Regex: true}, "a1\na2\n", "b", "b1\nb2\n", 2},
+		{"replacement line endings", Query{Pattern: "a"}, "a\n", "b\r\r\n", "b\n\n", 1},
+		{"no match", Query{Pattern: "x"}, "a\n", "y", "a\n", 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, n, err := ReplaceText(tt.q, tt.repl, tt.text)
+			if err != nil || got != tt.want || n != tt.count {
+				t.Fatalf("ReplaceText = %q, %d, %v; want %q, %d, nil", got, n, err, tt.want, tt.count)
+			}
+			root := searchTempDir(t)
+			path := writeSearchFixture(t, root, "text.txt", tt.text)
+			stamp, err := document.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			summary, err := Replace(t.Context(), root, tt.q, tt.repl, []ReplaceTarget{{Path: path, Stamp: stamp}})
+			if err != nil || len(summary.Skipped) != 0 || summary.Replacements != n {
+				t.Fatalf("Replace = %+v, %v; want %d replacements and no errors", summary, err, n)
+			}
+			if disk := readSearchFixture(t, path); disk != got {
+				t.Fatalf("disk = %q; ReplaceText = %q", disk, got)
+			}
+		})
+	}
+}
+
+func TestReplaceTextQueryOptions(t *testing.T) {
+	const original = "foo foo\n"
+	got, n, err := ReplaceText(Query{Regex: true}, "bar", original)
+	if err != nil || got != original || n != 0 {
+		t.Fatalf("ReplaceText with empty pattern = %q, %d, %v", got, n, err)
+	}
+	got, n, err = ReplaceText(Query{Pattern: "(", Regex: true}, "bar", original)
+	if err == nil || got != original || n != 0 {
+		t.Fatalf("ReplaceText with invalid regex = %q, %d, %v", got, n, err)
+	}
+
+	q := Query{
+		Pattern: "foo", Include: []string{"elsewhere.txt"}, Exclude: []string{"*.txt"},
+		UseIgnoreFiles: true, MaxResults: -1, MaxFileSize: -1, Git: "missing-git",
+		Env: []string{"PATH="}, Overlay: map[string]string{"text.txt": "different"},
+	}
+	got, n, err = ReplaceText(q, "bar", original)
+	if err != nil || got != "bar bar\n" || n != 2 {
+		t.Fatalf("ReplaceText with file options = %q, %d, %v", got, n, err)
+	}
+}
+
+func TestReplaceIgnoresOverlay(t *testing.T) {
+	root := searchTempDir(t)
+	path := writeSearchFixture(t, root, "text.txt", "foo on disk\n")
+	q := Query{Pattern: "foo"}
+	results, _ := collectSearch(t, root, q)
+	q.Overlay = map[string]string{path: "foo foo in buffer\n"}
+	summary, err := Replace(t.Context(), root, q, "bar", []ReplaceTarget{{Path: path, Stamp: results[0].Stamp}})
+	if err != nil || summary.Files != 1 || summary.Replacements != 1 || len(summary.Skipped) != 0 {
+		t.Fatalf("Replace = %+v, %v", summary, err)
+	}
+	if disk := readSearchFixture(t, path); disk != "bar on disk\n" {
+		t.Fatalf("disk = %q; want disk replacement", disk)
+	}
+}
+
 func TestReplaceSkipsChangedAndDeletedTargets(t *testing.T) {
 	root := searchTempDir(t)
 	changed := writeSearchFixture(t, root, "changed.txt", "foo")

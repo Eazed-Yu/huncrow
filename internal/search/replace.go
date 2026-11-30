@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -28,6 +27,8 @@ type Skipped struct {
 }
 
 // Replace applies q to the specified files and skips targets that changed on disk.
+// It ignores q.Overlay. Callers should exclude unsaved files from targets and
+// apply ReplaceText to their buffers.
 func Replace(ctx context.Context, root string, q Query, repl string, targets []ReplaceTarget) (ReplaceSummary, error) {
 	var summary ReplaceSummary
 	if err := ctx.Err(); err != nil || q.Pattern == "" {
@@ -67,6 +68,26 @@ func Replace(ctx context.Context, root string, q Query, repl string, targets []R
 		}
 	}
 	return summary, ctx.Err()
+}
+
+// ReplaceText applies the same line-by-line replacement as Replace to LF text
+// and returns the updated text and number of replacements. It uses only
+// Pattern, Regex, CaseSensitive and WholeWord from q.
+func ReplaceText(q Query, repl, text string) (string, int, error) {
+	if q.Pattern == "" {
+		return text, 0, nil
+	}
+	m, err := newLineMatcher(q)
+	if err != nil {
+		return text, 0, err
+	}
+	r := replacement{matcher: m, regex: q.Regex, text: repl}
+	updated, n := r.apply(context.Background(), text)
+	if n > 0 {
+		// Apply the same text preparation as document.Save.
+		updated = document.PrepareText(updated, document.SaveOptions{})
+	}
+	return updated, n, nil
 }
 
 type replacement struct {
@@ -175,9 +196,9 @@ func (r replacement) apply(ctx context.Context, text string) (string, int) {
 		count++
 	}
 	if count == 0 {
-		return "", 0
+		return text, 0
 	}
 	updated = append(updated, text[previous:]...)
-	// Save expects LF-normalized text and restores the document's EOL style.
-	return strings.ReplaceAll(string(updated), "\r\n", "\n"), count
+	// Normalize CRLF introduced by replacement text.
+	return document.PrepareText(string(updated), document.SaveOptions{}), count
 }
