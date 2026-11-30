@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "appName": "Huncrow",
+  "@appName": { "description": "The product name, in the window title and menus." },
+  "welcomeTagline": "A hungry crow that opens your files fast.",
+  "@welcomeTagline": { "description": "The one-line tagline on the empty window." }
+}

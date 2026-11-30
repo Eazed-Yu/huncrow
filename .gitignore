@@ -1,0 +1,6 @@
+.DS_Store
+.docs/
+/build/
+/dist/
+/.mygo/
+mygo_windows_*.syso
