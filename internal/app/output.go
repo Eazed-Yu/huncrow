@@ -106,14 +106,28 @@ func (w *Workbench) outputControls(c *ui.Context, p *theme.Palette) {
 		ui.Text(c, outputChannelName(o.channel)).FontSize(theme.FontSmall).TextColor(p.Text).Grow(1).SingleLine()
 		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3)
 	})
-	b.PopoverMenuButton(func(m *ui.Menu) {
+	w.popupMenu(c, p, b, popupMenuOptions{
+		ID:        "output-channel",
+		At:        ui.AnchorBottomStart,
+		Self:      ui.AnchorTopStart,
+		MarginTop: theme.Space4,
+	}, func() []menuEntry {
+		chIcons := [outputChannelCount]*ui.SVG{icons.Info, icons.Git, icons.LSPReady}
+		entries := make([]menuEntry, 0, outputChannelCount)
 		for ch := range outputChannelCount {
-			if m.Item(outputChannelName(ch)).Radio(o.channel == ch).Chosen() {
-				o.channel = ch
-				o.tail = true
-			}
+			target := ch
+			entries = append(entries, menuEntry{
+				Icon:    chIcons[target],
+				Label:   outputChannelName(target),
+				Checked: o.channel == target,
+				Do: func() {
+					o.channel = target
+					o.tail = true
+				},
+			})
 		}
-	}, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomStart, Self: ui.AnchorTopStart})
+		return entries
+	})
 
 	IconButton{
 		Icon: icons.Clear, Label: locales.ActionClearOutput(),

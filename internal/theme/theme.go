@@ -283,8 +283,23 @@ const (
 	CommitBoxMin   float32 = 74
 	CommitBoxMax   float32 = 180
 	CommitButtonH  float32 = 30
+	// GitSectionMin is the smallest height each expanded Git change section
+	// keeps when Tracked and Untracked share the panel.
+	GitSectionMin  float32 = 76
+	GitConflictMax float32 = 132
 	// TreeDotSize is the dot after a folder of the tree with changes.
 	TreeDotSize float32 = 6
+
+	// Custom-drawn popup and context menus, and the system font picker.
+	MenuMinWidth     float32 = 188
+	MenuMaxWidth     float32 = 320
+	MenuRowHeight    float32 = 28
+	MenuHeaderHeight float32 = 24
+	MenuIconCol      float32 = 16
+	MenuSearchHeight float32 = 30
+	MenuMaxHeight    float32 = 360
+	FontPickerWidth  float32 = 280
+	FontPickerMax    float32 = 320
 
 	// The branch picker, which opens under the branch switcher: its width
 	// and the height its list scrolls past.

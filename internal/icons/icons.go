@@ -62,6 +62,17 @@ var (
 	Add         = load("add-line")
 	Maximize    = load("fullscreen-line")
 	Restore     = load("fullscreen-exit-line")
+	Edit        = load("edit-line")
+	Delete      = load("delete-bin-line")
+	Copy        = load("clipboard-line")
+	CodeFile    = load("file-code-line")
+	Pin         = load("pushpin-line")
+	Focus       = load("focus-3-line")
+	Sun         = load("sun-line")
+	Moon        = load("moon-line")
+	Computer    = load("computer-line")
+	Translate   = load("translate-2")
+	FontFamily  = load("font-size")
 )
 
 // Status and placeholders.

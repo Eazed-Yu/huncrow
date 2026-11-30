@@ -322,7 +322,7 @@ func (w *Workbench) searchView(c *ui.Context, p *theme.Palette) {
 // query's options at its end.
 func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 	s := &w.search
-	box := ui.Column(c).Margin(0, theme.Space10, theme.Space8, theme.Space10).AlignItems(ui.Stretch).
+	box := ui.Column(c).Shrink(0).Margin(0, theme.Space10, theme.Space8, theme.Space10).AlignItems(ui.Stretch).
 		Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line).Clip()
 	if s.queryIn.FocusWithin(c) {
 		box.BorderColor(p.Accent)
@@ -389,7 +389,7 @@ func searchToggle(c *ui.Context, p *theme.Palette, text, label string, on *bool)
 // opening its input of globs.
 func (w *Workbench) searchFilters(c *ui.Context, p *theme.Palette) {
 	s := &w.search
-	ui.Row(c).Gap(theme.Space6).Margin(0, theme.Space10, theme.Space8, theme.Space10).Children(func() {
+	ui.Row(c).Shrink(0).Gap(theme.Space6).Margin(0, theme.Space10, theme.Space8, theme.Space10).Children(func() {
 		filterChip(c.Key("search-include"), p, icons.Add, locales.SearchInclude(), s.include != "", &s.showInclude)
 		filterChip(c.Key("search-exclude"), p, icons.Exclude, locales.SearchExclude(), s.exclude != "", &s.showExclude)
 	})
@@ -404,7 +404,7 @@ func (w *Workbench) searchFilters(c *ui.Context, p *theme.Palette) {
 		if !f.show {
 			continue
 		}
-		ui.Row(c).Height(theme.SearchFilterRowH).Margin(0, theme.Space10, theme.Space6, theme.Space10).
+		ui.Row(c).Shrink(0).Height(theme.SearchFilterRowH).Margin(0, theme.Space10, theme.Space6, theme.Space10).
 			Padding(0, theme.Space8).Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
 			Children(func() {
 				ui.TextInputBase(c.Key(f.key), f.text).Grow(1).MinWidth(0).FontSize(theme.FontSmall).
@@ -456,7 +456,7 @@ func (w *Workbench) searchSummary(c *ui.Context, p *theme.Palette) {
 	default:
 		msg = locales.SearchSummary(s.matchCount(), len(s.files))
 	}
-	ui.Column(c).Padding(theme.Space2, theme.Space16, theme.Space6, theme.Space16).Gap(theme.Space2).Children(func() {
+	ui.Column(c).Shrink(0).Padding(theme.Space2, theme.Space16, theme.Space6, theme.Space16).Gap(theme.Space2).Children(func() {
 		ui.Text(c, msg).FontSize(theme.FontCaption).TextColor(color).Role(ui.RoleStatus)
 		if s.summary.Truncated && !s.running {
 			ui.Text(c, locales.SearchTruncated(s.matchCount())).FontSize(theme.FontCaption).TextColor(p.Warning)
@@ -479,7 +479,7 @@ func (w *Workbench) searchResults(c *ui.Context, p *theme.Palette) {
 		}
 		return f.res.Matches[r.match].Preview
 	}
-	ui.List(c.Key("search-results"), &s.list, len(rows)).Grow(1).Padding(0, theme.Space6, theme.Space6, theme.Space6).
+	ui.List(c.Key("search-results"), &s.list, len(rows)).Grow(1).MinHeight(0).Padding(0, theme.Space6, theme.Space6, theme.Space6).
 		Label(locales.SearchResults()).Rows(func(row ui.ListRow) {
 		r := rows[row.Index]
 		f := s.files[r.file]

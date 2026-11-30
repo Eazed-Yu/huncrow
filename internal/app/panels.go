@@ -17,12 +17,8 @@ func (w *Workbench) leftPanel(c *ui.Context, p *theme.Palette, width float32) {
 			Children(func() {
 				ui.Text(c, w.viewTitle()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
 					TextColor(p.Text).Padding(0, 0, 0, theme.Space4).SingleLine()
-				if w.view == viewFiles && w.ws != nil {
-					ui.Text(c, w.projectName()).FontSize(theme.FontSmall).TextColor(p.Text3).
-						Margin(0, 0, 0, theme.Space4).SingleLine().MinWidth(0).Shrink(1)
-				}
 				ui.Spacer(c)
-				ui.Row(c).Children(func() { w.viewActions(c) })
+				ui.Row(c).Children(func() { w.viewActions(c, p) })
 			})
 		switch w.view {
 		case viewFiles:
@@ -46,7 +42,7 @@ func (w *Workbench) viewTitle() string {
 }
 
 // viewActions are the buttons of the left panel's head, for its view.
-func (w *Workbench) viewActions(c *ui.Context) {
+func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 	type action struct {
 		key   string
 		icon  *ui.SVG
@@ -73,8 +69,13 @@ func (w *Workbench) viewActions(c *ui.Context) {
 	case viewGit:
 		IconButton{Icon: icons.Refresh, Label: locales.ActionRefresh(), Disabled: w.git.repo == nil}.
 			Build(c.Key("git-refresh")).OnClick(w.refreshGit)
-		IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: w.git.repo == nil}.Build(c.Key("git-more")).
-			PopoverMenuButton(w.gitMenu, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
+		moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: w.git.repo == nil}.Build(c.Key("git-more"))
+		w.popupMenu(c, p, moreBtn, popupMenuOptions{
+			ID:        "git-more",
+			At:        ui.AnchorBottomEnd,
+			Self:      ui.AnchorTopEnd,
+			MarginTop: theme.Space4,
+		}, w.gitMenuEntries)
 		return
 	}
 	for _, a := range actions {

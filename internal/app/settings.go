@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -190,6 +191,17 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if s.EditorWordWrap != old.EditorWordWrap {
 		w.wrap = s.EditorWordWrap
 	}
+	if s.EditorFontFamily != old.EditorFontFamily || s.EditorFontSize != old.EditorFontSize {
+		f := w.codeFont()
+		for _, t := range w.tabs {
+			if t.st != nil {
+				t.st.Font = f
+			}
+		}
+		if w.win != nil {
+			w.win.Invalidate()
+		}
+	}
 	if s.TerminalFontSize != old.TerminalFontSize {
 		w.setTerminalFont()
 	}
@@ -220,4 +232,27 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 func (w *Workbench) setLocaleSetting(tag string) {
 	w.set.Locale = tag
 	w.commitSettings()
+}
+
+// setEditorFontFamily updates editor.fontFamily and persists it immediately.
+func (w *Workbench) setEditorFontFamily(family string) {
+	w.set.EditorFontFamily = family
+	w.commitSettings()
+}
+
+// loadFonts loads installed system font families off the UI thread and caches
+// them on the workbench.
+func (w *Workbench) loadFonts() {
+	if w.fontsLoaded || w.fontsLoading {
+		return
+	}
+	w.fontsLoading = true
+	go func() {
+		fams := ui.FontFamilies()
+		w.update(func() {
+			w.fonts = fams
+			w.fontsLoaded = true
+			w.fontsLoading = false
+		})
+	}()
 }

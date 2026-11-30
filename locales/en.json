@@ -2399,5 +2399,53 @@
   "problemsSeverityHint": "Hint",
   "@problemsSeverityHint": {
     "description": "Accessible label for a hint diagnostic."
+  },
+  "actionCloseTabsToRight": "Close to the Right",
+  "@actionCloseTabsToRight": {
+    "description": "Closes all tabs to the right of the clicked tab."
+  },
+  "actionCloseSavedTabs": "Close Saved",
+  "@actionCloseSavedTabs": {
+    "description": "Closes all unmodified tabs."
+  },
+  "actionKeepOpen": "Keep Open",
+  "@actionKeepOpen": {
+    "description": "Pins a preview tab so subsequent single clicks do not replace it."
+  },
+  "settingFontDefault": "Default (JetBrains Mono)",
+  "@settingFontDefault": {
+    "description": "The default embedded monospace font choice in the editor font picker."
+  },
+  "settingFontSearchPlaceholder": "Filter fonts…",
+  "@settingFontSearchPlaceholder": {
+    "description": "Placeholder text in the system font picker search box."
+  },
+  "settingFontLoading": "Loading system fonts…",
+  "@settingFontLoading": {
+    "description": "Shown in the font picker while installed system fonts are loading."
+  },
+  "settingFontMonospaced": "Monospaced",
+  "@settingFontMonospaced": {
+    "description": "Section header for monospaced system fonts in the font picker."
+  },
+  "settingFontOther": "Other System Fonts",
+  "@settingFontOther": {
+    "description": "Section header for non-monospaced system fonts in the font picker."
+  },
+  "menuNoMatch": "No matching items",
+  "@menuNoMatch": {
+    "description": "Shown in a searchable popup menu when no items match the filter."
+  },
+  "gitResizeSections": "Resize Tracked and Untracked Sections",
+  "@gitResizeSections": {
+    "description": "Accessible label for the horizontal splitter between Git Tracked and Untracked change lists."
+  },
+  "gitSectionEmpty": "No files",
+  "@gitSectionEmpty": {
+    "description": "Shown inside an expanded Git change section when it currently has no files."
+  },
+  "treeRootSelect": "Workspace Root",
+  "@treeRootSelect": {
+    "description": "Tooltip and accessible hint for the clickable workspace root row in the files tree."
   }
 }

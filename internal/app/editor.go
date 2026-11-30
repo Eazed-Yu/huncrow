@@ -519,8 +519,13 @@ func (w *Workbench) pathBar(c *ui.Context, p *theme.Palette) {
 		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: t == nil || t.kind == kindSettings}.
 			Build(c.Key("editor-tools"))
 		if t != nil && t.kind != kindSettings {
-			more.PopoverMenuButton(func(m *ui.Menu) { w.fileMenu(c, m, t) },
-				ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
+			tab := t
+			w.popupMenu(c, p, more, popupMenuOptions{
+				ID:        "editor-more",
+				At:        ui.AnchorBottomEnd,
+				Self:      ui.AnchorTopEnd,
+				MarginTop: theme.Space4,
+			}, func() []menuEntry { return w.fileMenuEntries(tab) })
 		}
 	})
 }
@@ -573,21 +578,32 @@ func (w *Workbench) crumbs(c *ui.Context, p *theme.Palette, t *docTab) {
 	}
 }
 
-// fileMenu is the menu of the path bar's More button, for t's file.
-func (w *Workbench) fileMenu(c *ui.Context, m *ui.Menu, t *docTab) {
+// fileMenuEntries builds the menu of the path bar's More button, for t's file.
+func (w *Workbench) fileMenuEntries(t *docTab) []menuEntry {
 	file := t.file()
-	if m.Item(locales.ActionRevealInFiles()).Disabled(w.ws == nil).Chosen() {
-		w.revealPath(file)
-	}
-	if m.Item(w.revealLabel()).Chosen() {
-		mygo.Shell.ShowItemInFolder(file)
-	}
-	m.Separator()
-	if m.Item(locales.ActionCopyPath()).Chosen() {
-		c.WriteClipboard(file)
-	}
-	if m.Item(locales.ActionCopyRelativePath()).Chosen() {
-		c.WriteClipboard(w.relPath(file))
+	return []menuEntry{
+		{
+			Icon:     icons.Focus,
+			Label:    locales.ActionRevealInFiles(),
+			Disabled: w.ws == nil || !inside(file, w.ws.Root()),
+			Do:       func() { w.revealPath(file) },
+		},
+		{
+			Icon:  icons.FolderOpen,
+			Label: w.revealLabel(),
+			Do:    func() { mygo.Shell.ShowItemInFolder(file) },
+		},
+		{Sep: true},
+		{
+			Icon:  icons.Copy,
+			Label: locales.ActionCopyPath(),
+			Do:    func() { w.services.WriteClipboard(file) },
+		},
+		{
+			Icon:  icons.Copy,
+			Label: locales.ActionCopyRelativePath(),
+			Do:    func() { w.services.WriteClipboard(w.relPath(file)) },
+		},
 	}
 }
 

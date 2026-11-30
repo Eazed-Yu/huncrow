@@ -172,6 +172,14 @@ type Workbench struct {
 	// failure.
 	ask *askRequest
 
+	// menu is the active custom-drawn popup or context menu.
+	menu popupMenuState
+
+	// fonts caches installed system font families loaded asynchronously.
+	fonts        []ui.FontFamily
+	fontsLoaded  bool
+	fontsLoading bool
+
 	// toasts wait for the next frame, which has a context to show them;
 	// services are the window's, for the actions of toasts.
 	toasts   []ui.Toast
@@ -257,6 +265,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	w.rebuildAppMenu()
 	w.watchSettings()
 	w.detectGit()
+	w.loadFonts()
 	if w.opts.Open != "" {
 		w.openFolder(w.opts.Open)
 	} else {
@@ -293,6 +302,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
 	w.lspInstallDialogView(c, p)
+	w.contextMenuView(c, p)
 	w.syncOpenDocuments()
 	w.syncSession()
 }

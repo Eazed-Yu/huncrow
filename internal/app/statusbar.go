@@ -104,8 +104,12 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 			ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.Text2).Label(label)
 			ui.Text(c, label).TextColor(p.Text2)
 		})
-		btn.PopoverMenuButton(func(m *ui.Menu) { w.lspStatusMenu(m, st, ver) },
-			ui.PopoverMenuButtonOptions{At: ui.AnchorTopStart, Self: ui.AnchorBottomStart})
+		w.popupMenu(c, p, btn, popupMenuOptions{
+			ID:           "status-lsp",
+			At:           ui.AnchorTopStart,
+			Self:         ui.AnchorBottomStart,
+			MarginBottom: theme.Space4,
+		}, func() []menuEntry { return w.lspStatusMenuEntries(st, ver) })
 	case lsp.Ready:
 		label := st.Name
 		if ver != "" {
@@ -115,8 +119,12 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 			ui.Icon(c, icons.LSPReady).FontSize(theme.IconSmall).TextColor(p.Added)
 			ui.Text(c, label)
 		})
-		btn.PopoverMenuButton(func(m *ui.Menu) { w.lspStatusMenu(m, st, ver) },
-			ui.PopoverMenuButtonOptions{At: ui.AnchorTopStart, Self: ui.AnchorBottomStart})
+		w.popupMenu(c, p, btn, popupMenuOptions{
+			ID:           "status-lsp",
+			At:           ui.AnchorTopStart,
+			Self:         ui.AnchorBottomStart,
+			MarginBottom: theme.Space4,
+		}, func() []menuEntry { return w.lspStatusMenuEntries(st, ver) })
 	case lsp.Crashed:
 		label := locales.StatusLSPCrashed(st.Name)
 		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
@@ -134,17 +142,28 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 	}
 }
 
-func (w *Workbench) lspStatusMenu(m *ui.Menu, st lsp.ServerStatus, ver string) {
+func (w *Workbench) lspStatusMenuEntries(st lsp.ServerStatus, ver string) []menuEntry {
+	var entries []menuEntry
 	if ver != "" {
-		m.Item(locales.LspStatusVersion(ver)).Disabled(true)
-		m.Separator()
+		entries = append(entries,
+			menuEntry{Icon: icons.Info, Label: locales.LspStatusVersion(ver), Disabled: true},
+			menuEntry{Sep: true},
+		)
 	}
-	if m.Item(locales.ActionRestartLSP()).Chosen() {
-		w.restartLSPServer(st.Name)
-	}
-	if m.Item(locales.ActionOpenLSPOutput()).Chosen() {
-		w.openLSPOutput()
-	}
+	name := st.Name
+	entries = append(entries,
+		menuEntry{
+			Icon:  icons.Refresh,
+			Label: locales.ActionRestartLSP(),
+			Do:    func() { w.restartLSPServer(name) },
+		},
+		menuEntry{
+			Icon:  icons.OpenFile,
+			Label: locales.ActionOpenLSPOutput(),
+			Do:    w.openLSPOutput,
+		},
+	)
+	return entries
 }
 
 // statusButton is a clickable entry of the status bar.

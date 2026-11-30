@@ -109,13 +109,7 @@ func (w *Workbench) gitView(c *ui.Context, p *theme.Palette) {
 	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		w.branchCard(c, p)
 		w.gitSummary(c, p)
-		if len(g.rows) == 0 {
-			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(theme.Space24).Children(func() {
-				ui.Text(c, locales.GitNoChanges()).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center)
-			})
-		} else {
-			w.gitList(c, p)
-		}
+		w.gitSections(c, p)
 		w.commitBox(c, p)
 	})
 	// The last commit's time tells how long ago it was.
@@ -150,7 +144,7 @@ func (w *Workbench) gitSetupButtons(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	st := g.status
-	card := ui.Row(c).Margin(0, theme.Space10, theme.Space6, theme.Space10).
+	card := ui.Row(c).Shrink(0).Margin(0, theme.Space10, theme.Space6, theme.Space10).
 		Padding(theme.GitCardPad, theme.GitCardPad, theme.GitCardPad, theme.Space10).Gap(theme.Space6).
 		Border(theme.Hairline, p.Line).Radius(theme.RadiusL).Background(p.Elev).FontSize(theme.FontUI).
 		TextColor(p.Text).Role(ui.RoleGroup).Label(locales.TitleSwitchBranch())
@@ -219,7 +213,7 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	n := len(g.status.Files)
-	ui.Row(c).Padding(theme.Space4, theme.Space16, theme.Space2, theme.Space16).Gap(theme.Space8).
+	ui.Row(c).Shrink(0).Padding(theme.Space4, theme.Space16, theme.Space2, theme.Space16).Gap(theme.Space8).
 		FontSize(theme.FontCaption).TextColor(p.Text3).Children(func() {
 		text := locales.GitNoChanges()
 		if n > 0 {
@@ -255,41 +249,183 @@ func linkButton(c *ui.Context, p *theme.Palette, label string, disabled bool) ui
 	return b
 }
 
-// gitList is the changes, in groups: the conflicts first, then the tracked
-// and the untracked files.
-func (w *Workbench) gitList(c *ui.Context, p *theme.Palette) {
+// gitSplitSpec describes the pixel metrics for the Tracked / Untracked split
+// container given its available height and desired ratio.
+type gitSplitSpec struct {
+	trackedH     float32
+	minH         float32
+	maxH         float32
+	resetH       float32
+	showSplitter bool
+}
+
+// computeGitSplitLayout computes fixed viewport dimensions for the Tracked and
+// Untracked sections. When both sections are expanded, each keeps a stable
+// user-chosen share of availH with minSection protection and 50/50 reset.
+func computeGitSplitLayout(availH, ratio float32, trackedOpen, untrackedOpen bool, minSection float32) gitSplitSpec {
+	if !trackedOpen || !untrackedOpen {
+		return gitSplitSpec{}
+	}
+	if availH <= 0 {
+		availH = minSection * 2
+	}
+	if ratio <= 0 || ratio >= 1 {
+		ratio = 0.5
+	}
+	minH := min(minSection, availH/2)
+	maxH := max(minH, availH-minH)
+	resetH := availH / 2
+	trackedH := max(minH, min(availH*ratio, maxH))
+	return gitSplitSpec{
+		trackedH:     trackedH,
+		minH:         minH,
+		maxH:         maxH,
+		resetH:       resetH,
+		showSplitter: true,
+	}
+}
+
+// gitSections renders the changes area as independent fixed-viewport sections:
+// an optional collapsible Merge Conflicts pane above a resizable split between
+// Tracked and Untracked panes.
+func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	rows := g.rows
-	ui.List(c.Key("git-list"), &g.list, len(rows)).Grow(1).MinHeight(0).Padding(0, theme.Space6, theme.Space6, theme.Space6).
-		Label(locales.ViewGit()).Rows(func(row ui.ListRow) {
-		r := rows[row.Index]
-		if r.group != "" {
-			w.gitGroupRow(row, p, r)
-		} else {
-			w.gitFileRow(row, p, r)
+	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
+		if len(g.conflictFiles) > 0 {
+			w.gitConflictSection(c, p)
+			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 		}
+		availH := g.splitArea.Bounds(c).H
+		if g.trackedRatio <= 0 || g.trackedRatio >= 1 {
+			g.trackedRatio = 0.5
+		}
+		trackedOpen := !g.trackedCollapsed
+		untrackedOpen := !g.untrackedCollapsed
+		spec := computeGitSplitLayout(availH, g.trackedRatio, trackedOpen, untrackedOpen, theme.GitSectionMin)
+		if spec.showSplitter {
+			g.trackedPx = spec.trackedH
+			if availH <= 0 && !g.splitInit {
+				g.splitInit = true
+				c.Services().Invalidate()
+			}
+		}
+
+		ui.Column(c.Key("git-split-area")).Bind(&g.splitArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+			Children(func() {
+				switch {
+				case trackedOpen && untrackedOpen:
+					split := Splitter{
+						Value:  &g.trackedPx,
+						Min:    spec.minH,
+						Max:    spec.maxH,
+						Reset:  spec.resetH,
+						Across: true,
+						Label:  locales.GitResizeSections(),
+					}
+					w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, split.Size(), false)
+					split.Build(c.Key("split-git-sections"))
+					if availH > 0 {
+						g.trackedRatio = max(0.1, min(0.9, g.trackedPx/availH))
+					}
+					w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
+				case trackedOpen:
+					w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, 0, true)
+					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+				case untrackedOpen:
+					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
+					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+					w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
+				default:
+					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
+					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+					ui.Spacer(c)
+				}
+			})
 	})
 }
 
-func (w *Workbench) gitGroupRow(row ui.ListRow, p *theme.Palette, r gitRow) {
-	c := row.Context
-	color := p.Text3
-	if r.conflict {
-		color = p.Deleted
+func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
+	g := &w.git
+	col := ui.Column(c.Key("git-pane-conflicts")).Shrink(0).AlignItems(ui.Stretch)
+	if !g.conflictCollapsed {
+		bodyH := min(float32(len(g.conflictFiles))*theme.GitRowHeight+theme.Space8, theme.GitConflictMax)
+		col.Height(theme.GitGroupHeight + bodyH)
 	}
-	ui.Row(c).Height(theme.GitGroupHeight).Padding(theme.Space6, theme.Space10, 0, theme.Space10).Role(ui.RoleHeading).
-		Children(func() {
-			ui.Text(c, r.group).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).TextColor(color).SingleLine()
+	col.Children(func() {
+		w.gitSectionHeader(c.Key("git-head-conflicts"), p, locales.GitGroupConflicts(), len(g.conflictFiles), &g.conflictCollapsed, true)
+		if g.conflictCollapsed {
+			return
+		}
+		w.gitFileList(c.Key("git-list-conflicts"), p, g.conflictFiles, &g.conflictList, locales.GitGroupConflicts())
+	})
+}
+
+func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string, files []gitx.FileStatus, list *ui.ListState, collapsed *bool, conflict bool, fixedH float32, grow bool) {
+	pane := ui.Column(c).AlignItems(ui.Stretch).MinHeight(0)
+	if grow {
+		pane.Grow(1)
+	} else {
+		pane.Height(fixedH).Shrink(0)
+	}
+	pane.Children(func() {
+		w.gitSectionHeader(c.Key("head"), p, title, len(files), collapsed, conflict)
+		if len(files) == 0 {
+			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(theme.Space8).Children(func() {
+				ui.Text(c, locales.GitSectionEmpty()).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
+			})
+			return
+		}
+		w.gitFileList(c.Key("list"), p, files, list, title)
+	})
+}
+
+func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title string, count int, collapsed *bool, conflict bool) {
+	b := ui.ButtonBase(c).Height(theme.GitGroupHeight).Shrink(0).
+		Padding(0, theme.Space10, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
+		Role(ui.RoleHeading).Label(title).Expanded(!*collapsed)
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+	}
+	titleColor, countColor, countBg := p.Text2, p.Text2, p.Hover
+	if conflict {
+		titleColor, countColor, countBg = p.Deleted, p.Deleted, p.ErrSoft
+	}
+	b.Children(func() {
+		chev := icons.ChevronDown
+		if *collapsed {
+			chev = icons.ChevronRight
+		}
+		ui.Icon(c, chev).FontSize(theme.TreeChevron).TextColor(p.Text3).Shrink(0)
+		ui.Text(c, title).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
+			TextColor(titleColor).SingleLine().MinWidth(0).Shrink(1)
+		ui.Spacer(c)
+		ui.Row(c).MinWidth(theme.CountHeight).Height(theme.CountHeight).Padding(0, theme.Space5).
+			Center().Radius(theme.RadiusFull).Background(countBg).Shrink(0).Children(func() {
+			ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCount).FontWeight(theme.WeightSemibold).
+				TextColor(countColor).SingleLine()
 		})
+	})
+	b.OnClick(func() { *collapsed = !*collapsed })
+}
+
+func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, files []gitx.FileStatus, list *ui.ListState, label string) {
+	list.Key = func(i int) any { return files[i].Path }
+	list.Label = func(i int) string { return files[i].Path }
+	ui.List(c, list, len(files)).Grow(1).MinHeight(0).Padding(0, theme.Space6, theme.Space4, theme.Space6).
+		Label(label).Rows(func(row ui.ListRow) {
+		w.gitFileRow(row, p, files[row.Index])
+	})
 }
 
 // gitFileRow is a changed file's row: its check box, staging it; its icon,
 // name and folder, which open its diff; the actions under the pointer;
 // and its letter.
-func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, r gitRow) {
+func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, f gitx.FileStatus) {
 	c := row.Context
 	g := &w.git
-	f := r.file
 	mark := markOf(f)
 	abs := g.absPath(f.Path)
 	name, dir := path.Base(f.Path), path.Dir(f.Path)
@@ -389,9 +525,14 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 		}
 		ui.Row(c).Gap(theme.Space6).Children(func() {
 			w.commitButton(c, p)
-			IconButton{Icon: icons.ChevronDown, Label: locales.GitCommitOptions(), Framed: true, Disabled: g.busy}.
-				Build(c.Key("commit-more")).PopoverMenuButton(w.commitMenu,
-				ui.PopoverMenuButtonOptions{At: ui.AnchorTopEnd, Self: ui.AnchorBottomEnd})
+			moreBtn := IconButton{Icon: icons.ChevronDown, Label: locales.GitCommitOptions(), Framed: true, Disabled: g.busy}.
+				Build(c.Key("commit-more"))
+			w.popupMenu(c, p, moreBtn, popupMenuOptions{
+				ID:           "commit-more",
+				At:           ui.AnchorTopEnd,
+				Self:         ui.AnchorBottomEnd,
+				MarginBottom: theme.Space4,
+			}, w.commitMenuEntries)
 		})
 		if g.hasLast {
 			w.lastCommit(c, p)
@@ -432,19 +573,30 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 	b.OnClick(func() { w.commit(commitPlain) })
 }
 
-// commitMenu is the menu beside the commit button: committing and
+// commitMenuEntries builds the menu beside the commit button: committing and
 // pushing, amending the last commit, and signing off.
-func (w *Workbench) commitMenu(m *ui.Menu) {
+func (w *Workbench) commitMenuEntries() []menuEntry {
 	g := &w.git
 	none := g.staged == 0 && g.tracked == 0
-	if m.Item(locales.GitCommitAndPush()).Disabled(none).Chosen() {
-		w.commit(commitAndPush)
-	}
-	if m.Item(locales.GitAmend()).Disabled(!g.hasLast).Chosen() {
-		w.commit(commitAmend)
-	}
-	if m.Item(locales.GitCommitSignoff()).Disabled(none).Chosen() {
-		w.commit(commitSignoff)
+	return []menuEntry{
+		{
+			Icon:     icons.Push,
+			Label:    locales.GitCommitAndPush(),
+			Disabled: none,
+			Do:       func() { w.commit(commitAndPush) },
+		},
+		{
+			Icon:     icons.Commit,
+			Label:    locales.GitAmend(),
+			Disabled: !g.hasLast,
+			Do:       func() { w.commit(commitAmend) },
+		},
+		{
+			Icon:     icons.Brand,
+			Label:    locales.GitCommitSignoff(),
+			Disabled: none,
+			Do:       func() { w.commit(commitSignoff) },
+		},
 	}
 }
 
@@ -461,29 +613,44 @@ func (w *Workbench) lastCommit(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// gitMenu is the menu of the Git view's More button: exchanging with the
-// remote, and discarding every change.
-func (w *Workbench) gitMenu(m *ui.Menu) {
+// gitMenuEntries builds the menu of the Git view's More button: exchanging
+// with the remote, and discarding every change.
+func (w *Workbench) gitMenuEntries() []menuEntry {
 	g := &w.git
 	ok := g.repo != nil && g.loaded
 	remote := ok && g.remote == nil && !g.status.Detached
-	if m.Item(locales.GitFetch()).Disabled(!remote).Chosen() {
-		w.runRemote(remoteFetch)
-	}
-	if m.Item(locales.GitPull()).Disabled(!remote || g.status.Upstream == "").Chosen() {
-		w.runRemote(remotePull)
-	}
-	if m.Item(locales.GitPush()).Disabled(!remote).Chosen() {
-		w.runRemote(remotePush)
-	}
-	m.Separator()
 	var files []string
 	for _, f := range g.status.Files {
 		if !f.Conflict {
 			files = append(files, f.Path)
 		}
 	}
-	if m.Item(locales.GitDiscardAll()).Disabled(!ok || g.busy || len(files) == 0).Chosen() {
-		w.askDiscard(files)
+	return []menuEntry{
+		{
+			Icon:     icons.Sync,
+			Label:    locales.GitFetch(),
+			Disabled: !remote,
+			Do:       func() { w.runRemote(remoteFetch) },
+		},
+		{
+			Icon:     icons.Pull,
+			Label:    locales.GitPull(),
+			Disabled: !remote || g.status.Upstream == "",
+			Do:       func() { w.runRemote(remotePull) },
+		},
+		{
+			Icon:     icons.Push,
+			Label:    locales.GitPush(),
+			Disabled: !remote,
+			Do:       func() { w.runRemote(remotePush) },
+		},
+		{Sep: true},
+		{
+			Icon:     icons.Discard,
+			Label:    locales.GitDiscardAll(),
+			Danger:   true,
+			Disabled: !ok || g.busy || len(files) == 0,
+			Do:       func() { w.askDiscard(files) },
+		},
 	}
 }

@@ -489,7 +489,8 @@ func (w *Workbench) termCapsule(c *ui.Context, p *theme.Palette, s *termSession)
 				SingleLine().Shrink(0)
 		}
 	})
-	b.ContextMenu(func(m *ui.Menu) { w.termMenu(m, s.id) })
+	sid := s.id
+	w.contextMenu(b, func() []menuEntry { return w.termMenuEntries(sid) })
 	if btn, ok := b.PressedButton(); ok && btn == 2 {
 		w.closeSession(s.id)
 		return
@@ -527,20 +528,33 @@ func (w *Workbench) termRenameInput(c *ui.Context, p *theme.Palette, r *termRena
 	}
 }
 
-// termMenu is the menu of session id's capsule.
-func (w *Workbench) termMenu(m *ui.Menu, id int) {
+// termMenuEntries builds the context menu of session id's capsule.
+func (w *Workbench) termMenuEntries(id int) []menuEntry {
 	s := w.term.session(id)
-	if m.Item(locales.ActionRename()).Chosen() {
-		w.startRenameSession(id)
-	}
-	if m.Item(locales.ActionTerminalClear()).Disabled(s == nil || s.term == nil || s.exited).Chosen() {
-		w.clearSession(id)
-	}
-	// Splitting the terminal waits for split views.
-	m.Item(locales.ActionTerminalSplit()).Disabled(true)
-	m.Separator()
-	if m.Item(locales.ActionTerminalClose()).Chosen() {
-		w.closeSession(id)
+	return []menuEntry{
+		{
+			Icon:  icons.Edit,
+			Label: locales.ActionRename(),
+			Do:    func() { w.startRenameSession(id) },
+		},
+		{
+			Icon:     icons.Clear,
+			Label:    locales.ActionTerminalClear(),
+			Disabled: s == nil || s.term == nil || s.exited,
+			Do:       func() { w.clearSession(id) },
+		},
+		{
+			Icon:     icons.SplitEditor,
+			Label:    locales.ActionTerminalSplit(),
+			Disabled: true,
+		},
+		{Sep: true},
+		{
+			Icon:   icons.Close,
+			Label:  locales.ActionTerminalClose(),
+			Danger: true,
+			Do:     func() { w.closeSession(id) },
+		},
 	}
 }
 

@@ -42,42 +42,85 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: w.shortcut("terminal.toggle"),
 			Size: Regular, Quiet: true, On: w.bottomOpen,
 		}.Build(c.Key("rail-terminal")).OnClick(w.toggleTerminalButton)
-		IconButton{
+		settingsBtn := IconButton{
 			Icon: icons.Settings, Label: locales.RailSettings(), Keys: w.shortcut("settings.open"), Size: Regular, Quiet: true,
-		}.Build(c.Key("rail-settings")).PopoverMenuButton(w.settingsMenu, ui.PopoverMenuButtonOptions{
-			At: ui.AnchorTopEnd, Self: ui.AnchorBottomStart,
-		})
+		}.Build(c.Key("rail-settings"))
+		w.popupMenu(c, p, settingsBtn, popupMenuOptions{
+			ID:         "rail-settings",
+			At:         ui.AnchorBottomEnd,
+			Self:       ui.AnchorBottomStart,
+			MarginLeft: theme.Space10,
+		}, w.settingsMenuEntries)
 	})
 }
 
-// settingsMenu is the menu of the settings button: the settings page,
-// settings.json, the appearance and the language.
-func (w *Workbench) settingsMenu(m *ui.Menu) {
-	open := m.Item(locales.ActionOpenSettings())
-	if s := w.shortcut("settings.open"); s.Single {
-		open.Shortcut(s.Mods, s.Key)
+// settingsMenuEntries builds the entries of the settings button's menu:
+// the settings page, settings.json, appearance and language submenus.
+func (w *Workbench) settingsMenuEntries() []menuEntry {
+	modes := []struct {
+		mode theme.Mode
+		icon *ui.SVG
+	}{
+		{theme.ModeSystem, icons.Computer},
+		{theme.ModeLight, icons.Sun},
+		{theme.ModeDark, icons.Moon},
 	}
-	if open.Chosen() {
-		w.openSettingsPage()
+	appearanceSub := make([]menuEntry, 0, len(modes))
+	for _, m := range modes {
+		mode := m.mode
+		appearanceSub = append(appearanceSub, menuEntry{
+			Icon:    m.icon,
+			Label:   modeName(mode),
+			Checked: w.mode == mode,
+			Do:      func() { w.setMode(mode) },
+		})
 	}
-	if m.Item(locales.ActionOpenSettingsJSON()).Disabled(w.opts.UserData == "").Chosen() {
-		w.openSettings()
+
+	langSub := make([]menuEntry, 0, len(localeTags))
+	for _, tag := range localeTags {
+		t := tag
+		langSub = append(langSub, menuEntry{
+			Label:   localeName(t),
+			Checked: w.set.Locale == t,
+			Do:      func() { w.setLocaleSetting(t) },
+		})
 	}
-	m.Separator()
-	m.Submenu(locales.MenuAppearance(), func(m *ui.Menu) {
-		for _, mode := range []theme.Mode{theme.ModeSystem, theme.ModeLight, theme.ModeDark} {
-			if m.Item(modeName(mode)).Radio(w.mode == mode).Chosen() {
-				w.setMode(mode)
-			}
-		}
-	})
-	m.Submenu(locales.MenuLanguage(), func(m *ui.Menu) {
-		for _, tag := range localeTags {
-			if m.Item(localeName(tag)).Radio(w.set.Locale == tag).Chosen() {
-				w.setLocaleSetting(tag)
-			}
-		}
-	})
+
+	return []menuEntry{
+		{
+			Icon:     icons.Settings,
+			Label:    locales.ActionOpenSettings(),
+			Shortcut: w.shortcut("settings.open").Text,
+			Do:       w.openSettingsPage,
+		},
+		{
+			Icon:     icons.CodeFile,
+			Label:    locales.ActionOpenSettingsJSON(),
+			Disabled: w.opts.UserData == "",
+			Do:       w.openSettings,
+		},
+		{Sep: true},
+		{
+			Icon:  appearanceIcon(w.mode),
+			Label: locales.MenuAppearance(),
+			Sub:   appearanceSub,
+		},
+		{
+			Icon:  icons.Translate,
+			Label: locales.MenuLanguage(),
+			Sub:   langSub,
+		},
+	}
+}
+
+func appearanceIcon(m theme.Mode) *ui.SVG {
+	switch m {
+	case theme.ModeLight:
+		return icons.Sun
+	case theme.ModeDark:
+		return icons.Moon
+	}
+	return icons.Computer
 }
 
 // badgeMax is the largest count a badge shows as it is.

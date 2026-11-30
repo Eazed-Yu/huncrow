@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -157,8 +158,9 @@ func encodingOf(name string) document.Encoding {
 
 // settingsPage is the state of the settings page.
 type settingsPage struct {
-	cat    settingsCategory
-	filter string
+	cat        settingsCategory
+	filter     string
+	fontSearch string
 	// nums are the values of the inputs of numbers, seen the settings'
 	// values as last synchronized.
 	nums map[string]*float64
@@ -212,6 +214,7 @@ func (w *Workbench) openKeybindings() {
 // settingsView is the settings page: its categories at the start, and the
 // settings of the one chosen, or of all matching the filter.
 func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
+	w.loadFonts()
 	pg := &w.page
 	if pg.nums == nil {
 		pg.nums, pg.seen = map[string]*float64{}, map[string]float64{}
@@ -374,6 +377,9 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 			w.setLocaleSetting(localeTags[sel])
 		}
 		return
+	case "editor.fontFamily":
+		w.fontFamilySelect(c.Key("ctl"), p, k)
+		return
 	}
 	if b := boolSetting(s, k.Key); b != nil {
 		ui.Switch(c.Key("ctl"), b).Label(settingName(k.Key))
@@ -418,6 +424,138 @@ func defaultText(k settings.KeyInfo) string {
 		return s
 	}
 	return ""
+}
+
+// fontFamilySelect renders the searchable system font picker for editor.fontFamily.
+func (w *Workbench) fontFamilySelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
+	cur := strings.TrimSpace(w.set.EditorFontFamily)
+	display := cur
+	if display == "" {
+		display = locales.SettingFontDefault()
+	}
+	b := ui.ButtonBase(c).Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).
+		Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
+		Label(settingName(k.Key))
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover.Over(p.Elev))
+	}
+	b.Children(func() {
+		ui.Icon(c, icons.FontFamily).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		ui.Text(c, display).FontSize(theme.FontUI).TextColor(p.Text).Grow(1).MinWidth(0).SingleLine()
+		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+	})
+	w.popupMenu(c, p, b, popupMenuOptions{
+		ID:        "settings-font-family",
+		At:        ui.AnchorBottomEnd,
+		Self:      ui.AnchorTopEnd,
+		MarginTop: theme.Space4,
+		MinWidth:  theme.FontPickerWidth,
+		MaxWidth:  theme.MenuMaxWidth,
+		MaxHeight: theme.FontPickerMax,
+		OnClose:   func() { w.page.fontSearch = "" },
+	}, func() []menuEntry {
+		return buildFontMenuEntries(&w.page.fontSearch, cur, w.fonts, w.fontsLoaded, w.setEditorFontFamily)
+	})
+}
+
+// groupFontFamilies partitions installed fonts into sorted, deduplicated
+// monospaced and non-monospaced slices, omitting exclude (case-insensitively).
+func groupFontFamilies(families []ui.FontFamily, exclude string) (mono, other []ui.FontFamily) {
+	seen := make(map[string]bool, len(families))
+	exLower := strings.ToLower(strings.TrimSpace(exclude))
+	for _, f := range families {
+		name := strings.TrimSpace(f.Name)
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if key == exLower || seen[key] {
+			continue
+		}
+		seen[key] = true
+		f.Name = name
+		if f.Monospaced {
+			mono = append(mono, f)
+		} else {
+			other = append(other, f)
+		}
+	}
+	cmpName := func(a, b ui.FontFamily) int {
+		if c := strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Name, b.Name)
+	}
+	slices.SortFunc(mono, cmpName)
+	slices.SortFunc(other, cmpName)
+	return mono, other
+}
+
+// buildFontMenuEntries builds the searchable menu entries for the editor font picker.
+func buildFontMenuEntries(search *string, current string, families []ui.FontFamily, loaded bool, onSelect func(string)) []menuEntry {
+	entries := []menuEntry{
+		{Search: search, Label: locales.SettingFontSearchPlaceholder()},
+		{
+			Icon:    icons.FontFamily,
+			Label:   locales.SettingFontDefault(),
+			Checked: current == "",
+			Do:      func() { onSelect("") },
+		},
+	}
+	if !loaded {
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Label:    locales.SettingFontLoading(),
+			Disabled: true,
+		})
+		return entries
+	}
+	mono, other := groupFontFamilies(families, fonts.Family)
+	foundCurrent := current == "" || strings.EqualFold(current, fonts.Family)
+	if len(mono) > 0 {
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Header: true,
+			Label:  locales.SettingFontMonospaced(),
+		})
+		for _, f := range mono {
+			name := f.Name
+			if name == current {
+				foundCurrent = true
+			}
+			entries = append(entries, menuEntry{
+				Icon:    icons.FontFamily,
+				Label:   name,
+				Checked: name == current,
+				Do:      func() { onSelect(name) },
+			})
+		}
+	}
+	if len(other) > 0 {
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Header: true,
+			Label:  locales.SettingFontOther(),
+		})
+		for _, f := range other {
+			name := f.Name
+			if name == current {
+				foundCurrent = true
+			}
+			entries = append(entries, menuEntry{
+				Label:   name,
+				Checked: name == current,
+				Do:      func() { onSelect(name) },
+			})
+		}
+	}
+	if !foundCurrent && current != "" {
+		name := current
+		entries = append(entries, menuEntry{Sep: true}, menuEntry{
+			Icon:    icons.FontFamily,
+			Label:   name,
+			Checked: true,
+			Do:      func() { onSelect(name) },
+		})
+	}
+	return entries
 }
 
 // enumSelect chooses a setting among many values.

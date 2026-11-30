@@ -130,10 +130,13 @@ type gitState struct {
 	readErr string
 	// marks are the changed files by their paths; dirs the folders with
 	// changes in them; byRel the files by their paths in the repository.
-	marks map[string]gitMark
-	dirs  map[string]markKind
-	byRel map[string]gitx.FileStatus
-	rows  []gitRow
+	marks          map[string]gitMark
+	dirs           map[string]markKind
+	byRel          map[string]gitx.FileStatus
+	rows           []gitRow
+	conflictFiles  []gitx.FileStatus
+	trackedFiles   []gitx.FileStatus
+	untrackedFiles []gitx.FileStatus
 	// staged counts the files staged, tracked those of the changes that
 	// Git tracks (which committing all takes), conflicts those
 	// conflicting.
@@ -154,7 +157,18 @@ type gitState struct {
 	msg      string
 	msgInput ui.Handle
 	focusMsg bool
-	list     ui.ListState
+
+	// Section viewports and resizable split state.
+	conflictList       ui.ListState
+	trackedList        ui.ListState
+	untrackedList      ui.ListState
+	conflictCollapsed  bool
+	trackedCollapsed   bool
+	untrackedCollapsed bool
+	trackedRatio       float32
+	trackedPx          float32
+	splitArea          ui.Handle
+	splitInit          bool
 }
 
 // read reads the status and the last commit of repo. It runs in the
@@ -329,11 +343,15 @@ func (w *Workbench) closeRepo() {
 	g.repo, g.opening, g.loaded, g.hasLast = nil, false, false, false
 	g.status, g.last, g.readErr = gitx.Status{}, gitx.Commit{}, ""
 	g.marks, g.dirs, g.byRel, g.rows = nil, nil, nil, nil
+	g.conflictFiles, g.trackedFiles, g.untrackedFiles = nil, nil, nil
 	g.staged, g.tracked, g.conflicts = 0, 0, 0
 	g.headRead, g.head = false, ""
 	g.pending = map[string]bool{}
 	g.busy, g.remote = false, nil
-	g.list.ScrollTo(0, ui.Start)
+	g.conflictList.ScrollTo(0, ui.Start)
+	g.trackedList.ScrollTo(0, ui.Start)
+	g.untrackedList.ScrollTo(0, ui.Start)
+	g.splitInit = false
 	w.branches.open = false
 	for _, t := range w.tabs {
 		if t.st != nil {
@@ -496,6 +514,9 @@ func (w *Workbench) indexStatus() {
 	g.dirs = map[string]markKind{}
 	g.byRel = make(map[string]gitx.FileStatus, len(files))
 	g.staged, g.tracked, g.conflicts = 0, 0, 0
+	g.conflictFiles = g.conflictFiles[:0]
+	g.trackedFiles = g.trackedFiles[:0]
+	g.untrackedFiles = g.untrackedFiles[:0]
 	var conflicts, tracked, untracked []gitRow
 	for _, f := range files {
 		m := markOf(f)
@@ -516,14 +537,17 @@ func (w *Workbench) indexStatus() {
 		switch {
 		case f.Conflict:
 			g.conflicts++
+			g.conflictFiles = append(g.conflictFiles, f)
 			conflicts = append(conflicts, gitRow{file: f})
 		case f.Index == '?':
+			g.untrackedFiles = append(g.untrackedFiles, f)
 			untracked = append(untracked, gitRow{file: f})
 		default:
 			g.tracked++
 			if f.Index != '.' {
 				g.staged++
 			}
+			g.trackedFiles = append(g.trackedFiles, f)
 			tracked = append(tracked, gitRow{file: f})
 		}
 	}

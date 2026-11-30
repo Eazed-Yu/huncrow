@@ -439,5 +439,17 @@
   "problemsSeverityError": "錯誤",
   "problemsSeverityWarning": "警告",
   "problemsSeverityInfo": "資訊",
-  "problemsSeverityHint": "提示"
+  "problemsSeverityHint": "提示",
+  "actionCloseTabsToRight": "關閉右側分頁",
+  "actionCloseSavedTabs": "關閉已儲存",
+  "actionKeepOpen": "保持開啟",
+  "settingFontDefault": "預設（JetBrains Mono）",
+  "settingFontSearchPlaceholder": "搜尋字體…",
+  "settingFontLoading": "正在載入系統字體…",
+  "settingFontMonospaced": "等寬字體",
+  "settingFontOther": "其他系統字體",
+  "menuNoMatch": "無符合項目",
+  "gitResizeSections": "調整已追蹤與未追蹤區域高度",
+  "gitSectionEmpty": "無檔案",
+  "treeRootSelect": "工作區根目錄"
 }

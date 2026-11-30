@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -337,26 +338,170 @@ func (w *Workbench) tabBar(c *ui.Context, p *theme.Palette) {
 		})
 		IconButton{Icon: icons.SplitEditor, Label: locales.ActionSplitEditor(), Keys: w.shortcut("editor.split"),
 			Disabled: true}.Build(c.Key("split-editor"))
-		IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("editor-more")).
-			PopoverMenuButton(w.tabsMenu, ui.PopoverMenuButtonOptions{At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd})
+		moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("editor-more"))
+		w.popupMenu(c, p, moreBtn, popupMenuOptions{
+			ID:        "tabs-more",
+			At:        ui.AnchorBottomEnd,
+			Self:      ui.AnchorTopEnd,
+			MarginTop: theme.Space4,
+		}, w.tabsMenuEntries)
 	})
 }
 
-// tabsMenu is the menu of the tab bar's More button.
-func (w *Workbench) tabsMenu(m *ui.Menu) {
-	close := m.Item(locales.ActionCloseTab()).Disabled(w.active == 0)
-	if s := w.shortcut("tab.close"); s.Single {
-		close.Shortcut(s.Mods, s.Key)
+// tabsMenuEntries builds the menu of the tab bar's More button.
+func (w *Workbench) tabsMenuEntries() []menuEntry {
+	otherIDs := tabCloseOtherIDs(w.tabs, w.active)
+	savedIDs := tabCloseSavedIDs(w.tabs)
+	return []menuEntry{
+		{
+			Icon:     icons.Close,
+			Label:    locales.ActionCloseTab(),
+			Shortcut: w.shortcut("tab.close").Text,
+			Disabled: w.active == 0,
+			Do:       w.closeActive,
+		},
+		{
+			Icon:     icons.Clear,
+			Label:    locales.ActionCloseOtherTabs(),
+			Disabled: len(otherIDs) == 0,
+			Do:       func() { w.closeTabs(otherIDs) },
+		},
+		{
+			Icon:     icons.Check,
+			Label:    locales.ActionCloseSavedTabs(),
+			Disabled: len(savedIDs) == 0,
+			Do:       func() { w.closeTabs(savedIDs) },
+		},
+		{
+			Icon:     icons.Clear,
+			Label:    locales.ActionCloseAllTabs(),
+			Disabled: len(w.tabs) == 0,
+			Do:       func() { w.closeTabs(w.tabIDs()) },
+		},
 	}
-	if close.Chosen() {
-		w.closeActive()
+}
+
+// tabCloseOtherIDs returns the IDs of all tabs other than targetID.
+func tabCloseOtherIDs(tabs []*docTab, targetID int) []int {
+	if targetID == 0 || len(tabs) < 2 {
+		return nil
 	}
-	if m.Item(locales.ActionCloseOtherTabs()).Disabled(len(w.tabs) < 2).Chosen() {
-		w.closeTabs(slices.DeleteFunc(w.tabIDs(), func(id int) bool { return id == w.active }))
+	var ids []int
+	for _, t := range tabs {
+		if t.id != targetID {
+			ids = append(ids, t.id)
+		}
 	}
-	if m.Item(locales.ActionCloseAllTabs()).Disabled(len(w.tabs) == 0).Chosen() {
-		w.closeTabs(w.tabIDs())
+	return ids
+}
+
+// tabCloseRightIDs returns the IDs of all tabs to the right of targetID.
+func tabCloseRightIDs(tabs []*docTab, targetID int) []int {
+	found := false
+	var ids []int
+	for _, t := range tabs {
+		if found {
+			ids = append(ids, t.id)
+			continue
+		}
+		if t.id == targetID {
+			found = true
+		}
 	}
+	return ids
+}
+
+// tabCloseSavedIDs returns the IDs of all tabs without unsaved modifications.
+func tabCloseSavedIDs(tabs []*docTab) []int {
+	var ids []int
+	for _, t := range tabs {
+		if !t.dirty() {
+			ids = append(ids, t.id)
+		}
+	}
+	return ids
+}
+
+// tabContextMenuEntries builds the right-click context menu for tab id.
+func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
+	t := w.tab(id)
+	if t == nil {
+		return nil
+	}
+	otherIDs := tabCloseOtherIDs(w.tabs, id)
+	rightIDs := tabCloseRightIDs(w.tabs, id)
+	savedIDs := tabCloseSavedIDs(w.tabs)
+	entries := []menuEntry{
+		{
+			Icon:     icons.Close,
+			Label:    locales.ActionCloseTab(),
+			Shortcut: w.shortcut("tab.close").Text,
+			Do:       func() { w.closeTabs([]int{id}) },
+		},
+		{
+			Icon:     icons.Clear,
+			Label:    locales.ActionCloseOtherTabs(),
+			Disabled: len(otherIDs) == 0,
+			Do:       func() { w.closeTabs(otherIDs) },
+		},
+		{
+			Icon:     icons.ArrowRight,
+			Label:    locales.ActionCloseTabsToRight(),
+			Disabled: len(rightIDs) == 0,
+			Do:       func() { w.closeTabs(rightIDs) },
+		},
+		{
+			Icon:     icons.Check,
+			Label:    locales.ActionCloseSavedTabs(),
+			Disabled: len(savedIDs) == 0,
+			Do:       func() { w.closeTabs(savedIDs) },
+		},
+		{
+			Icon:     icons.Clear,
+			Label:    locales.ActionCloseAllTabs(),
+			Disabled: len(w.tabs) == 0,
+			Do:       func() { w.closeTabs(w.tabIDs()) },
+		},
+		{Sep: true},
+		{
+			Icon:     icons.Pin,
+			Label:    locales.ActionKeepOpen(),
+			Disabled: !t.preview,
+			Do: func() {
+				if tab := w.tab(id); tab != nil {
+					tab.preview = false
+				}
+			},
+		},
+	}
+	if file := t.file(); file != "" {
+		inWorkspace := w.ws != nil && inside(file, w.ws.Root())
+		entries = append(entries,
+			menuEntry{Sep: true},
+			menuEntry{
+				Icon:  icons.Copy,
+				Label: locales.ActionCopyPath(),
+				Do:    func() { w.services.WriteClipboard(file) },
+			},
+			menuEntry{
+				Icon:  icons.Copy,
+				Label: locales.ActionCopyRelativePath(),
+				Do:    func() { w.services.WriteClipboard(w.relPath(file)) },
+			},
+			menuEntry{
+				Icon:  icons.FolderOpen,
+				Label: w.revealLabel(),
+				Do:    func() { mygo.Shell.ShowItemInFolder(file) },
+			},
+			menuEntry{
+				Icon:     icons.Focus,
+				Label:    locales.ActionRevealInFiles(),
+				Disabled: !inWorkspace,
+				Do:       func() { w.revealPath(file) },
+			},
+		)
+	}
+	return entries
 }
 
 // welcomeTab is the tab of the welcome page, while no file is open.
@@ -436,9 +581,13 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab) {
 				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(p.Accent)
 			})
 		default:
-			ui.Box(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0)
+			ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().Children(func() {
+				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(p.Text3)
+			})
 		}
 	})
+	tabID := t.id
+	w.contextMenu(b, func() []menuEntry { return w.tabContextMenuEntries(tabID) })
 	if btn, ok := b.PressedButton(); ok && btn == 2 {
 		w.closeTabs([]int{t.id})
 		return

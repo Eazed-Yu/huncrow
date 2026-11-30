@@ -199,6 +199,13 @@ func (w *Workbench) listDir(dir string) {
 	}()
 }
 
+// selectRoot clears any child selection so creation actions target the
+// workspace root directory.
+func (t *fileTree) selectRoot() {
+	t.selected = -1
+	t.state.List.Choose(-1)
+}
+
 // selectedPath is the path of the row chosen, "" for none.
 func (w *Workbench) selectedPath() string {
 	t := &w.tree
@@ -251,13 +258,16 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	}
 	t.state.Prefix = func(r ui.OutlineRow) { treePrefix(c, p, r) }
 	t.springSeen, t.doubled = false, false
+	w.treeRootRow(c, p, root)
 	var outline ui.Element
 	ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
 		Background(ui.Transparent).Children(func() {
 		outline = ui.Outline(c, &t.state, w.treeChildren(root), w.treeChildren, func(path string) {
 			w.treeRow(c, p, path)
-		}).Grow(1).Padding(0, theme.Space6, theme.Space6, theme.Space6).Label(locales.ViewFiles()).
-			ContextMenu(func(m *ui.Menu) { w.treeMenu(c, m, root) })
+		}).Grow(1).Padding(0, theme.Space6, theme.Space6, theme.Space6).Label(locales.ViewFiles())
+		w.contextMenuWith(outline, t.selectRoot, func() []menuEntry {
+			return w.treeRootMenuEntries(root)
+		})
 	})
 	if !t.springSeen {
 		t.spring = ""
@@ -266,11 +276,50 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	w.afterTree(root)
 }
 
+// treeRootRow renders the clickable workspace root header above the file tree.
+// Clicking it clears child selection so new files and folders are created in
+// the workspace root.
+func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
+	t := &w.tree
+	name := w.projectName()
+	selected := t.selected < 0
+	row := ui.ButtonBase(c.Key("tree-root")).Height(theme.TreeRowHeight).Shrink(0).
+		Margin(0, theme.Space6, theme.Space2, theme.Space6).
+		Padding(0, theme.Space8, 0, theme.Space8).Gap(theme.Space6).
+		Radius(theme.RadiusS).Justify(ui.Start).
+		Label(name).Tooltip(locales.TreeRootSelect()).Selected(selected)
+	color := p.Text2
+	switch {
+	case selected:
+		row.Background(p.Select)
+		color = p.Text
+	case row.Hovered() || row.Pressed():
+		row.Background(p.Hover)
+		color = p.Text
+	}
+	if _, ok := ui.DragOver[treeDrag](row); ok {
+		row.Background(p.Hover)
+	}
+	if d, ok := ui.Drop[treeDrag](row); ok {
+		w.dropOn(d, root, c.Modifiers()&ui.Alt != 0)
+	}
+	row.Children(func() {
+		ui.Image(c, fileicons.Lookup(name, true, true)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		ui.Text(c, name).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(color).
+			SingleLine().MinWidth(0).Shrink(1)
+	})
+	w.contextMenu(row, func() []menuEntry { return w.treeRootMenuEntries(root) })
+	if row.Clicked() {
+		t.selectRoot()
+	}
+}
+
 // treePrefix is the start of a row: the guides of the levels above it,
 // and the chevron of a folder.
 func treePrefix(c *ui.Context, p *theme.Palette, r ui.OutlineRow) {
 	indent := theme.TreeInset + float32(r.Depth)*theme.TreeIndent
-	ui.Row(c).Height(theme.TreeRowHeight).Shrink(0).Children(func() {
+	ui.Row(c).Height(theme.TreeRowHeight).Shrink(0).
+		HandleInput(func(ui.InputEvent) bool { return false }).Children(func() {
 		for i := range r.Depth {
 			ui.Box(c).Absolute().Left(theme.TreeInset + float32(i)*theme.TreeIndent + theme.TreeGuideX).
 				Top(0).Bottom(0).Width(theme.Hairline).Background(p.Guide).PassThrough()
@@ -379,7 +428,8 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 			w.openFile(path, true)
 		}
 	}
-	row.ContextMenu(func(m *ui.Menu) { w.treeMenu(c, m, path) })
+	itemPath := path
+	w.contextMenu(row, func() []menuEntry { return w.treeRowMenuEntries(itemPath) })
 }
 
 // treeInput is the input of a name typed in a row: Enter, or leaving it,
@@ -421,44 +471,93 @@ func editLabel(k editKind) string {
 	return locales.ActionNewFile()
 }
 
-// treeMenu is the context menu of the row of path, or of the folder's
-// root.
-func (w *Workbench) treeMenu(c *ui.Context, m *ui.Menu, path string) {
+// treeRowMenuEntries builds the context menu for a file or subfolder row.
+func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 	root := w.ws != nil && path == w.ws.Root()
-	if m.Item(locales.ActionNewFile()).Chosen() {
-		w.startCreateAt(path, false)
+	if root {
+		return w.treeRootMenuEntries(path)
 	}
-	if m.Item(locales.ActionNewFolder()).Chosen() {
-		w.startCreateAt(path, true)
+	return []menuEntry{
+		{
+			Icon:  icons.NewFile,
+			Label: locales.ActionNewFile(),
+			Do:    func() { w.startCreateAt(path, false) },
+		},
+		{
+			Icon:  icons.NewFolder,
+			Label: locales.ActionNewFolder(),
+			Do:    func() { w.startCreateAt(path, true) },
+		},
+		{Sep: true},
+		{
+			Icon:     icons.Edit,
+			Label:    locales.ActionRename(),
+			Shortcut: w.shortcut("tree.rename").Text,
+			Do:       func() { w.startRename(path) },
+		},
+		{
+			Icon:     icons.Delete,
+			Label:    locales.ActionDelete(),
+			Shortcut: w.shortcut("tree.delete").Text,
+			Danger:   true,
+			Do:       func() { w.trash(path) },
+		},
+		{Sep: true},
+		{
+			Icon:  icons.Copy,
+			Label: locales.ActionCopyPath(),
+			Do:    func() { w.services.WriteClipboard(path) },
+		},
+		{
+			Icon:  icons.Copy,
+			Label: locales.ActionCopyRelativePath(),
+			Do:    func() { w.services.WriteClipboard(w.relPath(path)) },
+		},
+		{Sep: true},
+		{
+			Icon:  icons.FolderOpen,
+			Label: w.revealLabel(),
+			Do:    func() { mygo.Shell.ShowItemInFolder(path) },
+		},
+		{
+			Icon:  icons.Terminal,
+			Label: locales.ActionOpenInTerminal(),
+			Do:    func() { w.openInTerminal(path) },
+		},
 	}
-	m.Separator()
-	rename := m.Item(locales.ActionRename()).Disabled(root)
-	if s := w.shortcut("tree.rename"); s.Single {
-		rename.Shortcut(s.Mods, s.Key)
-	}
-	if rename.Chosen() {
-		w.startRename(path)
-	}
-	del := m.Item(locales.ActionDelete()).Disabled(root)
-	if s := w.shortcut("tree.delete"); s.Single {
-		del.Shortcut(s.Mods, s.Key)
-	}
-	if del.Chosen() {
-		w.trash(path)
-	}
-	m.Separator()
-	if m.Item(locales.ActionCopyPath()).Chosen() {
-		c.WriteClipboard(path)
-	}
-	if m.Item(locales.ActionCopyRelativePath()).Chosen() {
-		c.WriteClipboard(w.relPath(path))
-	}
-	m.Separator()
-	if m.Item(w.revealLabel()).Chosen() {
-		mygo.Shell.ShowItemInFolder(path)
-	}
-	if m.Item(locales.ActionOpenInTerminal()).Chosen() {
-		w.openInTerminal(path)
+}
+
+// treeRootMenuEntries builds the context menu for the workspace root row and
+// empty space below the file tree.
+func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
+	return []menuEntry{
+		{
+			Icon:  icons.NewFile,
+			Label: locales.ActionNewFile(),
+			Do:    func() { w.startCreateAt(root, false) },
+		},
+		{
+			Icon:  icons.NewFolder,
+			Label: locales.ActionNewFolder(),
+			Do:    func() { w.startCreateAt(root, true) },
+		},
+		{Sep: true},
+		{
+			Icon:  icons.FolderOpen,
+			Label: w.revealLabel(),
+			Do:    func() { mygo.Shell.ShowItemInFolder(root) },
+		},
+		{
+			Icon:  icons.Terminal,
+			Label: locales.ActionOpenInTerminal(),
+			Do:    func() { w.openInTerminal(root) },
+		},
+		{Sep: true},
+		{
+			Icon:  icons.CollapseAll,
+			Label: locales.ActionCollapseAll(),
+			Do:    w.collapseAll,
+		},
 	}
 }
 

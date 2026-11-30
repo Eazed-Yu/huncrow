@@ -6303,3 +6303,177 @@ func ProblemsSeverityHint() string { return In(i18n.Locale()).ProblemsSeverityHi
 func (msgs Messages) ProblemsSeverityHint() string {
 	return Catalog.Format(msgs.locale, "problemsSeverityHint", nil)
 }
+
+// ActionCloseTabsToRight says "Close to the Right"
+// in the language the app shows.
+//
+// Closes all tabs to the right of the clicked tab.
+func ActionCloseTabsToRight() string { return In(i18n.Locale()).ActionCloseTabsToRight() }
+
+// ActionCloseTabsToRight says "Close to the Right"
+// in the language of msgs.
+//
+// Closes all tabs to the right of the clicked tab.
+func (msgs Messages) ActionCloseTabsToRight() string {
+	return Catalog.Format(msgs.locale, "actionCloseTabsToRight", nil)
+}
+
+// ActionCloseSavedTabs says "Close Saved"
+// in the language the app shows.
+//
+// Closes all unmodified tabs.
+func ActionCloseSavedTabs() string { return In(i18n.Locale()).ActionCloseSavedTabs() }
+
+// ActionCloseSavedTabs says "Close Saved"
+// in the language of msgs.
+//
+// Closes all unmodified tabs.
+func (msgs Messages) ActionCloseSavedTabs() string {
+	return Catalog.Format(msgs.locale, "actionCloseSavedTabs", nil)
+}
+
+// ActionKeepOpen says "Keep Open"
+// in the language the app shows.
+//
+// Pins a preview tab so subsequent single clicks do not replace it.
+func ActionKeepOpen() string { return In(i18n.Locale()).ActionKeepOpen() }
+
+// ActionKeepOpen says "Keep Open"
+// in the language of msgs.
+//
+// Pins a preview tab so subsequent single clicks do not replace it.
+func (msgs Messages) ActionKeepOpen() string {
+	return Catalog.Format(msgs.locale, "actionKeepOpen", nil)
+}
+
+// SettingFontDefault says "Default (JetBrains Mono)"
+// in the language the app shows.
+//
+// The default embedded monospace font choice in the editor font picker.
+func SettingFontDefault() string { return In(i18n.Locale()).SettingFontDefault() }
+
+// SettingFontDefault says "Default (JetBrains Mono)"
+// in the language of msgs.
+//
+// The default embedded monospace font choice in the editor font picker.
+func (msgs Messages) SettingFontDefault() string {
+	return Catalog.Format(msgs.locale, "settingFontDefault", nil)
+}
+
+// SettingFontSearchPlaceholder says "Filter fonts…"
+// in the language the app shows.
+//
+// Placeholder text in the system font picker search box.
+func SettingFontSearchPlaceholder() string { return In(i18n.Locale()).SettingFontSearchPlaceholder() }
+
+// SettingFontSearchPlaceholder says "Filter fonts…"
+// in the language of msgs.
+//
+// Placeholder text in the system font picker search box.
+func (msgs Messages) SettingFontSearchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingFontSearchPlaceholder", nil)
+}
+
+// SettingFontLoading says "Loading system fonts…"
+// in the language the app shows.
+//
+// Shown in the font picker while installed system fonts are loading.
+func SettingFontLoading() string { return In(i18n.Locale()).SettingFontLoading() }
+
+// SettingFontLoading says "Loading system fonts…"
+// in the language of msgs.
+//
+// Shown in the font picker while installed system fonts are loading.
+func (msgs Messages) SettingFontLoading() string {
+	return Catalog.Format(msgs.locale, "settingFontLoading", nil)
+}
+
+// SettingFontMonospaced says "Monospaced"
+// in the language the app shows.
+//
+// Section header for monospaced system fonts in the font picker.
+func SettingFontMonospaced() string { return In(i18n.Locale()).SettingFontMonospaced() }
+
+// SettingFontMonospaced says "Monospaced"
+// in the language of msgs.
+//
+// Section header for monospaced system fonts in the font picker.
+func (msgs Messages) SettingFontMonospaced() string {
+	return Catalog.Format(msgs.locale, "settingFontMonospaced", nil)
+}
+
+// SettingFontOther says "Other System Fonts"
+// in the language the app shows.
+//
+// Section header for non-monospaced system fonts in the font picker.
+func SettingFontOther() string { return In(i18n.Locale()).SettingFontOther() }
+
+// SettingFontOther says "Other System Fonts"
+// in the language of msgs.
+//
+// Section header for non-monospaced system fonts in the font picker.
+func (msgs Messages) SettingFontOther() string {
+	return Catalog.Format(msgs.locale, "settingFontOther", nil)
+}
+
+// MenuNoMatch says "No matching items"
+// in the language the app shows.
+//
+// Shown in a searchable popup menu when no items match the filter.
+func MenuNoMatch() string { return In(i18n.Locale()).MenuNoMatch() }
+
+// MenuNoMatch says "No matching items"
+// in the language of msgs.
+//
+// Shown in a searchable popup menu when no items match the filter.
+func (msgs Messages) MenuNoMatch() string {
+	return Catalog.Format(msgs.locale, "menuNoMatch", nil)
+}
+
+// GitResizeSections says "Resize Tracked and Untracked Sections"
+// in the language the app shows.
+//
+// Accessible label for the horizontal splitter between Git Tracked and
+// Untracked change lists.
+func GitResizeSections() string { return In(i18n.Locale()).GitResizeSections() }
+
+// GitResizeSections says "Resize Tracked and Untracked Sections"
+// in the language of msgs.
+//
+// Accessible label for the horizontal splitter between Git Tracked and
+// Untracked change lists.
+func (msgs Messages) GitResizeSections() string {
+	return Catalog.Format(msgs.locale, "gitResizeSections", nil)
+}
+
+// GitSectionEmpty says "No files"
+// in the language the app shows.
+//
+// Shown inside an expanded Git change section when it currently has no
+// files.
+func GitSectionEmpty() string { return In(i18n.Locale()).GitSectionEmpty() }
+
+// GitSectionEmpty says "No files"
+// in the language of msgs.
+//
+// Shown inside an expanded Git change section when it currently has no
+// files.
+func (msgs Messages) GitSectionEmpty() string {
+	return Catalog.Format(msgs.locale, "gitSectionEmpty", nil)
+}
+
+// TreeRootSelect says "Workspace Root"
+// in the language the app shows.
+//
+// Tooltip and accessible hint for the clickable workspace root row in the
+// files tree.
+func TreeRootSelect() string { return In(i18n.Locale()).TreeRootSelect() }
+
+// TreeRootSelect says "Workspace Root"
+// in the language of msgs.
+//
+// Tooltip and accessible hint for the clickable workspace root row in the
+// files tree.
+func (msgs Messages) TreeRootSelect() string {
+	return Catalog.Format(msgs.locale, "treeRootSelect", nil)
+}
