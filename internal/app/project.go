@@ -45,7 +45,7 @@ func (w *Workbench) openFolder(dir string) {
 	same := w.ws != nil && w.ws.Root() == dir
 	w.closeWorkspace()
 	if !same {
-		w.tree = fileTree{}
+		w.tree.forgetAll()
 		w.nav = navHistory{}
 		w.recent = nil
 	}

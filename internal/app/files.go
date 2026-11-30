@@ -83,6 +83,17 @@ type fileTree struct {
 	doubled bool
 }
 
+// forgetAll empties the tree for another folder. Its outline state is
+// kept in place, and not replaced by value, as the framework may still
+// hold it from the last frame.
+func (t *fileTree) forgetAll() {
+	t.reset()
+	t.state.Open.Clear()
+	t.state.List.ScrollTo(0, ui.Start)
+	t.reveal, t.spring, t.springSeen, t.doubled = "", "", false, false
+	t.springAt = time.Time{}
+}
+
 // reset forgets the folders listed, keeping those open, as the folder
 // opens again.
 func (t *fileTree) reset() {
