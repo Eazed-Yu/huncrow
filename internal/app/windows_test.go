@@ -182,6 +182,30 @@ func TestAppRoutesReuseEmptyAndMissing(t *testing.T) {
 	}
 }
 
+func TestAppOpenFolderInNewWindow(t *testing.T) {
+	a := makeWindowTestApp(Options{})
+	a.Start(cli.Request{})
+	initial := a.created[0]
+	dir := appTestFolder(t)
+
+	a.openFolderInNewWindow(dir)
+	if len(a.created) != 2 {
+		t.Fatalf("created %d windows, want 2", len(a.created))
+	}
+	opened := a.created[1]
+	if initial.hasWorkspace() || opened.opening != dir || opened.switched ||
+		a.active().wb != opened || !slices.Equal(opened.events, []string{"focus"}) {
+		t.Fatal("a new window should open the requested folder and receive focus")
+	}
+
+	opened.root, opened.opening = dir, ""
+	initial.Focus()
+	a.openFolderInNewWindow(dir)
+	if len(a.created) != 2 || a.active().wb != opened || !slices.Equal(opened.events, []string{"focus", "focus"}) {
+		t.Fatal("the window that already has the folder should receive focus")
+	}
+}
+
 func TestAppStartupOverridesAndQueuedRequest(t *testing.T) {
 	folder := appTestFolder(t)
 	for _, tc := range []struct {

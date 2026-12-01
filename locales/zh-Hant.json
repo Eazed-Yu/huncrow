@@ -464,6 +464,8 @@
   "outputGitCommandFailed": "git {command} 失敗：{error}",
   "recentMissing": "不存在",
   "recentMissingToast": "此資料夾已不存在。",
+  "actionOpenInCurrentWindow": "在目前視窗中開啟",
+  "actionOpenInNewWindow": "在新視窗中開啟",
   "actionRemoveRecent": "從最近清單移除",
   "actionClearRecent": "清除最近清單",
   "actionCloseFolder": "關閉資料夾",

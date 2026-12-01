@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -21,9 +22,10 @@ const sessionStateVersion = 1
 
 // projectPicker is the title bar's project switcher popover state.
 type projectPicker struct {
-	open     bool
-	selected int
-	list     ui.ListState
+	open        bool
+	selected    int
+	list        ui.ListState
+	panelHandle ui.Handle
 }
 
 func (w *Workbench) stateDir() string {
@@ -528,7 +530,7 @@ func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
 
 // recentProjectRow renders one recent folder entry (used on both the Welcome
 // page and the title bar project switcher popover).
-func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.RecentEntry, inPopover bool) {
+func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.RecentEntry, inPopover bool) ui.Element {
 	name := filepath.Base(e.Path)
 	parent := tildePath(filepath.Dir(e.Path), w.opts.HomeDir)
 	tip := tildePath(e.Path, w.opts.HomeDir)
@@ -578,11 +580,58 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 			}
 		})
 		btn.OnClick(func() { w.openRecentProject(e, inPopover) })
+		if hovered && !current && !e.Missing {
+			IconButton{Icon: icons.NewWindow, Label: locales.ActionOpenInNewWindow()}.
+				Build(c.Key("open-new-window")).OnClick(func() { w.openRecentInNewWindow(e) })
+		}
 		if hovered || e.Missing {
 			IconButton{Icon: icons.Close, Label: locales.ActionRemoveRecent()}.
 				Build(c.Key("remove")).Cursor(ui.CursorPointer).OnClick(func() { w.removeRecent(e.Path) })
 		}
 	})
+	w.contextMenu(row, func() []menuEntry { return w.recentMenuEntries(e) })
+	return row
+}
+
+func (w *Workbench) recentMenuEntries(e session.RecentEntry) []menuEntry {
+	unavailable := e.Missing || w.ws != nil && fsutil.EqualPath(w.ws.Root(), e.Path)
+	return []menuEntry{
+		{
+			Icon:     icons.FolderOpen,
+			Label:    locales.ActionOpenInCurrentWindow(),
+			Disabled: unavailable,
+			Do:       func() { w.openRecentProject(e, true) },
+		},
+		{
+			Icon:     icons.NewWindow,
+			Label:    locales.ActionOpenInNewWindow(),
+			Disabled: unavailable,
+			Do:       func() { w.openRecentInNewWindow(e) },
+		},
+		{Sep: true},
+		{
+			Icon:  icons.Copy,
+			Label: locales.ActionCopyPath(),
+			Do:    func() { w.services.WriteClipboard(e.Path) },
+		},
+		{
+			Icon:     icons.FolderOpen,
+			Label:    w.revealLabel(),
+			Disabled: e.Missing,
+			Do:       func() { mygo.Shell.ShowItemInFolder(e.Path) },
+		},
+		{Sep: true},
+		{
+			Icon:  icons.Close,
+			Label: locales.ActionRemoveRecent(),
+			Do:    func() { w.removeRecent(e.Path) },
+		},
+		{
+			Icon:  icons.Clear,
+			Label: locales.ActionClearRecent(),
+			Do:    w.clearRecent,
+		},
+	}
 }
 
 func (w *Workbench) openRecentProject(e session.RecentEntry, inPopover bool) {
@@ -598,6 +647,17 @@ func (w *Workbench) openRecentProject(e session.RecentEntry, inPopover bool) {
 	}
 }
 
+func (w *Workbench) openRecentInNewWindow(e session.RecentEntry) {
+	if e.Missing {
+		w.toast(locales.RecentMissingToast())
+		return
+	}
+	if w.host != nil {
+		w.projects.open = false
+		w.host.openFolderInNewWindow(e.Path)
+	}
+}
+
 func (w *Workbench) projectRecentList(c *ui.Context, p *theme.Palette, entries []session.RecentEntry) {
 	pr := &w.projects
 	pr.list.Key = func(i int) any { return entries[i].Path }
@@ -609,9 +669,27 @@ func (w *Workbench) projectRecentList(c *ui.Context, p *theme.Palette, entries [
 		list := ui.List(c.Key("project-recent-list"), &pr.list, len(entries)).
 			MaxHeight(theme.ProjectListMax).AutoFocus().
 			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).Label(locales.WelcomeRecent())
-		list.Rows(func(row ui.ListRow) { w.recentProjectRow(row.Context, p, entries[row.Index], true) })
-		if list.Submitted() && pr.selected >= 0 && pr.selected < len(entries) {
-			w.openRecentProject(entries[pr.selected], true)
+		// The list itself has focus during arrow-key navigation. Focused
+		// buttons in a row get the same keys from the row's context menu.
+		menuRequested := list.Shortcut(ui.Shift, ui.KeyF10) || list.Shortcut(0, ui.KeyContextMenu)
+		var selectedBounds ui.Rect
+		list.Rows(func(row ui.ListRow) {
+			e := w.recentProjectRow(row.Context, p, entries[row.Index], true)
+			if menuRequested && row.Index == pr.selected {
+				selectedBounds = e.Bounds()
+			}
+		})
+		if pr.selected >= 0 && pr.selected < len(entries) {
+			switch {
+			case menuRequested:
+				if selectedBounds.H == 0 {
+					selectedBounds = list.Bounds()
+					selectedBounds.H = 0
+				}
+				w.openKeyboardContextMenu(selectedBounds, w.recentMenuEntries(entries[pr.selected]))
+			case list.Submitted():
+				w.openRecentProject(entries[pr.selected], true)
+			}
 		}
 	})
 }
@@ -623,7 +701,8 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 		return
 	}
 	ui.Overlay(c, func() {
-		panel := ui.Column(c.Key("project-panel")).AttachTo(entry, ui.AnchorBottomStart, ui.AnchorTopStart).
+		panel := ui.Column(c.Key("project-panel")).Bind(&w.projects.panelHandle).
+			AttachTo(entry, ui.AnchorBottomStart, ui.AnchorTopStart).
 			Width(theme.ProjectPickerWidth).AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).
 			Radius(theme.RadiusXL).Clip().Role(ui.RoleDialog).Label(locales.TitleSwitchProject())
 		theme.ShadowPopover.On(panel, p)
@@ -663,10 +742,26 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 				}
 			})
 		})
-		if panel.PressedOutside() || panel.OverlayShortcut(0, ui.KeyEscape) {
+		// Scoped Escape takes priority over a row's tooltip once the
+		// context menu is gone. Overlay Escape also works without focus.
+		if panel.OverlayShortcut(0, ui.KeyEscape) || (!w.menu.ctx && panel.Shortcut(0, ui.KeyEscape)) {
 			w.projects.open = false
 		}
 	})
+}
+
+// finishProjectPanel runs after the context menu is built so a press inside
+// it can keep the project panel open, even if that press also chose an item.
+func (w *Workbench) finishProjectPanel(c *ui.Context, hadContextMenu bool) {
+	if !w.projects.open {
+		return
+	}
+	menuPressed := hadContextMenu && c.Resolve(w.menu.panelHandle).PressedInside()
+	if !menuPressed && c.Resolve(w.projects.panelHandle).PressedOutside() {
+		w.projects.open = false
+	} else if hadContextMenu && !w.menu.ctx {
+		w.projects.list.Focus(c)
+	}
 }
 
 func (w *Workbench) projectActionRow(c *ui.Context, p *theme.Palette, icon *ui.SVG, label, keys string, do func()) ui.Element {

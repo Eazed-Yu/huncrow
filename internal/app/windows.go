@@ -29,6 +29,7 @@ type App struct {
 
 type windowHost interface {
 	newWindow()
+	openFolderInNewWindow(string)
 	folderOpenElsewhere(*Workbench, string) bool
 	isOnlyWindow() bool
 	hasOtherWorkspace(*Workbench) bool
@@ -174,6 +175,10 @@ func (a *App) folderOpenElsewhere(w *Workbench, dir string) bool {
 }
 
 func (a *App) newWindow() { a.focus(a.addWindow(windowStartup{})) }
+
+func (a *App) openFolderInNewWindow(dir string) {
+	a.route(cli.Request{Folders: []string{dir}, NewWindow: true})
+}
 
 func (a *App) isOnlyWindow() bool { return len(a.windows) == 1 }
 

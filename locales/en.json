@@ -2368,6 +2368,14 @@
   "@recentMissingToast": {
     "description": "A toast when the user tries to open a missing recent folder."
   },
+  "actionOpenInCurrentWindow": "Open in Current Window",
+  "@actionOpenInCurrentWindow": {
+    "description": "Opens a recent folder in the current workbench window."
+  },
+  "actionOpenInNewWindow": "Open in New Window",
+  "@actionOpenInNewWindow": {
+    "description": "Opens a recent folder in a new workbench window or focuses its existing window."
+  },
   "actionRemoveRecent": "Remove from Recent",
   "@actionRemoveRecent": {
     "description": "Removes a folder from the recent projects list."

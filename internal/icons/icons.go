@@ -70,6 +70,7 @@ var (
 var (
 	NewFile     = load("file-plus")
 	NewFolder   = load("folder-plus")
+	NewWindow   = load("app-window")
 	CollapseAll = load("chevrons-down-up")
 	Refresh     = load("refresh-cw")
 	Clear       = load("circle-x")

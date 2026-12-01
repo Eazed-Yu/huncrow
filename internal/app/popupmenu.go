@@ -194,14 +194,18 @@ func (w *Workbench) contextMenuWith(el ui.Element, onLeftDown func(), build func
 			}
 		}
 		if ev.Kind == ui.InputKeyDown && (ev.Key == ui.KeyContextMenu || (ev.Key == ui.KeyF10 && ev.Mods == ui.Shift)) {
-			w.openContextMenu(bounds.X+min(bounds.W/2, theme.Space24), bounds.Y+bounds.H, build())
+			w.openKeyboardContextMenu(bounds, build())
 			return true
 		}
 		return false
 	})
 	if el.Shortcut(ui.Shift, ui.KeyF10) || el.Shortcut(0, ui.KeyContextMenu) {
-		w.openContextMenu(bounds.X+min(bounds.W/2, theme.Space24), bounds.Y+bounds.H, build())
+		w.openKeyboardContextMenu(bounds, build())
 	}
+}
+
+func (w *Workbench) openKeyboardContextMenu(bounds ui.Rect, entries []menuEntry) {
+	w.openContextMenu(bounds.X+min(bounds.W/2, theme.Space24), bounds.Y+bounds.H, entries)
 }
 
 // contextMenuView renders the active window-level context menu overlay, if any.

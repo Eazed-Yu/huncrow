@@ -6648,6 +6648,36 @@ func (msgs Messages) RecentMissingToast() string {
 	return Catalog.Format(msgs.locale, "recentMissingToast", nil)
 }
 
+// ActionOpenInCurrentWindow says "Open in Current Window"
+// in the language the app shows.
+//
+// Opens a recent folder in the current workbench window.
+func ActionOpenInCurrentWindow() string { return In(i18n.Locale()).ActionOpenInCurrentWindow() }
+
+// ActionOpenInCurrentWindow says "Open in Current Window"
+// in the language of msgs.
+//
+// Opens a recent folder in the current workbench window.
+func (msgs Messages) ActionOpenInCurrentWindow() string {
+	return Catalog.Format(msgs.locale, "actionOpenInCurrentWindow", nil)
+}
+
+// ActionOpenInNewWindow says "Open in New Window"
+// in the language the app shows.
+//
+// Opens a recent folder in a new workbench window or focuses its existing
+// window.
+func ActionOpenInNewWindow() string { return In(i18n.Locale()).ActionOpenInNewWindow() }
+
+// ActionOpenInNewWindow says "Open in New Window"
+// in the language of msgs.
+//
+// Opens a recent folder in a new workbench window or focuses its existing
+// window.
+func (msgs Messages) ActionOpenInNewWindow() string {
+	return Catalog.Format(msgs.locale, "actionOpenInNewWindow", nil)
+}
+
 // ActionRemoveRecent says "Remove from Recent"
 // in the language the app shows.
 //
