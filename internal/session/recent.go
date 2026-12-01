@@ -61,6 +61,56 @@ func AddRecent(dir, root string) error {
 	return writeJSON(recentFilePath(dir), entries)
 }
 
+// MergeRecent keeps the newest opening for each path and returns the number of
+// new paths retained in the recent list.
+func MergeRecent(dir string, entries []RecentEntry) (int, error) {
+	recentMu.Lock()
+	defer recentMu.Unlock()
+	current, err := readRecent(dir)
+	if err != nil || len(entries) == 0 {
+		return 0, err
+	}
+	candidates := slices.Concat(current, entries)
+	for i := range candidates {
+		if candidates[i].Path == "" {
+			return 0, errors.New("session: recent entry has no path")
+		}
+		absolute, err := fsutil.Abs(candidates[i].Path)
+		if err != nil {
+			return 0, err
+		}
+		candidates[i].Path = absolute
+	}
+	original := slices.Clone(candidates[:len(current)])
+	slices.SortStableFunc(candidates, func(a, b RecentEntry) int {
+		return b.Opened.Compare(a.Opened)
+	})
+	merged := make([]RecentEntry, 0, min(len(candidates), recentLimit))
+	added := 0
+	for _, entry := range candidates {
+		if containsRecent(merged, entry.Path) {
+			continue
+		}
+		merged = append(merged, entry)
+		if !containsRecent(original, entry.Path) {
+			added++
+		}
+		if len(merged) == recentLimit {
+			break
+		}
+	}
+	if err := writeJSON(recentFilePath(dir), merged); err != nil {
+		return 0, err
+	}
+	return added, nil
+}
+
+func containsRecent(entries []RecentEntry, path string) bool {
+	return slices.ContainsFunc(entries, func(entry RecentEntry) bool {
+		return fsutil.EqualPath(entry.Path, path)
+	})
+}
+
 // RemoveRecent removes a workspace from the recent list if it is present.
 func RemoveRecent(dir, root string) error {
 	path, err := fsutil.Abs(root)

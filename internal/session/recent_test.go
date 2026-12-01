@@ -109,6 +109,9 @@ func TestRecentCorrupt(t *testing.T) {
 			if err := AddRecent(dir, root); err == nil {
 				t.Fatal("AddRecent() overwrote an invalid list without returning an error")
 			}
+			if count, err := MergeRecent(dir, []RecentEntry{{Path: root}}); count != 0 || err == nil {
+				t.Fatalf("MergeRecent() = %d, %v, want 0 and an error for an invalid list", count, err)
+			}
 			if err := RemoveRecent(dir, root); err == nil {
 				t.Fatal("RemoveRecent() did not report the invalid list")
 			}
