@@ -106,7 +106,9 @@ var (
 	Session    = load("square-terminal")
 	FolderOpen = load("folder-open")
 	Info       = load("info")
-	Recent     = load("history")
+	// ShieldAlert marks the restricted mode banner.
+	ShieldAlert = load("shield-alert")
+	Recent      = load("history")
 )
 
 // Notices of the editor, for files it does not edit.

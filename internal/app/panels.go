@@ -122,7 +122,7 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 				_, height := c.Size()
 				split := Splitter{
 					Value: &w.bottomHeight, Min: theme.BottomPanelMin,
-					Max: max(theme.BottomPanelMin, height-theme.TitleBarHeight-theme.StatusBarHeight-
+					Max: max(theme.BottomPanelMin, height-theme.TitleBarHeight-w.trustBannerHeight()-theme.StatusBarHeight-
 						theme.TabBarHeight-theme.PathBarHeight-theme.BottomPanelEditorMin),
 					Reset: theme.BottomPanelHeight, Across: true, Reverse: true, Label: locales.ResizeBottomPanel(),
 				}

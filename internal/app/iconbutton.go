@@ -44,6 +44,8 @@ type IconButton struct {
 	Badge string
 	// Dot marks a status included in Label.
 	Dot bool
+	// Tint, when set, draws the icon in it, for buttons on a colored bar.
+	Tint ui.Color
 	// Framed gives the button a border, as high as a form's text
 	// buttons, as the menu beside the commit button.
 	Framed bool
@@ -104,6 +106,9 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 	}
 	if b.On {
 		color = p.AccentText
+	}
+	if b.Tint.A != 0 {
+		color = b.Tint
 	}
 	e.Children(func() {
 		ui.Icon(c, b.Icon).FontSize(iconSize).TextColor(color)

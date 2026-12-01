@@ -9908,6 +9908,54 @@ func (msgs Messages) WorkspaceTrustRevokeHint() string {
 	return Catalog.Format(msgs.locale, "workspaceTrustRevokeHint", nil)
 }
 
+// WorkspaceTrustBanner says "Restricted mode is for safe code browsing; Git and language servers are off. Trust this folder to enable all features."
+// in the language the app shows.
+//
+// Message of the banner under the title bar while the open folder is in
+// restricted mode.
+func WorkspaceTrustBanner() string { return In(i18n.Locale()).WorkspaceTrustBanner() }
+
+// WorkspaceTrustBanner says "Restricted mode is for safe code browsing; Git and language servers are off. Trust this folder to enable all features."
+// in the language of msgs.
+//
+// Message of the banner under the title bar while the open folder is in
+// restricted mode.
+func (msgs Messages) WorkspaceTrustBanner() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustBanner", nil)
+}
+
+// WorkspaceTrustBannerManage says "Manage"
+// in the language the app shows.
+//
+// Link in the restricted mode banner that opens the workspace trust
+// confirmation.
+func WorkspaceTrustBannerManage() string { return In(i18n.Locale()).WorkspaceTrustBannerManage() }
+
+// WorkspaceTrustBannerManage says "Manage"
+// in the language of msgs.
+//
+// Link in the restricted mode banner that opens the workspace trust
+// confirmation.
+func (msgs Messages) WorkspaceTrustBannerManage() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustBannerManage", nil)
+}
+
+// WorkspaceTrustBannerClose says "Close Restricted Mode Banner"
+// in the language the app shows.
+//
+// Tooltip and accessible name of the button that hides the restricted mode
+// banner.
+func WorkspaceTrustBannerClose() string { return In(i18n.Locale()).WorkspaceTrustBannerClose() }
+
+// WorkspaceTrustBannerClose says "Close Restricted Mode Banner"
+// in the language of msgs.
+//
+// Tooltip and accessible name of the button that hides the restricted mode
+// banner.
+func (msgs Messages) WorkspaceTrustBannerClose() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustBannerClose", nil)
+}
+
 // WorkspaceTrustFailed says "Workspace trust: {error}"
 // in the language the app shows.
 //

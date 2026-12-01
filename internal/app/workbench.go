@@ -159,7 +159,10 @@ type Workbench struct {
 	wsCancel     context.CancelFunc
 	trust        workspaceTrust
 	revokedTrust map[string]bool
-	opening      bool
+	// trustBannerClosed holds the workspace roots whose restricted mode
+	// banner the user closed in this run.
+	trustBannerClosed map[string]bool
+	opening           bool
 	// degraded tells that the watch fell back to the folders open in the
 	// tree, which the user has heard.
 	degraded bool
@@ -360,6 +363,7 @@ func (w *Workbench) View(c *ui.Context) {
 	}
 	root.Children(func() {
 		w.titleBar(c, p)
+		w.trustBanner(c, p)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			w.rail(c, p)
 			if w.leftOpen {

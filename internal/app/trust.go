@@ -188,3 +188,58 @@ func (w *Workbench) reportTrustError(err error) {
 	w.logf(outputApp, true, msg)
 	w.toast(msg)
 }
+
+// trustBannerShown reports whether the restricted mode banner shows: a
+// folder is open, untrusted, and its banner was not closed.
+func (w *Workbench) trustBannerShown() bool {
+	return w.ws != nil && w.trust.ctx == nil && !w.trustBannerClosed[w.ws.Root()]
+}
+
+// trustBannerHeight is the height the restricted mode banner takes.
+func (w *Workbench) trustBannerHeight() float32 {
+	if w.trustBannerShown() {
+		return theme.BannerHeight
+	}
+	return 0
+}
+
+// trustBanner is the bar under the title bar telling that the folder open
+// is in restricted mode, with a link to trust it, until it is trusted or
+// closed.
+func (w *Workbench) trustBanner(c *ui.Context, p *theme.Palette) {
+	if !w.trustBannerShown() {
+		return
+	}
+	root := w.ws.Root()
+	ui.Row(c.Key("trust-banner")).Height(theme.BannerHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).
+		Gap(theme.Space8).Background(p.Accent).Role(ui.RoleAlert).Children(func() {
+		ui.Icon(c, icons.ShieldAlert).FontSize(theme.IconSize).TextColor(p.OnAccent)
+		ui.Text(c, locales.WorkspaceTrustBanner()).FontSize(theme.FontUI).TextColor(p.OnAccent).
+			SingleLine().MinWidth(0).Shrink(1)
+		bannerLink(c.Key("trust-banner-manage"), p, locales.WorkspaceTrustBannerManage()).
+			OnClick(w.manageWorkspaceTrust)
+		ui.Spacer(c)
+		IconButton{Icon: icons.Close, Label: locales.WorkspaceTrustBannerClose(), Tint: p.OnAccent}.
+			Build(c.Key("trust-banner-close")).OnClick(func() {
+			if w.trustBannerClosed == nil {
+				w.trustBannerClosed = make(map[string]bool)
+			}
+			w.trustBannerClosed[root] = true
+		})
+	})
+}
+
+// bannerLink is an underlined text button on the accent, as the restricted
+// mode banner's.
+func bannerLink(c *ui.Context, p *theme.Palette, label string) ui.Element {
+	b := ui.ButtonBase(c).Height(theme.ButtonSmallHeight).Padding(0, theme.Space6).Radius(theme.RadiusS).
+		Shrink(0).Label(label).Cursor(ui.CursorPointer)
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+	}
+	b.Children(func() {
+		ui.Text(c, label).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.OnAccent).
+			Underline().SingleLine()
+	})
+	return b
+}

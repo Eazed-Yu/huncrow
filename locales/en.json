@@ -3551,6 +3551,18 @@
   "@workspaceTrustRevokeHint": {
     "description": "Explanation of the result of revoking workspace trust."
   },
+  "workspaceTrustBanner": "Restricted mode is for safe code browsing; Git and language servers are off. Trust this folder to enable all features.",
+  "@workspaceTrustBanner": {
+    "description": "Message of the banner under the title bar while the open folder is in restricted mode."
+  },
+  "workspaceTrustBannerManage": "Manage",
+  "@workspaceTrustBannerManage": {
+    "description": "Link in the restricted mode banner that opens the workspace trust confirmation."
+  },
+  "workspaceTrustBannerClose": "Close Restricted Mode Banner",
+  "@workspaceTrustBannerClose": {
+    "description": "Tooltip and accessible name of the button that hides the restricted mode banner."
+  },
   "workspaceTrustFailed": "Workspace trust: {error}",
   "@workspaceTrustFailed": {
     "description": "Error opening or changing the private workspace trust record.",

@@ -6,7 +6,6 @@ import (
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
-	"github.com/Licoy/huncrow/locales"
 )
 
 func openTestFolder(t *testing.T, data, root string) *Workbench {
@@ -21,20 +20,21 @@ func openTestFolder(t *testing.T, data, root string) *Workbench {
 	return w
 }
 
-func TestFirstOpenAsksWorkspaceTrustOnce(t *testing.T) {
-	data, root := t.TempDir(), t.TempDir()
-	w := openTestFolder(t, data, root)
-	if w.ask == nil || w.ask.title != locales.WorkspaceTrustTitle() {
-		t.Fatalf("first open of an untrusted folder must ask for trust, ask = %+v", w.ask)
+func TestUntrustedFolderShowsBannerWithoutAsking(t *testing.T) {
+	w := openTestFolder(t, t.TempDir(), t.TempDir())
+	if w.ask != nil {
+		t.Fatalf("opening an untrusted folder must not ask in a dialog: %+v", w.ask)
 	}
-	w.ask = nil
-	w.shutdown()
-	if again := openTestFolder(t, data, root); again.ask != nil {
-		t.Fatalf("reopening a folder already asked about must not ask again: %+v", again.ask)
+	if !w.trustBannerShown() {
+		t.Fatal("an untrusted folder shows the restricted mode banner")
+	}
+	w.trustBannerClosed = map[string]bool{w.ws.Root(): true}
+	if w.trustBannerShown() {
+		t.Fatal("a closed banner stays hidden")
 	}
 }
 
-func TestFirstOpenOfTrustedFolderDoesNotAsk(t *testing.T) {
+func TestTrustedFolderShowsNoBanner(t *testing.T) {
 	data, root := t.TempDir(), t.TempDir()
 	id, err := gitx.InspectWorkspace(root)
 	if err != nil {
@@ -46,7 +46,7 @@ func TestFirstOpenOfTrustedFolderDoesNotAsk(t *testing.T) {
 	if err := session.SaveWorkspaceTrust(dir, id); err != nil {
 		t.Fatal(err)
 	}
-	if w := openTestFolder(t, data, root); w.ask != nil || w.trust.ctx == nil {
-		t.Fatalf("a trusted folder opens trusted without asking: ask = %+v", w.ask)
+	if w := openTestFolder(t, data, root); w.ask != nil || w.trust.ctx == nil || w.trustBannerShown() {
+		t.Fatalf("a trusted folder opens trusted without asking or a banner: ask = %+v", w.ask)
 	}
 }
