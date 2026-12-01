@@ -68,9 +68,10 @@ type fileTree struct {
 	gen     uint64
 	// opened are the folders open in the last frame; watched the
 	// signature of those given to WatchDirs.
-	opened  map[string]bool
-	watched string
-	edit    *treeEdit
+	opened   map[string]bool
+	watched  string
+	edit     *treeEdit
+	changing map[string]bool
 	// reveal is an entry to choose and scroll to once its row shows.
 	reveal string
 	// spring is the folder a drag rests over, since springAt; springSeen
@@ -731,6 +732,44 @@ func (w *Workbench) startRename(path string) {
 	w.tree.gen++
 }
 
+func (t *fileTree) changingPath(path string) bool {
+	for dir := range t.changing {
+		if inside(path, dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// beginFileChange reserves paths until the operation and its UI update finish.
+func (w *Workbench) beginFileChange(paths []string) func() {
+	for _, path := range paths {
+		busy := w.tree.changingPath(path)
+		for dir := range w.tree.changing {
+			busy = busy || inside(dir, path)
+		}
+		for _, tab := range w.tabs {
+			busy = busy || tab.saving && inside(tab.path, path)
+		}
+		if busy {
+			w.toast(locales.FileOperationBusy())
+			return nil
+		}
+	}
+	if w.tree.changing == nil {
+		w.tree.changing = make(map[string]bool)
+	}
+	for _, path := range paths {
+		w.tree.changing[path] = true
+	}
+	return func() {
+		for _, path := range paths {
+			delete(w.tree.changing, path)
+		}
+		w.continueClose()
+	}
+}
+
 // commitEdit creates or renames the entry of the name typed, in the
 // background.
 func (w *Workbench) commitEdit() {
@@ -749,9 +788,14 @@ func (w *Workbench) commitEdit() {
 	case editRename:
 		from := ed.target
 		to := filepath.Join(filepath.Dir(from), filepath.FromSlash(name))
+		finish := w.beginFileChange([]string{from, to})
+		if finish == nil {
+			return
+		}
 		go func() {
 			err := ws.Rename(from, to)
 			w.update(func() {
+				defer finish()
 				if gen != w.wsGen {
 					return
 				}
@@ -817,10 +861,15 @@ func (w *Workbench) trash(path string) {
 }
 
 func (w *Workbench) moveToTrash(path string) {
+	finish := w.beginFileChange([]string{path})
+	if finish == nil {
+		return
+	}
 	ws, gen := w.ws, w.wsGen
 	go func() {
 		err := ws.Trash([]string{path})
 		w.update(func() {
+			defer finish()
 			if gen != w.wsGen {
 				return
 			}
@@ -833,6 +882,7 @@ func (w *Workbench) moveToTrash(path string) {
 			w.listDir(filepath.Dir(path))
 			for _, t := range w.tabs {
 				if inside(t.path, path) {
+					w.markDiskDeleted(t, true)
 					w.check(t)
 				}
 			}
@@ -855,6 +905,17 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 	if len(srcs) == 0 {
 		return
 	}
+	var targets []string
+	for _, src := range srcs {
+		targets = append(targets, filepath.Join(dir, filepath.Base(src)))
+	}
+	if !copying {
+		targets = append(targets, srcs...)
+	}
+	finish := w.beginFileChange(targets)
+	if finish == nil {
+		return
+	}
 	ws, gen := w.ws, w.wsGen
 	go func() {
 		var err error
@@ -864,6 +925,7 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 			_, err = ws.Move(srcs, dir)
 		}
 		w.update(func() {
+			defer finish()
 			if gen != w.wsGen {
 				return
 			}
@@ -895,7 +957,10 @@ func (w *Workbench) moved(old, new string) {
 	for _, t := range w.tabs {
 		if p, ok := movedPath(t.path, old, new); ok {
 			t.path = p
-			t.deleted = false
+			t.pathGen++
+			if t.kind == kindLoading {
+				w.load(t, false)
+			}
 		}
 	}
 	w.nav.Moved(old, new)

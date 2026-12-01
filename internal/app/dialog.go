@@ -109,7 +109,7 @@ func (w *Workbench) continueClose() {
 		return
 	}
 	for _, id := range req.ids {
-		if t := w.tab(id); t != nil && w.savingTab(t) != nil {
+		if t := w.tab(id); t != nil && (w.savingTab(t) != nil || w.tree.changingPath(t.path)) {
 			return
 		}
 	}

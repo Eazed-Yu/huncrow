@@ -36,6 +36,22 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// FileOperationBusy says "A file operation is in progress for this path. Try again when it finishes."
+// in the language the app shows.
+//
+// Toast when a save, move, or delete cannot start while another operation
+// is working on the same path.
+func FileOperationBusy() string { return In(i18n.Locale()).FileOperationBusy() }
+
+// FileOperationBusy says "A file operation is in progress for this path. Try again when it finishes."
+// in the language of msgs.
+//
+// Toast when a save, move, or delete cannot start while another operation
+// is working on the same path.
+func (msgs Messages) FileOperationBusy() string {
+	return Catalog.Format(msgs.locale, "fileOperationBusy", nil)
+}
+
 // AppName says "Huncrow"
 // in the language the app shows.
 //

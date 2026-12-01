@@ -1,4 +1,5 @@
 {
+  "fileOperationBusy": "此路径正在进行文件操作，请在操作完成后重试。",
   "@@locale": "zh-Hans",
   "appName": "Huncrow",
   "welcomeTagline": "一只饥饿的乌鸦，想快点打开你的文件。",

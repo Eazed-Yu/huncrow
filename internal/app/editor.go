@@ -68,17 +68,17 @@ func (w *Workbench) load(t *docTab, keep bool) {
 }
 
 type reloadSnapshot struct {
-	path                     string
-	st                       *editor.State
-	stamp                    document.Stamp
-	loadGen, checkGen        uint64
-	version, metaVer         uint64
-	deleted, conflict, force bool
+	path                       string
+	st                         *editor.State
+	stamp                      document.Stamp
+	loadGen, checkGen, pathGen uint64
+	version, metaVer           uint64
+	deleted, conflict, force   bool
 }
 
 func snapshotReload(t *docTab) reloadSnapshot {
 	s := reloadSnapshot{
-		path: t.path, st: t.st, stamp: t.stamp, loadGen: t.loadGen, checkGen: t.checkGen,
+		path: t.path, st: t.st, stamp: t.stamp, loadGen: t.loadGen, checkGen: t.checkGen, pathGen: t.pathGen,
 		metaVer: t.metaVer, deleted: t.deleted, conflict: t.conflict, force: t.force,
 	}
 	if t.st != nil {
@@ -121,7 +121,7 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 }
 
 func (w *Workbench) finishReload(t *docTab, before reloadSnapshot, doc *document.Doc, err error, long bool, img ui.ImageSource, keep bool) {
-	if !w.hasTab(t) || t.path != before.path || t.loadGen != before.loadGen {
+	if !w.hasTab(t) || t.path != before.path || t.loadGen != before.loadGen || t.pathGen != before.pathGen {
 		return
 	}
 	if keep {
@@ -307,11 +307,11 @@ func (w *Workbench) check(t *docTab) {
 	w.gen++
 	t.checkGen = w.gen
 	checkGen := t.checkGen
-	path, stamp, gen := t.path, t.stamp, t.loadGen
+	path, stamp, gen, pathGen := t.path, t.stamp, t.loadGen, t.pathGen
 	go func() {
 		state, err := document.Check(path, stamp)
 		w.update(func() {
-			if !w.hasTab(t) || t.path != path || t.loadGen != gen || t.checkGen != checkGen || t.stamp != stamp || err != nil {
+			if !w.hasTab(t) || t.path != path || t.pathGen != pathGen || t.loadGen != gen || t.checkGen != checkGen || t.stamp != stamp || err != nil {
 				return
 			}
 			if saving := w.savingTab(t); saving != nil {
@@ -376,13 +376,18 @@ func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
 	if t.kind != kindText || t.st == nil || t.st.ReadOnly || (!forceWrite && !t.dirty() && !t.deleted) {
 		return
 	}
+	if w.tree.changingPath(t.path) {
+		w.toast(locales.FileOperationBusy())
+		return
+	}
 	if saving := w.savingTab(t); saving != nil {
 		saving.saveAgain = saving.saveAgain || forceWrite
 		return
 	}
 	t.saving = true
 	t.preview = false
-	text, ver, metaVer := t.st.Buffer.String(), t.st.Buffer.Version(), t.metaVer
+	before := snapshotReload(t)
+	text := t.st.Buffer.String()
 	expect := t.stamp
 	if t.deleted {
 		expect = document.Stamp{}
@@ -397,65 +402,82 @@ func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
 	o := document.SaveOptions{
 		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline, Force: t.force,
 	}
-	path := t.path
 	go func() {
-		stamp, err := document.Save(path, text, enc, eol, expect, o)
+		stamp, err := document.Save(before.path, text, enc, eol, expect, o)
 		// The text as written, which the buffer takes once saved, as
 		// trimmed of trailing space.
 		written := document.PrepareText(text, o)
-		w.update(func() { w.saved(t, path, text, written, ver, metaVer, enc, eol, stamp, err) })
+		w.update(func() {
+			w.saved(t, saveResult{before: before, text: text, written: written, enc: enc, eol: eol, stamp: stamp, err: err})
+		})
 	}()
 }
 
-func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer uint64, enc document.Encoding, eol document.EOL, stamp document.Stamp, err error) {
-	again := t.saveAgain
-	t.saving, t.saveAgain = false, false
+type saveResult struct {
+	before        reloadSnapshot
+	text, written string
+	enc           document.Encoding
+	eol           document.EOL
+	stamp         document.Stamp
+	err           error
+}
+
+func (w *Workbench) saved(t *docTab, result saveResult) {
+	again, recheck := t.saveAgain, t.recheck
+	t.saving, t.saveAgain, t.recheck = false, false, false
 	if !w.hasTab(t) {
 		return
 	}
-	if err != nil {
-		if errors.Is(err, document.ErrConflict) {
-			t.conflict = true
-			for _, peer := range w.peerTabs(t) {
-				peer.conflict = true
-			}
-		} else {
-			t.saveErr = err
-			for _, peer := range w.peerTabs(t) {
-				peer.saveErr = err
-			}
-			msg := locales.SaveFailed(t.name(), err.Error())
-			w.logf(outputApp, true, msg)
-			w.toast(msg)
-		}
+	before := result.before
+	if t.path != before.path || t.pathGen != before.pathGen || t.st != before.st {
 		w.abortClose(t)
+		w.check(t)
 		return
 	}
-	if t.path == path {
-		t.stamp = stamp
+	if result.err != nil {
+		w.saveFailed(t, result.err)
+		if recheck {
+			w.check(t)
+		}
+		return
 	}
+	t.stamp, t.size = result.stamp, result.stamp.Size
 	t.saveErr = nil
 	t.deleted, t.conflict, t.force = false, false, false
-	t.savedMetadata(metaVer, enc, eol)
-	if t.st.Buffer.Version() == ver {
-		if written != text {
-			t.st.Buffer.Edit(textEdit(text, written))
+	t.savedMetadata(before.metaVer, result.enc, result.eol)
+	if t.st.Buffer.Version() == before.version {
+		if result.written != result.text {
+			t.st.Buffer.Edit(textEdit(result.text, result.written))
 		}
 		t.st.Buffer.MarkSaved()
 		t.savedText = nil
 	} else {
-		t.savedText = &written
+		t.savedText = &result.written
 	}
-	w.syncPeerAfterSave(t, path, metaVer, enc, eol, stamp)
-	w.lspSaveTab(t, written)
-	if t.recheck {
-		t.recheck = false
+	w.syncPeerAfterSave(t, before.path, before.metaVer, result.enc, result.eol, result.stamp)
+	w.lspSaveTab(t, result.written)
+	if recheck {
 		w.check(t)
 	}
 	if again {
 		w.save(t)
 	}
 	w.continueClose()
+}
+
+func (w *Workbench) saveFailed(t *docTab, err error) {
+	if errors.Is(err, document.ErrConflict) {
+		w.markDiskConflict(t)
+	} else {
+		t.saveErr = err
+		for _, peer := range w.peerTabs(t) {
+			peer.saveErr = err
+		}
+		msg := locales.SaveFailed(t.name(), err.Error())
+		w.logf(outputApp, true, msg)
+		w.toast(msg)
+	}
+	w.abortClose(t)
 }
 
 // useDisk loads t's file again, dropping the unsaved changes.

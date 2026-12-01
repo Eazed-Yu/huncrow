@@ -104,6 +104,7 @@ type docTab struct {
 	// loadGen is the generation of the load under way or last done.
 	loadGen  uint64
 	checkGen uint64
+	pathGen  uint64
 	// saving tells a save is under way; recheck that the file changed on
 	// disk meanwhile.
 	saving, recheck, saveAgain bool
@@ -315,7 +316,7 @@ func (w *Workbench) openFileInGroup(path string, preview bool, gi int) {
 	canSharePeer := peer != nil && ((peer.kind == kindText && peer.st != nil && peer.st.Buffer != nil) || peer.kind == kindImage)
 	if preview {
 		for _, t := range w.tabs {
-			if t.group == gi && t.preview && !t.needsClosePrompt() && w.savingTab(t) == nil {
+			if t.group == gi && t.preview && !t.needsClosePrompt() && w.savingTab(t) == nil && !w.tree.changingPath(t.path) {
 				if w.hasSurvivingPeer(t, map[int]bool{t.id: true}) {
 					w.cancelTabRequests(t)
 					t.lspOpen = false

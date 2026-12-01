@@ -197,9 +197,9 @@ func TestDirtySharedBufferCloseAndSaveSync(t *testing.T) {
 	t1.conflict, peer2.conflict = true, true
 	t1.force, peer2.force = true, true
 	text := peer2.st.Buffer.String()
-	ver := peer2.st.Buffer.Version()
+	before := snapshotReload(peer2)
 	newStamp := document.Stamp{Size: int64(len(text))}
-	w.saved(peer2, peer2.path, text, text, ver, peer2.metaVer, document.UTF8, document.LF, newStamp, nil)
+	w.saved(peer2, saveResult{before: before, text: text, written: text, enc: document.UTF8, eol: document.LF, stamp: newStamp})
 
 	if t1.dirty() || peer2.dirty() {
 		t.Fatalf("saving peer should clear dirty on both: t1=%v peer=%v", t1.dirty(), peer2.dirty())

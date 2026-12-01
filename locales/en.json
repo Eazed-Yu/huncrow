@@ -1,4 +1,6 @@
 {
+  "fileOperationBusy": "A file operation is in progress for this path. Try again when it finishes.",
+  "@fileOperationBusy": {"description": "Toast when a save, move, or delete cannot start while another operation is working on the same path."},
   "@@locale": "en",
   "appName": "Huncrow",
   "@appName": {
