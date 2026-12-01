@@ -3,7 +3,6 @@ package app
 import (
 	"path/filepath"
 	"strings"
-	"sync"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -49,11 +48,6 @@ type nativeMenuSnapshot struct {
 	hasWritable  bool
 }
 
-var (
-	nativeMenuMu   sync.Mutex
-	nativeMenuLast = map[*Workbench]nativeMenuSnapshot{}
-)
-
 func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 	return nativeMenuSnapshot{
 		hasWS:        w.ws != nil,
@@ -74,24 +68,14 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 	}
 }
 
-func (w *Workbench) recordNativeMenuSnapshot() {
-	snap := w.nativeMenuState()
-	nativeMenuMu.Lock()
-	nativeMenuLast[w] = snap
-	nativeMenuMu.Unlock()
-}
-
 // syncNativeAppMenu keeps the macOS native menu bar's checkmarks and enabled
 // states synchronized with workbench state with zero allocations on idle frames.
 func (w *Workbench) syncNativeAppMenu() {
-	if w.goos != "darwin" || !mygo.App.IsReady() {
+	if w.goos != "darwin" || !mygo.App.IsReady() || !w.isActiveWindow() {
 		return
 	}
 	snap := w.nativeMenuState()
-	nativeMenuMu.Lock()
-	prev, ok := nativeMenuLast[w]
-	nativeMenuMu.Unlock()
-	if ok && prev == snap {
+	if w.menuSynced && w.menuSnapshot == snap {
 		return
 	}
 	w.rebuildAppMenu()
@@ -102,10 +86,10 @@ func (w *Workbench) syncNativeAppMenu() {
 // menu bar so SetMenu is kept macOS-only to avoid spawning a duplicate native
 // Win32/GTK menu bar.
 func (w *Workbench) rebuildAppMenu() {
-	if w.goos != "darwin" || !mygo.App.IsReady() {
+	if w.goos != "darwin" || !mygo.App.IsReady() || !w.isActiveWindow() {
 		return
 	}
-	w.recordNativeMenuSnapshot()
+	w.menuSnapshot, w.menuSynced = w.nativeMenuState(), true
 	mygo.App.SetMenu(w.buildAppMenu())
 }
 
@@ -126,7 +110,7 @@ func (w *Workbench) buildAppMenu() *mygo.Menu {
 
 func (w *Workbench) menuClick(fn func()) func(*mygo.MenuItem, *mygo.Window) {
 	run := func() {
-		if !w.hasSetupDialog() {
+		if w.isActiveWindow() && !w.hasSetupDialog() {
 			fn()
 			w.rebuildAppMenu()
 		}
@@ -206,6 +190,11 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Accelerator: w.nativeMenuAccel("file.new"),
 			Disabled:    w.ws == nil,
 			Click:       w.menuClick(func() { w.run("file.new") }),
+		},
+		{
+			Label:       actionName(actionWindowNew),
+			Accelerator: w.nativeMenuAccel(actionWindowNew),
+			Click:       w.menuClick(func() { w.run(actionWindowNew) }),
 		},
 		{
 			Label: locales.OpenDocumentTitle(),
@@ -622,6 +611,11 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Shortcut: w.shortcut("file.new").Text,
 			Disabled: w.ws == nil,
 			Do:       func() { w.run("file.new") },
+		},
+		{
+			Label:    actionName(actionWindowNew),
+			Shortcut: w.shortcut(actionWindowNew).Text,
+			Do:       func() { w.run(actionWindowNew) },
 		},
 		{
 			Label: locales.OpenDocumentTitle(),

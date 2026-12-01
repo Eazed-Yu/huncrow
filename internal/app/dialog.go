@@ -3,7 +3,6 @@ package app
 import (
 	"slices"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -19,6 +18,7 @@ type closeRequest struct {
 	saveSession bool
 	then        func()
 	cancel      func()
+	approve     func(quitApproval)
 	open        bool
 }
 
@@ -101,6 +101,10 @@ func (w *Workbench) requestClose(req *closeRequest) {
 }
 
 func (w *Workbench) finishClose(req *closeRequest) {
+	if req.approve != nil {
+		w.approveQuit(req)
+		return
+	}
 	if w.drafts != nil || w.standaloneDrafts != nil {
 		w.closeAfterDrafts(req)
 		return
@@ -205,8 +209,9 @@ func (w *Workbench) quitWindow() {
 }
 
 func (w *Workbench) quitApp() {
-	w.allowClose = true
-	mygo.App.Quit()
+	if w.host != nil {
+		w.host.requestQuit()
+	}
 }
 
 // confirmDialog asks whether to save the unsaved changes of tabs closing:

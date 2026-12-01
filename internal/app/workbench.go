@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	mygomd "github.com/egoist/mygo/ui/markdown"
 
+	"github.com/Licoy/huncrow/internal/cli"
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/langpack"
@@ -61,6 +62,7 @@ type Options struct {
 	Open string
 	// SkipOnboarding suppresses the automatic first-run walkthrough.
 	SkipOnboarding bool
+	DevTools       mygo.DevTools
 	// Updates provides the native update window and its availability state.
 	Updates Updates
 	// LangPacks contains the registered external catalogs and validation problems.
@@ -69,13 +71,21 @@ type Options struct {
 	LangPackErr error
 }
 
-// Workbench is the state of the main window. Its methods run on the main
+// Workbench is the state of one window. Its methods run on the main
 // thread; goroutines change it through Window.Update.
 type Workbench struct {
-	win         *mygo.Window
-	goos        string
-	opts        Options
-	stopUpdates func()
+	win          *mygo.Window
+	goos         string
+	opts         Options
+	host         windowHost
+	ctx          context.Context
+	stop         context.CancelFunc
+	stopUpdates  func()
+	stopLocale   func()
+	menuSnapshot nativeMenuSnapshot
+	menuSynced   bool
+	// title is the native window title set last.
+	title string
 
 	// set is the user's settings; keys the keymap, keyIdx its key
 	// presses, cmds the actions they run, pending the first key of a chord
@@ -137,7 +147,9 @@ type Workbench struct {
 	standaloneDrafts  *draftState
 	draftClosing      *draftClose
 	standaloneLoad    chan loadedDrafts
-	standalonePending []func()
+	standaloneBusy    bool
+	standalonePending []standaloneOpen
+	restoreRecent     bool
 	sessionReady      bool
 	lastSession       session.State
 	recentFolders     []session.RecentEntry
@@ -146,8 +158,13 @@ type Workbench struct {
 	projects          projectPicker
 	shutDown          bool
 
-	openingWorkspace bool
-	folderLoad       uint64
+	openingWorkspace        bool
+	folderLoad              uint64
+	folderResult            chan folderResult
+	openingRoot             string
+	folderFiles             []cli.Target
+	closeStandaloneOnSwitch bool
+	folderQueue             []cliFolder
 
 	// ws is the folder open, nil for none; wsGen orders the folders
 	// opened, and stops the results of one closed since; wsStop stops its
@@ -268,6 +285,7 @@ func New(o Options) *Workbench {
 		mdSplitPct:   theme.MarkdownSplitDefault,
 		splitRatio:   splitRatioDefault,
 	}
+	w.ctx, w.stop = context.WithCancel(context.Background())
 	w.lsp.words = completion.NewWords()
 	w.lsp.wordIdx = newWordIndexer(w.lsp.words)
 	if dir := w.stateDir(); dir != "" {
@@ -290,64 +308,87 @@ func New(o Options) *Workbench {
 	return w
 }
 
-// Attach binds the workbench to its window, as it opens: it asks before
-// the window or the app closes with unsaved changes, follows settings.json,
-// installs the macOS application menu, and opens Options.Open or restores
-// the most recent existing workspace.
+// Attach binds the workbench to its native window, including its close
+// confirmation and per-window subscriptions.
 func (w *Workbench) Attach(win *mygo.Window) {
 	w.win = win
 	w.watchUpdates(win.Invalidate)
-	w.syncThemeSource()
-	setLocale(w.set.Locale)
-	mygo.App.OnLocaleChanged(func(string) {
-		w.update(func() {
-			win.SetTitle(locales.AppName())
+	w.stopLocale = mygo.App.OnLocaleChanged(func(string) {
+		w.updateLive(func() {
+			w.title = ""
+			w.syncWindowTitle()
 			w.rebuildAppMenu()
 		})
 	})
 	win.OnFocus(func() {
-		w.update(func() {
+		w.updateLive(func() {
 			w.autoSaveBlurred = false
 			w.gitFocused()
 		})
 	})
 	win.OnBlur(func() {
-		w.update(func() {
+		w.updateLive(func() {
 			w.autoSaveBlurred = true
 			w.autoSaveFocusChanged(nil)
 		})
 	})
 	win.OnClose(func(e *mygo.CloseEvent) {
-		if w.allowClose || w.canCloseImmediately() {
+		if w.shutDown || w.allowClose || w.canCloseImmediately() {
 			w.shutdown()
 			return
 		}
 		e.PreventDefault()
-		win.Update(func() { w.askCloseWithSave(w.tabIDs(), true, w.quitWindow) })
+		w.updateLive(func() { w.askCloseWithSave(w.tabIDs(), true, w.quitWindow) })
 	})
-	win.OnClosed(w.shutdown)
-	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
-		if w.allowClose || e.SessionEnding || w.canCloseImmediately() {
-			w.shutdown()
-			return
-		}
-		e.PreventDefault()
-		win.Update(func() { w.askCloseWithSave(w.tabIDs(), true, w.quitApp) })
-	})
-	w.rebuildAppMenu()
 	w.watchSettings()
 	w.loadUserThemes()
 	w.watchThemes()
 	w.loadFonts()
-	w.loadStandaloneDrafts(true)
-	w.checkOnboarding()
 	w.watchFileDrops(win)
+}
+
+func (w *Workbench) startWindow(startup windowStartup) {
+	w.restoreRecent = startup.restoreRecent
+	if startup.first {
+		setLocale(w.set.Locale)
+		w.checkOnboarding()
+		if !startup.skipStandaloneRecovery {
+			w.loadStandaloneDrafts(true)
+			return
+		}
+	}
+	w.startWorkspace()
+}
+
+func (w *Workbench) isActiveWindow() bool {
+	return !w.shutDown && (w.host == nil || w.host.isActive(w))
+}
+
+func (w *Workbench) becameActive() {
+	w.themes.sourceSynced = false
+	w.syncThemeSource()
+	w.rebuildAppMenu()
+}
+
+func (w *Workbench) stopWindowCallbacks() {
+	if w.stop != nil {
+		w.stop()
+	}
+	if w.stopLocale != nil {
+		w.stopLocale()
+		w.stopLocale = nil
+	}
+	if w.stopUpdates != nil {
+		w.stopUpdates()
+		w.stopUpdates = nil
+	}
 }
 
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
 	p := w.applyTheme(c)
 	w.services = c.Services()
+	w.syncWindowTitle()
 	w.maybeOpenOnboarding()
 	for _, t := range w.toasts {
 		c.AddToast(t)
@@ -411,6 +452,16 @@ func (w *Workbench) update(fn func()) {
 		return
 	}
 	w.win.Update(fn)
+}
+
+// updateLive drops results for closed windows. Jobs owning native or file
+// resources use update and release those resources in their own completion.
+func (w *Workbench) updateLive(fn func()) {
+	w.update(func() {
+		if !w.shutDown {
+			fn()
+		}
+	})
 }
 
 // pickView is a click on a view's rail button: it shows the view in the

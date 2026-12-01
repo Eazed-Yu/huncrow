@@ -197,6 +197,7 @@ const (
 	WindowHeight    = 800
 	WindowMinWidth  = 720
 	WindowMinHeight = 480
+	WindowOffset    = 24
 
 	TitleBarHeight  float32 = 40
 	TabBarHeight    float32 = 40

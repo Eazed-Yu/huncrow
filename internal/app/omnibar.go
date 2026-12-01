@@ -287,6 +287,9 @@ type omniCommand struct {
 func (w *Workbench) omniCommands() []omniCommand {
 	var cmds []omniCommand
 	for _, a := range keymap.Actions() {
+		if !w.supportsAction(a) {
+			continue
+		}
 		cmds = append(cmds, omniCommand{name: actionName(a), action: a, run: func() { w.run(a) }})
 	}
 	if w.ws != nil {
@@ -407,11 +410,15 @@ func (w *Workbench) goToLine(t *docTab, line, col int) {
 	if t.mdMode == mdModePreview {
 		t.mdMode = mdModeEdit
 	}
-	n := max(t.st.Buffer.LineCount(), 1)
+	t.st.GoTo(caretAtLine(t.st, line, col))
+}
+
+func caretAtLine(st *editor.State, line, col int) editor.Pos {
+	n := max(st.Buffer.LineCount(), 1)
 	line = min(max(line, 1), n) - 1
-	text := t.st.Buffer.Line(line)
+	text := st.Buffer.Line(line)
 	off := 0
-	if col > 1 {
+	if col > 0 {
 		off = len(text)
 		for i := range text {
 			if col--; col == 0 {
@@ -422,7 +429,7 @@ func (w *Workbench) goToLine(t *docTab, line, col int) {
 	} else {
 		off = len(text) - len(strings.TrimLeft(text, " \t"))
 	}
-	t.st.GoTo(editor.Pos{Line: line, Col: off})
+	return editor.Pos{Line: line, Col: off}
 }
 
 // searchItems is the row searching the folder's text for query.

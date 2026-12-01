@@ -17,21 +17,25 @@ func (w *Workbench) openStandaloneFile(path string, preview bool) *docTab {
 		w.toast(locales.OpenDocumentFailed(fs.ErrInvalid.Error()))
 		return nil
 	}
-	if !w.ensureStandaloneDrafts(func() { w.openStandaloneFile(path, preview) }) {
+	if !w.ensureStandaloneDrafts(func() { w.openStandaloneFile(path, preview) }, nil) {
 		return nil
 	}
 	return w.openDocument(path, preview, w.activeGroup, standaloneDocument)
 }
 
+type standaloneOpen struct {
+	open, failed func()
+}
+
 // ensureStandaloneDrafts queues an open until recovery and ownership are ready.
-func (w *Workbench) ensureStandaloneDrafts(open func()) bool {
+func (w *Workbench) ensureStandaloneDrafts(open, failed func()) bool {
 	if w.shutDown {
 		return false
 	}
-	if w.standaloneDrafts != nil || w.stateDir() == "" {
+	if w.standaloneDrafts != nil || w.standaloneBusy || w.stateDir() == "" {
 		return true
 	}
-	w.standalonePending = append(w.standalonePending, open)
+	w.standalonePending = append(w.standalonePending, standaloneOpen{open, failed})
 	if w.standaloneLoad == nil {
 		w.loadStandaloneDrafts(false)
 	}
@@ -73,27 +77,36 @@ func (w *Workbench) loadStandaloneDrafts(recoverOnly bool) {
 
 func (w *Workbench) finishStandaloneDraftLoad(drafts loadedDrafts, recoverOnly bool) {
 	w.standaloneLoad = nil
-	if drafts.err != nil {
+	switch {
+	case errors.Is(drafts.err, session.ErrDraftsInUse):
+		w.standaloneBusy = true
+		w.resumeStandaloneOpens(false)
+	case drafts.err != nil:
 		closeDraftOwner(drafts.owner)
 		msg := locales.DraftRestoreFailed(drafts.err.Error())
-		if errors.Is(drafts.err, session.ErrDraftsInUse) {
-			msg = locales.StandaloneDraftsInUse()
-		}
 		w.logf(outputApp, true, msg)
 		w.toast(msg)
-		w.standalonePending = nil
-	} else if drafts.owner != nil {
+		w.resumeStandaloneOpens(true)
+	case drafts.owner != nil:
 		w.installDrafts(drafts, true)
-		pending := w.standalonePending
-		w.standalonePending = nil
-		for _, open := range pending {
-			open()
-		}
-	} else if len(w.standalonePending) != 0 {
+		w.resumeStandaloneOpens(false)
+	case len(w.standalonePending) != 0:
 		w.loadStandaloneDrafts(false)
 	}
 	if recoverOnly {
 		w.startWorkspace()
+	}
+}
+
+func (w *Workbench) resumeStandaloneOpens(failed bool) {
+	pending := w.standalonePending
+	w.standalonePending = nil
+	for _, req := range pending {
+		if !failed {
+			req.open()
+		} else if req.failed != nil {
+			req.failed()
+		}
 	}
 }
 
@@ -110,9 +123,5 @@ func (w *Workbench) closeStandaloneDrafts() {
 }
 
 func (w *Workbench) startWorkspace() {
-	if w.opts.Open == "" {
-		w.loadRecent(true)
-	} else if w.folderLoad == 0 {
-		w.openFolder(w.opts.Open)
-	}
+	w.loadRecent(w.restoreRecent)
 }

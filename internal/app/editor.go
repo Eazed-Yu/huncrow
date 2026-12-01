@@ -294,6 +294,10 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 		}
 		t.goTo, t.goLen = nil, 0
 	}
+	if line, column := t.cliLocation[0], t.cliLocation[1]; line > 0 {
+		t.st.GoTo(caretAtLine(t.st, line, column))
+		t.cliLocation = [2]int{}
+	}
 }
 
 // check compares t's file on disk with the one loaded, as the watch says
@@ -1015,7 +1019,7 @@ func (w *Workbench) openSettings() {
 		w.activate(t.id, true)
 		return
 	}
-	if w.ws == nil && !w.ensureStandaloneDrafts(w.openSettings) {
+	if w.ws == nil && !w.ensureStandaloneDrafts(w.openSettings, nil) {
 		return
 	}
 	s := w.set
@@ -1023,7 +1027,7 @@ func (w *Workbench) openSettings() {
 		if _, err := document.Stat(path); errors.Is(err, fs.ErrNotExist) {
 			_ = settings.Save(path, s)
 		}
-		w.update(func() {
+		w.updateLive(func() {
 			w.watchSettings()
 			w.openExternalFile(path, false)
 		})

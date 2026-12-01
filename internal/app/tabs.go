@@ -136,6 +136,8 @@ type docTab struct {
 	deleted, conflict, force bool
 	// goTo is where the caret goes once the file is loaded.
 	goTo *editor.Pos
+	// cliLocation is a one-based line and column to resolve after loading.
+	cliLocation [2]int
 	// goLen is how many bytes after goTo get selected, as a match of the
 	// search opens.
 	goLen int

@@ -127,7 +127,7 @@ func assertStandaloneWorkspaceActivation(t *testing.T, w *Workbench, paths [2]st
 	}
 }
 
-func TestStandaloneDraftInitializationFailureKeepsCurrentEdits(t *testing.T) {
+func TestStandaloneDraftContentionKeepsCurrentEdits(t *testing.T) {
 	dir := t.TempDir()
 	tab := makeEditorTab(1, filepath.Join(t.TempDir(), "existing"), "disk")
 	tab.st.Buffer.Set("kept edit")
@@ -142,9 +142,13 @@ func TestStandaloneDraftInitializationFailureKeepsCurrentEdits(t *testing.T) {
 	t.Cleanup(w.shutdown)
 	w.openExternalFile(pending, false)
 	w.finishStandaloneDraftLoad(<-w.standaloneLoad, false)
-	if w.standaloneDrafts != nil || w.standaloneLoad != nil || len(w.standalonePending) != 0 || len(w.toasts) != 1 ||
-		len(w.tabs) != 1 || w.activeTab() != tab || tab.st.Buffer.String() != "kept edit" {
-		t.Fatal("failed standalone initialization must report the error and preserve open edits")
+	if w.standaloneDrafts != nil || w.standaloneLoad != nil || len(w.standalonePending) != 0 || len(w.toasts) != 0 ||
+		len(w.tabs) != 2 || w.activeTab().path != pending || tab.st.Buffer.String() != "kept edit" {
+		t.Fatal("a busy draft lock must allow opening a file silently and preserve open edits")
+	}
+	closeDraftOwner(owner)
+	if !w.hasTab(tab) || tab.st.Buffer.String() != "kept edit" {
+		t.Fatal("closing the owner must preserve edits in the other window")
 	}
 }
 

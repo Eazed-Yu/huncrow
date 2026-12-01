@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	mdpkg "github.com/Licoy/huncrow/internal/markdown"
 	"github.com/Licoy/huncrow/internal/session"
@@ -44,12 +45,29 @@ func (w *Workbench) openFolder(dir string) {
 	if w.openingWorkspace || w.shutDown || w.pendingClose() != nil {
 		return
 	}
+	dir = canonicalFolder(dir)
+	if w.host != nil && w.host.folderOpenElsewhere(w, dir) {
+		w.toast(locales.WorkspaceDraftsInUse(dir))
+		return
+	}
+	w.loadFolder(dir)
+}
+
+type folderResult struct {
+	folder loadedFolder
+	err    error
+}
+
+func (w *Workbench) loadFolder(dir string) {
 	currentRoot := ""
 	if w.ws != nil {
 		currentRoot = w.ws.Root()
 	}
 	w.folderLoad++
 	load := w.folderLoad
+	result := make(chan folderResult, 1)
+	w.folderResult = result
+	w.openingRoot = dir
 	w.openingWorkspace = true
 	stateDir := w.stateDir()
 	fallback := w.fallbackEncoding()
@@ -58,7 +76,14 @@ func (w *Workbench) openFolder(dir string) {
 	}
 	go func() {
 		folder, err := loadFolder(dir, currentRoot, stateDir, fallback, o)
-		w.update(func() { w.finishFolderLoad(load, folder, err) })
+		result <- folderResult{folder: folder, err: err}
+		w.update(func() {
+			if w.folderResult == result {
+				w.folderResult = nil
+				got := <-result
+				w.finishFolderLoad(load, got.folder, got.err)
+			}
+		})
 	}()
 }
 
@@ -80,7 +105,7 @@ func loadFolder(dir, currentRoot, stateDir string, fallback document.Encoding, o
 	if err != nil {
 		return loadedFolder{}, err
 	}
-	folder := loadedFolder{ws: ws, same: ws.Root() == currentRoot}
+	folder := loadedFolder{ws: ws, same: currentRoot != "" && fsutil.EqualPath(ws.Root(), currentRoot)}
 	folder.trust, folder.trusted, folder.trustErr = session.LoadWorkspaceTrust(stateDir, ws.Root())
 	if !folder.same && stateDir != "" {
 		folder.drafts = openWorkspaceDrafts(stateDir, ws, fallback)
@@ -115,26 +140,50 @@ func (w *Workbench) finishFolderLoad(load uint64, folder loadedFolder, err error
 		folder.close()
 		return
 	}
-	w.openingWorkspace = false
 	if err != nil {
 		w.toast(locales.OpenFolderFailed(err.Error()))
+		w.finishFolderRequest(false)
 		return
 	}
 	if msg := w.draftOpenError(folder.ws.Root(), folder.drafts); msg != "" {
 		folder.close()
 		w.logf(outputApp, true, msg)
 		w.toast(msg)
+		w.finishFolderRequest(false)
 		return
 	}
 	if w.pendingClose() != nil {
 		folder.close()
+		w.finishFolderRequest(false)
 		return
 	}
-	if w.ws != nil && !folder.same {
-		w.requestClose(&closeRequest{saveSession: true, then: func() { w.activateFolder(folder) }, cancel: folder.close})
+	if !folder.same && (w.ws != nil || len(w.tabs) > 0 && w.closeStandaloneOnSwitch) {
+		w.requestClose(&closeRequest{saveSession: true, then: func() {
+			w.activateFolder(folder)
+			w.finishFolderRequest(true)
+		}, cancel: func() {
+			folder.close()
+			w.finishFolderRequest(false)
+		}})
 		return
 	}
 	w.activateFolder(folder)
+	w.finishFolderRequest(true)
+}
+
+func (w *Workbench) cancelFolderLoad(wait bool) {
+	w.folderLoad++
+	if result := w.folderResult; result != nil {
+		w.folderResult = nil
+		closeResult := func() { (<-result).folder.close() }
+		if wait {
+			closeResult()
+		} else {
+			go closeResult()
+		}
+	}
+	w.folderQueue = nil
+	w.finishFolderRequest(false)
 }
 
 func (w *Workbench) activateFolder(folder loadedFolder) {

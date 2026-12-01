@@ -1,13 +1,13 @@
 package app
 
 import (
-	"context"
 	"maps"
 	"path/filepath"
 	"reflect"
 	"slices"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/settings"
@@ -44,6 +44,9 @@ func themeSetting(m theme.Mode) settings.Theme {
 // setLocale shows the app in the language of tag, which the user wrote in
 // settings.json: a tag MyGo knows no language of changes nothing.
 func setLocale(tag string) {
+	if mygo.App.IsReady() && mygo.App.ChosenLocale() == i18n.Normalize(tag) {
+		return
+	}
 	defer func() { _ = recover() }()
 	mygo.App.SetLocale(tag)
 }
@@ -90,9 +93,9 @@ func (w *Workbench) saveSettings() {
 		err := settings.Save(path, s)
 		w.update(func() {
 			w.settingsSaving = false
-			if err != nil {
+			if err != nil && !w.shutDown {
 				w.toast(locales.SettingsSaveFailed())
-			} else {
+			} else if !w.shutDown {
 				// The first save may have made the directory to watch.
 				w.watchSettings()
 			}
@@ -108,30 +111,29 @@ func (w *Workbench) saveSettings() {
 // disk, as the user edits it elsewhere. It does nothing while the
 // directory is watched already, or is not there yet.
 func (w *Workbench) watchSettings() {
-	if w.opts.UserData == "" || w.watchingSettings {
+	if w.opts.UserData == "" || w.watchingSettings || w.shutDown {
 		return
 	}
 	w.watchingSettings = true
-	dir := w.opts.UserData
+	dir, ctx := w.opts.UserData, w.ctx
 	go func() {
-		ctx := context.Background()
 		fw, err := mygo.WatchFiles(ctx, dir, mygo.FileWatchOptions{
 			Ignore: func(path string, isDir bool) bool { return path != "." && path != settingsFile },
 		})
 		if err != nil {
-			w.update(func() { w.watchingSettings = false })
+			w.updateLive(func() { w.watchingSettings = false })
 			return
 		}
 		defer fw.Close()
 		for {
 			events, err := fw.Next(ctx)
 			if err != nil {
-				w.update(func() { w.watchingSettings = false })
+				w.updateLive(func() { w.watchingSettings = false })
 				return
 			}
 			for _, ev := range events {
 				if ev.Path == settingsFile {
-					w.update(w.reloadSettings)
+					w.updateLive(w.reloadSettings)
 					break
 				}
 			}
@@ -273,7 +275,7 @@ func (w *Workbench) loadFonts() {
 	w.fontsLoading = true
 	go func() {
 		fams := ui.FontFamilies()
-		w.update(func() {
+		w.updateLive(func() {
 			w.fonts = fams
 			w.fontsLoaded = true
 			w.fontsLoading = false

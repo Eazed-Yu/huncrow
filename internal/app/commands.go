@@ -11,6 +11,7 @@ import (
 const (
 	actionOnboarding   = "onboarding.show"
 	actionImportVSCode = "import.vscode"
+	actionWindowNew    = "window.new"
 )
 
 // commands is the workbench's command table: what each action of the
@@ -29,6 +30,7 @@ func (w *Workbench) commands() map[string]func() {
 		"file.saveAll":     w.saveAll,
 		"tab.close":        w.closeActive,
 		"file.new":         func() { w.startCreate(false) },
+		actionWindowNew:    w.newWindow,
 		"folder.open":      w.chooseFolder,
 		"view.files":       func() { w.showView(viewFiles) },
 		"view.search":      w.focusSearch,
@@ -61,6 +63,10 @@ func (w *Workbench) commands() map[string]func() {
 		"tree.newFolder":   func() { w.startCreate(true) },
 		"tree.collapseAll": w.collapseAll,
 	}
+	if w.supportsAction(actionInstallShellCommand) {
+		cmds[actionInstallShellCommand] = func() { w.changeShellCommand(true) }
+		cmds[actionUninstallShellCommand] = func() { w.changeShellCommand(false) }
+	}
 	for _, action := range keymap.Actions() {
 		name, isEditor := strings.CutPrefix(action, "editor.")
 		if isEditor && cmds[action] == nil {
@@ -70,6 +76,21 @@ func (w *Workbench) commands() map[string]func() {
 		}
 	}
 	return cmds
+}
+
+func (w *Workbench) newWindow() {
+	if w.host != nil {
+		w.host.newWindow()
+	}
+}
+
+func (w *Workbench) supportsAction(action string) bool {
+	switch action {
+	case actionInstallShellCommand, actionUninstallShellCommand:
+		return w.goos == "darwin"
+	default:
+		return true
+	}
 }
 
 // run runs action, as its keys or a control ask.

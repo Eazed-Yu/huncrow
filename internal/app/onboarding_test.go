@@ -23,7 +23,10 @@ func TestKeymapActionCommands(t *testing.T) {
 	// The first three names are app aliases; the last three manage tab groups.
 	legacy := []string{"replace", "suggest", "definition", "split", "moveToOtherGroup", "focusOtherGroup"}
 	for _, action := range keymap.Actions() {
-		if w.cmds[action] == nil || actionNames[action] == nil || actionName(action) == action {
+		if actionNames[action] == nil || actionName(action) == action {
+			t.Errorf("%s is missing a localized name", action)
+		}
+		if w.supportsAction(action) && w.cmds[action] == nil {
 			t.Errorf("%s is missing a command or a localized name", action)
 		}
 		name, isEditor := strings.CutPrefix(action, "editor.")

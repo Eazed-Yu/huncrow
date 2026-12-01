@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -10,24 +13,102 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/plugins/updater/native"
-	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/app"
+	"github.com/Licoy/huncrow/internal/cli"
 	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/recovery"
-	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
+
+//go:embed mygo.json
+var appConfig []byte
 
 func main() {
 	if err := fonts.Register(); err != nil {
 		log.Fatal(err)
 	}
+	args := os.Args[1:]
+	// The parser reports a missing cwd when it needs to resolve a relative path.
+	wd, _ := os.Getwd()
+	req, err := cli.Parse(args, wd)
+	if err != nil {
+		os.Exit(cliExit(err))
+	}
+	detach := cli.ShouldDetach(os.Getenv, mygo.IsDev())
+	if err := os.Unsetenv("HUNCROW_CLI_DETACHED"); err != nil {
+		log.Print(err)
+	}
+	if detach {
+		exe, err := os.Executable()
+		if err == nil {
+			err = cli.Detach(exe, args)
+		}
+		if err == nil {
+			return
+		}
+		log.Printf("huncrow: detach: %v", err)
+	}
 	if dir := os.Getenv("HUNCROW_USER_DATA"); dir != "" {
 		mygo.App.SetPath(mygo.PathUserData, dir)
 	}
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+	a := app.NewApp(launchOptions())
+	mygo.App.OnSecondInstance(func(args []string, wd string) {
+		req, err := cli.Parse(args, wd)
+		if err != nil {
+			log.Printf("huncrow: second instance: %v", err)
+			return
+		}
+		a.Open(req)
+	})
+	mygo.App.WhenReady(func() { a.Start(req) })
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func cliExit(err error) int {
+	var usage *cli.UsageError
+	switch {
+	case errors.Is(err, cli.ErrHelp):
+		fmt.Print(cli.Usage("huncrow"))
+		return 0
+	case errors.Is(err, cli.ErrVersion):
+		version, err := cliVersion()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		fmt.Println(version)
+		return 0
+	case errors.As(err, &usage):
+		fmt.Fprintln(os.Stderr, err)
+		fmt.Fprint(os.Stderr, cli.Usage("huncrow"))
+		return 2
+	default:
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+}
+
+func cliVersion() (string, error) {
+	if version := mygo.App.Version(); version != "" {
+		return version, nil
+	}
+	var config struct{ Version string }
+	if err := json.Unmarshal(appConfig, &config); err != nil {
+		return "", err
+	}
+	mygo.App.SetVersion(config.Version)
+	return mygo.App.Version(), nil
+}
+
+func launchOptions() app.Options {
 	dataDir := userData()
 	var langPackDir string
 	if dataDir != "" {
@@ -44,45 +125,25 @@ func main() {
 	}
 	open, openSet := os.LookupEnv("HUNCROW_OPEN")
 	_, skipOnboarding := os.LookupEnv("HUNCROW_SKIP_ONBOARDING")
-	mygo.App.WhenReady(func() {
-		wb := app.New(app.Options{
-			UserData:    dataDir,
-			StateDir:    stateDir(dataDir),
-			HomeDir:     homeDir(),
-			Environ:     os.Environ,
-			Trasher:     trasher{},
-			Quarantine:  quarantine,
-			Watcher:     watchFiles,
-			Updates:     appUpdates{},
-			LangPacks:   packs,
-			LangPackDir: langPackDir,
-			LangPackErr: langPackErr,
-			// HUNCROW_OPEN opens a folder as the window opens, for
-			// development and automation.
-			Open:           open,
-			SkipOnboarding: openSet || skipOnboarding,
-		})
-		devTools := mygo.DevToolsDisabled
-		if os.Getenv("HUNCROW_DEVTOOLS") != "" {
-			devTools = mygo.DevToolsEnabled
-		}
-		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:                locales.AppName(),
-			Width:                theme.WindowWidth,
-			Height:               theme.WindowHeight,
-			MinWidth:             theme.WindowMinWidth,
-			MinHeight:            theme.WindowMinHeight,
-			StateKey:             "main",
-			TitleBarStyle:        mygo.TitleBarHidden,
-			TrafficLightPosition: &mygo.Point{X: int(theme.Space14), Y: int(theme.Space14)},
-			BackgroundColor:      theme.WindowBackground(),
-			Content:              ui.View(wb.View),
-			Page:                 mygo.PageOptions{DevTools: devTools},
-		})
-		wb.Attach(win)
-	})
-	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
+	devTools := mygo.DevToolsDisabled
+	if os.Getenv("HUNCROW_DEVTOOLS") != "" {
+		devTools = mygo.DevToolsEnabled
+	}
+	return app.Options{
+		UserData:       dataDir,
+		StateDir:       stateDir(dataDir),
+		HomeDir:        homeDir(),
+		Environ:        os.Environ,
+		Trasher:        trasher{},
+		Quarantine:     quarantine,
+		Watcher:        watchFiles,
+		Updates:        appUpdates{},
+		LangPacks:      packs,
+		LangPackDir:    langPackDir,
+		LangPackErr:    langPackErr,
+		Open:           open,
+		SkipOnboarding: openSet || skipOnboarding,
+		DevTools:       devTools,
 	}
 }
 

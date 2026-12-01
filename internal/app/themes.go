@@ -151,7 +151,7 @@ func (w *Workbench) loadUserThemes() {
 	gen := w.themes.loadGen
 	go func() {
 		user, _ := colortheme.LoadDir(dir)
-		w.update(func() {
+		w.updateLive(func() {
 			if gen != w.themes.loadGen {
 				return
 			}
@@ -184,12 +184,12 @@ func (w *Workbench) themeUpdate(fn func()) {
 // theme in Huncrow and saving reloads the active theme immediately.
 func (w *Workbench) watchThemes() {
 	dir := w.themesDir()
-	if dir == "" || w.themes.watching || w.win == nil {
+	if dir == "" || w.themes.watching || w.win == nil || w.shutDown {
 		return
 	}
 	w.themes.watching = true
+	ctx := w.ctx
 	go func() {
-		ctx := context.Background()
 		fw, err := mygo.WatchFiles(ctx, dir, mygo.FileWatchOptions{
 			Ignore: func(path string, isDir bool) bool {
 				if path == "." {
@@ -202,19 +202,19 @@ func (w *Workbench) watchThemes() {
 			},
 		})
 		if err != nil {
-			w.update(func() { w.themes.watching = false })
+			w.updateLive(func() { w.themes.watching = false })
 			return
 		}
 		defer fw.Close()
 		for {
 			events, err := fw.Next(ctx)
 			if err != nil {
-				w.update(func() { w.themes.watching = false })
+				w.updateLive(func() { w.themes.watching = false })
 				return
 			}
 			for _, ev := range events {
 				if strings.HasSuffix(strings.ToLower(ev.Path), ".json") {
-					w.update(w.loadUserThemes)
+					w.updateLive(w.loadUserThemes)
 					break
 				}
 			}
@@ -273,7 +273,7 @@ func (w *Workbench) currentPalette() *theme.Palette {
 // syncThemeSource updates mygo.Theme.SetSource to match the active theme's kind
 // and w.mode whenever a window is attached and the desired source changes.
 func (w *Workbench) syncThemeSource() {
-	if w.win == nil {
+	if w.win == nil || !w.isActiveWindow() {
 		return
 	}
 	res := w.themeRegistry().Resolve(w.activeThemeID(), colorthemeMode(w.mode), w.themes.cachedSysDark, nil)
@@ -281,7 +281,9 @@ func (w *Workbench) syncThemeSource() {
 	if !w.themes.sourceSynced || w.themes.lastSource != src {
 		w.themes.sourceSynced = true
 		w.themes.lastSource = src
-		mygo.Theme.SetSource(src)
+		if mygo.Theme.Source() != src {
+			mygo.Theme.SetSource(src)
+		}
 	}
 }
 
@@ -290,7 +292,7 @@ func (w *Workbench) syncThemeSource() {
 // and updates active terminals if the palette changed.
 func (w *Workbench) applyTheme(c *ui.Context) *theme.Palette {
 	res, pal := w.resolveTheme(c.Theme().Dark)
-	if w.win != nil {
+	if w.win != nil && w.isActiveWindow() {
 		src := desiredThemeSource(res, w.mode)
 		if !w.themes.sourceSynced || w.themes.lastSource != src {
 			w.themes.sourceSynced = true
@@ -686,7 +688,7 @@ func (w *Workbench) openThemesFolder() {
 			target = fallback
 		}
 		_ = mygo.Shell.OpenPath(target)
-		w.update(w.watchThemes)
+		w.updateLive(w.watchThemes)
 	}()
 }
 

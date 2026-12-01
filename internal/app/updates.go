@@ -18,7 +18,11 @@ const actionCheckUpdates = "app.checkUpdates"
 
 func (w *Workbench) watchUpdates(invalidate func()) {
 	if w.opts.Updates != nil {
-		w.stopUpdates = w.opts.Updates.OnChange(invalidate)
+		w.stopUpdates = w.opts.Updates.OnChange(func() {
+			if !w.shutDown {
+				invalidate()
+			}
+		})
 	}
 }
 

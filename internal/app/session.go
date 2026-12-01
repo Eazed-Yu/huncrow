@@ -219,16 +219,14 @@ func (w *Workbench) shutdown() {
 		return
 	}
 	w.shutDown = true
+	w.stopWindowCallbacks()
 	w.stopSetup()
 	if err := w.flushDrafts(); err != nil {
 		slog.Error(locales.DraftWriteFailed(err.Error()))
 	}
 	w.pendingClose().cancelClose()
+	w.cancelFolderLoad(true)
 	w.stopAutoSaveTimers()
-	if w.stopUpdates != nil {
-		w.stopUpdates()
-		w.stopUpdates = nil
-	}
 	w.syncSession()
 	w.sessionReady = false
 	if w.saver != nil {
@@ -455,8 +453,7 @@ func (w *Workbench) closeFolder() {
 }
 
 func (w *Workbench) finishCloseFolder() {
-	w.folderLoad++
-	w.openingWorkspace = false
+	w.cancelFolderLoad(false)
 	w.wsGen++
 	w.closeDrafts()
 	w.closeWorkspace()
@@ -481,6 +478,9 @@ func (w *Workbench) finishCloseFolder() {
 func (w *Workbench) noteFolderClosed() {
 	dir := w.stateDir()
 	if w.shutDown || dir == "" {
+		return
+	}
+	if w.host != nil && !w.host.isOnlyWindow() && w.host.hasOtherWorkspace(w) {
 		return
 	}
 	w.recentJobs.Go(func() {

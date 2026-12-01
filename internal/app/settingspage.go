@@ -236,7 +236,7 @@ func (w *Workbench) openKeybindings() {
 		w.activate(t.id, true)
 		return
 	}
-	if w.ws == nil && !w.ensureStandaloneDrafts(w.openKeybindings) {
+	if w.ws == nil && !w.ensureStandaloneDrafts(w.openKeybindings, nil) {
 		return
 	}
 	go func() {
@@ -349,7 +349,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		var actions []string
 		if cat == catKeys {
 			for _, a := range keymap.Actions() {
-				if matches(a, actionName(a), categoryName(catKeys)) {
+				if w.supportsAction(a) && matches(a, actionName(a), categoryName(catKeys)) {
 					actions = append(actions, a)
 				}
 			}

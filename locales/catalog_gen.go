@@ -214,6 +214,214 @@ func (msgs Messages) FileOperationBusy() string {
 	return Catalog.Format(msgs.locale, "fileOperationBusy", nil)
 }
 
+// ActionWindowNew says "New Window"
+// in the language the app shows.
+//
+// The command that opens an empty Huncrow window.
+func ActionWindowNew() string { return In(i18n.Locale()).ActionWindowNew() }
+
+// ActionWindowNew says "New Window"
+// in the language of msgs.
+//
+// The command that opens an empty Huncrow window.
+func (msgs Messages) ActionWindowNew() string {
+	return Catalog.Format(msgs.locale, "actionWindowNew", nil)
+}
+
+// ActionInstallShellCommand says "Shell Command: Install huncrow in PATH"
+// in the language the app shows.
+//
+// macOS command to install huncrow in the shell search path.
+func ActionInstallShellCommand() string { return In(i18n.Locale()).ActionInstallShellCommand() }
+
+// ActionInstallShellCommand says "Shell Command: Install huncrow in PATH"
+// in the language of msgs.
+//
+// macOS command to install huncrow in the shell search path.
+func (msgs Messages) ActionInstallShellCommand() string {
+	return Catalog.Format(msgs.locale, "actionInstallShellCommand", nil)
+}
+
+// ActionUninstallShellCommand says "Shell Command: Uninstall huncrow from PATH"
+// in the language the app shows.
+//
+// macOS command to remove huncrow from the shell search path.
+func ActionUninstallShellCommand() string { return In(i18n.Locale()).ActionUninstallShellCommand() }
+
+// ActionUninstallShellCommand says "Shell Command: Uninstall huncrow from PATH"
+// in the language of msgs.
+//
+// macOS command to remove huncrow from the shell search path.
+func (msgs Messages) ActionUninstallShellCommand() string {
+	return Catalog.Format(msgs.locale, "actionUninstallShellCommand", nil)
+}
+
+// WindowTitle says "{file} — {folder}"
+// in the language the app shows.
+//
+// Native window title with the active tab's name and the open folder's
+// name, as the Dock and Window menu list windows.
+func WindowTitle(file string, folder string) string {
+	return In(i18n.Locale()).WindowTitle(file, folder)
+}
+
+// WindowTitle says "{file} — {folder}"
+// in the language of msgs.
+//
+// Native window title with the active tab's name and the open folder's
+// name, as the Dock and Window menu list windows.
+func (msgs Messages) WindowTitle(file string, folder string) string {
+	return Catalog.Format(msgs.locale, "windowTitle", map[string]any{"file": file, "folder": folder})
+}
+
+// CliPathMissing says "Path does not exist: {path}"
+// in the language the app shows.
+//
+// Toast for a missing file or folder from the command line.
+func CliPathMissing(path string) string { return In(i18n.Locale()).CliPathMissing(path) }
+
+// CliPathMissing says "Path does not exist: {path}"
+// in the language of msgs.
+//
+// Toast for a missing file or folder from the command line.
+func (msgs Messages) CliPathMissing(path string) string {
+	return Catalog.Format(msgs.locale, "cliPathMissing", map[string]any{"path": path})
+}
+
+// CliFolderSkipped says "Reuse Window accepts one folder. Skipped {path}"
+// in the language the app shows.
+//
+// Toast for an additional folder when the command requests one existing
+// window.
+func CliFolderSkipped(path string) string { return In(i18n.Locale()).CliFolderSkipped(path) }
+
+// CliFolderSkipped says "Reuse Window accepts one folder. Skipped {path}"
+// in the language of msgs.
+//
+// Toast for an additional folder when the command requests one existing
+// window.
+func (msgs Messages) CliFolderSkipped(path string) string {
+	return Catalog.Format(msgs.locale, "cliFolderSkipped", map[string]any{"path": path})
+}
+
+// CliFolderBusy says "Finish the current close confirmation to open {path}"
+// in the language the app shows.
+//
+// Toast when a pending close confirmation blocks a command-line folder
+// switch.
+func CliFolderBusy(path string) string { return In(i18n.Locale()).CliFolderBusy(path) }
+
+// CliFolderBusy says "Finish the current close confirmation to open {path}"
+// in the language of msgs.
+//
+// Toast when a pending close confirmation blocks a command-line folder
+// switch.
+func (msgs Messages) CliFolderBusy(path string) string {
+	return Catalog.Format(msgs.locale, "cliFolderBusy", map[string]any{"path": path})
+}
+
+// ShellCommandInstalled says "Installed the huncrow command. You can use it in a new terminal."
+// in the language the app shows.
+//
+// Toast confirming the huncrow shell command was installed.
+func ShellCommandInstalled() string { return In(i18n.Locale()).ShellCommandInstalled() }
+
+// ShellCommandInstalled says "Installed the huncrow command. You can use it in a new terminal."
+// in the language of msgs.
+//
+// Toast confirming the huncrow shell command was installed.
+func (msgs Messages) ShellCommandInstalled() string {
+	return Catalog.Format(msgs.locale, "shellCommandInstalled", nil)
+}
+
+// ShellCommandUninstalled says "Uninstalled the huncrow command."
+// in the language the app shows.
+//
+// Toast confirming the huncrow shell command was removed.
+func ShellCommandUninstalled() string { return In(i18n.Locale()).ShellCommandUninstalled() }
+
+// ShellCommandUninstalled says "Uninstalled the huncrow command."
+// in the language of msgs.
+//
+// Toast confirming the huncrow shell command was removed.
+func (msgs Messages) ShellCommandUninstalled() string {
+	return Catalog.Format(msgs.locale, "shellCommandUninstalled", nil)
+}
+
+// ShellAppNotInstalled says "Move Huncrow to the Applications folder first."
+// in the language the app shows.
+//
+// Toast when Huncrow needs to be moved out of a temporary location before
+// managing its shell command.
+func ShellAppNotInstalled() string { return In(i18n.Locale()).ShellAppNotInstalled() }
+
+// ShellAppNotInstalled says "Move Huncrow to the Applications folder first."
+// in the language of msgs.
+//
+// Toast when Huncrow needs to be moved out of a temporary location before
+// managing its shell command.
+func (msgs Messages) ShellAppNotInstalled() string {
+	return Catalog.Format(msgs.locale, "shellAppNotInstalled", nil)
+}
+
+// ShellCommandConflict says "A file or folder already exists at {path}."
+// in the language the app shows.
+//
+// Toast when a file or folder occupies the shell command path.
+func ShellCommandConflict(path string) string { return In(i18n.Locale()).ShellCommandConflict(path) }
+
+// ShellCommandConflict says "A file or folder already exists at {path}."
+// in the language of msgs.
+//
+// Toast when a file or folder occupies the shell command path.
+func (msgs Messages) ShellCommandConflict(path string) string {
+	return Catalog.Format(msgs.locale, "shellCommandConflict", map[string]any{"path": path})
+}
+
+// ShellCommandNotOurs says "There is no shell command for this copy of Huncrow at {path}."
+// in the language the app shows.
+//
+// Toast when the shell command path is absent or belongs to another
+// executable.
+func ShellCommandNotOurs(path string) string { return In(i18n.Locale()).ShellCommandNotOurs(path) }
+
+// ShellCommandNotOurs says "There is no shell command for this copy of Huncrow at {path}."
+// in the language of msgs.
+//
+// Toast when the shell command path is absent or belongs to another
+// executable.
+func (msgs Messages) ShellCommandNotOurs(path string) string {
+	return Catalog.Format(msgs.locale, "shellCommandNotOurs", map[string]any{"path": path})
+}
+
+// ShellInstallFailed says "Could not install the huncrow command: {error}"
+// in the language the app shows.
+//
+// Toast with the installer error.
+func ShellInstallFailed(error string) string { return In(i18n.Locale()).ShellInstallFailed(error) }
+
+// ShellInstallFailed says "Could not install the huncrow command: {error}"
+// in the language of msgs.
+//
+// Toast with the installer error.
+func (msgs Messages) ShellInstallFailed(error string) string {
+	return Catalog.Format(msgs.locale, "shellInstallFailed", map[string]any{"error": error})
+}
+
+// ShellUninstallFailed says "Could not uninstall the huncrow command: {error}"
+// in the language the app shows.
+//
+// Toast with the uninstaller error.
+func ShellUninstallFailed(error string) string { return In(i18n.Locale()).ShellUninstallFailed(error) }
+
+// ShellUninstallFailed says "Could not uninstall the huncrow command: {error}"
+// in the language of msgs.
+//
+// Toast with the uninstaller error.
+func (msgs Messages) ShellUninstallFailed(error string) string {
+	return Catalog.Format(msgs.locale, "shellUninstallFailed", map[string]any{"error": error})
+}
+
 // AppName says "Huncrow"
 // in the language the app shows.
 //
