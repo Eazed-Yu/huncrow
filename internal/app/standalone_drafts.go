@@ -25,11 +25,14 @@ func (w *Workbench) openStandaloneFile(path string, preview bool) *docTab {
 
 // ensureStandaloneDrafts queues an open until recovery and ownership are ready.
 func (w *Workbench) ensureStandaloneDrafts(open func()) bool {
+	if w.shutDown {
+		return false
+	}
 	if w.standaloneDrafts != nil || w.stateDir() == "" {
 		return true
 	}
 	w.standalonePending = append(w.standalonePending, open)
-	if !w.standaloneLoading {
+	if w.standaloneLoad == nil {
 		w.loadStandaloneDrafts(false)
 	}
 	return false
@@ -53,20 +56,23 @@ func (w *Workbench) loadStandaloneDrafts(recoverOnly bool) {
 		w.startWorkspace()
 		return
 	}
-	w.standaloneLoading = true
+	// Only the UI or shutdown consumes the result. The worker can publish it
+	// even when the window can no longer run the queued update.
+	load := make(chan loadedDrafts, 1)
+	w.standaloneLoad = load
 	fallback := w.fallbackEncoding()
 	go func() {
-		drafts := openStandaloneDrafts(dir, fallback, recoverOnly)
-		w.update(func() { w.finishStandaloneDraftLoad(drafts, recoverOnly) })
+		load <- openStandaloneDrafts(dir, fallback, recoverOnly)
+		w.update(func() {
+			if w.standaloneLoad == load {
+				w.finishStandaloneDraftLoad(<-load, recoverOnly)
+			}
+		})
 	}()
 }
 
 func (w *Workbench) finishStandaloneDraftLoad(drafts loadedDrafts, recoverOnly bool) {
-	w.standaloneLoading = false
-	if w.shutDown {
-		closeDraftOwner(drafts.owner)
-		return
-	}
+	w.standaloneLoad = nil
 	if drafts.err != nil {
 		closeDraftOwner(drafts.owner)
 		msg := locales.DraftRestoreFailed(drafts.err.Error())
@@ -88,6 +94,18 @@ func (w *Workbench) finishStandaloneDraftLoad(drafts loadedDrafts, recoverOnly b
 	}
 	if recoverOnly {
 		w.startWorkspace()
+	}
+}
+
+func (w *Workbench) closeStandaloneDrafts() {
+	if load := w.standaloneLoad; load != nil {
+		w.standaloneLoad = nil
+		closeDraftOwner((<-load).owner)
+	}
+	w.standalonePending = nil
+	if w.standaloneDrafts != nil {
+		closeDraftOwner(w.standaloneDrafts.owner)
+		w.standaloneDrafts = nil
 	}
 }
 

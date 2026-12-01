@@ -6,11 +6,35 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
+
+func TestShutdownReleasesUndeliveredStandaloneDraftOwner(t *testing.T) {
+	dir := t.TempDir()
+	synctest.Test(t, func(t *testing.T) {
+		w := New(Options{StateDir: dir})
+		t.Cleanup(w.shutdown)
+		w.loadStandaloneDrafts(false)
+		// The worker claims the lock, but there is no window to deliver its update.
+		synctest.Wait()
+		owner, err := session.ClaimStandaloneDrafts(dir, false)
+		closeDraftOwner(owner)
+		if !errors.Is(err, session.ErrDraftsInUse) {
+			t.Fatalf("standalone loader did not hold the lock: %v", err)
+		}
+
+		w.shutdown()
+		owner, err = session.ClaimStandaloneDrafts(dir, false)
+		closeDraftOwner(owner)
+		if err != nil {
+			t.Fatalf("shutdown did not release the standalone draft lock: %v", err)
+		}
+	})
+}
 
 func TestStandaloneDraftsRecoverAlongsideWorkspace(t *testing.T) {
 	dir := t.TempDir()
@@ -24,7 +48,7 @@ func TestStandaloneDraftsRecoverAlongsideWorkspace(t *testing.T) {
 	themeFile := filepath.Join(root, "theme.json")
 	w := New(Options{StateDir: dir})
 	t.Cleanup(w.shutdown)
-	w.standaloneLoading = true
+	w.loadStandaloneDrafts(false)
 	for _, path := range []string{settingsFile, themeFile} {
 		if err := os.WriteFile(path, []byte("original"), 0o600); err != nil {
 			t.Fatal(err)
@@ -33,7 +57,7 @@ func TestStandaloneDraftsRecoverAlongsideWorkspace(t *testing.T) {
 			t.Fatal("the editor must wait for standalone draft ownership")
 		}
 	}
-	w.finishStandaloneDraftLoad(openStandaloneDrafts(dir, "", false), false)
+	w.finishStandaloneDraftLoad(<-w.standaloneLoad, false)
 	for _, path := range []string{settingsFile, themeFile} {
 		tab := w.scopedTab(path, -1, standaloneDocument)
 		if tab == nil || tab.scope != nil {
@@ -66,7 +90,8 @@ func TestStandaloneDraftsRecoverAlongsideWorkspace(t *testing.T) {
 	}
 	restored := New(Options{StateDir: dir})
 	t.Cleanup(restored.shutdown)
-	restored.finishStandaloneDraftLoad(openStandaloneDrafts(dir, "", true), true)
+	restored.loadStandaloneDrafts(true)
+	restored.finishStandaloneDraftLoad(<-restored.standaloneLoad, true)
 	if restored.standaloneDrafts == nil || len(restored.standaloneDrafts.latest.Drafts) != 2 {
 		t.Fatal("split views must be captured once and both drafts restored at startup")
 	}
@@ -107,16 +132,17 @@ func TestStandaloneDraftInitializationFailureKeepsCurrentEdits(t *testing.T) {
 	tab := makeEditorTab(1, filepath.Join(t.TempDir(), "existing"), "disk")
 	tab.st.Buffer.Set("kept edit")
 	w := setupSplitWorkbench(tab)
-	w.opts.StateDir, w.standaloneLoading = dir, true
+	w.opts.StateDir = dir
 	pending := filepath.Join(t.TempDir(), "selected")
-	w.openExternalFile(pending, false)
 	owner, err := session.ClaimStandaloneDrafts(dir, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { closeDraftOwner(owner) })
-	w.finishStandaloneDraftLoad(openStandaloneDrafts(dir, "", false), false)
-	if w.standaloneDrafts != nil || w.standaloneLoading || len(w.standalonePending) != 0 || len(w.toasts) != 1 ||
+	t.Cleanup(w.shutdown)
+	w.openExternalFile(pending, false)
+	w.finishStandaloneDraftLoad(<-w.standaloneLoad, false)
+	if w.standaloneDrafts != nil || w.standaloneLoad != nil || len(w.standalonePending) != 0 || len(w.toasts) != 1 ||
 		len(w.tabs) != 1 || w.activeTab() != tab || tab.st.Buffer.String() != "kept edit" {
 		t.Fatal("failed standalone initialization must report the error and preserve open edits")
 	}

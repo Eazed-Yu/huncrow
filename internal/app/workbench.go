@@ -132,7 +132,7 @@ type Workbench struct {
 	drafts            *draftState
 	standaloneDrafts  *draftState
 	draftClosing      *draftClose
-	standaloneLoading bool
+	standaloneLoad    chan loadedDrafts
 	standalonePending []func()
 	sessionReady      bool
 	lastSession       session.State

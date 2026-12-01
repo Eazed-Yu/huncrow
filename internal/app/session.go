@@ -237,10 +237,7 @@ func (w *Workbench) shutdown() {
 	}
 	w.closeAllSessions()
 	w.closeDrafts()
-	if w.standaloneDrafts != nil {
-		closeDraftOwner(w.standaloneDrafts.owner)
-		w.standaloneDrafts = nil
-	}
+	w.closeStandaloneDrafts()
 	w.closeWorkspace()
 	w.stopLSP()
 	w.lsp.wordIdx.stop()

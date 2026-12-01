@@ -278,6 +278,7 @@ func waitThemeUpdate(t *testing.T, ch <-chan func()) {
 func TestThemeCreateCustomAutoDefaultName(t *testing.T) {
 	dir := t.TempDir()
 	w := New(Options{UserData: dir})
+	t.Cleanup(w.shutdown)
 	updates := make(chan func(), 4)
 	w.themes.updateFn = func(fn func()) { updates <- fn }
 
@@ -341,6 +342,7 @@ func TestThemeCreateCustomAutoDefaultName(t *testing.T) {
 func TestThemeCreateCustomInlineFlow(t *testing.T) {
 	dir := t.TempDir()
 	w := New(Options{UserData: dir})
+	t.Cleanup(w.shutdown)
 	updates := make(chan func(), 4)
 	w.themes.updateFn = func(fn func()) { updates <- fn }
 	w.themes.importErr = "stale error"
