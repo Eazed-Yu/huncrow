@@ -109,7 +109,8 @@ func TestHuncrowMatchesLegacyTheme(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			actual := builtinTestSchemeColors(*scheme)
 			for field, value := range legacyPaletteExpressions(values[name]) {
-				if field == "ANSI" {
+				// ANSI is checked below. Graph is specific to the legacy palette.
+				if field == "ANSI" || field == "Graph" {
 					continue
 				}
 				want := readLegacyColor(t, value, brand)

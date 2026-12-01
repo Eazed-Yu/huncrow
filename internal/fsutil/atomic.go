@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // WriteFileAtomic writes and syncs a temporary file beside path before replacing
@@ -54,4 +55,15 @@ func writeAndSync(file *os.File, data []byte, perm fs.FileMode) (err error) {
 		return err
 	}
 	return file.Sync()
+}
+
+func isRetryableWindowsRenameError(err error) bool {
+	const (
+		windowsErrorAccessDenied     syscall.Errno = 5
+		windowsErrorSharingViolation syscall.Errno = 32
+		windowsErrorLockViolation    syscall.Errno = 33
+	)
+	return errors.Is(err, windowsErrorAccessDenied) ||
+		errors.Is(err, windowsErrorSharingViolation) ||
+		errors.Is(err, windowsErrorLockViolation)
 }

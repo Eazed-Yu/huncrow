@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
 )
@@ -58,6 +60,10 @@ func (w *Workspace) checkedRelative(path string) (string, error) {
 }
 
 func (w *Workspace) absolute(path string) (string, error) {
+	// Check the original components before any path resolution can remove them.
+	if invalidWindowsPath(path) {
+		return "", outsidePath(path)
+	}
 	switch {
 	case filepath.IsAbs(path):
 		return path, nil
@@ -68,6 +74,54 @@ func (w *Workspace) absolute(path string) (string, error) {
 	default:
 		return appendComponent(w.root, path), nil
 	}
+}
+
+func invalidWindowsPath(path string) bool {
+	if runtime.GOOS != "windows" {
+		return false
+	}
+	volume := filepath.VolumeName(path)
+	// A UNC host and share form the volume. In a device namespace the
+	// first component can instead be a DOS device such as \\.\NUL.
+	if len(volume) > 4 {
+		switch volume[:4] {
+		case `\\.\`, `\\?\`, `\??\`:
+			name, _, _ := strings.Cut(volume[4:], `\`)
+			if isWindowsDeviceName(name) {
+				return true
+			}
+		}
+	}
+	path = path[len(volume):]
+	return strings.ContainsRune(path, ':') || hasWindowsDeviceName(path)
+}
+
+func hasWindowsDeviceName(path string) bool {
+	for _, component := range strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if isWindowsDeviceName(component) {
+			return true
+		}
+	}
+	return false
+}
+
+func isWindowsDeviceName(component string) bool {
+	if end := strings.IndexAny(component, ".:"); end >= 0 {
+		component = component[:end]
+	}
+	base := strings.ToUpper(strings.TrimRight(component, " "))
+	switch base {
+	case "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$":
+		return true
+	}
+	if len(base) < 4 || (base[:3] != "COM" && base[:3] != "LPT") {
+		return false
+	}
+	switch base[3:] {
+	case "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³":
+		return true
+	}
+	return false
 }
 
 func appendComponent(dir, name string) string {
@@ -108,7 +162,7 @@ func (w *Workspace) rebasePath(ancestor, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !filepath.IsLocal(rel) {
+	if invalidWindowsPath(rel) || !filepath.IsLocal(rel) {
 		return "", outsidePath(path)
 	}
 	return filepath.Join(w.root, rel), nil

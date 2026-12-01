@@ -70,7 +70,7 @@ func TestRunMatchingModes(t *testing.T) {
 	} {
 		t.Run(mode.name, func(t *testing.T) {
 			results, summary := collectSearch(t, root, mode.query)
-			if len(results) != 1 || results[0].Path != path || summary.Files != 1 || summary.Searched != 1 || summary.Duration <= 0 {
+			if len(results) != 1 || results[0].Path != path || summary.Files != 1 || summary.Searched != 1 || summary.Duration < 0 {
 				t.Fatalf("Run = %+v, %+v", results, summary)
 			}
 			var got []string

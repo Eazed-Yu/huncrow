@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -93,6 +94,33 @@ func TestWriteFileAtomicConcurrent(t *testing.T) {
 		}
 	}
 	t.Fatalf("final file has %d bytes and does not match any complete write", len(got))
+}
+
+func TestIsRetryableWindowsRenameError(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{"success", nil, false},
+		{"access denied", syscall.Errno(5), true},
+		{"sharing violation", syscall.Errno(32), true},
+		{"lock violation", syscall.Errno(33), true},
+		{"missing source", syscall.Errno(2), false},
+		{"generic permission error", os.ErrPermission, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := isRetryableWindowsRenameError(tt.err); got != tt.want {
+				t.Errorf("isRetryableWindowsRenameError(%v) = %v, want %v", tt.err, got, tt.want)
+			}
+			if tt.err != nil {
+				wrapped := &os.LinkError{Op: "rename", Err: tt.err}
+				if got := isRetryableWindowsRenameError(wrapped); got != tt.want {
+					t.Errorf("isRetryableWindowsRenameError(%v) = %v, want %v", wrapped, got, tt.want)
+				}
+			}
+		})
+	}
 }
 
 func assertFile(t *testing.T, path, contents string, mode fs.FileMode) {

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sync"
 	"syscall"
@@ -65,6 +66,9 @@ type Workspace struct {
 
 // Open initializes a workspace rooted at an existing directory.
 func Open(root string, o Options) (*Workspace, error) {
+	if invalidWindowsPath(root) {
+		return nil, outsidePath(root)
+	}
 	absolute, err := fsutil.Abs(root)
 	if err != nil {
 		return nil, err
@@ -73,7 +77,10 @@ func Open(root string, o Options) (*Workspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, err := os.Stat(resolved)
+	if invalidWindowsPath(resolved) {
+		return nil, outsidePath(resolved)
+	}
+	info, err := statWorkspaceRoot(resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +92,20 @@ func Open(root string, o Options) (*Workspace, error) {
 		return nil, err
 	}
 	return &Workspace{root: resolved, info: info, globs: globs, trasher: o.Trasher, watcher: o.Watcher}, nil
+}
+
+func statWorkspaceRoot(path string) (fs.FileInfo, error) {
+	if runtime.GOOS != "windows" {
+		return os.Stat(path)
+	}
+	// Windows os.Stat can defer reading the file ID until os.SameFile.
+	// Read it from the open handle now so replacing the path cannot change it.
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	info, err := file.Stat()
+	return info, errors.Join(err, file.Close())
 }
 
 // Root returns the resolved absolute workspace root.

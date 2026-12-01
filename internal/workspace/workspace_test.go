@@ -202,6 +202,42 @@ func TestWorkspaceRejectsEscape(t *testing.T) {
 	workspaceFileContents(t, filepath.Join(w.Root(), "keep"), "original")
 }
 
+func TestWorkspaceRejectsWindowsDevicePaths(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows path rules")
+	}
+	w := fileWorkspace(t, workspace.Options{})
+	for _, path := range []string{
+		"CoN.log", "prn .txt", "AUX  ", "nul... ", "COM0.log", "lpT9.txt", "COM¹", "LPT².txt", "com³. ",
+		`nested\LPT0/child`, `dir/COM1.txt\../safe`, `dir/file:stream/../safe`,
+	} {
+		for _, input := range []string{path, w.Root() + string(filepath.Separator) + path} {
+			t.Run(input, func(t *testing.T) {
+				workspaceExpect(t, w.CreateFile(input), workspace.ErrOutsideWorkspace)
+				_, err := w.List(input)
+				workspaceExpect(t, err, workspace.ErrOutsideWorkspace)
+			})
+		}
+	}
+	for _, path := range []string{`C:relative`, `\rooted`, "/rooted"} {
+		workspaceExpect(t, w.CreateFile(path), workspace.ErrOutsideWorkspace)
+	}
+	for _, input := range []string{"COM1.txt", w.Root() + `\COM1.txt`, w.Root() + `\COM1.txt\..`, `\\.\NUL`} {
+		t.Run("open "+input, func(t *testing.T) {
+			_, err := workspace.Open(input, workspace.Options{})
+			workspaceExpect(t, err, workspace.ErrOutsideWorkspace)
+		})
+	}
+	entries, err := w.List(".")
+	workspaceRequire(t, err)
+	if len(entries) != 0 {
+		t.Fatalf("invalid paths left entries: %v", entries)
+	}
+	for _, path := range []string{"console.txt", "COM10", "LPT10", ".nul"} {
+		workspaceRequire(t, w.CreateFile(path))
+	}
+}
+
 func TestWorkspaceSymlinkTraversal(t *testing.T) {
 	w := fileWorkspace(t, workspace.Options{})
 	outside := t.TempDir()

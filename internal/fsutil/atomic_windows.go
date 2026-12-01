@@ -1,20 +1,24 @@
 package fsutil
 
 import (
-	"errors"
 	"os"
 	"time"
-
-	"golang.org/x/sys/windows"
 )
 
 func replaceFile(source, destination string) error {
-	const retries = 10
-	for attempt := 0; ; attempt++ {
+	const (
+		retryWindow = 1500 * time.Millisecond
+		retryDelay  = 50 * time.Millisecond
+	)
+	deadline := time.Now().Add(retryWindow)
+	for {
 		err := os.Rename(source, destination)
-		if attempt == retries || !errors.Is(err, windows.ERROR_SHARING_VIOLATION) {
+		if !isRetryableWindowsRenameError(err) {
 			return err
 		}
-		time.Sleep(50 * time.Millisecond)
+		time.Sleep(min(retryDelay, time.Until(deadline)))
+		if !time.Now().Before(deadline) {
+			return err
+		}
 	}
 }
