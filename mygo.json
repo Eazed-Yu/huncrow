@@ -13,9 +13,13 @@
     "minimumSystemVersion": "13.0"
   },
   "linux": {
+    "command": "huncrow",
     "comment": "A fast, lightweight native code editor",
     "categories": ["Development", "TextEditor"],
     "formats": ["deb", "rpm"],
     "webview": false
+  },
+  "windows": {
+    "installerInclude": "scripts/windows/installer.nsh"
   }
 }

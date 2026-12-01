@@ -21,6 +21,7 @@ func TestDefaults(t *testing.T) {
 		{"file.saveAll", "alt+mod+s", "ctrl+k s", "", false},
 		{"tab.close", "mod+w", "ctrl+w", "", false},
 		{"file.new", "mod+n", "ctrl+n", "", false},
+		{"window.new", "mod+shift+n", "ctrl+shift+n", "", false},
 		{"folder.open", "mod+o", "ctrl+k ctrl+o", "", false},
 		{"view.files", "mod+shift+e", "ctrl+shift+e", "", true},
 		{"view.search", "mod+shift+f", "ctrl+shift+f", "", true},
@@ -46,6 +47,8 @@ func TestDefaults(t *testing.T) {
 		{"tree.newFile", "", "", "treeFocus", false},
 		{"tree.newFolder", "", "", "treeFocus", false},
 		{"tree.collapseAll", "", "", "treeFocus", false},
+		{"shell.installCommand", "", "", "", false},
+		{"shell.uninstallCommand", "", "", "", false},
 	}
 	if actions := Actions(); len(actions) < len(want) {
 		t.Fatalf("Actions length = %d, want at least %d", len(actions), len(want))

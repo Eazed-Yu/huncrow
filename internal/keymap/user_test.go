@@ -54,8 +54,15 @@ func TestLoadUserTreeBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	keymap := New("darwin", Defaults("darwin"), bindings)
-	if warnings, conflicts := keymap.Warnings(), keymap.Conflicts(); len(warnings) != 0 || len(conflicts) != 0 {
-		t.Fatalf("unexpected warnings=%v, conflicts=%v", warnings, conflicts)
+	if warnings := keymap.Warnings(); len(warnings) != 0 {
+		t.Errorf("Warnings = %v, want none", warnings)
+	}
+	wantConflicts := [][]Binding{{
+		{Action: "window.new", Keys: "mod+shift+n"},
+		{Action: "tree.newFile", Keys: "mod+shift+n", When: "treeFocus"},
+	}}
+	if conflicts := keymap.Conflicts(); !slices.EqualFunc(conflicts, wantConflicts, slices.Equal) {
+		t.Errorf("Conflicts = %v, want %v", conflicts, wantConflicts)
 	}
 	chord := mustParse(t, "mod+shift+n", "darwin")
 	if got := keymap.KeysFor("tree.newFile"); len(got) != 1 || !slices.Equal(got[0], chord) {
@@ -64,8 +71,8 @@ func TestLoadUserTreeBinding(t *testing.T) {
 	if got, pending := keymap.Resolve(chord, Context{"treeFocus": true}); got != "tree.newFile" || pending {
 		t.Errorf("Resolve with tree focus = (%q, %v), want (tree.newFile, false)", got, pending)
 	}
-	if got, pending := keymap.Resolve(chord, Context{"treeFocus": false}); got != "" || pending {
-		t.Errorf("Resolve outside the tree = (%q, %v), want empty action and false", got, pending)
+	if got, pending := keymap.Resolve(chord, Context{"treeFocus": false}); got != "window.new" || pending {
+		t.Errorf("Resolve outside the tree = (%q, %v), want (window.new, false)", got, pending)
 	}
 }
 
