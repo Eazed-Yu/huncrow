@@ -92,7 +92,8 @@ type Workbench struct {
 	// page is the state of the settings page.
 	page settingsPage
 
-	mode theme.Mode
+	mode   theme.Mode
+	themes themeState
 
 	view     leftView
 	leftOpen bool
@@ -250,6 +251,7 @@ func New(o Options) *Workbench {
 	}
 	w.applied = cloneSettings(w.set)
 	w.mode = modeOf(w.set.Theme)
+	w.initThemes()
 	w.wrap = w.set.EditorWordWrap
 	var user []keymap.Binding
 	if o.UserData != "" {
@@ -272,7 +274,7 @@ func New(o Options) *Workbench {
 // the most recent existing workspace.
 func (w *Workbench) Attach(win *mygo.Window) {
 	w.win = win
-	mygo.Theme.SetSource(themeSource(w.mode))
+	w.syncThemeSource()
 	setLocale(w.set.Locale)
 	mygo.App.OnLocaleChanged(func(string) {
 		w.update(func() {
@@ -300,6 +302,8 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	})
 	w.rebuildAppMenu()
 	w.watchSettings()
+	w.loadUserThemes()
+	w.watchThemes()
 	w.detectGit()
 	w.loadFonts()
 	if w.opts.Open != "" {
@@ -311,7 +315,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
-	p := theme.Apply(c, w.mode)
+	p := w.applyTheme(c)
 	w.services = c.Services()
 	for _, t := range w.toasts {
 		c.AddToast(t)

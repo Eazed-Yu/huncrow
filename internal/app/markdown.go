@@ -81,12 +81,15 @@ func (w *Workbench) markdownTheme(p *theme.Palette) *mygomd.Theme {
 	if w.set.EditorFontSize > 0 {
 		bodySize = max(theme.FontUI, w.set.EditorFontSize+1.5)
 	}
-	if w.mdThemeCached != nil && w.mdThemeDark == p.Dark && w.mdThemeFont == cf.Family && w.mdThemeSize == bodySize {
+	if w.mdThemeCached != nil && w.mdThemeDark == p.Dark && w.mdThemeFont == cf.Family &&
+		w.mdThemeSize == bodySize && w.themes.mdThemeVer == w.themes.version && w.themes.mdThemePal == *p {
 		return w.mdThemeCached
 	}
 	w.mdThemeDark = p.Dark
 	w.mdThemeFont = cf.Family
 	w.mdThemeSize = bodySize
+	w.themes.mdThemeVer = w.themes.version
+	w.themes.mdThemePal = *p
 	w.mdThemeCached = theme.Markdown(p, bodySize, cf.Family)
 	return w.mdThemeCached
 }

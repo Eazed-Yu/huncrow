@@ -5,9 +5,11 @@ package theme
 
 import (
 	"fmt"
+	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/colortheme"
 	"github.com/Licoy/huncrow/internal/fonts"
 )
 
@@ -61,6 +63,8 @@ type Palette struct {
 	Shadow ui.Color
 	// Syntax colors code.
 	Syntax Syntax
+	// ANSI holds the 16 terminal colors for this palette.
+	ANSI ANSI
 }
 
 // Syntax is the colors of code, by the kind of token.
@@ -108,6 +112,7 @@ var Light = Palette{
 		Punct:    ui.Hex("#5a5c61"),
 		Field:    ui.Hex("#1c1d1f"),
 	},
+	ANSI: LightANSI,
 }
 
 // Dark is the dark palette.
@@ -148,6 +153,7 @@ var Dark = Palette{
 		Punct:    ui.Hex("#a1a3a8"),
 		Field:    ui.Hex("#e3e3e5"),
 	},
+	ANSI: DarkANSI,
 }
 
 // Sizes of the workbench's regions, in DIPs.
@@ -293,6 +299,20 @@ const (
 	SettingsNavItemH   float32 = 28
 	KeyActionWidth     float32 = 260
 
+	// The color theme gallery in Settings > Appearance.
+	ThemeCardWidth        float32 = 216
+	ThemePreviewHeight    float32 = 64
+	ThemePreviewBarH      float32 = 12
+	ThemePreviewRailW     float32 = 16
+	ThemePreviewLineH     float32 = 4
+	ThemePreviewLineShort float32 = 18
+	ThemePreviewLineMed   float32 = 32
+	ThemePreviewLineLong  float32 = 44
+	ThemeSwatchSize       float32 = 8
+	ThemeBorderSelected   float32 = 2
+	ThemeBadgeHeight      float32 = 16
+	ThemeImportInputMin   float32 = 260
+
 	// The Git view: the branch card and its sync button, the rows of its
 	// groups and files, a file's check box and status letter, the commit
 	// box, its buttons, and the last commit's row.
@@ -430,6 +450,61 @@ func (s Shadow) On(e ui.Element, p *Palette) ui.Element {
 	return e.Shadow(s.X, s.Y, s.Blur, s.Spread, p.Shadow.Alpha(s.Alpha))
 }
 
+// activePalette holds the palette applied most recently by ApplyPalette so
+// widgets calling Of(c) inherit the active custom or built-in color theme.
+var activePalette atomic.Pointer[Palette]
+
+func fromColor(c colortheme.Color) ui.Color {
+	return ui.Color{R: c.R, G: c.G, B: c.B, A: c.A}
+}
+
+// FromScheme converts a toolkit-independent colortheme.Scheme into a Palette.
+func FromScheme(s colortheme.Scheme) Palette {
+	var ansi ANSI
+	for i, c := range s.ANSI {
+		ansi[i] = fromColor(c)
+	}
+	return Palette{
+		Dark:       s.Dark,
+		Base:       fromColor(s.Base),
+		Chrome:     fromColor(s.Chrome),
+		Elev:       fromColor(s.Elev),
+		Line:       fromColor(s.Line),
+		Guide:      fromColor(s.Guide),
+		Text:       fromColor(s.Text),
+		Text2:      fromColor(s.Text2),
+		Text3:      fromColor(s.Text3),
+		Hover:      fromColor(s.Hover),
+		Select:     fromColor(s.Select),
+		CurLine:    fromColor(s.CurLine),
+		Accent:     fromColor(s.Accent),
+		AccentText: fromColor(s.AccentText),
+		OnAccent:   fromColor(s.OnAccent),
+		Added:      fromColor(s.Added),
+		Modified:   fromColor(s.Modified),
+		Deleted:    fromColor(s.Deleted),
+		ErrSoft:    fromColor(s.ErrSoft),
+		Warning:    fromColor(s.Warning),
+		WarnSoft:   fromColor(s.WarnSoft),
+		Info:       fromColor(s.Info),
+		InfoSoft:   fromColor(s.InfoSoft),
+		Hint:       fromColor(s.Hint),
+		HintSoft:   fromColor(s.HintSoft),
+		Shadow:     fromColor(s.Shadow),
+		Syntax: Syntax{
+			Keyword:  fromColor(s.Syntax.Keyword),
+			Function: fromColor(s.Syntax.Function),
+			Type:     fromColor(s.Syntax.Type),
+			String:   fromColor(s.Syntax.String),
+			Number:   fromColor(s.Syntax.Number),
+			Comment:  fromColor(s.Syntax.Comment),
+			Punct:    fromColor(s.Syntax.Punct),
+			Field:    fromColor(s.Syntax.Field),
+		},
+		ANSI: ansi,
+	}
+}
+
 // For returns the palette of the dark or the light appearance.
 func For(dark bool) *Palette {
 	if dark {
@@ -438,8 +513,27 @@ func For(dark bool) *Palette {
 	return &Light
 }
 
-// Of returns the palette of the theme c builds with.
-func Of(c *ui.Context) *Palette { return For(c.Theme().Dark) }
+// Of returns the palette of the theme c builds with, preferring the active
+// custom palette when its dark polarity matches c's theme.
+func Of(c *ui.Context) *Palette {
+	dark := c.Theme().Dark
+	if p := activePalette.Load(); p != nil && p.Dark == dark {
+		return p
+	}
+	return For(dark)
+}
+
+// ApplyPalette themes the window with p, stores it as the active palette for
+// Of(c), and returns the applied palette copy.
+func ApplyPalette(c *ui.Context, p *Palette) *Palette {
+	if p == nil {
+		p = For(c.Theme().Dark)
+	}
+	cp := *p
+	activePalette.Store(&cp)
+	c.SetTheme(MyGo(&cp, c.Preferences()))
+	return &cp
+}
 
 // Apply themes the window for mode and returns the palette it chose. Call
 // it first in the view: in ModeSystem it reads the system's appearance from
@@ -452,9 +546,7 @@ func Apply(c *ui.Context, mode Mode) *Palette {
 	case ModeDark:
 		dark = true
 	}
-	p := For(dark)
-	c.SetTheme(MyGo(p, c.Preferences()))
-	return p
+	return ApplyPalette(c, For(dark))
 }
 
 // MyGo returns a MyGo theme in p's colors, so that MyGo's own controls

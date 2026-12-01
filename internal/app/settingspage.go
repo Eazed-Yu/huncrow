@@ -81,31 +81,33 @@ func categoryName(cat settingsCategory) string {
 
 // settingTexts are the names and descriptions of the settings, by key.
 var settingTexts = map[string][2]func() string{
-	"workbench.locale":             {locales.SettingWorkbenchLocale, locales.SettingWorkbenchLocaleHint},
-	"workbench.theme":              {locales.SettingWorkbenchTheme, locales.SettingWorkbenchThemeHint},
-	"workbench.tabsWrap":           {locales.SettingWorkbenchTabsWrap, locales.SettingWorkbenchTabsWrapHint},
-	"editor.fontSize":              {locales.SettingEditorFontSize, locales.SettingEditorFontSizeHint},
-	"editor.fontFamily":            {locales.SettingEditorFontFamily, locales.SettingEditorFontFamilyHint},
-	"editor.tabSize":               {locales.SettingEditorTabSize, locales.SettingEditorTabSizeHint},
-	"editor.insertSpaces":          {locales.SettingEditorInsertSpaces, locales.SettingEditorInsertSpacesHint},
-	"editor.detectIndentation":     {locales.SettingEditorDetectIndentation, locales.SettingEditorDetectIndentationHint},
-	"editor.wordWrap":              {locales.SettingEditorWordWrap, locales.SettingEditorWordWrapHint},
-	"editor.lineNumbers":           {locales.SettingEditorLineNumbers, locales.SettingEditorLineNumbersHint},
-	"files.encoding":               {locales.SettingFilesEncoding, locales.SettingFilesEncodingHint},
-	"files.eol":                    {locales.SettingFilesEol, locales.SettingFilesEolHint},
-	"files.trimTrailingWhitespace": {locales.SettingFilesTrimTrailingWhitespace, locales.SettingFilesTrimTrailingWhitespaceHint},
-	"files.insertFinalNewline":     {locales.SettingFilesInsertFinalNewline, locales.SettingFilesInsertFinalNewlineHint},
-	"files.autoSave":               {locales.SettingFilesAutoSave, locales.SettingFilesAutoSaveHint},
-	"files.autoSaveDelay":          {locales.SettingFilesAutoSaveDelay, locales.SettingFilesAutoSaveDelayHint},
-	"files.exclude":                {locales.SettingFilesExclude, locales.SettingFilesExcludeHint},
-	"search.exclude":               {locales.SettingSearchExclude, locales.SettingSearchExcludeHint},
-	"search.useIgnoreFiles":        {locales.SettingSearchUseIgnoreFiles, locales.SettingSearchUseIgnoreFilesHint},
-	"git.path":                     {locales.SettingGitPath, locales.SettingGitPathHint},
-	"git.autofetch":                {locales.SettingGitAutofetch, locales.SettingGitAutofetchHint},
-	"terminal.shell":               {locales.SettingTerminalShell, locales.SettingTerminalShellHint},
-	"terminal.fontSize":            {locales.SettingTerminalFontSize, locales.SettingTerminalFontSizeHint},
-	"lsp.servers":                  {locales.SettingLspServers, locales.SettingLspServersHint},
-	"lsp.enabled":                  {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
+	"workbench.locale":              {locales.SettingWorkbenchLocale, locales.SettingWorkbenchLocaleHint},
+	"workbench.theme":               {locales.SettingWorkbenchTheme, locales.SettingWorkbenchThemeHint},
+	"workbench.colorTheme":          {themeStrSettingColorTheme, themeStrSettingColorThemeHint},
+	"workbench.colorCustomizations": {themeStrSettingCustomizations, themeStrSettingCustomizationsHint},
+	"workbench.tabsWrap":            {locales.SettingWorkbenchTabsWrap, locales.SettingWorkbenchTabsWrapHint},
+	"editor.fontSize":               {locales.SettingEditorFontSize, locales.SettingEditorFontSizeHint},
+	"editor.fontFamily":             {locales.SettingEditorFontFamily, locales.SettingEditorFontFamilyHint},
+	"editor.tabSize":                {locales.SettingEditorTabSize, locales.SettingEditorTabSizeHint},
+	"editor.insertSpaces":           {locales.SettingEditorInsertSpaces, locales.SettingEditorInsertSpacesHint},
+	"editor.detectIndentation":      {locales.SettingEditorDetectIndentation, locales.SettingEditorDetectIndentationHint},
+	"editor.wordWrap":               {locales.SettingEditorWordWrap, locales.SettingEditorWordWrapHint},
+	"editor.lineNumbers":            {locales.SettingEditorLineNumbers, locales.SettingEditorLineNumbersHint},
+	"files.encoding":                {locales.SettingFilesEncoding, locales.SettingFilesEncodingHint},
+	"files.eol":                     {locales.SettingFilesEol, locales.SettingFilesEolHint},
+	"files.trimTrailingWhitespace":  {locales.SettingFilesTrimTrailingWhitespace, locales.SettingFilesTrimTrailingWhitespaceHint},
+	"files.insertFinalNewline":      {locales.SettingFilesInsertFinalNewline, locales.SettingFilesInsertFinalNewlineHint},
+	"files.autoSave":                {locales.SettingFilesAutoSave, locales.SettingFilesAutoSaveHint},
+	"files.autoSaveDelay":           {locales.SettingFilesAutoSaveDelay, locales.SettingFilesAutoSaveDelayHint},
+	"files.exclude":                 {locales.SettingFilesExclude, locales.SettingFilesExcludeHint},
+	"search.exclude":                {locales.SettingSearchExclude, locales.SettingSearchExcludeHint},
+	"search.useIgnoreFiles":         {locales.SettingSearchUseIgnoreFiles, locales.SettingSearchUseIgnoreFilesHint},
+	"git.path":                      {locales.SettingGitPath, locales.SettingGitPathHint},
+	"git.autofetch":                 {locales.SettingGitAutofetch, locales.SettingGitAutofetchHint},
+	"terminal.shell":                {locales.SettingTerminalShell, locales.SettingTerminalShellHint},
+	"terminal.fontSize":             {locales.SettingTerminalFontSize, locales.SettingTerminalFontSizeHint},
+	"lsp.servers":                   {locales.SettingLspServers, locales.SettingLspServersHint},
+	"lsp.enabled":                   {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
 }
 
 func settingName(key string) string {
@@ -328,7 +330,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 // settingItem is a setting: its name, key and description, and the
 // control changing it, which applies at once.
 func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
-	wide := strings.HasPrefix(k.Default, "[")
+	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme"
 	ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
 		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 		ui.Row(c).Gap(theme.Space16).Children(func() {
@@ -366,6 +368,9 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 		if sel >= 0 && modes[sel] != w.mode {
 			w.setMode(modes[sel])
 		}
+		return
+	case "workbench.colorTheme":
+		w.themePickerSection(c.Key("ctl"), p)
 		return
 	case "workbench.locale":
 		sel := max(slices.Index(localeTags, s.Locale), 0)

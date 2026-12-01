@@ -53,9 +53,12 @@ const (
 // panels, the caret in the accent, the selection in the select tint laid
 // over the base, and the palette of the appearance.
 func Terminal(p *Palette) *terminal.Theme {
-	ansi := LightANSI
-	if p.Dark {
-		ansi = DarkANSI
+	ansi := p.ANSI
+	if ansi == (ANSI{}) {
+		ansi = LightANSI
+		if p.Dark {
+			ansi = DarkANSI
+		}
 	}
 	return &terminal.Theme{
 		Foreground: p.Text,

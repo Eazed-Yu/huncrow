@@ -273,10 +273,7 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 	st.Font = w.codeFont()
 	st.TabSize, _ = w.indentOf(t)
 	st.Wrap = w.wrap
-	st.Theme = editorThemes[0]
-	if p.Dark {
-		st.Theme = editorThemes[1]
-	}
+	st.Theme = w.editorTheme(p)
 	editor.DiffView(c.Key("diff-"+strconv.Itoa(t.id)), st).Grow(1).MinHeight(0)
 	if d.goLine >= 0 && !st.Comparing() {
 		if i := hunkAt(st.Hunks(), d.goLine); i >= 0 {

@@ -20,19 +20,14 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// terminalThemes are the terminal's light and dark color palettes, reused
-// across sessions so pointer equality in terminal.View stays stable.
-var terminalThemes = [2]*terminal.Theme{
-	theme.Terminal(&theme.Light),
-	theme.Terminal(&theme.Dark),
-}
-
 // termSession is a terminal session of the bottom panel: a shell, and its
 // capsule beside the panel's sections.
 type termSession struct {
 	id int
 	// term is the terminal, nil while it starts.
 	term *terminal.Terminal
+	// theme is the palette theme last applied to term so SetTheme runs only on change.
+	theme *terminal.Theme
 	// shell is the shell's name; title the title the program set, ""
 	// until it sets one; name the user's, "" until they rename it.
 	shell, title, name string
@@ -202,11 +197,12 @@ func (w *Workbench) startTerminal(s *termSession) {
 	if len(base) == 0 {
 		base = inherited
 	}
+	initTheme := w.terminalTheme(w.currentPalette())
 	o := terminal.Options{
 		Dir:              dir,
 		Font:             w.termFont(),
-		Theme:            terminalThemes[0],
-		DarkTheme:        terminalThemes[1],
+		Theme:            initTheme,
+		DarkTheme:        initTheme,
 		ShellIntegration: true,
 		NoExitMessage:    true,
 		MinimumContrast:  theme.TerminalMinContrast,
@@ -232,7 +228,11 @@ func (w *Workbench) startTerminal(s *termSession) {
 				go term.Close()
 				return
 			}
-			s.term, s.shell = term, termsvc.Title(shell)
+			s.term, s.shell, s.theme = term, termsvc.Title(shell), initTheme
+			if cur := w.terminalTheme(w.currentPalette()); cur != s.theme {
+				s.theme = cur
+				term.SetTheme(cur, cur)
+			}
 			if len(s.send) > 0 {
 				term.Send(s.send)
 				s.send = nil
@@ -569,6 +569,10 @@ func (w *Workbench) terminalView(c *ui.Context, p *theme.Palette) {
 		// Starting: the base the terminal will show on.
 		ui.Box(c.Key("term-" + strconv.Itoa(s.id))).Grow(1).MinHeight(0).Background(p.Base)
 		return
+	}
+	if tt := w.terminalTheme(p); s.theme != tt {
+		s.theme = tt
+		s.term.SetTheme(tt, tt)
 	}
 	terminal.View(c.Key("term-"+strconv.Itoa(s.id)), s.term).Bind(&s.view).Grow(1).MinHeight(0).
 		Label(locales.TerminalLabel(s.label()))

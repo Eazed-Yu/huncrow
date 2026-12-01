@@ -50,6 +50,7 @@ func setLocale(tag string) {
 
 // cloneSettings is a copy of s sharing none of its lists and maps.
 func cloneSettings(s settings.Settings) settings.Settings {
+	s.ColorCustomizations = maps.Clone(s.ColorCustomizations)
 	s.FilesExclude = slices.Clone(s.FilesExclude)
 	s.SearchExclude = slices.Clone(s.SearchExclude)
 	s.LSPServers = maps.Clone(s.LSPServers)
@@ -176,9 +177,17 @@ func (w *Workbench) applySettings(s settings.Settings) {
 // as they build, Git, and the files the tree, the index and search hide,
 // which open the folder again.
 func (w *Workbench) settingsChanged(old, s settings.Settings) {
+	themeDirty := false
 	if m := modeOf(s.Theme); m != w.mode {
 		w.mode = m
-		mygo.Theme.SetSource(themeSource(m))
+		themeDirty = true
+	}
+	if s.ColorTheme != old.ColorTheme || !maps.Equal(s.ColorCustomizations, old.ColorCustomizations) {
+		themeDirty = true
+	}
+	if themeDirty {
+		w.invalidateThemeCache()
+		w.syncThemeSource()
 		// The frame building now reads the system's appearance before the
 		// app's switches to the new source: build again once it has.
 		if w.win != nil {
