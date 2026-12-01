@@ -99,7 +99,8 @@ type docTab struct {
 	mdSyncInit         bool
 
 	// loadGen is the generation of the load under way or last done.
-	loadGen uint64
+	loadGen  uint64
+	checkGen uint64
 	// saving tells a save is under way; recheck that the file changed on
 	// disk meanwhile.
 	saving, recheck bool

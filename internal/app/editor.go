@@ -67,19 +67,41 @@ func (w *Workbench) load(t *docTab, keep bool) {
 	w.loadWithEncoding(t, keep, "")
 }
 
+type reloadSnapshot struct {
+	path                     string
+	st                       *editor.State
+	stamp                    document.Stamp
+	loadGen, checkGen        uint64
+	version, metaVer         uint64
+	deleted, conflict, force bool
+}
+
+func snapshotReload(t *docTab) reloadSnapshot {
+	s := reloadSnapshot{
+		path: t.path, st: t.st, stamp: t.stamp, loadGen: t.loadGen, checkGen: t.checkGen,
+		metaVer: t.metaVer, deleted: t.deleted, conflict: t.conflict, force: t.force,
+	}
+	if t.st != nil {
+		s.version = t.st.Buffer.Version()
+	}
+	return s
+}
+
 // loadWithEncoding reads t's file in the background using enc (or automatic
 // detection when enc is empty) and updates t on the UI thread.
 func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding) {
+	if keep && w.savingTab(t) != nil {
+		return
+	}
 	w.gen++
-	gen := w.gen
-	t.loadGen = gen
+	t.loadGen = w.gen
 	if !keep {
 		t.kind = kindLoading
 	}
-	path := t.path
+	before := snapshotReload(t)
 	o := document.LoadOptions{Encoding: enc, Fallback: w.fallbackEncoding()}
 	go func() {
-		doc, err := document.Load(path, o)
+		doc, err := document.Load(before.path, o)
 		long := false
 		var img ui.ImageSource
 		if err == nil {
@@ -93,21 +115,52 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 			}
 		}
 		w.update(func() {
-			if t.loadGen != gen || !w.hasTab(t) || t.path != path {
-				return
-			}
-			w.loaded(t, doc, err, long, img, keep)
+			w.finishReload(t, before, doc, err, long, img, keep)
 		})
 	}()
+}
+
+func (w *Workbench) finishReload(t *docTab, before reloadSnapshot, doc *document.Doc, err error, long bool, img ui.ImageSource, keep bool) {
+	if !w.hasTab(t) || t.path != before.path || t.loadGen != before.loadGen {
+		return
+	}
+	if keep {
+		now := snapshotReload(t)
+		if now.st != before.st || now.stamp != before.stamp || now.checkGen != before.checkGen ||
+			now.deleted != before.deleted || now.conflict != before.conflict || now.force != before.force ||
+			w.savingTab(t) != nil {
+			return
+		}
+		if now.version != before.version || now.metaVer != before.metaVer {
+			if err == nil && doc.Stamp != before.stamp {
+				w.markDiskConflict(t)
+			} else if errors.Is(err, fs.ErrNotExist) {
+				w.markDiskDeleted(t, true)
+			}
+			return
+		}
+	}
+	w.loaded(t, doc, err, long, img, keep)
+}
+
+func (w *Workbench) markDiskDeleted(t *docTab, deleted bool) {
+	t.deleted = deleted
+	for _, peer := range w.peerTabs(t) {
+		peer.deleted = deleted
+	}
+}
+
+func (w *Workbench) markDiskConflict(t *docTab) {
+	t.conflict, t.force = true, false
+	for _, peer := range w.peerTabs(t) {
+		peer.conflict, peer.force = true, false
+	}
 }
 
 func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, img ui.ImageSource, keep bool) {
 	if err != nil {
 		if keep && errors.Is(err, fs.ErrNotExist) {
-			t.deleted = true
-			for _, peer := range w.peerTabs(t) {
-				peer.deleted = true
-			}
+			w.markDiskDeleted(t, true)
 			return
 		}
 		t.err = err
@@ -241,50 +294,51 @@ func (w *Workbench) check(t *docTab) {
 	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings || t.kind == kindDiff {
 		return
 	}
-	if t.saving {
-		t.recheck = true
+	if saving := w.savingTab(t); saving != nil {
+		saving.recheck = true
 		return
 	}
-	for _, peer := range w.peerTabs(t) {
-		if peer.saving {
-			peer.recheck = true
-			return
-		}
-	}
+	w.gen++
+	t.checkGen = w.gen
+	checkGen := t.checkGen
 	path, stamp, gen := t.path, t.stamp, t.loadGen
 	go func() {
 		state, err := document.Check(path, stamp)
 		w.update(func() {
-			if !w.hasTab(t) || t.path != path || t.loadGen != gen || t.saving || err != nil {
+			if !w.hasTab(t) || t.path != path || t.loadGen != gen || t.checkGen != checkGen || t.stamp != stamp || err != nil {
+				return
+			}
+			if saving := w.savingTab(t); saving != nil {
+				saving.recheck = true
 				return
 			}
 			switch state {
 			case document.Deleted:
-				t.deleted = true
-				for _, peer := range w.peerTabs(t) {
-					peer.deleted = true
-				}
+				w.markDiskDeleted(t, true)
 			case document.Modified:
-				t.deleted = false
-				for _, peer := range w.peerTabs(t) {
-					peer.deleted = false
-				}
-				if t.dirty() {
-					t.conflict = true
-					for _, peer := range w.peerTabs(t) {
-						peer.conflict = true
-					}
+				w.markDiskDeleted(t, false)
+				if t.dirty() || t.conflict || t.force {
+					w.markDiskConflict(t)
 				} else {
 					w.load(t, true)
 				}
 			default:
-				t.deleted = false
-				for _, peer := range w.peerTabs(t) {
-					peer.deleted = false
-				}
+				w.markDiskDeleted(t, false)
 			}
 		})
 	}()
+}
+
+func (w *Workbench) savingTab(t *docTab) *docTab {
+	if t.saving {
+		return t
+	}
+	for _, peer := range w.peerTabs(t) {
+		if peer.saving {
+			return peer
+		}
+	}
+	return nil
 }
 
 // saveActive saves the active tab.
@@ -391,10 +445,6 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 
 // useDisk loads t's file again, dropping the unsaved changes.
 func (w *Workbench) useDisk(t *docTab) {
-	t.conflict = false
-	for _, peer := range w.peerTabs(t) {
-		peer.conflict = false
-	}
 	w.load(t, true)
 }
 
