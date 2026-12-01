@@ -1654,7 +1654,83 @@
   },
   "gitNoCommits": "No commits yet",
   "@gitNoCommits": {
-    "description": "Under the commit box in a repository with no commits."
+    "description": "Empty state shown in the Git history graph when a repository has no commits."
+  },
+  "gitGroupGraph": "Graph",
+  "@gitGroupGraph": {
+    "description": "Section heading for the Git commit history graph."
+  },
+  "gitGraphScopeAll": "All",
+  "@gitGraphScopeAll": {
+    "description": "Short label for showing commits from all branches in the Git graph."
+  },
+  "gitGraphScopeCurrent": "Current",
+  "@gitGraphScopeCurrent": {
+    "description": "Short label for showing commits from the current branch in the Git graph."
+  },
+  "gitGraphScopeToggle": "Switch between all branches and current branch",
+  "@gitGraphScopeToggle": {
+    "description": "Tooltip for toggling the Git commit history scope."
+  },
+  "gitGraphLocateHead": "Scroll to HEAD",
+  "@gitGraphLocateHead": {
+    "description": "Tooltip for scrolling the Git history graph to the current HEAD commit."
+  },
+  "gitGraphRefresh": "Refresh History",
+  "@gitGraphRefresh": {
+    "description": "Tooltip for refreshing the Git commit history graph."
+  },
+  "gitGraphLoading": "Loading history…",
+  "@gitGraphLoading": {
+    "description": "Placeholder text while loading commit history."
+  },
+  "gitGraphLoadMore": "Load More Commits",
+  "@gitGraphLoadMore": {
+    "description": "Button label at the bottom of the Git history list to load older commits."
+  },
+  "gitGraphLoadingMore": "Loading more…",
+  "@gitGraphLoadingMore": {
+    "description": "Status label while loading the next page of commits."
+  },
+  "gitGraphResize": "Resize history section",
+  "@gitGraphResize": {
+    "description": "Accessible label for the splitter resizing the Git history section."
+  },
+  "gitCommitLoading": "Loading commit details…",
+  "@gitCommitLoading": {
+    "description": "Status text while loading details and changed files of a selected commit."
+  },
+  "gitCommitFilesCount": "{count, plural, one {# file changed} other {# files changed}}",
+  "@gitCommitFilesCount": {
+    "description": "Summary of how many files changed in an expanded commit.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "gitCommitNoFiles": "No file changes",
+  "@gitCommitNoFiles": {
+    "description": "Shown inside an expanded empty commit that has no changed files."
+  },
+  "gitCopyHash": "Copy Commit Hash",
+  "@gitCopyHash": {
+    "description": "Action label to copy a commit's full hash."
+  },
+  "gitCopyMessage": "Copy Commit Message",
+  "@gitCopyMessage": {
+    "description": "Action label to copy a commit's subject or message."
+  },
+  "gitHashCopied": "Copied {short}",
+  "@gitHashCopied": {
+    "description": "Toast shown after copying a commit hash.",
+    "placeholders": {
+      "short": {
+        "type": "String",
+        "example": "a1b2c3d"
+      }
+    }
   },
   "timeJustNow": "just now",
   "@timeJustNow": {
@@ -1919,6 +1995,20 @@
       "name": {
         "type": "String",
         "example": "main.go"
+      }
+    }
+  },
+  "diffCommit": "{name} ({short})",
+  "@diffCommit": {
+    "description": "The title of a diff tab showing a file's changes in a historical commit.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "main.go"
+      },
+      "short": {
+        "type": "String",
+        "example": "a1b2c3d"
       }
     }
   },

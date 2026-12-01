@@ -292,9 +292,9 @@ func computeGitSplitLayout(availH, ratio float32, trackedOpen, untrackedOpen boo
 	}
 }
 
-// gitSections renders the changes area as independent fixed-viewport sections:
-// an optional collapsible Merge Conflicts pane above a resizable split between
-// Tracked and Untracked panes.
+// gitSections renders the changes and history area as independent
+// fixed-viewport sections: an optional collapsible Merge Conflicts pane above
+// resizable splits for Tracked, Untracked, and the commit history Graph.
 func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
@@ -303,55 +303,112 @@ func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 			w.gitConflictSection(c, p)
 			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 		}
-		availH := g.splitArea.Bounds(c).H
-		if g.trackedRatio <= 0 || g.trackedRatio >= 1 {
-			g.trackedRatio = 0.5
-		}
 		trackedOpen := !g.trackedCollapsed
 		untrackedOpen := !g.untrackedCollapsed
-		spec := computeGitSplitLayout(availH, g.trackedRatio, trackedOpen, untrackedOpen, theme.GitSectionMin)
-		if spec.showSplitter {
-			g.trackedPx = spec.trackedH
-			if availH <= 0 && !g.splitInit {
-				g.splitInit = true
+		changesOpen := trackedOpen || untrackedOpen
+		graphOpen := !g.graphCollapsed
+
+		availH := g.graphArea.Bounds(c).H
+		if g.graphRatio <= 0 || g.graphRatio >= 1 {
+			g.graphRatio = 0.45
+		}
+		minChanges := theme.GitSectionMin + theme.GitGroupHeight
+		if trackedOpen && untrackedOpen {
+			minChanges = theme.GitSectionMin * 2
+		}
+		gSpec := computeGitGraphSplitLayout(availH, g.graphRatio, changesOpen, graphOpen, minChanges, theme.GitGraphMin)
+		if gSpec.showSplitter {
+			g.graphPx = gSpec.graphH
+			if availH <= 0 && !g.graphSplitInit {
+				g.graphSplitInit = true
 				c.Services().Invalidate()
 			}
 		}
 
-		ui.Column(c.Key("git-split-area")).Bind(&g.splitArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+		ui.Column(c.Key("git-sections-area")).Bind(&g.graphArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
 			Children(func() {
 				switch {
-				case trackedOpen && untrackedOpen:
+				case changesOpen && graphOpen:
+					w.gitChangesArea(c, p, trackedOpen, untrackedOpen)
 					split := Splitter{
-						Value:  &g.trackedPx,
-						Min:    spec.minH,
-						Max:    spec.maxH,
-						Reset:  spec.resetH,
-						Across: true,
-						Label:  locales.GitResizeSections(),
+						Value:   &g.graphPx,
+						Min:     gSpec.minGraph,
+						Max:     gSpec.maxGraph,
+						Reset:   gSpec.resetGraph,
+						Across:  true,
+						Reverse: true,
+						Label:   locales.GitGraphResize(),
 					}
-					w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, split.Size(), false)
-					split.Build(c.Key("split-git-sections"))
+					split.Build(c.Key("split-git-graph"))
 					if availH > 0 {
-						g.trackedRatio = max(0.1, min(0.9, g.trackedPx/availH))
+						g.graphRatio = max(0.15, min(0.85, g.graphPx/availH))
 					}
-					w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
-				case trackedOpen:
-					w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, 0, true)
+					w.gitGraphPane(c, p, split.Size(), false)
+				case changesOpen:
+					w.gitChangesArea(c, p, trackedOpen, untrackedOpen)
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
-				case untrackedOpen:
+					w.gitGraphHeader(c, p)
+				case graphOpen:
 					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
+					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+					w.gitGraphPane(c, p, 0, true)
 				default:
 					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+					w.gitGraphHeader(c, p)
 					ui.Spacer(c)
 				}
 			})
 	})
+}
+
+func (w *Workbench) gitChangesArea(c *ui.Context, p *theme.Palette, trackedOpen, untrackedOpen bool) {
+	g := &w.git
+	availH := g.splitArea.Bounds(c).H
+	if g.trackedRatio <= 0 || g.trackedRatio >= 1 {
+		g.trackedRatio = 0.5
+	}
+	spec := computeGitSplitLayout(availH, g.trackedRatio, trackedOpen, untrackedOpen, theme.GitSectionMin)
+	if spec.showSplitter {
+		g.trackedPx = spec.trackedH
+		if availH <= 0 && !g.splitInit {
+			g.splitInit = true
+			c.Services().Invalidate()
+		}
+	}
+
+	ui.Column(c.Key("git-split-area")).Bind(&g.splitArea).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
+		Children(func() {
+			switch {
+			case trackedOpen && untrackedOpen:
+				split := Splitter{
+					Value:  &g.trackedPx,
+					Min:    spec.minH,
+					Max:    spec.maxH,
+					Reset:  spec.resetH,
+					Across: true,
+					Label:  locales.GitResizeSections(),
+				}
+				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, split.Size(), false)
+				split.Build(c.Key("split-git-sections"))
+				if availH > 0 {
+					g.trackedRatio = max(0.1, min(0.9, g.trackedPx/availH))
+				}
+				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
+			case trackedOpen:
+				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, 0, true)
+				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+				w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+			case untrackedOpen:
+				w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
+				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
+			}
+		})
 }
 
 func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
@@ -513,8 +570,7 @@ func (w *Workbench) stageBox(c *ui.Context, p *theme.Palette, f gitx.FileStatus,
 	}
 }
 
-// commitBox is the commit message, the commit button with its menu, and
-// the last commit with its undo.
+// commitBox is the commit message and the commit button with its options menu.
 func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	ui.Column(c).Shrink(0).Padding(theme.Space10).Gap(theme.Space8).AlignItems(ui.Stretch).
@@ -559,9 +615,6 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 				MarginBottom: theme.Space4,
 			}, w.commitMenuEntries)
 		})
-		if g.hasLast {
-			w.lastCommit(c, p)
-		}
 	})
 }
 
@@ -601,7 +654,7 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 }
 
 // commitMenuEntries builds the menu beside the commit button: committing and
-// pushing, amending the last commit, and signing off.
+// pushing, amending or undoing the last commit, and signing off.
 func (w *Workbench) commitMenuEntries() []menuEntry {
 	g := &w.git
 	none := g.staged == 0 && g.tracked == 0
@@ -624,20 +677,14 @@ func (w *Workbench) commitMenuEntries() []menuEntry {
 			Disabled: none,
 			Do:       func() { w.commit(commitSignoff) },
 		},
+		{Sep: true},
+		{
+			Icon:     icons.Discard,
+			Label:    locales.GitUndoCommitLabel(),
+			Disabled: !g.hasLast,
+			Do:       w.undoCommit,
+		},
 	}
-}
-
-// lastCommit is the last commit's subject and age, and its undo.
-func (w *Workbench) lastCommit(c *ui.Context, p *theme.Palette) {
-	g := &w.git
-	last := g.last
-	ui.Row(c).Gap(theme.Space6).FontSize(theme.FontCaption).TextColor(p.Text3).Children(func() {
-		ui.Icon(c, icons.Commit).FontSize(theme.IconSmall).Shrink(0)
-		ui.Text(c, locales.GitLastCommit(last.Subject, relTime(last.When, time.Now()))).SingleLine().MinWidth(0).
-			Shrink(1).Grow(1).Tooltip(last.Short + " · " + last.Author)
-		linkButton(c.Key("git-undo-commit"), p, locales.GitUndoCommit(), g.busy).
-			Tooltip(locales.GitUndoCommitLabel()).OnClick(w.undoCommit)
-	})
 }
 
 // gitMenuEntries builds the menu of the Git view's More button: exchanging

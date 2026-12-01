@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -24,6 +25,29 @@ const gitDownloadURL = "https://git-scm.com/downloads"
 // progressInterval is how often the progress of a push, pull or fetch
 // shows anew.
 const progressInterval = 80 * time.Millisecond
+
+// gitHistoryPageSize is how many commits each page of the Git graph loads.
+const gitHistoryPageSize = 100
+
+// gitGraphRowKind identifies the kind of flattened row in the Git graph list.
+type gitGraphRowKind uint8
+
+const (
+	graphRowCommit gitGraphRowKind = iota
+	graphRowDetailLoading
+	graphRowDetailError
+	graphRowDetailMeta
+	graphRowDetailFile
+	graphRowLoadMore
+)
+
+// gitGraphRow is one row in the virtualized Git history graph list.
+type gitGraphRow struct {
+	kind      gitGraphRowKind
+	commitIdx int
+	hash      string
+	file      gitx.CommitFile
+}
 
 // gitFailure is why the Git view shows no repository.
 type gitFailure int
@@ -169,6 +193,35 @@ type gitState struct {
 	trackedPx          float32
 	splitArea          ui.Handle
 	splitInit          bool
+
+	// Commit history graph state.
+	historyScope    gitx.LogScope
+	history         []gitx.LogCommit
+	historyGraph    []gitx.GraphRow
+	historyMore     bool
+	historyLoaded   bool
+	historyLoading  bool
+	historyMoreBusy bool
+	historyErr      string
+	historyKey      string
+	historyDirty    atomic.Bool
+	historyGen      uint64
+	historyList     ui.ListState
+
+	// Expanded commit inspection state.
+	expandedHash  string
+	detailLoading bool
+	detailErr     string
+	detailGen     uint64
+	details       map[string]gitx.CommitDetail
+	graphRows     []gitGraphRow
+
+	// Graph section collapse and split state.
+	graphCollapsed bool
+	graphRatio     float32
+	graphPx        float32
+	graphArea      ui.Handle
+	graphSplitInit bool
 }
 
 // read reads the status and the last commit of repo. It runs in the
@@ -326,6 +379,7 @@ func (w *Workbench) setRepo(repo *gitx.Repo) {
 	})
 	w.watchGitDir(g.ctx, repo, g.sched)
 	g.sched.Focused()
+	w.loadGitHistory(true)
 }
 
 // closeRepo forgets the repository open, stopping what runs on it.
@@ -352,6 +406,16 @@ func (w *Workbench) closeRepo() {
 	g.trackedList.ScrollTo(0, ui.Start)
 	g.untrackedList.ScrollTo(0, ui.Start)
 	g.splitInit = false
+	g.historyGen++
+	g.history, g.historyGraph, g.graphRows = nil, nil, nil
+	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy = false, false, false, false
+	g.historyErr, g.historyKey = "", ""
+	g.historyDirty.Store(false)
+	g.historyList.ScrollTo(0, ui.Start)
+	g.detailGen++
+	g.expandedHash, g.detailLoading, g.detailErr = "", false, ""
+	g.details = nil
+	g.graphSplitInit = false
 	w.branches.open = false
 	for _, t := range w.tabs {
 		if t.st != nil {
@@ -392,6 +456,14 @@ func (w *Workbench) watchGitDir(ctx context.Context, repo *gitx.Repo, s *gitx.Sc
 				if slices.ContainsFunc(events, func(e workspace.WatchEvent) bool {
 					return !strings.HasSuffix(e.Path, ".lock")
 				}) {
+					if slices.ContainsFunc(events, func(e workspace.WatchEvent) bool {
+						if strings.HasSuffix(e.Path, ".lock") {
+							return false
+						}
+						return filepath.Base(e.Path) != "index"
+					}) {
+						w.git.historyDirty.Store(true)
+					}
 					s.GitDirChanged()
 				}
 			}
@@ -425,11 +497,19 @@ func (w *Workbench) gitFocused() {
 	}
 }
 
-// refreshGit reads the status again now.
+// refreshGit reads the status and commit history again now.
 func (w *Workbench) refreshGit() {
 	if s := w.git.sched; s != nil {
+		w.git.historyDirty.Store(true)
 		s.GitDirChanged()
 	}
+	w.loadGitHistory(true)
+}
+
+// historyStatusKey identifies branch/head/upstream changes that invalidate
+// the displayed commit graph.
+func historyStatusKey(st gitx.Status) string {
+	return st.Head + "\x00" + st.Branch + "\x00" + strconv.Itoa(st.Ahead) + "\x00" + strconv.Itoa(st.Behind)
 }
 
 // applyStatus shows a status read, unless a newer one shows already.
@@ -461,7 +541,210 @@ func (w *Workbench) applyStatus(res statusResult) {
 			w.loadBase(t)
 		}
 	}
+	key := historyStatusKey(res.st)
+	dirty := g.historyDirty.Swap(false)
+	if !g.historyLoaded || g.historyKey != key || dirty {
+		g.historyKey = key
+		w.loadGitHistory(true)
+	}
 	w.refreshDiffs()
+}
+
+// loadGitHistory reads a page of commits in the background. When reset is
+// true, it reloads from the top; otherwise it appends the next page.
+func (w *Workbench) loadGitHistory(reset bool) {
+	g := &w.git
+	repo, gen, ctx := g.repo, g.gen, g.ctx
+	if repo == nil || ctx == nil {
+		return
+	}
+	if !reset && (g.historyLoading || g.historyMoreBusy || !g.historyMore) {
+		return
+	}
+	g.historyGen++
+	hGen := g.historyGen
+	scope := g.historyScope
+	skip := 0
+	if reset {
+		g.historyLoading = true
+		g.historyMoreBusy = false
+		g.historyErr = ""
+	} else {
+		g.historyMoreBusy = true
+		skip = len(g.history)
+	}
+	go func() {
+		res, err := repo.Log(ctx, gitx.LogOptions{
+			Scope: scope,
+			Skip:  skip,
+			Limit: gitHistoryPageSize,
+		})
+		w.update(func() {
+			g := &w.git
+			if gen != g.gen || hGen != g.historyGen {
+				return
+			}
+			g.historyLoading = false
+			g.historyMoreBusy = false
+			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					return
+				}
+				g.historyErr = shortMessage(err)
+				w.logf(outputGit, true, locales.OutputGitCommandFailed("log", gitMessage(err)))
+				return
+			}
+			g.historyErr = ""
+			g.historyLoaded = true
+			if reset {
+				g.history = res.Commits
+			} else {
+				seen := make(map[string]struct{}, len(g.history))
+				for _, c := range g.history {
+					seen[c.Hash] = struct{}{}
+				}
+				for _, c := range res.Commits {
+					if _, dup := seen[c.Hash]; !dup {
+						g.history = append(g.history, c)
+						seen[c.Hash] = struct{}{}
+					}
+				}
+			}
+			g.historyMore = res.HasMore
+			g.historyGraph = gitx.BuildGraph(g.history)
+			if g.expandedHash != "" && !slices.ContainsFunc(g.history, func(c gitx.LogCommit) bool {
+				return c.Hash == g.expandedHash
+			}) {
+				g.expandedHash = ""
+				g.detailLoading = false
+				g.detailErr = ""
+			}
+			w.rebuildGraphRows()
+		})
+	}()
+}
+
+// toggleHistoryScope switches between showing all branches and only HEAD.
+func (w *Workbench) toggleHistoryScope() {
+	g := &w.git
+	if g.historyScope == gitx.LogAll {
+		g.historyScope = gitx.LogHead
+	} else {
+		g.historyScope = gitx.LogAll
+	}
+	g.historyList.ScrollTo(0, ui.Start)
+	w.loadGitHistory(true)
+}
+
+// locateHeadCommit scrolls the history graph to the current HEAD commit.
+func (w *Workbench) locateHeadCommit() {
+	g := &w.git
+	for i, r := range g.graphRows {
+		if r.kind == graphRowCommit && r.commitIdx < len(g.history) && g.history[r.commitIdx].IsHead {
+			g.historyList.ScrollTo(i, ui.Start)
+			return
+		}
+	}
+	if len(g.graphRows) > 0 {
+		g.historyList.ScrollTo(0, ui.Start)
+	}
+}
+
+// toggleCommitExpand expands or collapses the commit's inline detail drawer,
+// fetching changed files in the background on first expansion.
+func (w *Workbench) toggleCommitExpand(hash string) {
+	g := &w.git
+	if hash == "" {
+		return
+	}
+	if g.expandedHash == hash {
+		g.expandedHash = ""
+		g.detailLoading = false
+		g.detailErr = ""
+		w.rebuildGraphRows()
+		return
+	}
+	g.expandedHash = hash
+	g.detailErr = ""
+	if g.details != nil {
+		if _, ok := g.details[hash]; ok {
+			g.detailLoading = false
+			w.rebuildGraphRows()
+			return
+		}
+	}
+	repo, gen, ctx := g.repo, g.gen, g.ctx
+	if repo == nil || ctx == nil {
+		w.rebuildGraphRows()
+		return
+	}
+	g.detailLoading = true
+	g.detailGen++
+	dGen := g.detailGen
+	w.rebuildGraphRows()
+	go func() {
+		detail, err := repo.CommitDetails(ctx, hash)
+		w.update(func() {
+			g := &w.git
+			if gen != g.gen || dGen != g.detailGen || g.expandedHash != hash {
+				return
+			}
+			g.detailLoading = false
+			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					return
+				}
+				g.detailErr = shortMessage(err)
+				w.rebuildGraphRows()
+				return
+			}
+			if g.details == nil {
+				g.details = make(map[string]gitx.CommitDetail)
+			}
+			g.details[hash] = detail
+			g.detailErr = ""
+			w.rebuildGraphRows()
+		})
+	}()
+}
+
+// rebuildGraphRows builds the flattened row slice for the Git history list,
+// interleaving expanded commit metadata and changed files right beneath the
+// expanded commit row.
+func (w *Workbench) rebuildGraphRows() {
+	g := &w.git
+	rows := g.graphRows[:0]
+	for i, c := range g.history {
+		rows = append(rows, gitGraphRow{
+			kind:      graphRowCommit,
+			commitIdx: i,
+			hash:      c.Hash,
+		})
+		if g.expandedHash == c.Hash {
+			switch {
+			case g.detailLoading:
+				rows = append(rows, gitGraphRow{kind: graphRowDetailLoading, commitIdx: i, hash: c.Hash})
+			case g.detailErr != "":
+				rows = append(rows, gitGraphRow{kind: graphRowDetailError, commitIdx: i, hash: c.Hash})
+			case g.details != nil:
+				if d, ok := g.details[c.Hash]; ok {
+					rows = append(rows, gitGraphRow{kind: graphRowDetailMeta, commitIdx: i, hash: c.Hash})
+					for _, f := range d.Files {
+						rows = append(rows, gitGraphRow{
+							kind:      graphRowDetailFile,
+							commitIdx: i,
+							hash:      c.Hash,
+							file:      f,
+						})
+					}
+				}
+			}
+		}
+	}
+	if g.historyMore {
+		rows = append(rows, gitGraphRow{kind: graphRowLoadMore})
+	}
+	g.graphRows = rows
 }
 
 // markOf is how f changed, by its letter: M, A, D, R, U (untracked) or !
@@ -953,6 +1236,7 @@ func (w *Workbench) runRemote(kind remoteKind) {
 			w.gitFailed(err, failed)
 			return
 		}
+		w.git.historyDirty.Store(true)
 		w.toast(remoteDone(kind))
 	})
 }

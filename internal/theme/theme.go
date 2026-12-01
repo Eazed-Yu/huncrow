@@ -65,6 +65,25 @@ type Palette struct {
 	Syntax Syntax
 	// ANSI holds the 16 terminal colors for this palette.
 	ANSI ANSI
+	// Graph holds the lane colors for the Git commit history graph.
+	Graph [6]ui.Color
+}
+
+// GraphColor returns the commit graph color for lane index i, wrapping around
+// the palette and falling back to Light/Dark defaults when unset.
+func (p *Palette) GraphColor(i int) ui.Color {
+	colors := p.Graph
+	if colors[0].A == 0 {
+		if p.Dark {
+			colors = Dark.Graph
+		} else {
+			colors = Light.Graph
+		}
+	}
+	if i < 0 {
+		i = -i
+	}
+	return colors[i%len(colors)]
 }
 
 // Syntax is the colors of code, by the kind of token.
@@ -113,6 +132,14 @@ var Light = Palette{
 		Field:    ui.Hex("#1c1d1f"),
 	},
 	ANSI: LightANSI,
+	Graph: [6]ui.Color{
+		ui.Hex("#1d6ce0"),
+		ui.Hex("#9333ea"),
+		ui.Hex("#d97706"),
+		ui.Hex("#db2777"),
+		ui.Hex("#0d9488"),
+		ui.Hex("#ea580c"),
+	},
 }
 
 // Dark is the dark palette.
@@ -154,6 +181,14 @@ var Dark = Palette{
 		Field:    ui.Hex("#e3e3e5"),
 	},
 	ANSI: DarkANSI,
+	Graph: [6]ui.Color{
+		ui.Hex("#5a9ff0"),
+		ui.Hex("#b784f7"),
+		ui.Hex("#f2a93b"),
+		ui.Hex("#f46aa6"),
+		ui.Hex("#38c9b8"),
+		ui.Hex("#f58a54"),
+	},
 }
 
 // Sizes of the workbench's regions, in DIPs.
@@ -331,6 +366,19 @@ const (
 	// keeps when Tracked and Untracked share the panel.
 	GitSectionMin  float32 = 76
 	GitConflictMax float32 = 132
+	// Git commit history graph metrics.
+	GitGraphRowHeight   float32 = 26
+	GitGraphLaneWidth   float32 = 12
+	GitGraphPadLeft     float32 = 10
+	GitGraphStroke      float32 = 1.6
+	GitGraphDotRadius   float32 = 3.5
+	GitGraphRingRadius  float32 = 4.5
+	GitGraphInnerRadius float32 = 1.8
+	GitGraphHaloExtra   float32 = 1.6
+	GitGraphCornerRatio float32 = 0.65
+	GitGraphMin         float32 = 96
+	GitRefMaxWidth      float32 = 84
+	GitRefHeight        float32 = 16
 	// TreeDotSize is the dot after a folder of the tree with changes.
 	TreeDotSize float32 = 6
 
@@ -473,6 +521,10 @@ func FromScheme(s colortheme.Scheme) Palette {
 	for i, c := range s.ANSI {
 		ansi[i] = fromColor(c)
 	}
+	graph := Light.Graph
+	if s.Dark {
+		graph = Dark.Graph
+	}
 	return Palette{
 		Dark:       s.Dark,
 		Base:       fromColor(s.Base),
@@ -510,7 +562,8 @@ func FromScheme(s colortheme.Scheme) Palette {
 			Punct:    fromColor(s.Syntax.Punct),
 			Field:    fromColor(s.Syntax.Field),
 		},
-		ANSI: ansi,
+		ANSI:  ansi,
+		Graph: graph,
 	}
 }
 

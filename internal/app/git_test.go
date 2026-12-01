@@ -202,3 +202,98 @@ func TestHunkAt(t *testing.T) {
 		t.Errorf("hunkAt of no hunks = %d; want -1", got)
 	}
 }
+
+func TestComputeGitGraphSplitLayout(t *testing.T) {
+	spec := computeGitGraphSplitLayout(500, 0.45, true, true, 152, 96)
+	if !spec.showSplitter || spec.graphH != 225 || spec.minGraph != 96 || spec.maxGraph != 348 {
+		t.Fatalf("normal spec = %+v", spec)
+	}
+
+	low := computeGitGraphSplitLayout(500, 0.05, true, true, 152, 96)
+	if low.graphH != 96 {
+		t.Errorf("low clamped graphH = %v; want 96", low.graphH)
+	}
+
+	high := computeGitGraphSplitLayout(500, 0.95, true, true, 152, 96)
+	if high.graphH != 348 {
+		t.Errorf("high clamped graphH = %v; want 348", high.graphH)
+	}
+
+	tiny := computeGitGraphSplitLayout(100, 0.5, true, true, 150, 100)
+	if tiny.minGraph <= 0 || tiny.graphH > 100 {
+		t.Errorf("tiny viewport spec = %+v", tiny)
+	}
+
+	collapsed := computeGitGraphSplitLayout(500, 0.45, true, false, 152, 96)
+	if collapsed.showSplitter {
+		t.Errorf("collapsed graph should not show splitter: %+v", collapsed)
+	}
+}
+
+func TestRebuildGraphRowsAndHelpers(t *testing.T) {
+	w := &Workbench{}
+	g := &w.git
+	g.history = []gitx.LogCommit{
+		{Hash: "aaa111", Short: "aaa111", Subject: "second", IsHead: true},
+		{Hash: "bbb222", Short: "bbb222", Subject: "first"},
+	}
+	g.historyMore = true
+	w.rebuildGraphRows()
+	if len(g.graphRows) != 3 || g.graphRows[2].kind != graphRowLoadMore {
+		t.Fatalf("collapsed graphRows = %+v; want 2 commits + loadMore", g.graphRows)
+	}
+
+	// Expanding commit with cached detail inserts meta + file rows beneath it.
+	g.expandedHash = "aaa111"
+	g.details = map[string]gitx.CommitDetail{
+		"aaa111": {
+			Hash:  "aaa111",
+			Short: "aaa111",
+			Files: []gitx.CommitFile{
+				{Path: "a.go", Status: 'A'},
+				{Path: "b.go", Status: 'M'},
+			},
+		},
+	}
+	w.rebuildGraphRows()
+	if len(g.graphRows) != 6 ||
+		g.graphRows[0].kind != graphRowCommit ||
+		g.graphRows[1].kind != graphRowDetailMeta ||
+		g.graphRows[2].kind != graphRowDetailFile ||
+		g.graphRows[3].kind != graphRowDetailFile ||
+		g.graphRows[4].kind != graphRowCommit ||
+		g.graphRows[5].kind != graphRowLoadMore {
+		t.Fatalf("expanded graphRows = %+v", g.graphRows)
+	}
+
+	// primaryCommitRef prioritizes HEAD > local > tag > remote.
+	ref, ok := primaryCommitRef([]gitx.CommitRef{
+		{Name: "origin/main", Kind: gitx.RefRemote},
+		{Name: "v1.0", Kind: gitx.RefTag},
+		{Name: "feat", Kind: gitx.RefLocal},
+		{Name: "main", Kind: gitx.RefHead},
+	})
+	if !ok || ref.Kind != gitx.RefHead || ref.Name != "main" {
+		t.Errorf("primaryCommitRef = %+v, %v; want HEAD main", ref, ok)
+	}
+
+	// commitFileMark maps git diff-tree status codes.
+	if m := commitFileMark('A'); m.kind != markAdded || m.letter != "A" {
+		t.Errorf("commitFileMark('A') = %+v", m)
+	}
+	if m := commitFileMark('D'); m.kind != markDeleted || m.letter != "D" {
+		t.Errorf("commitFileMark('D') = %+v", m)
+	}
+	if m := commitFileMark('R'); m.kind != markModified || m.letter != "R" {
+		t.Errorf("commitFileMark('R') = %+v", m)
+	}
+
+	// diffCommit path and tab title formatting.
+	doc := &diffDoc{mode: diffCommit, file: filepath.FromSlash("/repo/main.go"), commitHash: "1234567890", commitShort: "1234567"}
+	if got := commitDiffPath("1234567890", "main.go"); got == diffPath(diffWorking, "main.go") {
+		t.Errorf("commitDiffPath collided with working diff path: %q", got)
+	}
+	if got := diffTabName(doc); got == "" || got == "main.go" {
+		t.Errorf("diffTabName(diffCommit) = %q; want title containing short hash", got)
+	}
+}

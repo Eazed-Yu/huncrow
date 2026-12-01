@@ -30,6 +30,8 @@ const (
 	// diffDisk compares the file on disk with the editor's text, as the
 	// file changed on disk while edited.
 	diffDisk
+	// diffCommit compares a historical commit against its first parent.
+	diffCommit
 )
 
 // diffPrefix starts the paths of diff tabs, which no file has.
@@ -40,8 +42,15 @@ type diffDoc struct {
 	mode diffMode
 	// file is the file compared, as the workbench names it.
 	file string
-	st   *editor.DiffState
-	err  string
+	// Commit metadata for diffCommit tabs.
+	commitHash  string
+	commitShort string
+	parentHash  string
+	relPath     string
+	origPath    string
+	fileStatus  byte
+	st          *editor.DiffState
+	err         string
 	// notText tells that a side is not text, which the viewer cannot
 	// show.
 	notText bool
@@ -58,6 +67,11 @@ func diffPath(mode diffMode, file string) string {
 	return diffPrefix + strconv.Itoa(int(mode)) + "\x00" + file
 }
 
+// commitDiffPath is the path of the diff tab showing file in commitHash.
+func commitDiffPath(commitHash, relPath string) string {
+	return diffPrefix + strconv.Itoa(int(diffCommit)) + "\x00" + commitHash + "\x00" + relPath
+}
+
 // diffName is the name of a diff tab.
 func diffName(mode diffMode, file string) string {
 	name := filepath.Base(file)
@@ -68,6 +82,17 @@ func diffName(mode diffMode, file string) string {
 		return locales.DiffDisk(name)
 	}
 	return locales.DiffWorking(name)
+}
+
+// diffTabName is the title of the diff tab d.
+func diffTabName(d *diffDoc) string {
+	if d == nil {
+		return ""
+	}
+	if d.mode == diffCommit {
+		return locales.DiffCommit(filepath.Base(d.file), d.commitShort)
+	}
+	return diffName(d.mode, d.file)
 }
 
 // blobText is the text of a version of the file name as Git holds it,
@@ -86,13 +111,42 @@ func blobText(name string, b []byte, fallback document.Encoding) (string, bool) 
 // line of its new side (the first change for 0).
 func (w *Workbench) openDiff(mode diffMode, file string, line int) {
 	path := diffPath(mode, file)
+	d := &diffDoc{mode: mode, file: file, goLine: line}
+	w.openDiffDoc(path, d)
+}
+
+// openCommitDiff shows a file's diff for a historical commit in a read-only
+// diff tab, comparing its first parent (if any) with the commit.
+func (w *Workbench) openCommitDiff(detail gitx.CommitDetail, file gitx.CommitFile) {
+	if detail.Hash == "" || file.Path == "" {
+		return
+	}
+	abs := w.git.absPath(file.Path)
+	parent := ""
+	if len(detail.Parents) > 0 {
+		parent = detail.Parents[0]
+	}
+	d := &diffDoc{
+		mode:        diffCommit,
+		file:        abs,
+		commitHash:  detail.Hash,
+		commitShort: detail.Short,
+		parentHash:  parent,
+		relPath:     file.Path,
+		origPath:    file.OrigPath,
+		fileStatus:  file.Status,
+		goLine:      0,
+	}
+	w.openDiffDoc(commitDiffPath(detail.Hash, file.Path), d)
+}
+
+func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 	if t := w.tabFor(path); t != nil {
-		t.diff.goLine = line
+		t.diff.goLine = d.goLine
 		w.activate(t.id, true)
 		return
 	}
 	w.nav.Visit(w.place())
-	d := &diffDoc{mode: mode, file: file, goLine: line}
 	var t *docTab
 	for _, p := range w.tabs {
 		if p.preview && !p.dirty() && !p.saving {
@@ -138,6 +192,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 	repo := w.git.repo
 	rel, inRepo := w.git.relPath(d.file)
 	mode, file := d.mode, d.file
+	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
 	if mode == diffDisk && buf == nil {
 		d.err = locales.DiffFailed(fs.ErrNotExist.Error())
 		return
@@ -149,11 +204,11 @@ func (w *Workbench) loadDiff(t *docTab) {
 	fallback := w.fallbackEncoding()
 	go func() {
 		var s diffSides
-		blob := func(rev string) string {
-			if repo == nil || !inRepo || s.err != nil || s.notText {
+		blobAt := func(rev, repoRel string) string {
+			if repo == nil || repoRel == "" || s.err != nil || s.notText {
 				return ""
 			}
-			b, err := repo.Show(ctx, rev, rel)
+			b, err := repo.Show(ctx, rev, repoRel)
 			if err != nil {
 				if !errors.Is(err, fs.ErrNotExist) {
 					s.err = err
@@ -163,6 +218,12 @@ func (w *Workbench) loadDiff(t *docTab) {
 			text, ok := blobText(file, b, fallback)
 			s.notText = s.notText || !ok
 			return text
+		}
+		blob := func(rev string) string {
+			if !inRepo {
+				return ""
+			}
+			return blobAt(rev, rel)
 		}
 		disk := func() string {
 			doc, err := document.Load(file, document.LoadOptions{Fallback: fallback})
@@ -178,6 +239,17 @@ func (w *Workbench) loadDiff(t *docTab) {
 			return doc.Text
 		}
 		switch mode {
+		case diffCommit:
+			if parentHash != "" && fileStatus != 'A' {
+				oldRel := commitOrig
+				if oldRel == "" {
+					oldRel = commitRel
+				}
+				s.old = blobAt(parentHash, oldRel)
+			}
+			if fileStatus != 'D' {
+				s.new = blobAt(commitHash, commitRel)
+			}
 		case diffStaged:
 			s.old, s.new = blob("HEAD"), blob("")
 		case diffDisk:
@@ -237,10 +309,10 @@ func (w *Workbench) readOnly(file string) bool {
 }
 
 // refreshDiffs reads the texts of the diff tabs again, as the status
-// changes.
+// changes. Historical commit diffs are immutable and skipped.
 func (w *Workbench) refreshDiffs() {
 	for _, t := range w.tabs {
-		if t.diff != nil {
+		if t.diff != nil && t.diff.mode != diffCommit {
 			w.loadDiff(t)
 		}
 	}

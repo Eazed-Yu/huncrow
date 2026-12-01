@@ -145,7 +145,7 @@ func (t *docTab) name() string {
 	case kindSettings:
 		return locales.SettingsTitle()
 	case kindDiff:
-		return diffName(t.diff.mode, t.diff.file)
+		return diffTabName(t.diff)
 	}
 	return filepath.Base(t.path)
 }

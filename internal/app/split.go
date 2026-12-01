@@ -352,7 +352,17 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 	case kindDiff:
 		dst.kind = kindDiff
 		if src.diff != nil {
-			dst.diff = &diffDoc{mode: src.diff.mode, file: src.diff.file, goLine: -1}
+			dst.diff = &diffDoc{
+				mode:        src.diff.mode,
+				file:        src.diff.file,
+				commitHash:  src.diff.commitHash,
+				commitShort: src.diff.commitShort,
+				parentHash:  src.diff.parentHash,
+				relPath:     src.diff.relPath,
+				origPath:    src.diff.origPath,
+				fileStatus:  src.diff.fileStatus,
+				goLine:      -1,
+			}
 			w.loadDiff(dst)
 		}
 	default:

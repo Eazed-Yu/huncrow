@@ -4715,15 +4715,241 @@ func (msgs Messages) GitUndoDone() string {
 // GitNoCommits says "No commits yet"
 // in the language the app shows.
 //
-// Under the commit box in a repository with no commits.
+// Empty state shown in the Git history graph when a repository has no
+// commits.
 func GitNoCommits() string { return In(i18n.Locale()).GitNoCommits() }
 
 // GitNoCommits says "No commits yet"
 // in the language of msgs.
 //
-// Under the commit box in a repository with no commits.
+// Empty state shown in the Git history graph when a repository has no
+// commits.
 func (msgs Messages) GitNoCommits() string {
 	return Catalog.Format(msgs.locale, "gitNoCommits", nil)
+}
+
+// GitGroupGraph says "Graph"
+// in the language the app shows.
+//
+// Section heading for the Git commit history graph.
+func GitGroupGraph() string { return In(i18n.Locale()).GitGroupGraph() }
+
+// GitGroupGraph says "Graph"
+// in the language of msgs.
+//
+// Section heading for the Git commit history graph.
+func (msgs Messages) GitGroupGraph() string {
+	return Catalog.Format(msgs.locale, "gitGroupGraph", nil)
+}
+
+// GitGraphScopeAll says "All"
+// in the language the app shows.
+//
+// Short label for showing commits from all branches in the Git graph.
+func GitGraphScopeAll() string { return In(i18n.Locale()).GitGraphScopeAll() }
+
+// GitGraphScopeAll says "All"
+// in the language of msgs.
+//
+// Short label for showing commits from all branches in the Git graph.
+func (msgs Messages) GitGraphScopeAll() string {
+	return Catalog.Format(msgs.locale, "gitGraphScopeAll", nil)
+}
+
+// GitGraphScopeCurrent says "Current"
+// in the language the app shows.
+//
+// Short label for showing commits from the current branch in the Git graph.
+func GitGraphScopeCurrent() string { return In(i18n.Locale()).GitGraphScopeCurrent() }
+
+// GitGraphScopeCurrent says "Current"
+// in the language of msgs.
+//
+// Short label for showing commits from the current branch in the Git graph.
+func (msgs Messages) GitGraphScopeCurrent() string {
+	return Catalog.Format(msgs.locale, "gitGraphScopeCurrent", nil)
+}
+
+// GitGraphScopeToggle says "Switch between all branches and current branch"
+// in the language the app shows.
+//
+// Tooltip for toggling the Git commit history scope.
+func GitGraphScopeToggle() string { return In(i18n.Locale()).GitGraphScopeToggle() }
+
+// GitGraphScopeToggle says "Switch between all branches and current branch"
+// in the language of msgs.
+//
+// Tooltip for toggling the Git commit history scope.
+func (msgs Messages) GitGraphScopeToggle() string {
+	return Catalog.Format(msgs.locale, "gitGraphScopeToggle", nil)
+}
+
+// GitGraphLocateHead says "Scroll to HEAD"
+// in the language the app shows.
+//
+// Tooltip for scrolling the Git history graph to the current HEAD commit.
+func GitGraphLocateHead() string { return In(i18n.Locale()).GitGraphLocateHead() }
+
+// GitGraphLocateHead says "Scroll to HEAD"
+// in the language of msgs.
+//
+// Tooltip for scrolling the Git history graph to the current HEAD commit.
+func (msgs Messages) GitGraphLocateHead() string {
+	return Catalog.Format(msgs.locale, "gitGraphLocateHead", nil)
+}
+
+// GitGraphRefresh says "Refresh History"
+// in the language the app shows.
+//
+// Tooltip for refreshing the Git commit history graph.
+func GitGraphRefresh() string { return In(i18n.Locale()).GitGraphRefresh() }
+
+// GitGraphRefresh says "Refresh History"
+// in the language of msgs.
+//
+// Tooltip for refreshing the Git commit history graph.
+func (msgs Messages) GitGraphRefresh() string {
+	return Catalog.Format(msgs.locale, "gitGraphRefresh", nil)
+}
+
+// GitGraphLoading says "Loading history…"
+// in the language the app shows.
+//
+// Placeholder text while loading commit history.
+func GitGraphLoading() string { return In(i18n.Locale()).GitGraphLoading() }
+
+// GitGraphLoading says "Loading history…"
+// in the language of msgs.
+//
+// Placeholder text while loading commit history.
+func (msgs Messages) GitGraphLoading() string {
+	return Catalog.Format(msgs.locale, "gitGraphLoading", nil)
+}
+
+// GitGraphLoadMore says "Load More Commits"
+// in the language the app shows.
+//
+// Button label at the bottom of the Git history list to load older commits.
+func GitGraphLoadMore() string { return In(i18n.Locale()).GitGraphLoadMore() }
+
+// GitGraphLoadMore says "Load More Commits"
+// in the language of msgs.
+//
+// Button label at the bottom of the Git history list to load older commits.
+func (msgs Messages) GitGraphLoadMore() string {
+	return Catalog.Format(msgs.locale, "gitGraphLoadMore", nil)
+}
+
+// GitGraphLoadingMore says "Loading more…"
+// in the language the app shows.
+//
+// Status label while loading the next page of commits.
+func GitGraphLoadingMore() string { return In(i18n.Locale()).GitGraphLoadingMore() }
+
+// GitGraphLoadingMore says "Loading more…"
+// in the language of msgs.
+//
+// Status label while loading the next page of commits.
+func (msgs Messages) GitGraphLoadingMore() string {
+	return Catalog.Format(msgs.locale, "gitGraphLoadingMore", nil)
+}
+
+// GitGraphResize says "Resize history section"
+// in the language the app shows.
+//
+// Accessible label for the splitter resizing the Git history section.
+func GitGraphResize() string { return In(i18n.Locale()).GitGraphResize() }
+
+// GitGraphResize says "Resize history section"
+// in the language of msgs.
+//
+// Accessible label for the splitter resizing the Git history section.
+func (msgs Messages) GitGraphResize() string {
+	return Catalog.Format(msgs.locale, "gitGraphResize", nil)
+}
+
+// GitCommitLoading says "Loading commit details…"
+// in the language the app shows.
+//
+// Status text while loading details and changed files of a selected commit.
+func GitCommitLoading() string { return In(i18n.Locale()).GitCommitLoading() }
+
+// GitCommitLoading says "Loading commit details…"
+// in the language of msgs.
+//
+// Status text while loading details and changed files of a selected commit.
+func (msgs Messages) GitCommitLoading() string {
+	return Catalog.Format(msgs.locale, "gitCommitLoading", nil)
+}
+
+// GitCommitFilesCount says "{count, plural, one {# file changed} other {# files changed}}"
+// in the language the app shows.
+//
+// Summary of how many files changed in an expanded commit.
+func GitCommitFilesCount(count int) string { return In(i18n.Locale()).GitCommitFilesCount(count) }
+
+// GitCommitFilesCount says "{count, plural, one {# file changed} other {# files changed}}"
+// in the language of msgs.
+//
+// Summary of how many files changed in an expanded commit.
+func (msgs Messages) GitCommitFilesCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitCommitFilesCount", map[string]any{"count": count})
+}
+
+// GitCommitNoFiles says "No file changes"
+// in the language the app shows.
+//
+// Shown inside an expanded empty commit that has no changed files.
+func GitCommitNoFiles() string { return In(i18n.Locale()).GitCommitNoFiles() }
+
+// GitCommitNoFiles says "No file changes"
+// in the language of msgs.
+//
+// Shown inside an expanded empty commit that has no changed files.
+func (msgs Messages) GitCommitNoFiles() string {
+	return Catalog.Format(msgs.locale, "gitCommitNoFiles", nil)
+}
+
+// GitCopyHash says "Copy Commit Hash"
+// in the language the app shows.
+//
+// Action label to copy a commit's full hash.
+func GitCopyHash() string { return In(i18n.Locale()).GitCopyHash() }
+
+// GitCopyHash says "Copy Commit Hash"
+// in the language of msgs.
+//
+// Action label to copy a commit's full hash.
+func (msgs Messages) GitCopyHash() string {
+	return Catalog.Format(msgs.locale, "gitCopyHash", nil)
+}
+
+// GitCopyMessage says "Copy Commit Message"
+// in the language the app shows.
+//
+// Action label to copy a commit's subject or message.
+func GitCopyMessage() string { return In(i18n.Locale()).GitCopyMessage() }
+
+// GitCopyMessage says "Copy Commit Message"
+// in the language of msgs.
+//
+// Action label to copy a commit's subject or message.
+func (msgs Messages) GitCopyMessage() string {
+	return Catalog.Format(msgs.locale, "gitCopyMessage", nil)
+}
+
+// GitHashCopied says "Copied {short}"
+// in the language the app shows.
+//
+// Toast shown after copying a commit hash.
+func GitHashCopied(short string) string { return In(i18n.Locale()).GitHashCopied(short) }
+
+// GitHashCopied says "Copied {short}"
+// in the language of msgs.
+//
+// Toast shown after copying a commit hash.
+func (msgs Messages) GitHashCopied(short string) string {
+	return Catalog.Format(msgs.locale, "gitHashCopied", map[string]any{"short": short})
 }
 
 // TimeJustNow says "just now"
@@ -5304,6 +5530,20 @@ func DiffDisk(name string) string { return In(i18n.Locale()).DiffDisk(name) }
 // changes.
 func (msgs Messages) DiffDisk(name string) string {
 	return Catalog.Format(msgs.locale, "diffDisk", map[string]any{"name": name})
+}
+
+// DiffCommit says "{name} ({short})"
+// in the language the app shows.
+//
+// The title of a diff tab showing a file's changes in a historical commit.
+func DiffCommit(name string, short string) string { return In(i18n.Locale()).DiffCommit(name, short) }
+
+// DiffCommit says "{name} ({short})"
+// in the language of msgs.
+//
+// The title of a diff tab showing a file's changes in a historical commit.
+func (msgs Messages) DiffCommit(name string, short string) string {
+	return Catalog.Format(msgs.locale, "diffCommit", map[string]any{"name": name, "short": short})
 }
 
 // DiffNotText says "This file can't be compared as text."
