@@ -6,7 +6,7 @@
 
 <h1 align="center">Huncrow</h1>
 
-Huncrow (from *hunger crow*) is a fast, lightweight native code editor written in Go for macOS, Windows and Linux. Built with [mygo](https://github.com/egoist/mygo) without Electron or WebView, it brings editing, LSP intelligence, Git workflow, Markdown preview and an integrated terminal into one native desktop app.
+Huncrow (from *hunger crow*) is a fast, lightweight native code editor built in Go with [mygo](https://github.com/egoist/mygo) for macOS, Windows and Linux. Rendered purely in native Go with no WebView, it brings editing, LSP intelligence, Git workflow, Markdown preview and an integrated terminal into one desktop app.
 
 ## Features
 
@@ -47,7 +47,7 @@ Huncrow (from *hunger crow*) is a fast, lightweight native code editor written i
   - Live-reloaded `settings.json` and customizable chorded `keybindings.json`
 
 - **Everyday use**
-  - Pure native UI with zero Electron / Chromium / WebView overhead
+  - Pure Go native rendering with no WebView or browser runtime
   - Embedded JetBrains Mono font, Lucide UI icons and Material Icon Theme file icons
   - Built-in English, Simplified Chinese and Traditional Chinese, plus drop-in JSON language packs
   - Signed in-app delta updates across macOS, Windows and Linux

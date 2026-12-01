@@ -6,7 +6,7 @@
 
 <h1 align="center">Huncrow</h1>
 
-Huncrow（源自 *hunger crow*，饥饿的乌鸦）是一款使用 Go 编写的轻量极速原生代码编辑器，支持 macOS、Windows 和 Linux。基于 [mygo](https://github.com/egoist/mygo) 构建，不依赖 Electron 或 WebView，将代码编辑、LSP 语言智能、Git 工作流、Markdown 预览与集成终端集于一体。
+Huncrow（源自 *hunger crow*，饥饿的乌鸦）是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的轻量极速原生代码编辑器，支持 macOS、Windows 和 Linux。采用纯 Go 原生渲染、无 WebView，将代码编辑、LSP 语言智能、Git 工作流、Markdown 预览与集成终端集于一体。
 
 ## 功能
 
@@ -47,7 +47,7 @@ Huncrow（源自 *hunger crow*，饥饿的乌鸦）是一款使用 Go 编写的�
   - 支持热重载的 `settings.json` 与可自定义和弦快捷键的 `keybindings.json`
 
 - **日常体验**
-  - 纯原生桌面界面，零 Electron / Chromium / WebView 开销
+  - 纯 Go 原生界面渲染，无 WebView 与浏览器内核开销
   - 内嵌 JetBrains Mono 代码字体、Lucide 界面图标与 Material Icon Theme 文件图标
   - 内置 English、简体中文与繁體中文，支持放入外部 JSON 语言包扩展更多语言
   - 跨平台签名校验与增量应用内自动更新
