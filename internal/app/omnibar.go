@@ -250,7 +250,13 @@ func (w *Workbench) fileItem(rel string, positions []int) omniItem {
 	}
 	root := w.ws.Root()
 	abs := filepath.Join(root, filepath.FromSlash(rel))
-	it.run = func(bool) { w.openFile(abs, true) }
+	it.run = func(split bool) {
+		if split {
+			w.openFileToSide(abs, true)
+			return
+		}
+		w.openFile(abs, true)
+	}
 	return it
 }
 

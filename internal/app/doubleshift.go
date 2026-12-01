@@ -4,26 +4,16 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-)
 
-const (
-	// doubleShiftMaxInterval is the maximum elapsed time between two clean
-	// Shift taps to open file search.
-	doubleShiftMaxInterval = 400 * time.Millisecond
-	// doubleShiftMaxHold is the maximum duration a single Shift press may be
-	// held and still count as a tap.
-	doubleShiftMaxHold = 350 * time.Millisecond
+	"github.com/Licoy/huncrow/internal/keymap"
 )
 
 // doubleShiftState tracks consecutive clean Shift taps to open quick file
-// search. Its state machine mirrors keymap.DoubleShift so it can be aliased or
-// swapped directly after merge.
+// search using keymap.DoubleShift, plus the last observed modifiers for
+// unfocused-root fallback.
 type doubleShiftState struct {
-	down      bool
-	downAt    time.Time
-	dirty     bool
-	lastTapAt time.Time
-	lastMods  ui.Modifiers
+	tracker  keymap.DoubleShift
+	lastMods ui.Modifiers
 }
 
 // shiftDown records a Shift key press at now. repeat reports OS key-repeat;
@@ -32,26 +22,7 @@ func (d *doubleShiftState) shiftDown(now time.Time, repeat, otherMods bool) {
 	if now.IsZero() {
 		now = time.Now()
 	}
-	if otherMods {
-		d.cancel()
-		return
-	}
-	if repeat {
-		if !d.down {
-			d.cancel()
-		}
-		return
-	}
-	if d.down {
-		// Another Shift key went down while one was already held (e.g.
-		// Left Shift + Right Shift overlap): not a clean tap.
-		d.dirty = true
-		d.lastTapAt = time.Time{}
-		return
-	}
-	d.down = true
-	d.downAt = now
-	d.dirty = false
+	d.tracker.ShiftDown(now, repeat, otherMods)
 }
 
 // shiftUp records a Shift key release at now and reports whether a double-Shift
@@ -60,34 +31,12 @@ func (d *doubleShiftState) shiftUp(now time.Time, otherMods bool) bool {
 	if now.IsZero() {
 		now = time.Now()
 	}
-	if otherMods || !d.down || d.dirty {
-		d.cancel()
-		return false
-	}
-	hold := now.Sub(d.downAt)
-	d.down = false
-	d.downAt = time.Time{}
-	if hold < 0 || hold > doubleShiftMaxHold {
-		d.lastTapAt = time.Time{}
-		return false
-	}
-	if !d.lastTapAt.IsZero() {
-		gap := now.Sub(d.lastTapAt)
-		if gap >= 0 && gap <= doubleShiftMaxInterval {
-			d.lastTapAt = time.Time{}
-			return true
-		}
-	}
-	d.lastTapAt = now
-	return false
+	return d.tracker.ShiftUp(now, otherMods)
 }
 
 // cancel aborts any in-progress tap or pending first tap.
 func (d *doubleShiftState) cancel() {
-	d.down = false
-	d.downAt = time.Time{}
-	d.dirty = false
-	d.lastTapAt = time.Time{}
+	d.tracker.Cancel()
 }
 
 func isShiftCode(code ui.KeyCode) bool {

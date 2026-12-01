@@ -142,15 +142,32 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 		})
 	}
 
+	tabID := t.id
+	tabGroup := t.group
+	canMove := w.splitOpen || len(w.groupTabs(tabGroup)) > 1
 	entries = append(entries,
 		menuEntry{Sep: true},
 		menuEntry{
 			Icon:     icons.SplitEditor,
 			Label:    editorMenuSplitRight(),
 			Shortcut: w.shortcut("editor.split").Text,
-			Do:       func() { w.run("editor.split") },
+			Do:       func() { w.splitTab(tabID) },
+		},
+		menuEntry{
+			Icon:     icons.ArrowRight,
+			Label:    splitLabelMoveOtherGroup(),
+			Shortcut: w.shortcut("editor.moveToOtherGroup").Text,
+			Disabled: !canMove,
+			Do:       func() { w.moveTabToOtherGroup(tabID) },
 		},
 	)
+	if w.splitOpen {
+		entries = append(entries, menuEntry{
+			Icon:  icons.Close,
+			Label: splitLabelCloseGroup(),
+			Do:    func() { w.closeGroup(tabGroup) },
+		})
+	}
 
 	if file := t.file(); file != "" {
 		inWorkspace := w.ws != nil && inside(file, w.ws.Root())

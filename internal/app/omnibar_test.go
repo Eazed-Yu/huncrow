@@ -517,20 +517,24 @@ func TestDoubleShiftRejectsNonGestures(t *testing.T) {
 	w.ask = nil
 	tt.Frame()
 
-	// Verify direct state machine unit invariants (OS repeat + third tap).
+	// Verify direct state machine unit invariants (OS repeat cancels + clean double-tap triggers + third tap ignored).
 	var ds doubleShiftState
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	ds.shiftDown(t0, false, false)
-	ds.shiftDown(t0.Add(20*time.Millisecond), true, false) // OS repeat keeps original downAt
+	ds.shiftDown(t0.Add(20*time.Millisecond), true, false) // OS repeat cancels held key
 	if ds.shiftUp(t0.Add(50*time.Millisecond), false) {
-		t.Fatal("first tap must not trigger")
+		t.Fatal("repeated press must not trigger")
 	}
-	ds.shiftDown(t0.Add(200*time.Millisecond), false, false)
-	if !ds.shiftUp(t0.Add(250*time.Millisecond), false) {
-		t.Fatal("second tap within 400ms should trigger")
+	ds.shiftDown(t0.Add(100*time.Millisecond), false, false)
+	if ds.shiftUp(t0.Add(140*time.Millisecond), false) {
+		t.Fatal("first clean tap after cancelled repeat must not trigger")
 	}
-	ds.shiftDown(t0.Add(300*time.Millisecond), false, false)
-	if ds.shiftUp(t0.Add(330*time.Millisecond), false) {
+	ds.shiftDown(t0.Add(240*time.Millisecond), false, false)
+	if !ds.shiftUp(t0.Add(280*time.Millisecond), false) {
+		t.Fatal("second clean tap within 400ms should trigger")
+	}
+	ds.shiftDown(t0.Add(340*time.Millisecond), false, false)
+	if ds.shiftUp(t0.Add(370*time.Millisecond), false) {
 		t.Fatal("third consecutive tap must not trigger")
 	}
 }
