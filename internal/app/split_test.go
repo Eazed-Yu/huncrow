@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -398,9 +399,45 @@ func TestSplitRatioClampingAndLayout(t *testing.T) {
 }
 
 func TestOpenFileToSideAndMoveDuplicate(t *testing.T) {
-	t1 := makeEditorTab(1, "/tmp/proj/a.go", "package a\n")
-	t2 := makeEditorTab(2, "/tmp/proj/b.go", "package b\n")
-	w := setupSplitWorkbench(t1, t2)
+	for _, mode := range []string{"standalone", "workspace", "external with workspace"} {
+		t.Run(mode, func(t *testing.T) {
+			root := t.TempDir()
+			w := setupSplitWorkbench()
+			if mode != "standalone" {
+				ws, err := workspace.Open(root, workspace.Options{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { ws.Close() })
+				w.ws, root = ws, ws.Root()
+			}
+			if mode == "external with workspace" {
+				root = t.TempDir()
+			}
+			path := filepath.Join(root, "a.go")
+			if err := os.WriteFile(path, []byte("package a\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			open := w.openExternalFile
+			if mode == "workspace" {
+				open = w.openFile
+			}
+			tab := open(path, false)
+			doc, err := tab.documentFile().Load(document.LoadOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.loaded(tab, doc, nil, false, nil, false)
+			t2 := makeEditorTab(w.nextID, filepath.Join(root, "b.go"), "package b\n")
+			w.nextID++
+			w.tabs = append(w.tabs, t2)
+			assertOpenFileToSideAndMoveDuplicate(t, w, tab)
+		})
+	}
+}
+
+func assertOpenFileToSideAndMoveDuplicate(t *testing.T, w *Workbench, t1 *docTab) {
+	t.Helper()
 
 	// openFileToSide of already-open file shares buffer immediately without disk load.
 	w.openFileToSide(t1.path, false)
@@ -410,6 +447,9 @@ func TestOpenFileToSideAndMoveDuplicate(t *testing.T) {
 	peer := w.groupTabs(1)[0]
 	if peer.st == nil || peer.st.Buffer != t1.st.Buffer {
 		t.Fatal("openFileToSide on an already-open file must share its *editor.Buffer")
+	}
+	if peer.scope != t1.scope || peer.external != t1.external {
+		t.Fatal("the peer must retain the source's access scope")
 	}
 
 	// Edit buffer, then move t1 from group 0 to group 1 (which already has peer):
@@ -424,5 +464,42 @@ func TestOpenFileToSideAndMoveDuplicate(t *testing.T) {
 	}
 	if w.active != peer.id || peer.st.Buffer.String() != "package a // dirty\n" {
 		t.Fatalf("peer should stay active with edits preserved: active=%d text=%q", w.active, peer.st.Buffer.String())
+	}
+}
+
+func TestOpenFileToSideKeepsWorkspaceScope(t *testing.T) {
+	w := setupSplitWorkbench(makeEditorTab(1, filepath.Join(t.TempDir(), "a.go"), "package a\n"))
+	w.openFileToSide(filepath.Join(t.TempDir(), "unopened.go"), false)
+	if w.splitOpen || len(w.tabs) != 1 {
+		t.Fatal("an unopened path must not open without a workspace")
+	}
+
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ws.Close() })
+	w.ws = ws
+	out := filepath.Join(t.TempDir(), "outside.go")
+	if err := os.WriteFile(out, []byte("package outside\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(ws.Root(), "link.go")
+	if err := os.Symlink(out, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	external := w.openExternalFile(link, false)
+	doc, err := external.documentFile().Load(document.LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.loaded(external, doc, nil, false, nil, false)
+	w.fileItem("link.go", nil).run(true)
+	peer := w.activeTab()
+	if peer == external || peer.external || peer.scope != ws || peer.st != nil {
+		t.Fatal("workbench search must open a scoped tab even when an authorized external tab exists")
+	}
+	if _, err := peer.documentFile().Load(document.LoadOptions{}); !errors.Is(err, workspace.ErrOutsideWorkspace) {
+		t.Fatalf("workspace-derived link load: %v", err)
 	}
 }

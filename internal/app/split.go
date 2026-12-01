@@ -420,8 +420,8 @@ func (w *Workbench) insertIndexForGroup(gi int) int {
 
 // splitActiveEditor splits the active tab of the active group into the other group.
 func (w *Workbench) splitActiveEditor() {
-	if id := w.activeTabIDIn(w.activeGroup); id != 0 {
-		w.splitTab(id)
+	if tab := w.activeTabIn(w.activeGroup); tab != nil {
+		w.openFileToSide(tab.path, false)
 	}
 }
 
@@ -437,7 +437,7 @@ func (w *Workbench) splitTab(id int) {
 	w.nav.Visit(w.place())
 	w.splitOpen = true
 
-	if existing := w.tabForInGroup(src.path, dst); existing != nil {
+	if existing := w.scopedTab(src.path, dst, src.external); existing != nil {
 		w.activeGroup = dst
 		w.groupActive[dst] = existing.id
 		w.active = existing.id
@@ -463,14 +463,25 @@ func (w *Workbench) splitTab(id int) {
 // closed, and activates that group. When no tabs are open yet, it opens in
 // group 0 to avoid leaving an empty primary pane.
 func (w *Workbench) openFileToSide(path string, preview bool) {
-	if len(w.tabs) == 0 {
-		w.openFileInGroup(path, preview, 0)
+	tab := w.activeTabIn(w.activeGroup)
+	if tab == nil || tab.path != path {
+		tab = w.tabFor(path)
+	}
+	if tab != nil && tab.group == w.activeGroup && !preview {
+		w.splitTab(tab.id)
 		return
 	}
-	dst := 1 - w.activeGroup
-	w.splitOpen = true
-	w.openFileInGroup(path, preview, dst)
-	w.focusGroupPending = dst + 1
+	w.openDocumentToSide(path, preview, tab != nil && tab.external)
+}
+
+func (w *Workbench) openDocumentToSide(path string, preview, external bool) {
+	dst := 0
+	if len(w.tabs) != 0 {
+		dst = 1 - w.activeGroup
+	}
+	if tab := w.openDocument(path, preview, dst, external); tab != nil {
+		w.focusGroupPending = tab.group + 1
+	}
 }
 
 // moveActiveToOtherGroup moves the active tab of the active group to the other group.
@@ -496,7 +507,7 @@ func (w *Workbench) moveTabToOtherGroup(id int) {
 	dstGroup := 1 - srcGroup
 	w.bottomMax = false
 
-	if existing := w.tabForInGroup(t.path, dstGroup); existing != nil {
+	if existing := w.scopedTab(t.path, dstGroup, t.external); existing != nil {
 		if !t.preview {
 			existing.preview = false
 		}
