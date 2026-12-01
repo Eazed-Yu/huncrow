@@ -32,3 +32,22 @@ func TestSharedSaveSerializesAndPreservesNewMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestSaveMovesBaselineWhenUndoOccursDuringWrite(t *testing.T) {
+	tab := makeEditorTab(1, "file", "old")
+	w := setupSplitWorkbench(tab)
+	w.splitTab(tab.id)
+	peer := w.groupTabs(1)[0]
+	tab.st.Buffer.Set("written")
+	version := tab.st.Buffer.Version()
+	tab.st.Buffer.Undo()
+
+	w.saved(tab, tab.path, "written", "written", version, tab.metaVer, document.UTF8, document.LF, document.Stamp{Size: 7}, nil)
+	if !tab.dirty() || !peer.dirty() || tab.st.Buffer.String() != "old" {
+		t.Fatal("undo during save must preserve the current text and compare it to what was written")
+	}
+	tab.st.Buffer.Redo()
+	if tab.dirty() || peer.dirty() {
+		t.Fatal("returning to the text written on disk must be clean in both views")
+	}
+}

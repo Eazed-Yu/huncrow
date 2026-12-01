@@ -173,6 +173,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	t.err, t.saveErr = nil, nil
 	t.enc, t.eol, t.indent, t.stamp, t.size = doc.Encoding, doc.EOL, doc.Indent, doc.Stamp, doc.Stamp.Size
 	t.savedEnc, t.savedEOL, t.metaDirty = doc.Encoding, doc.EOL, false
+	t.savedText = nil
 	t.metaVer++
 	t.deleted, t.conflict, t.force = false, false, false
 	if !keep {
@@ -441,6 +442,9 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 			t.st.Buffer.Edit(textEdit(text, written))
 		}
 		t.st.Buffer.MarkSaved()
+		t.savedText = nil
+	} else {
+		t.savedText = &written
 	}
 	w.syncPeerAfterSave(t, path, metaVer, enc, eol, stamp)
 	w.lspSaveTab(t, written)
@@ -562,7 +566,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 	case kindText:
 		w.configure(t, p)
 		w.syncColumnDrag(t)
-		if t.preview && t.st.Buffer.Modified() {
+		if t.preview && t.dirty() {
 			t.preview = false
 		}
 		if !isMarkdownTab(t) {

@@ -84,6 +84,9 @@ type docTab struct {
 	savedEOL  document.EOL
 	metaDirty bool
 	metaVer   uint64
+	// savedText supplies the actual disk baseline when the buffer advanced
+	// during a save, since MyGo can only mark its current text as saved.
+	savedText *string
 
 	// Status-bar manual overrides for indentation and syntax language.
 	indentOverride bool
@@ -141,7 +144,28 @@ type docTab struct {
 	colSel     columnSelState
 }
 
-func (t *docTab) dirty() bool { return (t.st != nil && t.st.Buffer.Modified()) || t.metaDirty }
+func (t *docTab) dirty() bool {
+	if t.metaDirty || t.st == nil {
+		return t.metaDirty
+	}
+	if t.savedText == nil {
+		return t.st.Buffer.Modified()
+	}
+	return !matchesSavedText(t.st.Buffer, *t.savedText)
+}
+
+func matchesSavedText(buffer *editor.Buffer, saved string) bool {
+	if buffer.Len() != len(saved) {
+		return false
+	}
+	match := true
+	buffer.Snapshot().Chunks(0, len(saved), func(chunk string) bool {
+		match = saved[:len(chunk)] == chunk
+		saved = saved[len(chunk):]
+		return match
+	})
+	return match
+}
 
 func (t *docTab) needsClosePrompt() bool { return t.dirty() || t.deleted }
 

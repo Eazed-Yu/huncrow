@@ -294,6 +294,7 @@ func (dst *docTab) copyFileState(src *docTab) {
 	dst.enc, dst.eol, dst.indent = src.enc, src.eol, src.indent
 	dst.stamp, dst.size = src.stamp, src.size
 	dst.savedEnc, dst.savedEOL = src.savedEnc, src.savedEOL
+	dst.savedText = src.savedText
 	dst.metaDirty, dst.metaVer = src.metaDirty, src.metaVer
 	dst.deleted, dst.conflict, dst.force = src.deleted, src.conflict, src.force
 	dst.info, dst.err, dst.saveErr = src.info, src.err, src.saveErr
@@ -375,6 +376,7 @@ func (w *Workbench) syncPeerAfterSave(t *docTab, path string, metaVer uint64, en
 		}
 		peer.deleted, peer.conflict, peer.force = false, false, false
 		peer.saveErr = nil
+		peer.savedText = t.savedText
 		peer.savedMetadata(metaVer, enc, eol)
 	}
 }
