@@ -20,7 +20,10 @@ func (t *docTab) canSaveAs() bool {
 }
 
 func (w *Workbench) saveAsActive() {
-	t := w.activeTab()
+	w.saveAs(w.activeTab())
+}
+
+func (w *Workbench) saveAs(t *docTab) {
 	if !t.canSaveAs() || w.savingTab(t) != nil || w.win == nil {
 		return
 	}

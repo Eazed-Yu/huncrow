@@ -130,6 +130,7 @@ type Workbench struct {
 	// saver debounces workspace state writes; sessionReady guards against
 	// saving before a workspace's initial session has been restored.
 	saver         *session.Saver
+	drafts        *draftState
 	sessionReady  bool
 	lastSession   session.State
 	recentFolders []session.RecentEntry
@@ -375,6 +376,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.lspInstallDialogView(c, p)
 	w.contextMenuView(c, p)
 	w.syncOpenDocuments()
+	w.syncDrafts()
 	w.syncAutoSave(c)
 	w.syncSession()
 }

@@ -173,7 +173,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	t.err, t.saveErr = nil, nil
 	t.enc, t.eol, t.indent, t.stamp, t.size = doc.Encoding, doc.EOL, doc.Indent, doc.Stamp, doc.Stamp.Size
 	t.savedEnc, t.savedEOL, t.metaDirty = doc.Encoding, doc.EOL, false
-	t.savedText = nil
+	t.savedText, t.recovered = nil, false
 	t.lossy = doc.Lossy
 	t.metaVer++
 	t.deleted, t.conflict, t.force = false, false, false
@@ -487,7 +487,7 @@ func (w *Workbench) saved(t *docTab, result saveResult) {
 func (w *Workbench) applySavedDocument(t *docTab, result saveResult) {
 	t.stamp, t.size = result.stamp, result.stamp.Size
 	t.saveErr = nil
-	t.deleted, t.conflict, t.force = false, false, false
+	t.deleted, t.conflict, t.force, t.recovered = false, false, false, false
 	t.savedMetadata(result.before.metaVer, result.enc, result.eol)
 	if t.st.Buffer.Version() == result.before.version {
 		if result.written != result.text {
@@ -621,6 +621,12 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		w.conflictBanner(c.Key("banner-conflict-"+gs), p, t, gs)
 	}
 	w.fileStateBanner(c, p, t, gs)
+	if t.recovered {
+		banner(c.Key("banner-draft-"+gs), p, icons.Warning, p.Warning, locales.BannerRecoveredDraft(), func() {
+			textButton(c.Key("save-draft-as"), p, locales.ActionFileSaveAs(), buttonSmall).
+				OnClick(func() { w.saveAs(t) })
+		})
+	}
 	if t.lossy {
 		banner(c.Key("banner-lossy-"+gs), p, icons.Warning, p.Warning, locales.BannerLossyDecode(), nil)
 	}

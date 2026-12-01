@@ -71,7 +71,7 @@ func (w *Workbench) dirtyTabsForClose(ids []int) []int {
 // true, the workspace session is flushed before tabs are dropped (used when
 // switching folders or closing the window).
 func (w *Workbench) askCloseWithSave(ids []int, saveSession bool, then func()) {
-	if w.confirm != nil || w.closing != nil {
+	if w.confirm != nil || w.closing != nil || (w.drafts != nil && w.drafts.closing != nil) {
 		return
 	}
 	w.closing = &closeRequest{ids: ids, saveSession: saveSession, then: then}
@@ -79,6 +79,14 @@ func (w *Workbench) askCloseWithSave(ids []int, saveSession bool, then func()) {
 }
 
 func (w *Workbench) finishClose(ids []int, saveSession bool, then func()) {
+	if w.drafts != nil {
+		w.closeAfterDrafts(ids, saveSession, then)
+		return
+	}
+	w.finalizeClose(ids, saveSession, then)
+}
+
+func (w *Workbench) finalizeClose(ids []int, saveSession bool, then func()) {
 	if saveSession {
 		w.flushSession()
 		w.sessionReady = false
@@ -134,7 +142,7 @@ func (w *Workbench) closeBlockedByIO(ids []int) bool {
 
 func (w *Workbench) canCloseImmediately() bool {
 	ids := w.tabIDs()
-	return len(w.dirtyTabsForClose(ids)) == 0 && !w.closeBlockedByIO(ids)
+	return len(w.dirtyTabsForClose(ids)) == 0 && !w.closeBlockedByIO(ids) && !w.draftsNeedClose()
 }
 
 func (w *Workbench) discardClose(req *closeRequest) {

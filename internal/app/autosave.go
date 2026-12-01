@@ -22,13 +22,13 @@ type autoSaveJob struct {
 }
 
 func (w *Workbench) canAutoSave(t *docTab) bool {
-	if w.shutDown || w.confirm != nil || w.closing != nil ||
+	if w.shutDown || w.confirm != nil || w.closing != nil || (w.drafts != nil && w.drafts.closing != nil) ||
 		!t.canSaveOriginal() || t.path == "" || t.stamp == (document.Stamp{}) ||
 		!t.dirty() || w.tree.changingPath(t.path) {
 		return false
 	}
 	for _, tab := range append(w.peerTabs(t), t) {
-		if tab.deleted || tab.conflict || tab.force || tab.err != nil || tab.saveErr != nil || tab.saving {
+		if tab.recovered || tab.deleted || tab.conflict || tab.force || tab.err != nil || tab.saveErr != nil || tab.saving {
 			return false
 		}
 	}

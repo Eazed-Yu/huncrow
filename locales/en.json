@@ -1,4 +1,12 @@
 {
+  "bannerRecoveredDraft": "Recovered unsaved draft.",
+  "draftRestoreFailed": "Could not restore editor drafts: {error}",
+  "draftWriteFailed": "Could not save editor drafts: {error}",
+  "draftOpenConflict": "Close the edited tab {name} before reopening this workspace to recover its stored draft.",
+  "@bannerRecoveredDraft": {"description": "Banner shown above a document restored from a saved recovery draft."},
+  "@draftRestoreFailed": {"description": "Toast and log for a failure opening the workspace recovery drafts.", "placeholders": {"error": {"type": "String"}}},
+  "@draftWriteFailed": {"description": "Toast and log for a failure persisting recovery drafts.", "placeholders": {"error": {"type": "String"}}},
+  "@draftOpenConflict": {"description": "Recovery could not replace a newer open tab and keeps the earlier stored draft.", "placeholders": {"name": {"type": "String"}}},
   "saveAsCopyStillOpen": "Saved a copy at {name}. The original tab is still open.",
   "@saveAsCopyStillOpen": {"description": "Toast when the destination was opened during Save As and the editing view remains on the original.", "placeholders": {"name": {"type": "String"}}},
   "actionFileSaveAs": "Save As…",

@@ -36,6 +36,64 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// BannerRecoveredDraft says "Recovered unsaved draft."
+// in the language the app shows.
+//
+// Banner shown above a document restored from a saved recovery draft.
+func BannerRecoveredDraft() string { return In(i18n.Locale()).BannerRecoveredDraft() }
+
+// BannerRecoveredDraft says "Recovered unsaved draft."
+// in the language of msgs.
+//
+// Banner shown above a document restored from a saved recovery draft.
+func (msgs Messages) BannerRecoveredDraft() string {
+	return Catalog.Format(msgs.locale, "bannerRecoveredDraft", nil)
+}
+
+// DraftRestoreFailed says "Could not restore editor drafts: {error}"
+// in the language the app shows.
+//
+// Toast and log for a failure opening the workspace recovery drafts.
+func DraftRestoreFailed(error string) string { return In(i18n.Locale()).DraftRestoreFailed(error) }
+
+// DraftRestoreFailed says "Could not restore editor drafts: {error}"
+// in the language of msgs.
+//
+// Toast and log for a failure opening the workspace recovery drafts.
+func (msgs Messages) DraftRestoreFailed(error string) string {
+	return Catalog.Format(msgs.locale, "draftRestoreFailed", map[string]any{"error": error})
+}
+
+// DraftWriteFailed says "Could not save editor drafts: {error}"
+// in the language the app shows.
+//
+// Toast and log for a failure persisting recovery drafts.
+func DraftWriteFailed(error string) string { return In(i18n.Locale()).DraftWriteFailed(error) }
+
+// DraftWriteFailed says "Could not save editor drafts: {error}"
+// in the language of msgs.
+//
+// Toast and log for a failure persisting recovery drafts.
+func (msgs Messages) DraftWriteFailed(error string) string {
+	return Catalog.Format(msgs.locale, "draftWriteFailed", map[string]any{"error": error})
+}
+
+// DraftOpenConflict says "Close the edited tab {name} before reopening this workspace to recover its stored draft."
+// in the language the app shows.
+//
+// Recovery could not replace a newer open tab and keeps the earlier stored
+// draft.
+func DraftOpenConflict(name string) string { return In(i18n.Locale()).DraftOpenConflict(name) }
+
+// DraftOpenConflict says "Close the edited tab {name} before reopening this workspace to recover its stored draft."
+// in the language of msgs.
+//
+// Recovery could not replace a newer open tab and keeps the earlier stored
+// draft.
+func (msgs Messages) DraftOpenConflict(name string) string {
+	return Catalog.Format(msgs.locale, "draftOpenConflict", map[string]any{"name": name})
+}
+
 // SaveAsCopyStillOpen says "Saved a copy at {name}. The original tab is still open."
 // in the language the app shows.
 //

@@ -42,7 +42,7 @@ func (w *Workbench) chooseFolder() {
 // persisting the outgoing workspace's session beforehand.
 func (w *Workbench) openFolder(dir string) {
 	same := w.ws != nil && fsutil.EqualPath(w.ws.Root(), dir)
-	if w.ws != nil && !same && len(w.tabs) > 0 {
+	if w.ws != nil && !same && (len(w.tabs) > 0 || w.draftsNeedClose()) {
 		w.askCloseWithSave(w.tabIDs(), true, func() { w.openFolder(dir) })
 		return
 	}
@@ -52,6 +52,7 @@ func (w *Workbench) openFolder(dir string) {
 	}
 	w.closeWorkspace()
 	if !same {
+		w.drafts = nil
 		w.tree.forgetAll()
 		w.nav = navHistory{}
 		w.recent = nil
@@ -61,17 +62,24 @@ func (w *Workbench) openFolder(dir string) {
 	w.wsGen++
 	gen := w.wsGen
 	stateDir := w.stateDir()
+	fallback := w.fallbackEncoding()
 	o := workspace.Options{
 		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Watcher: w.opts.Watcher,
 	}
 	go func() {
 		ws, err := workspace.Open(dir, o)
 		var st session.State
-		var stErr error
+		var stErr, draftErr error
+		var snapshot session.DraftSnapshot
+		var recovered []recoveredDraft
 		var recent []session.RecentEntry
 		if err == nil && stateDir != "" {
 			if !same {
 				st, stErr = session.Load(stateDir, ws.Root())
+				snapshot, draftErr = session.LoadDrafts(stateDir, ws.Root())
+				if draftErr == nil {
+					recovered = inspectDrafts(snapshot, fallback)
+				}
 			}
 			_ = session.AddRecent(stateDir, ws.Root())
 			recent = session.Recent(stateDir)
@@ -94,6 +102,9 @@ func (w *Workbench) openFolder(dir string) {
 				w.logf(outputApp, true, locales.OutputSessionRestoreFailed(stErr.Error()))
 			}
 			w.setWorkspace(ws, gen, st, same)
+			if !same && stateDir != "" {
+				w.installDrafts(stateDir, ws.Root(), snapshot.Sequence, recovered, draftErr)
+			}
 			w.rebuildAppMenu()
 		})
 	}()

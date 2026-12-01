@@ -1,4 +1,8 @@
 {
+  "bannerRecoveredDraft": "已復原未儲存的草稿。",
+  "draftRestoreFailed": "無法復原編輯草稿：{error}",
+  "draftWriteFailed": "無法寫入編輯草稿：{error}",
+  "draftOpenConflict": "請先關閉已編輯的分頁 {name}，再重新開啟工作區以復原已儲存的草稿。",
   "saveAsCopyStillOpen": "已儲存副本 {name}，原分頁仍保持開啟。",
   "actionFileSaveAs": "另存新檔…",
   "saveAsCopyName": "{name} 副本",

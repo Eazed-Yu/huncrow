@@ -88,6 +88,7 @@ type docTab struct {
 	// savedText supplies the actual disk baseline when the buffer advanced
 	// during a save, since MyGo can only mark its current text as saved.
 	savedText *string
+	recovered bool
 
 	// Status-bar manual overrides for indentation and syntax language.
 	indentOverride bool
@@ -147,6 +148,9 @@ type docTab struct {
 }
 
 func (t *docTab) dirty() bool {
+	if t.recovered {
+		return true
+	}
 	if t.metaDirty || t.st == nil {
 		return t.metaDirty
 	}

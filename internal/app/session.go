@@ -403,7 +403,7 @@ func (w *Workbench) closeFolder() {
 	if w.ws == nil {
 		return
 	}
-	if len(w.tabs) > 0 {
+	if len(w.tabs) > 0 || w.draftsNeedClose() {
 		w.askCloseWithSave(w.tabIDs(), true, func() { w.finishCloseFolder() })
 		return
 	}
@@ -413,6 +413,7 @@ func (w *Workbench) closeFolder() {
 }
 
 func (w *Workbench) finishCloseFolder() {
+	w.drafts = nil
 	w.closeWorkspace()
 	w.tree.forgetAll()
 	w.nav = navHistory{}
