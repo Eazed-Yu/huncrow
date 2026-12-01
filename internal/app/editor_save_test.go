@@ -69,14 +69,15 @@ func TestSaveCallbackAfterMoveKeepsEditorChanges(t *testing.T) {
 }
 
 func TestFileChangeSerializesWithEditorSave(t *testing.T) {
-	tab := makeEditorTab(1, "/folder/document", "previous")
+	folder := filepath.Join(t.TempDir(), "folder")
+	tab := makeEditorTab(1, filepath.Join(folder, "document"), "previous")
 	w := setupSplitWorkbench(tab)
 	tab.saving = true
-	if finish := w.beginFileChange([]string{"/folder"}); finish != nil {
+	if finish := w.beginFileChange([]string{folder}); finish != nil {
 		t.Fatal("file change started while a descendant save is in progress")
 	}
 	tab.saving = false
-	finish := w.beginFileChange([]string{"/folder"})
+	finish := w.beginFileChange([]string{folder})
 	if finish == nil {
 		t.Fatal("file change did not start")
 	}
