@@ -1,6 +1,8 @@
 package app
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/icons"
@@ -8,18 +10,30 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// titleBar is the window's title bar, under the window controls: the
-// project and branch switchers, and the omnibar's entry in the middle.
+// titleBarInlineMenuMinWidth is the narrowest window width on Windows and Linux
+// at which the title bar shows inline text menu buttons beside the project
+// switcher without crowding the centered omnibar. Narrower windows collapse
+// the menu bar into a compact hamburger menu button.
+const titleBarInlineMenuMinWidth = theme.OmniWidth + theme.TitleBarEndWidth + theme.LeftPanelWidth + theme.MenuMinWidth
+
+// titleBar is the window's title bar, under the window controls: the menu bar
+// on Windows/Linux, the project and branch switchers, the omnibar entry in the
+// middle, and the update and GitHub buttons at the trailing end.
 func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
+	w.syncNativeAppMenu()
 	bar := c.TitleBar()
 	start := theme.Space14
 	if bar.Left > 0 {
 		start = bar.Left + theme.Space6
 	}
 	end := theme.Space10 + bar.Right
+	winW, winH := c.Size()
 	ui.Row(c).Height(theme.TitleBarHeight).Shrink(0).Padding(0, end, 0, start).Gap(theme.Space2).
 		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).
 		DragWindow().Children(func() {
+		if w.goos != "darwin" {
+			w.titleBarMenu(c, p, winW, winH)
+		}
 		project := switcher(c.Key("project"), p, icons.Project, locales.TitleSwitchProject(), func() {
 			name := w.projectName()
 			if name == "" {
@@ -45,8 +59,91 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 			entry.OnClick(func() { w.openOmni("") })
 			w.omniPanel(c, p, entry)
 		})
-		ui.Box(c).Width(theme.TitleBarEndWidth).Shrink(1)
+		ui.Row(c).Width(theme.TitleBarEndWidth).MinWidth(theme.IconButtonSmall*2 + theme.Space2).Shrink(1).
+			Justify(ui.End).AlignItems(ui.Center).Gap(theme.Space2).Children(func() {
+			IconButton{
+				Icon:  icons.Update,
+				Label: menuActionCheckUpdates(),
+			}.Build(c.Key("title-update")).OnClick(w.checkForUpdates)
+			IconButton{
+				Icon:  icons.GitHub,
+				Label: menuActionGitHub(),
+			}.Build(c.Key("title-github")).OnClick(w.openGitHub)
+		})
 	})
+}
+
+// titleBarMenu renders the VS Code-style application menu bar in the title bar
+// on Windows and Linux: inline menu buttons on wide windows, collapsing to a
+// compact hamburger button on narrower windows.
+func (w *Workbench) titleBarMenu(c *ui.Context, p *theme.Palette, winW, winH float32) {
+	menuMaxH := max(theme.BottomPanelMin, winH-theme.TitleBarHeight-theme.Space24)
+	if winW < titleBarInlineMenuMinWidth {
+		open := !w.menu.ctx && w.menu.id == titleBarHamburgerMenuID
+		btn := IconButton{
+			Icon:  icons.Menu,
+			Label: menuBarLabel(),
+			On:    open,
+		}.Build(c.Key("menubar-hamburger"))
+		w.popupMenu(c, p, btn, popupMenuOptions{
+			ID:        titleBarHamburgerMenuID,
+			At:        ui.AnchorBottomStart,
+			Self:      ui.AnchorTopStart,
+			MarginTop: theme.Space4,
+			MaxHeight: menuMaxH,
+		}, w.titleBarHamburgerEntries)
+		return
+	}
+
+	sections := w.titleBarMenuSections()
+	anyBarOpen := !w.menu.ctx && strings.HasPrefix(w.menu.id, titleBarMenuIDPrefix) && w.menu.id != titleBarHamburgerMenuID
+	buttons := make([]ui.Element, len(sections))
+	ui.Row(c).Shrink(0).Gap(theme.Space2).AlignItems(ui.Center).
+		Role(ui.RoleToolbar).Label(menuBarLabel()).Children(func() {
+		for i, sec := range sections {
+			menuID := titleBarMenuIDPrefix + sec.id
+			open := !w.menu.ctx && w.menu.id == menuID
+			b := titleBarMenuButton(c.Key("menubar-"+sec.id), p, sec.label, open)
+			buttons[i] = b
+			if anyBarOpen && !open {
+				switch {
+				case b.Clicked():
+					// Close the previously open menu before popupMenu runs so
+					// only the clicked menu binds panelHandle in this frame.
+					w.closePopupMenu()
+				case b.Hovered():
+					w.openAnchoredMenu(menuID, nil)
+					c.Invalidate()
+				}
+			}
+		}
+	})
+	for i, sec := range sections {
+		w.popupMenu(c, p, buttons[i], popupMenuOptions{
+			ID:        titleBarMenuIDPrefix + sec.id,
+			At:        ui.AnchorBottomStart,
+			Self:      ui.AnchorTopStart,
+			MarginTop: theme.Space4,
+			MaxHeight: menuMaxH,
+		}, sec.build)
+	}
+	separator(c, p)
+}
+
+// titleBarMenuButton renders one compact top-level menu trigger in the title
+// bar on Windows and Linux.
+func titleBarMenuButton(c *ui.Context, p *theme.Palette, label string, open bool) ui.Element {
+	b := ui.ButtonBase(c).Height(theme.SwitcherHeight).Shrink(0).Padding(0, theme.Space6).
+		Radius(theme.RadiusS).Role(ui.RoleMenuButton).Label(label)
+	color := p.Text2
+	if open || b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+		color = p.Text
+	}
+	b.Children(func() {
+		ui.Text(c, label).FontSize(theme.FontUI).TextColor(color).SingleLine()
+	})
+	return b
 }
 
 // switcher is a title bar button showing what it switches, which opens its
