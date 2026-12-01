@@ -350,9 +350,7 @@ func (w *Workbench) pickerItems(query string) []omniItem {
 	}
 	switch w.omni.picker {
 	case pickTheme:
-		for _, m := range []theme.Mode{theme.ModeSystem, theme.ModeLight, theme.ModeDark} {
-			add(modeName(m), w.mode == m, func() { w.setMode(m) })
-		}
+		return w.themePickerOmniItems(query)
 	case pickLocale:
 		for _, tag := range localeTags {
 			add(localeName(tag), w.set.Locale == tag, func() { w.setLocaleSetting(tag) })

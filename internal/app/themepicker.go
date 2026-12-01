@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -9,6 +8,7 @@ import (
 	"github.com/Licoy/huncrow/internal/colortheme"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
 
 // themePickerSection renders the Color Theme Gallery and Import & Customize
@@ -317,73 +317,59 @@ func themeSourceBadge(th colortheme.Theme) string {
 	return themeStrSourceCustom()
 }
 
-// TODO(i18n): Migrate all themeStr* helpers below to locales/*.json and run `go tool mygo generate`.
-func themeStrSettingColorTheme() string { return "Color Theme" }
+// Localized theme picker and importer label accessors.
+func themeStrSettingColorTheme() string { return locales.SettingWorkbenchColorTheme() }
 func themeStrSettingColorThemeHint() string {
-	return "Choose a built-in, imported VS Code, or custom color palette for the workbench, editor, and terminal."
+	return locales.SettingWorkbenchColorThemeHint()
 }
-func themeStrSettingCustomizations() string { return "Color Customizations" }
+func themeStrSettingCustomizations() string { return locales.SettingWorkbenchColorCustomizations() }
 func themeStrSettingCustomizationsHint() string {
-	return "Override individual workbench or syntax colors of the active theme in settings.json."
+	return locales.SettingWorkbenchColorCustomizationsHint()
 }
-func themeStrFilterLabel() string      { return "Filter color themes" }
-func themeStrFilterAll() string        { return "All" }
-func themeStrFilterDual() string       { return "Dual" }
-func themeStrFilterDark() string       { return "Dark" }
-func themeStrFilterLight() string      { return "Light" }
-func themeStrFilterCustom() string     { return "Custom" }
-func themeStrKindDual() string         { return "Dual" }
-func themeStrKindDark() string         { return "Dark" }
-func themeStrKindLight() string        { return "Light" }
-func themeStrSourceCustom() string     { return "Custom" }
-func themeStrSourceVSCode() string     { return "VS Code" }
-func themeStrEmptyCustomTitle() string { return "No custom themes yet" }
-func themeStrEmptyCustomHint() string {
-	return "Import a VS Code theme from vscodethemes.com or a local .json / .vsix file, or create a custom theme below."
-}
-func themeStrEditTheme(name string) string   { return "Edit " + name + " JSON" }
-func themeStrDeleteTheme(name string) string { return "Delete " + name }
-func themeStrImportTitle() string            { return "Import & Customize" }
-func themeStrImportHint() string {
-	return "Paste a vscodethemes.com URL, VS Code Marketplace / OpenVSX link, publisher.extension ID, or direct .json / .vsix URL."
-}
-func themeStrImportURLLabel() string { return "Theme URL or extension ID" }
-func themeStrImportPlaceholder() string {
-	return "https://vscodethemes.com/e/publisher.theme/name or publisher.extension"
-}
-func themeStrImportButton() string       { return "Import" }
-func themeStrImportingButton() string    { return "Importing…" }
-func themeStrImportFileButton() string   { return "Import .json / .vsix File" }
-func themeStrImportFileTitle() string    { return "Import Color Theme" }
-func themeStrImportFilterName() string   { return "Color Themes (.json, .vsix)" }
-func themeStrCreateCustomButton() string { return "New Custom Theme" }
-func themeStrOpenFolderButton() string   { return "Open Themes Folder" }
-func themeStrCustomizationsTip() string {
-	return "Tip: Fine-tune individual colors anytime with workbench.colorCustomizations in settings.json."
-}
-func themeStrImportEmptyInput() string {
-	return "Enter a theme URL or publisher.extension ID to import."
-}
-func themeStrNoUserData() string {
-	return "User data directory is unavailable."
-}
-func themeStrImportEmpty() string {
-	return "No color themes were found in the imported package."
-}
-func themeStrImportFailed(msg string) string { return "Theme import failed: " + msg }
+func themeStrFilterLabel() string            { return locales.ThemeFilterLabel() }
+func themeStrFilterAll() string              { return locales.ThemeFilterAll() }
+func themeStrFilterDual() string             { return locales.ThemeFilterDual() }
+func themeStrFilterDark() string             { return locales.ThemeFilterDark() }
+func themeStrFilterLight() string            { return locales.ThemeFilterLight() }
+func themeStrFilterCustom() string           { return locales.ThemeFilterCustom() }
+func themeStrKindDual() string               { return locales.ThemeKindDual() }
+func themeStrKindDark() string               { return locales.ThemeKindDark() }
+func themeStrKindLight() string              { return locales.ThemeKindLight() }
+func themeStrSourceCustom() string           { return locales.ThemeSourceCustom() }
+func themeStrSourceVSCode() string           { return locales.ThemeSourceVSCode() }
+func themeStrEmptyCustomTitle() string       { return locales.ThemeEmptyCustomTitle() }
+func themeStrEmptyCustomHint() string        { return locales.ThemeEmptyCustomHint() }
+func themeStrEditTheme(name string) string   { return locales.ThemeEditJSON(name) }
+func themeStrDeleteTheme(name string) string { return locales.ThemeDelete(name) }
+func themeStrImportTitle() string            { return locales.ThemeImportTitle() }
+func themeStrImportHint() string             { return locales.ThemeImportHint() }
+func themeStrImportURLLabel() string         { return locales.ThemeImportURLLabel() }
+func themeStrImportPlaceholder() string      { return locales.ThemeImportPlaceholder() }
+func themeStrImportButton() string           { return locales.ThemeImportButton() }
+func themeStrImportingButton() string        { return locales.ThemeImportingButton() }
+func themeStrImportFileButton() string       { return locales.ThemeImportFileButton() }
+func themeStrImportFileTitle() string        { return locales.ThemeImportFileTitle() }
+func themeStrImportFilterName() string       { return locales.ThemeImportFilterName() }
+func themeStrCreateCustomButton() string     { return locales.ThemeCreateCustomButton() }
+func themeStrOpenFolderButton() string       { return locales.ThemeOpenFolderButton() }
+func themeStrCustomizationsTip() string      { return locales.ThemeCustomizationsTip() }
+func themeStrImportEmptyInput() string       { return locales.ThemeImportEmptyInput() }
+func themeStrNoUserData() string             { return locales.ThemeNoUserData() }
+func themeStrImportEmpty() string            { return locales.ThemeImportEmpty() }
+func themeStrImportFailed(msg string) string { return locales.ThemeImportFailed(msg) }
 func themeStrImported(name string, count int) string {
 	if count > 1 {
-		return fmt.Sprintf("Imported %d themes and switched to %s", count, name)
+		return locales.ThemeImportedMany(count, name)
 	}
-	return "Imported theme " + name
+	return locales.ThemeImportedOne(name)
 }
-func themeStrCreateFailed(msg string) string { return "Could not create custom theme: " + msg }
-func themeStrCreated(name string) string     { return "Created custom theme " + name }
+func themeStrCreateFailed(msg string) string { return locales.ThemeCreateFailed(msg) }
+func themeStrCreated(name string) string     { return locales.ThemeCreated(name) }
 func themeStrDeleteConfirmTitle(name string) string {
-	return "Delete theme \"" + name + "\"?"
+	return locales.ThemeDeleteConfirmTitle(name)
 }
 func themeStrDeleteConfirmBody(file string) string {
-	return "This permanently removes " + file + " from your themes folder."
+	return locales.ThemeDeleteConfirmBody(file)
 }
-func themeStrDeleteFailed(msg string) string { return "Could not delete theme: " + msg }
-func themeStrDeleted(name string) string     { return "Deleted theme " + name }
+func themeStrDeleteFailed(msg string) string { return locales.ThemeDeleteFailed(msg) }
+func themeStrDeleted(name string) string     { return locales.ThemeDeleted(name) }

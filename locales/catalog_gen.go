@@ -6865,3 +6865,1095 @@ func TabsSearchPlaceholder() string { return In(i18n.Locale()).TabsSearchPlaceho
 func (msgs Messages) TabsSearchPlaceholder() string {
 	return Catalog.Format(msgs.locale, "tabsSearchPlaceholder", nil)
 }
+
+// EditorMenuCut says "Cut"
+// in the language the app shows.
+//
+// Editor context menu item to cut the selected text.
+func EditorMenuCut() string { return In(i18n.Locale()).EditorMenuCut() }
+
+// EditorMenuCut says "Cut"
+// in the language of msgs.
+//
+// Editor context menu item to cut the selected text.
+func (msgs Messages) EditorMenuCut() string {
+	return Catalog.Format(msgs.locale, "editorMenuCut", nil)
+}
+
+// EditorMenuCopy says "Copy"
+// in the language the app shows.
+//
+// Editor context menu item to copy the selected text.
+func EditorMenuCopy() string { return In(i18n.Locale()).EditorMenuCopy() }
+
+// EditorMenuCopy says "Copy"
+// in the language of msgs.
+//
+// Editor context menu item to copy the selected text.
+func (msgs Messages) EditorMenuCopy() string {
+	return Catalog.Format(msgs.locale, "editorMenuCopy", nil)
+}
+
+// EditorMenuPaste says "Paste"
+// in the language the app shows.
+//
+// Editor context menu item to paste from the clipboard.
+func EditorMenuPaste() string { return In(i18n.Locale()).EditorMenuPaste() }
+
+// EditorMenuPaste says "Paste"
+// in the language of msgs.
+//
+// Editor context menu item to paste from the clipboard.
+func (msgs Messages) EditorMenuPaste() string {
+	return Catalog.Format(msgs.locale, "editorMenuPaste", nil)
+}
+
+// EditorMenuSelectAll says "Select All"
+// in the language the app shows.
+//
+// Editor context menu item to select the entire document.
+func EditorMenuSelectAll() string { return In(i18n.Locale()).EditorMenuSelectAll() }
+
+// EditorMenuSelectAll says "Select All"
+// in the language of msgs.
+//
+// Editor context menu item to select the entire document.
+func (msgs Messages) EditorMenuSelectAll() string {
+	return Catalog.Format(msgs.locale, "editorMenuSelectAll", nil)
+}
+
+// EditorMenuToggleComment says "Toggle Comment"
+// in the language the app shows.
+//
+// Editor context menu item to toggle line comments.
+func EditorMenuToggleComment() string { return In(i18n.Locale()).EditorMenuToggleComment() }
+
+// EditorMenuToggleComment says "Toggle Comment"
+// in the language of msgs.
+//
+// Editor context menu item to toggle line comments.
+func (msgs Messages) EditorMenuToggleComment() string {
+	return Catalog.Format(msgs.locale, "editorMenuToggleComment", nil)
+}
+
+// EditorMenuSelection says "Selection"
+// in the language the app shows.
+//
+// Editor context menu submenu containing selection commands.
+func EditorMenuSelection() string { return In(i18n.Locale()).EditorMenuSelection() }
+
+// EditorMenuSelection says "Selection"
+// in the language of msgs.
+//
+// Editor context menu submenu containing selection commands.
+func (msgs Messages) EditorMenuSelection() string {
+	return Catalog.Format(msgs.locale, "editorMenuSelection", nil)
+}
+
+// EditorMenuSelectNextOccurrence says "Select Next Occurrence"
+// in the language the app shows.
+//
+// Editor context menu item to add the next occurrence of the selected text.
+func EditorMenuSelectNextOccurrence() string {
+	return In(i18n.Locale()).EditorMenuSelectNextOccurrence()
+}
+
+// EditorMenuSelectNextOccurrence says "Select Next Occurrence"
+// in the language of msgs.
+//
+// Editor context menu item to add the next occurrence of the selected text.
+func (msgs Messages) EditorMenuSelectNextOccurrence() string {
+	return Catalog.Format(msgs.locale, "editorMenuSelectNextOccurrence", nil)
+}
+
+// EditorMenuSelectAllOccurrences says "Select All Occurrences"
+// in the language the app shows.
+//
+// Editor context menu item to select all occurrences of the current match.
+func EditorMenuSelectAllOccurrences() string {
+	return In(i18n.Locale()).EditorMenuSelectAllOccurrences()
+}
+
+// EditorMenuSelectAllOccurrences says "Select All Occurrences"
+// in the language of msgs.
+//
+// Editor context menu item to select all occurrences of the current match.
+func (msgs Messages) EditorMenuSelectAllOccurrences() string {
+	return Catalog.Format(msgs.locale, "editorMenuSelectAllOccurrences", nil)
+}
+
+// EditorMenuExpandSelection says "Expand Selection"
+// in the language the app shows.
+//
+// Editor context menu item to expand the current selection.
+func EditorMenuExpandSelection() string { return In(i18n.Locale()).EditorMenuExpandSelection() }
+
+// EditorMenuExpandSelection says "Expand Selection"
+// in the language of msgs.
+//
+// Editor context menu item to expand the current selection.
+func (msgs Messages) EditorMenuExpandSelection() string {
+	return Catalog.Format(msgs.locale, "editorMenuExpandSelection", nil)
+}
+
+// EditorMenuSplitIntoLines says "Split Into Lines"
+// in the language the app shows.
+//
+// Editor context menu item to split a multi-line selection into per-line
+// carets.
+func EditorMenuSplitIntoLines() string { return In(i18n.Locale()).EditorMenuSplitIntoLines() }
+
+// EditorMenuSplitIntoLines says "Split Into Lines"
+// in the language of msgs.
+//
+// Editor context menu item to split a multi-line selection into per-line
+// carets.
+func (msgs Messages) EditorMenuSplitIntoLines() string {
+	return Catalog.Format(msgs.locale, "editorMenuSplitIntoLines", nil)
+}
+
+// EditorMenuTransform says "Transform"
+// in the language the app shows.
+//
+// Editor context menu submenu containing text transformation commands.
+func EditorMenuTransform() string { return In(i18n.Locale()).EditorMenuTransform() }
+
+// EditorMenuTransform says "Transform"
+// in the language of msgs.
+//
+// Editor context menu submenu containing text transformation commands.
+func (msgs Messages) EditorMenuTransform() string {
+	return Catalog.Format(msgs.locale, "editorMenuTransform", nil)
+}
+
+// EditorMenuUppercase says "Uppercase"
+// in the language the app shows.
+//
+// Editor transform command converting selection to UPPERCASE.
+func EditorMenuUppercase() string { return In(i18n.Locale()).EditorMenuUppercase() }
+
+// EditorMenuUppercase says "Uppercase"
+// in the language of msgs.
+//
+// Editor transform command converting selection to UPPERCASE.
+func (msgs Messages) EditorMenuUppercase() string {
+	return Catalog.Format(msgs.locale, "editorMenuUppercase", nil)
+}
+
+// EditorMenuLowercase says "Lowercase"
+// in the language the app shows.
+//
+// Editor transform command converting selection to lowercase.
+func EditorMenuLowercase() string { return In(i18n.Locale()).EditorMenuLowercase() }
+
+// EditorMenuLowercase says "Lowercase"
+// in the language of msgs.
+//
+// Editor transform command converting selection to lowercase.
+func (msgs Messages) EditorMenuLowercase() string {
+	return Catalog.Format(msgs.locale, "editorMenuLowercase", nil)
+}
+
+// EditorMenuTitleCase says "Title Case"
+// in the language the app shows.
+//
+// Editor transform command converting selection to Title Case.
+func EditorMenuTitleCase() string { return In(i18n.Locale()).EditorMenuTitleCase() }
+
+// EditorMenuTitleCase says "Title Case"
+// in the language of msgs.
+//
+// Editor transform command converting selection to Title Case.
+func (msgs Messages) EditorMenuTitleCase() string {
+	return Catalog.Format(msgs.locale, "editorMenuTitleCase", nil)
+}
+
+// EditorMenuSnakeCase says "Snake Case"
+// in the language the app shows.
+//
+// Editor transform command converting selection to snake_case.
+func EditorMenuSnakeCase() string { return In(i18n.Locale()).EditorMenuSnakeCase() }
+
+// EditorMenuSnakeCase says "Snake Case"
+// in the language of msgs.
+//
+// Editor transform command converting selection to snake_case.
+func (msgs Messages) EditorMenuSnakeCase() string {
+	return Catalog.Format(msgs.locale, "editorMenuSnakeCase", nil)
+}
+
+// EditorMenuKebabCase says "Kebab Case"
+// in the language the app shows.
+//
+// Editor transform command converting selection to kebab-case.
+func EditorMenuKebabCase() string { return In(i18n.Locale()).EditorMenuKebabCase() }
+
+// EditorMenuKebabCase says "Kebab Case"
+// in the language of msgs.
+//
+// Editor transform command converting selection to kebab-case.
+func (msgs Messages) EditorMenuKebabCase() string {
+	return Catalog.Format(msgs.locale, "editorMenuKebabCase", nil)
+}
+
+// EditorMenuCamelCase says "Camel Case"
+// in the language the app shows.
+//
+// Editor transform command converting selection to camelCase.
+func EditorMenuCamelCase() string { return In(i18n.Locale()).EditorMenuCamelCase() }
+
+// EditorMenuCamelCase says "Camel Case"
+// in the language of msgs.
+//
+// Editor transform command converting selection to camelCase.
+func (msgs Messages) EditorMenuCamelCase() string {
+	return Catalog.Format(msgs.locale, "editorMenuCamelCase", nil)
+}
+
+// EditorMenuPascalCase says "Pascal Case"
+// in the language the app shows.
+//
+// Editor transform command converting selection to PascalCase.
+func EditorMenuPascalCase() string { return In(i18n.Locale()).EditorMenuPascalCase() }
+
+// EditorMenuPascalCase says "Pascal Case"
+// in the language of msgs.
+//
+// Editor transform command converting selection to PascalCase.
+func (msgs Messages) EditorMenuPascalCase() string {
+	return Catalog.Format(msgs.locale, "editorMenuPascalCase", nil)
+}
+
+// EditorMenuSortLines says "Sort Lines"
+// in the language the app shows.
+//
+// Editor transform command sorting selected lines alphabetically.
+func EditorMenuSortLines() string { return In(i18n.Locale()).EditorMenuSortLines() }
+
+// EditorMenuSortLines says "Sort Lines"
+// in the language of msgs.
+//
+// Editor transform command sorting selected lines alphabetically.
+func (msgs Messages) EditorMenuSortLines() string {
+	return Catalog.Format(msgs.locale, "editorMenuSortLines", nil)
+}
+
+// EditorMenuReverseLines says "Reverse Lines"
+// in the language the app shows.
+//
+// Editor transform command reversing the order of selected lines.
+func EditorMenuReverseLines() string { return In(i18n.Locale()).EditorMenuReverseLines() }
+
+// EditorMenuReverseLines says "Reverse Lines"
+// in the language of msgs.
+//
+// Editor transform command reversing the order of selected lines.
+func (msgs Messages) EditorMenuReverseLines() string {
+	return Catalog.Format(msgs.locale, "editorMenuReverseLines", nil)
+}
+
+// EditorMenuUniqueLines says "Unique Lines"
+// in the language the app shows.
+//
+// Editor transform command removing duplicate lines.
+func EditorMenuUniqueLines() string { return In(i18n.Locale()).EditorMenuUniqueLines() }
+
+// EditorMenuUniqueLines says "Unique Lines"
+// in the language of msgs.
+//
+// Editor transform command removing duplicate lines.
+func (msgs Messages) EditorMenuUniqueLines() string {
+	return Catalog.Format(msgs.locale, "editorMenuUniqueLines", nil)
+}
+
+// EditorMenuJoinLines says "Join Lines"
+// in the language the app shows.
+//
+// Editor transform command joining selected lines into one.
+func EditorMenuJoinLines() string { return In(i18n.Locale()).EditorMenuJoinLines() }
+
+// EditorMenuJoinLines says "Join Lines"
+// in the language of msgs.
+//
+// Editor transform command joining selected lines into one.
+func (msgs Messages) EditorMenuJoinLines() string {
+	return Catalog.Format(msgs.locale, "editorMenuJoinLines", nil)
+}
+
+// EditorMenuTrimTrailingWhitespace says "Trim Trailing Whitespace"
+// in the language the app shows.
+//
+// Editor transform command removing trailing whitespace from lines.
+func EditorMenuTrimTrailingWhitespace() string {
+	return In(i18n.Locale()).EditorMenuTrimTrailingWhitespace()
+}
+
+// EditorMenuTrimTrailingWhitespace says "Trim Trailing Whitespace"
+// in the language of msgs.
+//
+// Editor transform command removing trailing whitespace from lines.
+func (msgs Messages) EditorMenuTrimTrailingWhitespace() string {
+	return Catalog.Format(msgs.locale, "editorMenuTrimTrailingWhitespace", nil)
+}
+
+// EditorMenuFolding says "Folding"
+// in the language the app shows.
+//
+// Editor context menu submenu containing code folding commands.
+func EditorMenuFolding() string { return In(i18n.Locale()).EditorMenuFolding() }
+
+// EditorMenuFolding says "Folding"
+// in the language of msgs.
+//
+// Editor context menu submenu containing code folding commands.
+func (msgs Messages) EditorMenuFolding() string {
+	return Catalog.Format(msgs.locale, "editorMenuFolding", nil)
+}
+
+// EditorMenuFold says "Fold"
+// in the language the app shows.
+//
+// Editor folding command to collapse the current code block.
+func EditorMenuFold() string { return In(i18n.Locale()).EditorMenuFold() }
+
+// EditorMenuFold says "Fold"
+// in the language of msgs.
+//
+// Editor folding command to collapse the current code block.
+func (msgs Messages) EditorMenuFold() string {
+	return Catalog.Format(msgs.locale, "editorMenuFold", nil)
+}
+
+// EditorMenuUnfold says "Unfold"
+// in the language the app shows.
+//
+// Editor folding command to expand the current code block.
+func EditorMenuUnfold() string { return In(i18n.Locale()).EditorMenuUnfold() }
+
+// EditorMenuUnfold says "Unfold"
+// in the language of msgs.
+//
+// Editor folding command to expand the current code block.
+func (msgs Messages) EditorMenuUnfold() string {
+	return Catalog.Format(msgs.locale, "editorMenuUnfold", nil)
+}
+
+// EditorMenuFoldAll says "Fold All"
+// in the language the app shows.
+//
+// Editor folding command to collapse all foldable blocks.
+func EditorMenuFoldAll() string { return In(i18n.Locale()).EditorMenuFoldAll() }
+
+// EditorMenuFoldAll says "Fold All"
+// in the language of msgs.
+//
+// Editor folding command to collapse all foldable blocks.
+func (msgs Messages) EditorMenuFoldAll() string {
+	return Catalog.Format(msgs.locale, "editorMenuFoldAll", nil)
+}
+
+// EditorMenuUnfoldAll says "Unfold All"
+// in the language the app shows.
+//
+// Editor folding command to expand all folded blocks.
+func EditorMenuUnfoldAll() string { return In(i18n.Locale()).EditorMenuUnfoldAll() }
+
+// EditorMenuUnfoldAll says "Unfold All"
+// in the language of msgs.
+//
+// Editor folding command to expand all folded blocks.
+func (msgs Messages) EditorMenuUnfoldAll() string {
+	return Catalog.Format(msgs.locale, "editorMenuUnfoldAll", nil)
+}
+
+// ActionSplitRight says "Split Right"
+// in the language the app shows.
+//
+// Action opening the current file in a split editor pane beside the current
+// group.
+func ActionSplitRight() string { return In(i18n.Locale()).ActionSplitRight() }
+
+// ActionSplitRight says "Split Right"
+// in the language of msgs.
+//
+// Action opening the current file in a split editor pane beside the current
+// group.
+func (msgs Messages) ActionSplitRight() string {
+	return Catalog.Format(msgs.locale, "actionSplitRight", nil)
+}
+
+// ActionMoveToOtherGroup says "Move to Other Group"
+// in the language the app shows.
+//
+// Action moving the current tab to the other split editor group.
+func ActionMoveToOtherGroup() string { return In(i18n.Locale()).ActionMoveToOtherGroup() }
+
+// ActionMoveToOtherGroup says "Move to Other Group"
+// in the language of msgs.
+//
+// Action moving the current tab to the other split editor group.
+func (msgs Messages) ActionMoveToOtherGroup() string {
+	return Catalog.Format(msgs.locale, "actionMoveToOtherGroup", nil)
+}
+
+// ActionFocusOtherGroup says "Focus Other Editor Group"
+// in the language the app shows.
+//
+// Command switching keyboard focus to the other split editor group.
+func ActionFocusOtherGroup() string { return In(i18n.Locale()).ActionFocusOtherGroup() }
+
+// ActionFocusOtherGroup says "Focus Other Editor Group"
+// in the language of msgs.
+//
+// Command switching keyboard focus to the other split editor group.
+func (msgs Messages) ActionFocusOtherGroup() string {
+	return Catalog.Format(msgs.locale, "actionFocusOtherGroup", nil)
+}
+
+// ActionCloseGroup says "Close Group"
+// in the language the app shows.
+//
+// Action closing all tabs in the current split editor group.
+func ActionCloseGroup() string { return In(i18n.Locale()).ActionCloseGroup() }
+
+// ActionCloseGroup says "Close Group"
+// in the language of msgs.
+//
+// Action closing all tabs in the current split editor group.
+func (msgs Messages) ActionCloseGroup() string {
+	return Catalog.Format(msgs.locale, "actionCloseGroup", nil)
+}
+
+// ResizeSplitEditors says "Resize Split Editors"
+// in the language the app shows.
+//
+// Accessible label for the vertical splitter between split editor groups.
+func ResizeSplitEditors() string { return In(i18n.Locale()).ResizeSplitEditors() }
+
+// ResizeSplitEditors says "Resize Split Editors"
+// in the language of msgs.
+//
+// Accessible label for the vertical splitter between split editor groups.
+func (msgs Messages) ResizeSplitEditors() string {
+	return Catalog.Format(msgs.locale, "resizeSplitEditors", nil)
+}
+
+// SettingWorkbenchColorTheme says "Color Theme"
+// in the language the app shows.
+//
+// Name of the workbench.colorTheme setting.
+func SettingWorkbenchColorTheme() string { return In(i18n.Locale()).SettingWorkbenchColorTheme() }
+
+// SettingWorkbenchColorTheme says "Color Theme"
+// in the language of msgs.
+//
+// Name of the workbench.colorTheme setting.
+func (msgs Messages) SettingWorkbenchColorTheme() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchColorTheme", nil)
+}
+
+// SettingWorkbenchColorThemeHint says "Choose a built-in, imported VS Code, or custom color palette for the workbench, editor, and terminal."
+// in the language the app shows.
+//
+// Description of the workbench.colorTheme setting.
+func SettingWorkbenchColorThemeHint() string {
+	return In(i18n.Locale()).SettingWorkbenchColorThemeHint()
+}
+
+// SettingWorkbenchColorThemeHint says "Choose a built-in, imported VS Code, or custom color palette for the workbench, editor, and terminal."
+// in the language of msgs.
+//
+// Description of the workbench.colorTheme setting.
+func (msgs Messages) SettingWorkbenchColorThemeHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchColorThemeHint", nil)
+}
+
+// SettingWorkbenchColorCustomizations says "Color Customizations"
+// in the language the app shows.
+//
+// Name of the workbench.colorCustomizations setting.
+func SettingWorkbenchColorCustomizations() string {
+	return In(i18n.Locale()).SettingWorkbenchColorCustomizations()
+}
+
+// SettingWorkbenchColorCustomizations says "Color Customizations"
+// in the language of msgs.
+//
+// Name of the workbench.colorCustomizations setting.
+func (msgs Messages) SettingWorkbenchColorCustomizations() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchColorCustomizations", nil)
+}
+
+// SettingWorkbenchColorCustomizationsHint says "Override individual workbench or syntax colors of the active theme in settings.json."
+// in the language the app shows.
+//
+// Description of the workbench.colorCustomizations setting.
+func SettingWorkbenchColorCustomizationsHint() string {
+	return In(i18n.Locale()).SettingWorkbenchColorCustomizationsHint()
+}
+
+// SettingWorkbenchColorCustomizationsHint says "Override individual workbench or syntax colors of the active theme in settings.json."
+// in the language of msgs.
+//
+// Description of the workbench.colorCustomizations setting.
+func (msgs Messages) SettingWorkbenchColorCustomizationsHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchColorCustomizationsHint", nil)
+}
+
+// ThemeFilterLabel says "Filter color themes"
+// in the language the app shows.
+//
+// Accessible label for the color theme category filter pills.
+func ThemeFilterLabel() string { return In(i18n.Locale()).ThemeFilterLabel() }
+
+// ThemeFilterLabel says "Filter color themes"
+// in the language of msgs.
+//
+// Accessible label for the color theme category filter pills.
+func (msgs Messages) ThemeFilterLabel() string {
+	return Catalog.Format(msgs.locale, "themeFilterLabel", nil)
+}
+
+// ThemeFilterAll says "All"
+// in the language the app shows.
+//
+// Filter pill showing all color themes.
+func ThemeFilterAll() string { return In(i18n.Locale()).ThemeFilterAll() }
+
+// ThemeFilterAll says "All"
+// in the language of msgs.
+//
+// Filter pill showing all color themes.
+func (msgs Messages) ThemeFilterAll() string {
+	return Catalog.Format(msgs.locale, "themeFilterAll", nil)
+}
+
+// ThemeFilterDual says "Dual"
+// in the language the app shows.
+//
+// Filter pill showing dual-mode adaptive light/dark themes.
+func ThemeFilterDual() string { return In(i18n.Locale()).ThemeFilterDual() }
+
+// ThemeFilterDual says "Dual"
+// in the language of msgs.
+//
+// Filter pill showing dual-mode adaptive light/dark themes.
+func (msgs Messages) ThemeFilterDual() string {
+	return Catalog.Format(msgs.locale, "themeFilterDual", nil)
+}
+
+// ThemeFilterDark says "Dark"
+// in the language the app shows.
+//
+// Filter pill showing dark color themes.
+func ThemeFilterDark() string { return In(i18n.Locale()).ThemeFilterDark() }
+
+// ThemeFilterDark says "Dark"
+// in the language of msgs.
+//
+// Filter pill showing dark color themes.
+func (msgs Messages) ThemeFilterDark() string {
+	return Catalog.Format(msgs.locale, "themeFilterDark", nil)
+}
+
+// ThemeFilterLight says "Light"
+// in the language the app shows.
+//
+// Filter pill showing light color themes.
+func ThemeFilterLight() string { return In(i18n.Locale()).ThemeFilterLight() }
+
+// ThemeFilterLight says "Light"
+// in the language of msgs.
+//
+// Filter pill showing light color themes.
+func (msgs Messages) ThemeFilterLight() string {
+	return Catalog.Format(msgs.locale, "themeFilterLight", nil)
+}
+
+// ThemeFilterCustom says "Custom"
+// in the language the app shows.
+//
+// Filter pill showing imported and user-created custom themes.
+func ThemeFilterCustom() string { return In(i18n.Locale()).ThemeFilterCustom() }
+
+// ThemeFilterCustom says "Custom"
+// in the language of msgs.
+//
+// Filter pill showing imported and user-created custom themes.
+func (msgs Messages) ThemeFilterCustom() string {
+	return Catalog.Format(msgs.locale, "themeFilterCustom", nil)
+}
+
+// ThemeKindDual says "Dual"
+// in the language the app shows.
+//
+// Badge indicating a theme supports both light and dark modes.
+func ThemeKindDual() string { return In(i18n.Locale()).ThemeKindDual() }
+
+// ThemeKindDual says "Dual"
+// in the language of msgs.
+//
+// Badge indicating a theme supports both light and dark modes.
+func (msgs Messages) ThemeKindDual() string {
+	return Catalog.Format(msgs.locale, "themeKindDual", nil)
+}
+
+// ThemeKindDark says "Dark"
+// in the language the app shows.
+//
+// Badge indicating a dark-only theme.
+func ThemeKindDark() string { return In(i18n.Locale()).ThemeKindDark() }
+
+// ThemeKindDark says "Dark"
+// in the language of msgs.
+//
+// Badge indicating a dark-only theme.
+func (msgs Messages) ThemeKindDark() string {
+	return Catalog.Format(msgs.locale, "themeKindDark", nil)
+}
+
+// ThemeKindLight says "Light"
+// in the language the app shows.
+//
+// Badge indicating a light-only theme.
+func ThemeKindLight() string { return In(i18n.Locale()).ThemeKindLight() }
+
+// ThemeKindLight says "Light"
+// in the language of msgs.
+//
+// Badge indicating a light-only theme.
+func (msgs Messages) ThemeKindLight() string {
+	return Catalog.Format(msgs.locale, "themeKindLight", nil)
+}
+
+// ThemeSourceCustom says "Custom"
+// in the language the app shows.
+//
+// Badge indicating a user-created custom theme.
+func ThemeSourceCustom() string { return In(i18n.Locale()).ThemeSourceCustom() }
+
+// ThemeSourceCustom says "Custom"
+// in the language of msgs.
+//
+// Badge indicating a user-created custom theme.
+func (msgs Messages) ThemeSourceCustom() string {
+	return Catalog.Format(msgs.locale, "themeSourceCustom", nil)
+}
+
+// ThemeSourceVSCode says "VS Code"
+// in the language the app shows.
+//
+// Badge indicating a theme imported from VS Code or vscodethemes.com.
+func ThemeSourceVSCode() string { return In(i18n.Locale()).ThemeSourceVSCode() }
+
+// ThemeSourceVSCode says "VS Code"
+// in the language of msgs.
+//
+// Badge indicating a theme imported from VS Code or vscodethemes.com.
+func (msgs Messages) ThemeSourceVSCode() string {
+	return Catalog.Format(msgs.locale, "themeSourceVSCode", nil)
+}
+
+// ThemeEmptyCustomTitle says "No custom themes yet"
+// in the language the app shows.
+//
+// Empty state heading when the Custom themes filter has no entries.
+func ThemeEmptyCustomTitle() string { return In(i18n.Locale()).ThemeEmptyCustomTitle() }
+
+// ThemeEmptyCustomTitle says "No custom themes yet"
+// in the language of msgs.
+//
+// Empty state heading when the Custom themes filter has no entries.
+func (msgs Messages) ThemeEmptyCustomTitle() string {
+	return Catalog.Format(msgs.locale, "themeEmptyCustomTitle", nil)
+}
+
+// ThemeEmptyCustomHint says "Import a VS Code theme from vscodethemes.com or a local .json / .vsix file, or create a custom theme below."
+// in the language the app shows.
+//
+// Empty state hint explaining how to add custom or VS Code themes.
+func ThemeEmptyCustomHint() string { return In(i18n.Locale()).ThemeEmptyCustomHint() }
+
+// ThemeEmptyCustomHint says "Import a VS Code theme from vscodethemes.com or a local .json / .vsix file, or create a custom theme below."
+// in the language of msgs.
+//
+// Empty state hint explaining how to add custom or VS Code themes.
+func (msgs Messages) ThemeEmptyCustomHint() string {
+	return Catalog.Format(msgs.locale, "themeEmptyCustomHint", nil)
+}
+
+// ThemeEditJSON says "Edit {name} JSON"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the button opening a user theme file for
+// editing.
+func ThemeEditJSON(name string) string { return In(i18n.Locale()).ThemeEditJSON(name) }
+
+// ThemeEditJSON says "Edit {name} JSON"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the button opening a user theme file for
+// editing.
+func (msgs Messages) ThemeEditJSON(name string) string {
+	return Catalog.Format(msgs.locale, "themeEditJSON", map[string]any{"name": name})
+}
+
+// ThemeDelete says "Delete {name}"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the button deleting a user theme.
+func ThemeDelete(name string) string { return In(i18n.Locale()).ThemeDelete(name) }
+
+// ThemeDelete says "Delete {name}"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the button deleting a user theme.
+func (msgs Messages) ThemeDelete(name string) string {
+	return Catalog.Format(msgs.locale, "themeDelete", map[string]any{"name": name})
+}
+
+// ThemeImportTitle says "Import & Customize"
+// in the language the app shows.
+//
+// Heading of the theme import and customization card in Settings.
+func ThemeImportTitle() string { return In(i18n.Locale()).ThemeImportTitle() }
+
+// ThemeImportTitle says "Import & Customize"
+// in the language of msgs.
+//
+// Heading of the theme import and customization card in Settings.
+func (msgs Messages) ThemeImportTitle() string {
+	return Catalog.Format(msgs.locale, "themeImportTitle", nil)
+}
+
+// ThemeImportHint says "Paste a vscodethemes.com URL, VS Code Marketplace / OpenVSX link, publisher.extension ID, or direct .json / .vsix URL."
+// in the language the app shows.
+//
+// Hint describing supported theme import URLs and extension identifiers.
+func ThemeImportHint() string { return In(i18n.Locale()).ThemeImportHint() }
+
+// ThemeImportHint says "Paste a vscodethemes.com URL, VS Code Marketplace / OpenVSX link, publisher.extension ID, or direct .json / .vsix URL."
+// in the language of msgs.
+//
+// Hint describing supported theme import URLs and extension identifiers.
+func (msgs Messages) ThemeImportHint() string {
+	return Catalog.Format(msgs.locale, "themeImportHint", nil)
+}
+
+// ThemeImportURLLabel says "Theme URL or extension ID"
+// in the language the app shows.
+//
+// Accessible label for the remote theme import text field.
+func ThemeImportURLLabel() string { return In(i18n.Locale()).ThemeImportURLLabel() }
+
+// ThemeImportURLLabel says "Theme URL or extension ID"
+// in the language of msgs.
+//
+// Accessible label for the remote theme import text field.
+func (msgs Messages) ThemeImportURLLabel() string {
+	return Catalog.Format(msgs.locale, "themeImportURLLabel", nil)
+}
+
+// ThemeImportPlaceholder says "https://vscodethemes.com/e/publisher.theme/name or publisher.extension"
+// in the language the app shows.
+//
+// Placeholder text for the remote theme import input.
+func ThemeImportPlaceholder() string { return In(i18n.Locale()).ThemeImportPlaceholder() }
+
+// ThemeImportPlaceholder says "https://vscodethemes.com/e/publisher.theme/name or publisher.extension"
+// in the language of msgs.
+//
+// Placeholder text for the remote theme import input.
+func (msgs Messages) ThemeImportPlaceholder() string {
+	return Catalog.Format(msgs.locale, "themeImportPlaceholder", nil)
+}
+
+// ThemeImportButton says "Import"
+// in the language the app shows.
+//
+// Primary button label to start importing a theme.
+func ThemeImportButton() string { return In(i18n.Locale()).ThemeImportButton() }
+
+// ThemeImportButton says "Import"
+// in the language of msgs.
+//
+// Primary button label to start importing a theme.
+func (msgs Messages) ThemeImportButton() string {
+	return Catalog.Format(msgs.locale, "themeImportButton", nil)
+}
+
+// ThemeImportingButton says "Importing…"
+// in the language the app shows.
+//
+// Button label shown while a remote or file theme import is in progress.
+func ThemeImportingButton() string { return In(i18n.Locale()).ThemeImportingButton() }
+
+// ThemeImportingButton says "Importing…"
+// in the language of msgs.
+//
+// Button label shown while a remote or file theme import is in progress.
+func (msgs Messages) ThemeImportingButton() string {
+	return Catalog.Format(msgs.locale, "themeImportingButton", nil)
+}
+
+// ThemeImportFileButton says "Import .json / .vsix File"
+// in the language the app shows.
+//
+// Button opening a file picker to import a local JSON or VSIX theme.
+func ThemeImportFileButton() string { return In(i18n.Locale()).ThemeImportFileButton() }
+
+// ThemeImportFileButton says "Import .json / .vsix File"
+// in the language of msgs.
+//
+// Button opening a file picker to import a local JSON or VSIX theme.
+func (msgs Messages) ThemeImportFileButton() string {
+	return Catalog.Format(msgs.locale, "themeImportFileButton", nil)
+}
+
+// ThemeImportFileTitle says "Import Color Theme"
+// in the language the app shows.
+//
+// Title of the native file open dialog for importing a local theme.
+func ThemeImportFileTitle() string { return In(i18n.Locale()).ThemeImportFileTitle() }
+
+// ThemeImportFileTitle says "Import Color Theme"
+// in the language of msgs.
+//
+// Title of the native file open dialog for importing a local theme.
+func (msgs Messages) ThemeImportFileTitle() string {
+	return Catalog.Format(msgs.locale, "themeImportFileTitle", nil)
+}
+
+// ThemeImportFilterName says "Color Themes (.json, .vsix)"
+// in the language the app shows.
+//
+// File filter display name in the theme import file dialog.
+func ThemeImportFilterName() string { return In(i18n.Locale()).ThemeImportFilterName() }
+
+// ThemeImportFilterName says "Color Themes (.json, .vsix)"
+// in the language of msgs.
+//
+// File filter display name in the theme import file dialog.
+func (msgs Messages) ThemeImportFilterName() string {
+	return Catalog.Format(msgs.locale, "themeImportFilterName", nil)
+}
+
+// ThemeCreateCustomButton says "New Custom Theme"
+// in the language the app shows.
+//
+// Button creating an editable custom theme cloned from the active theme.
+func ThemeCreateCustomButton() string { return In(i18n.Locale()).ThemeCreateCustomButton() }
+
+// ThemeCreateCustomButton says "New Custom Theme"
+// in the language of msgs.
+//
+// Button creating an editable custom theme cloned from the active theme.
+func (msgs Messages) ThemeCreateCustomButton() string {
+	return Catalog.Format(msgs.locale, "themeCreateCustomButton", nil)
+}
+
+// ThemeOpenFolderButton says "Open Themes Folder"
+// in the language the app shows.
+//
+// Button opening the user's themes directory in the system file manager.
+func ThemeOpenFolderButton() string { return In(i18n.Locale()).ThemeOpenFolderButton() }
+
+// ThemeOpenFolderButton says "Open Themes Folder"
+// in the language of msgs.
+//
+// Button opening the user's themes directory in the system file manager.
+func (msgs Messages) ThemeOpenFolderButton() string {
+	return Catalog.Format(msgs.locale, "themeOpenFolderButton", nil)
+}
+
+// ThemeCustomizationsTip says "Tip: Fine-tune individual colors anytime with workbench.colorCustomizations in settings.json."
+// in the language the app shows.
+//
+// Footer tip explaining per-color overrides via
+// workbench.colorCustomizations.
+func ThemeCustomizationsTip() string { return In(i18n.Locale()).ThemeCustomizationsTip() }
+
+// ThemeCustomizationsTip says "Tip: Fine-tune individual colors anytime with workbench.colorCustomizations in settings.json."
+// in the language of msgs.
+//
+// Footer tip explaining per-color overrides via
+// workbench.colorCustomizations.
+func (msgs Messages) ThemeCustomizationsTip() string {
+	return Catalog.Format(msgs.locale, "themeCustomizationsTip", nil)
+}
+
+// ThemeImportEmptyInput says "Enter a theme URL or publisher.extension ID to import."
+// in the language the app shows.
+//
+// Validation message shown when clicking Import with an empty URL input.
+func ThemeImportEmptyInput() string { return In(i18n.Locale()).ThemeImportEmptyInput() }
+
+// ThemeImportEmptyInput says "Enter a theme URL or publisher.extension ID to import."
+// in the language of msgs.
+//
+// Validation message shown when clicking Import with an empty URL input.
+func (msgs Messages) ThemeImportEmptyInput() string {
+	return Catalog.Format(msgs.locale, "themeImportEmptyInput", nil)
+}
+
+// ThemeNoUserData says "User data directory is unavailable."
+// in the language the app shows.
+//
+// Error message shown when user themes cannot be stored because UserData is
+// unset.
+func ThemeNoUserData() string { return In(i18n.Locale()).ThemeNoUserData() }
+
+// ThemeNoUserData says "User data directory is unavailable."
+// in the language of msgs.
+//
+// Error message shown when user themes cannot be stored because UserData is
+// unset.
+func (msgs Messages) ThemeNoUserData() string {
+	return Catalog.Format(msgs.locale, "themeNoUserData", nil)
+}
+
+// ThemeImportEmpty says "No color themes were found in the imported package."
+// in the language the app shows.
+//
+// Error message shown when a theme package contains no valid color themes.
+func ThemeImportEmpty() string { return In(i18n.Locale()).ThemeImportEmpty() }
+
+// ThemeImportEmpty says "No color themes were found in the imported package."
+// in the language of msgs.
+//
+// Error message shown when a theme package contains no valid color themes.
+func (msgs Messages) ThemeImportEmpty() string {
+	return Catalog.Format(msgs.locale, "themeImportEmpty", nil)
+}
+
+// ThemeImportFailed says "Theme import failed: {error}"
+// in the language the app shows.
+//
+// Toast and inline error shown when importing a theme fails.
+func ThemeImportFailed(error string) string { return In(i18n.Locale()).ThemeImportFailed(error) }
+
+// ThemeImportFailed says "Theme import failed: {error}"
+// in the language of msgs.
+//
+// Toast and inline error shown when importing a theme fails.
+func (msgs Messages) ThemeImportFailed(error string) string {
+	return Catalog.Format(msgs.locale, "themeImportFailed", map[string]any{"error": error})
+}
+
+// ThemeImportedOne says "Imported theme {name}"
+// in the language the app shows.
+//
+// Toast shown after importing a single color theme.
+func ThemeImportedOne(name string) string { return In(i18n.Locale()).ThemeImportedOne(name) }
+
+// ThemeImportedOne says "Imported theme {name}"
+// in the language of msgs.
+//
+// Toast shown after importing a single color theme.
+func (msgs Messages) ThemeImportedOne(name string) string {
+	return Catalog.Format(msgs.locale, "themeImportedOne", map[string]any{"name": name})
+}
+
+// ThemeImportedMany says "Imported {count} themes and switched to {name}"
+// in the language the app shows.
+//
+// Toast shown after importing a theme pack containing multiple themes.
+func ThemeImportedMany(count int, name string) string {
+	return In(i18n.Locale()).ThemeImportedMany(count, name)
+}
+
+// ThemeImportedMany says "Imported {count} themes and switched to {name}"
+// in the language of msgs.
+//
+// Toast shown after importing a theme pack containing multiple themes.
+func (msgs Messages) ThemeImportedMany(count int, name string) string {
+	return Catalog.Format(msgs.locale, "themeImportedMany", map[string]any{"count": count, "name": name})
+}
+
+// ThemeCreateFailed says "Could not create custom theme: {error}"
+// in the language the app shows.
+//
+// Toast shown when creating a custom theme file fails.
+func ThemeCreateFailed(error string) string { return In(i18n.Locale()).ThemeCreateFailed(error) }
+
+// ThemeCreateFailed says "Could not create custom theme: {error}"
+// in the language of msgs.
+//
+// Toast shown when creating a custom theme file fails.
+func (msgs Messages) ThemeCreateFailed(error string) string {
+	return Catalog.Format(msgs.locale, "themeCreateFailed", map[string]any{"error": error})
+}
+
+// ThemeCreated says "Created custom theme {name}"
+// in the language the app shows.
+//
+// Toast shown after creating a new custom theme file.
+func ThemeCreated(name string) string { return In(i18n.Locale()).ThemeCreated(name) }
+
+// ThemeCreated says "Created custom theme {name}"
+// in the language of msgs.
+//
+// Toast shown after creating a new custom theme file.
+func (msgs Messages) ThemeCreated(name string) string {
+	return Catalog.Format(msgs.locale, "themeCreated", map[string]any{"name": name})
+}
+
+// ThemeDeleteConfirmTitle says "Delete theme \"{name}\"?"
+// in the language the app shows.
+//
+// Confirmation dialog title when deleting a user theme.
+func ThemeDeleteConfirmTitle(name string) string {
+	return In(i18n.Locale()).ThemeDeleteConfirmTitle(name)
+}
+
+// ThemeDeleteConfirmTitle says "Delete theme \"{name}\"?"
+// in the language of msgs.
+//
+// Confirmation dialog title when deleting a user theme.
+func (msgs Messages) ThemeDeleteConfirmTitle(name string) string {
+	return Catalog.Format(msgs.locale, "themeDeleteConfirmTitle", map[string]any{"name": name})
+}
+
+// ThemeDeleteConfirmBody says "This permanently removes {file} from your themes folder."
+// in the language the app shows.
+//
+// Confirmation dialog body when deleting a user theme file.
+func ThemeDeleteConfirmBody(file string) string {
+	return In(i18n.Locale()).ThemeDeleteConfirmBody(file)
+}
+
+// ThemeDeleteConfirmBody says "This permanently removes {file} from your themes folder."
+// in the language of msgs.
+//
+// Confirmation dialog body when deleting a user theme file.
+func (msgs Messages) ThemeDeleteConfirmBody(file string) string {
+	return Catalog.Format(msgs.locale, "themeDeleteConfirmBody", map[string]any{"file": file})
+}
+
+// ThemeDeleteFailed says "Could not delete theme: {error}"
+// in the language the app shows.
+//
+// Toast shown when deleting a user theme fails.
+func ThemeDeleteFailed(error string) string { return In(i18n.Locale()).ThemeDeleteFailed(error) }
+
+// ThemeDeleteFailed says "Could not delete theme: {error}"
+// in the language of msgs.
+//
+// Toast shown when deleting a user theme fails.
+func (msgs Messages) ThemeDeleteFailed(error string) string {
+	return Catalog.Format(msgs.locale, "themeDeleteFailed", map[string]any{"error": error})
+}
+
+// ThemeDeleted says "Deleted theme {name}"
+// in the language the app shows.
+//
+// Toast shown after deleting a user theme.
+func ThemeDeleted(name string) string { return In(i18n.Locale()).ThemeDeleted(name) }
+
+// ThemeDeleted says "Deleted theme {name}"
+// in the language of msgs.
+//
+// Toast shown after deleting a user theme.
+func (msgs Messages) ThemeDeleted(name string) string {
+	return Catalog.Format(msgs.locale, "themeDeleted", map[string]any{"name": name})
+}

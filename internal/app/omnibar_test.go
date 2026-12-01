@@ -307,12 +307,16 @@ func TestOmnibarClickingHelpPrefixesAndTyping(t *testing.T) {
 	if !tt.Focused(locales.CommandPickTheme()) {
 		t.Fatal("expected picker input focused")
 	}
-	// Choose the current theme option (avoids calling mygo.Theme.SetSource outside App.Run in headless tests).
-	if err := tt.Click(locales.ThemeSystem()); err != nil {
-		t.Fatalf("click theme %q: %v", locales.ThemeSystem(), err)
+	// Choose a built-in color theme from the omnibar theme picker.
+	tt.Type("Dracula")
+	if err := tt.Click("Dracula"); err != nil {
+		t.Fatalf("click theme %q: %v", "Dracula", err)
 	}
 	if w.omni.open {
 		t.Fatal("expected omnibar closed after choosing theme")
+	}
+	if w.set.ColorTheme != "dracula" {
+		t.Fatalf("ColorTheme = %q; want dracula", w.set.ColorTheme)
 	}
 
 	// Clicking a workbench command executes it and closes the omnibar.

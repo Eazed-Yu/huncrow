@@ -275,7 +275,8 @@ func (w *Workbench) markdownSplitView(c *ui.Context, p *theme.Palette, t *docTab
 		c.Key("md-split-"+strconv.Itoa(t.id)),
 		&w.mdSplitPct,
 		func() {
-			editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Grow(1).MinHeight(0).MinWidth(0)
+			editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Bind(&t.editorHandle).Grow(1).MinHeight(0).MinWidth(0)
+			t.editorBounds = t.editorHandle.Bounds(c)
 		},
 		func() {
 			w.markdownPreviewPane(c, p, t, false)

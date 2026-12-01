@@ -10,6 +10,7 @@ import (
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
 
 const (
@@ -26,12 +27,11 @@ type tabGroupUI struct {
 	tabOverflowSearch string
 }
 
-// TODO(i18n): move split-editor menu and splitter labels into locales/*.json
-// and regenerate locales/catalog_gen.go.
-func splitLabelSplitRight() string     { return "Split Right" }
-func splitLabelMoveOtherGroup() string { return "Move to Other Group" }
-func splitLabelCloseGroup() string     { return "Close Group" }
-func splitLabelResizeEditors() string  { return "Resize Split Editors" }
+// Split-editor localized label accessors.
+func splitLabelSplitRight() string     { return locales.ActionSplitRight() }
+func splitLabelMoveOtherGroup() string { return locales.ActionMoveToOtherGroup() }
+func splitLabelCloseGroup() string     { return locales.ActionCloseGroup() }
+func splitLabelResizeEditors() string  { return locales.ResizeSplitEditors() }
 
 // clampSplitRatio normalizes a split ratio into [splitRatioMin, splitRatioMax],
 // falling back to splitRatioDefault for non-positive or >= 1 values.

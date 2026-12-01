@@ -2571,5 +2571,379 @@
   "tabsSearchPlaceholder": "Filter open tabs…",
   "@tabsSearchPlaceholder": {
     "description": "Placeholder text in the open tabs dropdown search box."
+  },
+  "editorMenuCut": "Cut",
+  "@editorMenuCut": {
+    "description": "Editor context menu item to cut the selected text."
+  },
+  "editorMenuCopy": "Copy",
+  "@editorMenuCopy": {
+    "description": "Editor context menu item to copy the selected text."
+  },
+  "editorMenuPaste": "Paste",
+  "@editorMenuPaste": {
+    "description": "Editor context menu item to paste from the clipboard."
+  },
+  "editorMenuSelectAll": "Select All",
+  "@editorMenuSelectAll": {
+    "description": "Editor context menu item to select the entire document."
+  },
+  "editorMenuToggleComment": "Toggle Comment",
+  "@editorMenuToggleComment": {
+    "description": "Editor context menu item to toggle line comments."
+  },
+  "editorMenuSelection": "Selection",
+  "@editorMenuSelection": {
+    "description": "Editor context menu submenu containing selection commands."
+  },
+  "editorMenuSelectNextOccurrence": "Select Next Occurrence",
+  "@editorMenuSelectNextOccurrence": {
+    "description": "Editor context menu item to add the next occurrence of the selected text."
+  },
+  "editorMenuSelectAllOccurrences": "Select All Occurrences",
+  "@editorMenuSelectAllOccurrences": {
+    "description": "Editor context menu item to select all occurrences of the current match."
+  },
+  "editorMenuExpandSelection": "Expand Selection",
+  "@editorMenuExpandSelection": {
+    "description": "Editor context menu item to expand the current selection."
+  },
+  "editorMenuSplitIntoLines": "Split Into Lines",
+  "@editorMenuSplitIntoLines": {
+    "description": "Editor context menu item to split a multi-line selection into per-line carets."
+  },
+  "editorMenuTransform": "Transform",
+  "@editorMenuTransform": {
+    "description": "Editor context menu submenu containing text transformation commands."
+  },
+  "editorMenuUppercase": "Uppercase",
+  "@editorMenuUppercase": {
+    "description": "Editor transform command converting selection to UPPERCASE."
+  },
+  "editorMenuLowercase": "Lowercase",
+  "@editorMenuLowercase": {
+    "description": "Editor transform command converting selection to lowercase."
+  },
+  "editorMenuTitleCase": "Title Case",
+  "@editorMenuTitleCase": {
+    "description": "Editor transform command converting selection to Title Case."
+  },
+  "editorMenuSnakeCase": "Snake Case",
+  "@editorMenuSnakeCase": {
+    "description": "Editor transform command converting selection to snake_case."
+  },
+  "editorMenuKebabCase": "Kebab Case",
+  "@editorMenuKebabCase": {
+    "description": "Editor transform command converting selection to kebab-case."
+  },
+  "editorMenuCamelCase": "Camel Case",
+  "@editorMenuCamelCase": {
+    "description": "Editor transform command converting selection to camelCase."
+  },
+  "editorMenuPascalCase": "Pascal Case",
+  "@editorMenuPascalCase": {
+    "description": "Editor transform command converting selection to PascalCase."
+  },
+  "editorMenuSortLines": "Sort Lines",
+  "@editorMenuSortLines": {
+    "description": "Editor transform command sorting selected lines alphabetically."
+  },
+  "editorMenuReverseLines": "Reverse Lines",
+  "@editorMenuReverseLines": {
+    "description": "Editor transform command reversing the order of selected lines."
+  },
+  "editorMenuUniqueLines": "Unique Lines",
+  "@editorMenuUniqueLines": {
+    "description": "Editor transform command removing duplicate lines."
+  },
+  "editorMenuJoinLines": "Join Lines",
+  "@editorMenuJoinLines": {
+    "description": "Editor transform command joining selected lines into one."
+  },
+  "editorMenuTrimTrailingWhitespace": "Trim Trailing Whitespace",
+  "@editorMenuTrimTrailingWhitespace": {
+    "description": "Editor transform command removing trailing whitespace from lines."
+  },
+  "editorMenuFolding": "Folding",
+  "@editorMenuFolding": {
+    "description": "Editor context menu submenu containing code folding commands."
+  },
+  "editorMenuFold": "Fold",
+  "@editorMenuFold": {
+    "description": "Editor folding command to collapse the current code block."
+  },
+  "editorMenuUnfold": "Unfold",
+  "@editorMenuUnfold": {
+    "description": "Editor folding command to expand the current code block."
+  },
+  "editorMenuFoldAll": "Fold All",
+  "@editorMenuFoldAll": {
+    "description": "Editor folding command to collapse all foldable blocks."
+  },
+  "editorMenuUnfoldAll": "Unfold All",
+  "@editorMenuUnfoldAll": {
+    "description": "Editor folding command to expand all folded blocks."
+  },
+  "actionSplitRight": "Split Right",
+  "@actionSplitRight": {
+    "description": "Action opening the current file in a split editor pane beside the current group."
+  },
+  "actionMoveToOtherGroup": "Move to Other Group",
+  "@actionMoveToOtherGroup": {
+    "description": "Action moving the current tab to the other split editor group."
+  },
+  "actionFocusOtherGroup": "Focus Other Editor Group",
+  "@actionFocusOtherGroup": {
+    "description": "Command switching keyboard focus to the other split editor group."
+  },
+  "actionCloseGroup": "Close Group",
+  "@actionCloseGroup": {
+    "description": "Action closing all tabs in the current split editor group."
+  },
+  "resizeSplitEditors": "Resize Split Editors",
+  "@resizeSplitEditors": {
+    "description": "Accessible label for the vertical splitter between split editor groups."
+  },
+  "settingWorkbenchColorTheme": "Color Theme",
+  "@settingWorkbenchColorTheme": {
+    "description": "Name of the workbench.colorTheme setting."
+  },
+  "settingWorkbenchColorThemeHint": "Choose a built-in, imported VS Code, or custom color palette for the workbench, editor, and terminal.",
+  "@settingWorkbenchColorThemeHint": {
+    "description": "Description of the workbench.colorTheme setting."
+  },
+  "settingWorkbenchColorCustomizations": "Color Customizations",
+  "@settingWorkbenchColorCustomizations": {
+    "description": "Name of the workbench.colorCustomizations setting."
+  },
+  "settingWorkbenchColorCustomizationsHint": "Override individual workbench or syntax colors of the active theme in settings.json.",
+  "@settingWorkbenchColorCustomizationsHint": {
+    "description": "Description of the workbench.colorCustomizations setting."
+  },
+  "themeFilterLabel": "Filter color themes",
+  "@themeFilterLabel": {
+    "description": "Accessible label for the color theme category filter pills."
+  },
+  "themeFilterAll": "All",
+  "@themeFilterAll": {
+    "description": "Filter pill showing all color themes."
+  },
+  "themeFilterDual": "Dual",
+  "@themeFilterDual": {
+    "description": "Filter pill showing dual-mode adaptive light/dark themes."
+  },
+  "themeFilterDark": "Dark",
+  "@themeFilterDark": {
+    "description": "Filter pill showing dark color themes."
+  },
+  "themeFilterLight": "Light",
+  "@themeFilterLight": {
+    "description": "Filter pill showing light color themes."
+  },
+  "themeFilterCustom": "Custom",
+  "@themeFilterCustom": {
+    "description": "Filter pill showing imported and user-created custom themes."
+  },
+  "themeKindDual": "Dual",
+  "@themeKindDual": {
+    "description": "Badge indicating a theme supports both light and dark modes."
+  },
+  "themeKindDark": "Dark",
+  "@themeKindDark": {
+    "description": "Badge indicating a dark-only theme."
+  },
+  "themeKindLight": "Light",
+  "@themeKindLight": {
+    "description": "Badge indicating a light-only theme."
+  },
+  "themeSourceCustom": "Custom",
+  "@themeSourceCustom": {
+    "description": "Badge indicating a user-created custom theme."
+  },
+  "themeSourceVSCode": "VS Code",
+  "@themeSourceVSCode": {
+    "description": "Badge indicating a theme imported from VS Code or vscodethemes.com."
+  },
+  "themeEmptyCustomTitle": "No custom themes yet",
+  "@themeEmptyCustomTitle": {
+    "description": "Empty state heading when the Custom themes filter has no entries."
+  },
+  "themeEmptyCustomHint": "Import a VS Code theme from vscodethemes.com or a local .json / .vsix file, or create a custom theme below.",
+  "@themeEmptyCustomHint": {
+    "description": "Empty state hint explaining how to add custom or VS Code themes."
+  },
+  "themeEditJSON": "Edit {name} JSON",
+  "@themeEditJSON": {
+    "description": "Tooltip and accessible label for the button opening a user theme file for editing.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Theme"
+      }
+    }
+  },
+  "themeDelete": "Delete {name}",
+  "@themeDelete": {
+    "description": "Tooltip and accessible label for the button deleting a user theme.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Theme"
+      }
+    }
+  },
+  "themeImportTitle": "Import & Customize",
+  "@themeImportTitle": {
+    "description": "Heading of the theme import and customization card in Settings."
+  },
+  "themeImportHint": "Paste a vscodethemes.com URL, VS Code Marketplace / OpenVSX link, publisher.extension ID, or direct .json / .vsix URL.",
+  "@themeImportHint": {
+    "description": "Hint describing supported theme import URLs and extension identifiers."
+  },
+  "themeImportURLLabel": "Theme URL or extension ID",
+  "@themeImportURLLabel": {
+    "description": "Accessible label for the remote theme import text field."
+  },
+  "themeImportPlaceholder": "https://vscodethemes.com/e/publisher.theme/name or publisher.extension",
+  "@themeImportPlaceholder": {
+    "description": "Placeholder text for the remote theme import input."
+  },
+  "themeImportButton": "Import",
+  "@themeImportButton": {
+    "description": "Primary button label to start importing a theme."
+  },
+  "themeImportingButton": "Importing…",
+  "@themeImportingButton": {
+    "description": "Button label shown while a remote or file theme import is in progress."
+  },
+  "themeImportFileButton": "Import .json / .vsix File",
+  "@themeImportFileButton": {
+    "description": "Button opening a file picker to import a local JSON or VSIX theme."
+  },
+  "themeImportFileTitle": "Import Color Theme",
+  "@themeImportFileTitle": {
+    "description": "Title of the native file open dialog for importing a local theme."
+  },
+  "themeImportFilterName": "Color Themes (.json, .vsix)",
+  "@themeImportFilterName": {
+    "description": "File filter display name in the theme import file dialog."
+  },
+  "themeCreateCustomButton": "New Custom Theme",
+  "@themeCreateCustomButton": {
+    "description": "Button creating an editable custom theme cloned from the active theme."
+  },
+  "themeOpenFolderButton": "Open Themes Folder",
+  "@themeOpenFolderButton": {
+    "description": "Button opening the user's themes directory in the system file manager."
+  },
+  "themeCustomizationsTip": "Tip: Fine-tune individual colors anytime with workbench.colorCustomizations in settings.json.",
+  "@themeCustomizationsTip": {
+    "description": "Footer tip explaining per-color overrides via workbench.colorCustomizations."
+  },
+  "themeImportEmptyInput": "Enter a theme URL or publisher.extension ID to import.",
+  "@themeImportEmptyInput": {
+    "description": "Validation message shown when clicking Import with an empty URL input."
+  },
+  "themeNoUserData": "User data directory is unavailable.",
+  "@themeNoUserData": {
+    "description": "Error message shown when user themes cannot be stored because UserData is unset."
+  },
+  "themeImportEmpty": "No color themes were found in the imported package.",
+  "@themeImportEmpty": {
+    "description": "Error message shown when a theme package contains no valid color themes."
+  },
+  "themeImportFailed": "Theme import failed: {error}",
+  "@themeImportFailed": {
+    "description": "Toast and inline error shown when importing a theme fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "invalid JSON"
+      }
+    }
+  },
+  "themeImportedOne": "Imported theme {name}",
+  "@themeImportedOne": {
+    "description": "Toast shown after importing a single color theme.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "One Dark Pro"
+      }
+    }
+  },
+  "themeImportedMany": "Imported {count} themes and switched to {name}",
+  "@themeImportedMany": {
+    "description": "Toast shown after importing a theme pack containing multiple themes.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      },
+      "name": {
+        "type": "String",
+        "example": "Catppuccin Mocha"
+      }
+    }
+  },
+  "themeCreateFailed": "Could not create custom theme: {error}",
+  "@themeCreateFailed": {
+    "description": "Toast shown when creating a custom theme file fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "themeCreated": "Created custom theme {name}",
+  "@themeCreated": {
+    "description": "Toast shown after creating a new custom theme file.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Custom Theme"
+      }
+    }
+  },
+  "themeDeleteConfirmTitle": "Delete theme \"{name}\"?",
+  "@themeDeleteConfirmTitle": {
+    "description": "Confirmation dialog title when deleting a user theme.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Theme"
+      }
+    }
+  },
+  "themeDeleteConfirmBody": "This permanently removes {file} from your themes folder.",
+  "@themeDeleteConfirmBody": {
+    "description": "Confirmation dialog body when deleting a user theme file.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "my-theme.json"
+      }
+    }
+  },
+  "themeDeleteFailed": "Could not delete theme: {error}",
+  "@themeDeleteFailed": {
+    "description": "Toast shown when deleting a user theme fails.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "permission denied"
+      }
+    }
+  },
+  "themeDeleted": "Deleted theme {name}",
+  "@themeDeleted": {
+    "description": "Toast shown after deleting a user theme.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "My Theme"
+      }
+    }
   }
 }

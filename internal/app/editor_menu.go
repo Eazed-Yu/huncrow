@@ -220,34 +220,33 @@ func (w *Workbench) editorShortcut(mods keymap.Mods, code string) string {
 	return keymap.Format(keymap.Chord{{Mods: mods, Code: code}}, w.goos)
 }
 
-// Editor context menu label helpers.
-// TODO(i18n): replace with locales.* once the coordinator adds these keys to locales/*.json.
-func editorMenuCut() string                    { return "Cut" }
-func editorMenuCopy() string                   { return "Copy" }
-func editorMenuPaste() string                  { return "Paste" }
-func editorMenuSelectAll() string              { return "Select All" }
-func editorMenuToggleComment() string          { return "Toggle Comment" }
-func editorMenuSelection() string              { return "Selection" }
-func editorMenuSelectNextOccurrence() string   { return "Select Next Occurrence" }
-func editorMenuSelectAllOccurrences() string   { return "Select All Occurrences" }
-func editorMenuExpandSelection() string        { return "Expand Selection" }
-func editorMenuSplitIntoLines() string         { return "Split Into Lines" }
-func editorMenuTransform() string              { return "Transform" }
-func editorMenuUppercase() string              { return "Uppercase" }
-func editorMenuLowercase() string              { return "Lowercase" }
-func editorMenuTitleCase() string              { return "Title Case" }
-func editorMenuSnakeCase() string              { return "Snake Case" }
-func editorMenuKebabCase() string              { return "Kebab Case" }
-func editorMenuCamelCase() string              { return "Camel Case" }
-func editorMenuPascalCase() string             { return "Pascal Case" }
-func editorMenuSortLines() string              { return "Sort Lines" }
-func editorMenuReverseLines() string           { return "Reverse Lines" }
-func editorMenuUniqueLines() string            { return "Unique Lines" }
-func editorMenuJoinLines() string              { return "Join Lines" }
-func editorMenuTrimTrailingWhitespace() string { return "Trim Trailing Whitespace" }
-func editorMenuFolding() string                { return "Folding" }
-func editorMenuFold() string                   { return "Fold" }
-func editorMenuUnfold() string                 { return "Unfold" }
-func editorMenuFoldAll() string                { return "Fold All" }
-func editorMenuUnfoldAll() string              { return "Unfold All" }
-func editorMenuSplitRight() string             { return "Split Right" }
+// Editor context menu localized label accessors.
+func editorMenuCut() string                    { return locales.EditorMenuCut() }
+func editorMenuCopy() string                   { return locales.EditorMenuCopy() }
+func editorMenuPaste() string                  { return locales.EditorMenuPaste() }
+func editorMenuSelectAll() string              { return locales.EditorMenuSelectAll() }
+func editorMenuToggleComment() string          { return locales.EditorMenuToggleComment() }
+func editorMenuSelection() string              { return locales.EditorMenuSelection() }
+func editorMenuSelectNextOccurrence() string   { return locales.EditorMenuSelectNextOccurrence() }
+func editorMenuSelectAllOccurrences() string   { return locales.EditorMenuSelectAllOccurrences() }
+func editorMenuExpandSelection() string        { return locales.EditorMenuExpandSelection() }
+func editorMenuSplitIntoLines() string         { return locales.EditorMenuSplitIntoLines() }
+func editorMenuTransform() string              { return locales.EditorMenuTransform() }
+func editorMenuUppercase() string              { return locales.EditorMenuUppercase() }
+func editorMenuLowercase() string              { return locales.EditorMenuLowercase() }
+func editorMenuTitleCase() string              { return locales.EditorMenuTitleCase() }
+func editorMenuSnakeCase() string              { return locales.EditorMenuSnakeCase() }
+func editorMenuKebabCase() string              { return locales.EditorMenuKebabCase() }
+func editorMenuCamelCase() string              { return locales.EditorMenuCamelCase() }
+func editorMenuPascalCase() string             { return locales.EditorMenuPascalCase() }
+func editorMenuSortLines() string              { return locales.EditorMenuSortLines() }
+func editorMenuReverseLines() string           { return locales.EditorMenuReverseLines() }
+func editorMenuUniqueLines() string            { return locales.EditorMenuUniqueLines() }
+func editorMenuJoinLines() string              { return locales.EditorMenuJoinLines() }
+func editorMenuTrimTrailingWhitespace() string { return locales.EditorMenuTrimTrailingWhitespace() }
+func editorMenuFolding() string                { return locales.EditorMenuFolding() }
+func editorMenuFold() string                   { return locales.EditorMenuFold() }
+func editorMenuUnfold() string                 { return locales.EditorMenuUnfold() }
+func editorMenuFoldAll() string                { return locales.EditorMenuFoldAll() }
+func editorMenuUnfoldAll() string              { return locales.EditorMenuUnfoldAll() }
+func editorMenuSplitRight() string             { return locales.ActionSplitRight() }

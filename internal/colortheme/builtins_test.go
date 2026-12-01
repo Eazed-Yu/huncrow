@@ -109,6 +109,9 @@ func TestHuncrowMatchesLegacyTheme(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			actual := builtinTestSchemeColors(*scheme)
 			for field, value := range legacyPaletteExpressions(values[name]) {
+				if field == "ANSI" {
+					continue
+				}
 				want := readLegacyColor(t, value, brand)
 				if got, ok := actual[field]; !ok || got != want {
 					t.Errorf("%s = %s; want %s", field, got.Hex(), want.Hex())

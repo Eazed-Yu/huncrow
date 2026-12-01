@@ -28,10 +28,6 @@ const (
 	longLineSize    = 5 << 20
 )
 
-// editorThemes are the code editor's colors in the light and the dark
-// palettes.
-var editorThemes = [2]*editor.Theme{theme.Editor(&theme.Light), theme.Editor(&theme.Dark)}
-
 // longestLine returns the length in bytes of text's longest line.
 func longestLine(text string) int {
 	n := 0
@@ -409,10 +405,7 @@ func (w *Workbench) configure(t *docTab, p *theme.Palette) {
 	if !w.set.EditorLineNumbers {
 		st.LineNumbers = editor.LineNumbersOff
 	}
-	st.Theme = editorThemes[0]
-	if p.Dark {
-		st.Theme = editorThemes[1]
-	}
+	st.Theme = w.editorTheme(p)
 	w.syncEditorDiagBackgrounds(t, p)
 }
 
