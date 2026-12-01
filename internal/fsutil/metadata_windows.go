@@ -1,0 +1,233 @@
+package fsutil
+
+import (
+	"crypto/rand"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
+)
+
+var copyFileEx = windows.NewLazySystemDLL("kernel32.dll").NewProc("CopyFileExW")
+
+func openAtomicRegular(path string) (*os.File, error) {
+	name, err := windowsAtomicPath(path)
+	if err != nil {
+		return nil, err
+	}
+	handle, err := windows.CreateFile(name, windows.GENERIC_READ, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT|windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return nil, &fs.PathError{Op: "open original", Path: path, Err: err}
+	}
+	return os.NewFile(uintptr(handle), path), nil
+}
+
+func createAtomicStage(dir string, source atomicOriginal) (*os.File, func() error, error) {
+	user, err := windows.GetCurrentProcessToken().GetTokenUser()
+	if err != nil {
+		return nil, nil, err
+	}
+	sid := user.User.Sid.String()
+	stage, err := privateStageDirectory(dir, sid)
+	if err != nil {
+		return nil, nil, err
+	}
+	path := filepath.Join(stage, "data")
+	cleanup := func() error {
+		return errors.Join(removeAtomicStage(path), os.Remove(stage))
+	}
+	file, err := openWindowsStage(path, source, sid)
+	if err != nil {
+		return nil, nil, errors.Join(err, cleanup())
+	}
+	return file, cleanup, nil
+}
+
+func privateStageDirectory(dir, sid string) (string, error) {
+	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;" + sid + ")")
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, ".fsutil-write-"+rand.Text())
+	name, err := windowsAtomicPath(path)
+	if err != nil {
+		return "", err
+	}
+	attributes := &windows.SecurityAttributes{SecurityDescriptor: sd}
+	attributes.Length = uint32(unsafe.Sizeof(*attributes))
+	if err := windows.CreateDirectory(name, attributes); err != nil {
+		return "", &fs.PathError{Op: "create private staging directory", Path: path, Err: err}
+	}
+	return path, nil
+}
+
+func openWindowsStage(path string, source atomicOriginal, sid string) (*os.File, error) {
+	name, err := windowsAtomicPath(path)
+	if err != nil {
+		return nil, err
+	}
+	disposition := uint32(windows.CREATE_NEW)
+	access := uint32(windows.GENERIC_READ | windows.GENERIC_WRITE)
+	var security *windows.SecurityAttributes
+	if source.file != nil {
+		if err := copyWindowsMetadata(source, name); err != nil {
+			return nil, err
+		}
+		if source.info.Mode().Perm()&0o222 == 0 {
+			// The original remains read-only. Only the staged copy needs write access.
+			if err := os.Chmod(path, 0o600); err != nil {
+				return nil, err
+			}
+		}
+		acls, err := windowsVolumeACLs(windows.Handle(source.file.Fd()))
+		if err != nil {
+			return nil, err
+		}
+		if acls {
+			access |= windows.WRITE_DAC | windows.WRITE_OWNER
+		}
+		disposition = windows.OPEN_EXISTING
+	} else {
+		sd, err := windows.SecurityDescriptorFromString("D:P(A;;FA;;;" + sid + ")")
+		if err != nil {
+			return nil, err
+		}
+		security = &windows.SecurityAttributes{SecurityDescriptor: sd}
+		security.Length = uint32(unsafe.Sizeof(*security))
+	}
+	handle, err := windows.CreateFile(name, access, windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		security, disposition, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		return nil, &fs.PathError{Op: "open staging file", Path: path, Err: err}
+	}
+	file := os.NewFile(uintptr(handle), path)
+	if source.file != nil {
+		// Change the unnamed data stream without superseding the copied file.
+		if err := file.Truncate(0); err != nil {
+			return nil, errors.Join(err, file.Close())
+		}
+	}
+	return file, nil
+}
+
+func copyWindowsMetadata(source atomicOriginal, to *uint16) error {
+	from, err := windowsAtomicPath(source.file.Name())
+	if err != nil {
+		return err
+	}
+	const copyFailIfExists = 0x1
+	const copySymlink = 0x800
+	ok, _, err := copyFileEx.Call(uintptr(unsafe.Pointer(from)), uintptr(unsafe.Pointer(to)), 0, 0, 0, copyFailIfExists|copySymlink)
+	if ok == 0 {
+		return &fs.PathError{Op: "copy extended attributes and streams", Path: source.file.Name(), Err: err}
+	}
+	return nil
+}
+
+func finishAtomicMetadata(file *os.File, source atomicOriginal, mode fs.FileMode) error {
+	stage := windows.Handle(file.Fd())
+	acls, err := windowsVolumeACLs(stage)
+	if err != nil {
+		return err
+	}
+	if source.file == nil {
+		if mode&0o077 == 0 && !acls {
+			return &fs.PathError{Op: "restrict access to a new file", Path: file.Name(), Err: errors.ErrUnsupported}
+		}
+		return file.Chmod(mode)
+	}
+	if err := file.Chmod(source.info.Mode().Perm()); err != nil {
+		return err
+	}
+	if !acls {
+		return nil
+	}
+	return copyWindowsSecurity(stage, windows.Handle(source.file.Fd()))
+}
+
+func windowsVolumeACLs(handle windows.Handle) (bool, error) {
+	var flags uint32
+	err := windows.GetVolumeInformationByHandle(handle, nil, 0, nil, nil, &flags, nil, 0)
+	return flags&windows.FILE_PERSISTENT_ACLS != 0, err
+}
+
+func copyWindowsSecurity(stage, original windows.Handle) error {
+	const ids = windows.OWNER_SECURITY_INFORMATION | windows.GROUP_SECURITY_INFORMATION
+	sd, err := windows.GetSecurityInfo(original, windows.SE_FILE_OBJECT, ids|windows.DACL_SECURITY_INFORMATION|windows.LABEL_SECURITY_INFORMATION)
+	if err != nil {
+		return err
+	}
+	stageSD, err := windows.GetSecurityInfo(stage, windows.SE_FILE_OBJECT, ids)
+	if err != nil {
+		return err
+	}
+	flags, err := windowsSecurityFlags(sd, stageSD)
+	if err != nil {
+		return err
+	}
+	owner, _, err := sd.Owner()
+	if err != nil {
+		return err
+	}
+	group, _, err := sd.Group()
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil && !errors.Is(err, windows.ERROR_OBJECT_NOT_FOUND) {
+		return err
+	}
+	label, _, err := sd.SACL()
+	if err != nil && !errors.Is(err, windows.ERROR_OBJECT_NOT_FOUND) {
+		return err
+	}
+	if label != nil {
+		flags |= windows.LABEL_SECURITY_INFORMATION
+	}
+	return windows.SetSecurityInfo(stage, windows.SE_FILE_OBJECT, flags, owner, group, dacl, label)
+}
+
+func windowsSecurityFlags(source, stage *windows.SECURITY_DESCRIPTOR) (windows.SECURITY_INFORMATION, error) {
+	control, _, err := source.Control()
+	if err != nil {
+		return 0, err
+	}
+	flags := windows.SECURITY_INFORMATION(windows.DACL_SECURITY_INFORMATION)
+	if control&windows.SE_DACL_PROTECTED != 0 {
+		flags |= windows.PROTECTED_DACL_SECURITY_INFORMATION
+	}
+	for _, id := range []struct {
+		flag windows.SECURITY_INFORMATION
+		get  func(*windows.SECURITY_DESCRIPTOR) (*windows.SID, bool, error)
+	}{
+		{windows.OWNER_SECURITY_INFORMATION, (*windows.SECURITY_DESCRIPTOR).Owner},
+		{windows.GROUP_SECURITY_INFORMATION, (*windows.SECURITY_DESCRIPTOR).Group},
+	} {
+		original, _, err := id.get(source)
+		if err != nil {
+			return 0, err
+		}
+		staged, _, err := id.get(stage)
+		if err != nil {
+			return 0, err
+		}
+		if !original.Equals(staged) {
+			flags |= id.flag
+		}
+	}
+	return flags, nil
+}
+
+func atomicMetadataVersion(file *os.File, _ fs.FileInfo) ([2]int64, error) {
+	var info struct {
+		CreationTime, AccessTime, WriteTime, ChangeTime int64
+		Attributes                                      uint32
+	}
+	err := windows.GetFileInformationByHandleEx(windows.Handle(file.Fd()), windows.FileBasicInfo,
+		(*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)))
+	return [2]int64{info.ChangeTime, int64(info.Attributes)}, err
+}

@@ -184,3 +184,26 @@ func TestWriteFileAtomicCheckedCommit(t *testing.T) {
 		assertEntries(t, dir, 1)
 	}
 }
+
+func TestWriteFileAtomicAbortsOnMetadataChange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "original")
+	if err := os.WriteFile(path, []byte("original"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Error(err)
+		}
+	})
+	_, err := WriteFileAtomicChecked(path, []byte("new"), AtomicWriteOptions{
+		Perm: 0o644,
+		BeforeCommit: func() error {
+			return os.Chmod(path, 0o400)
+		},
+	})
+	if !errors.Is(err, ErrDestinationChanged) {
+		t.Fatalf("WriteFileAtomicChecked = %v, want ErrDestinationChanged", err)
+	}
+	assertFile(t, path, "original", 0o400)
+	assertEntries(t, filepath.Dir(path), 1)
+}

@@ -43,16 +43,8 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 	if err != nil {
 		return Stamp{}, err
 	}
-	if create {
-		if _, err := os.Lstat(destination); !errors.Is(err, fs.ErrNotExist) {
-			if err == nil {
-				err = ErrConflict
-			}
-			return Stamp{}, err
-		}
-	}
 	info, err := fsutil.WriteFileAtomicChecked(destination, data, fsutil.AtomicWriteOptions{
-		Perm: 0o644, NoReplace: create,
+		Perm: 0o600, NoReplace: create,
 		BeforeCommit: func() error {
 			current, err := resolveSavePath(path, create)
 			if errors.Is(err, fs.ErrNotExist) {
@@ -70,7 +62,7 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 			return checkSave(destination, expect, enc, o)
 		},
 	})
-	if create && errors.Is(err, fs.ErrExist) {
+	if errors.Is(err, fsutil.ErrDestinationChanged) || errors.Is(err, fs.ErrExist) {
 		return Stamp{}, errors.Join(ErrConflict, err)
 	}
 	if err != nil {
@@ -80,10 +72,21 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 }
 
 func resolveSavePath(path string, create bool) (string, error) {
-	if create {
-		return resolveSaveParent(path)
+	if !create {
+		return resolveSaveTarget(path)
 	}
-	return resolveSaveTarget(path)
+	destination, err := resolveSaveParent(path)
+	if err != nil {
+		return "", err
+	}
+	_, err = os.Lstat(destination)
+	if err == nil {
+		return "", ErrConflict
+	}
+	if !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	return destination, nil
 }
 
 func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) error {
