@@ -587,7 +587,9 @@ func (w *Workbench) projectRecentList(c *ui.Context, p *theme.Palette, entries [
 	pr.list.Key = func(i int) any { return entries[i].Path }
 	pr.list.Selected = &pr.selected
 	pr.list.Label = func(i int) string { return filepath.Base(entries[i].Path) }
-	listTheme(c, p).Grow(0).Children(func() {
+	// Not listTheme: its MinHeight(0) collapses this wrapper to nothing in
+	// the popover's auto-height column, drawing the actions over the rows.
+	ui.Themed(c, theme.Tree(c.Theme(), p)).AlignItems(ui.Stretch).Children(func() {
 		list := ui.List(c.Key("project-recent-list"), &pr.list, len(entries)).
 			MaxHeight(theme.ProjectListMax).AutoFocus().
 			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).Label(locales.WelcomeRecent())
