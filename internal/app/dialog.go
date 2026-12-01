@@ -74,12 +74,8 @@ func (w *Workbench) askCloseWithSave(ids []int, saveSession bool, then func()) {
 	if w.confirm != nil || w.closing != nil {
 		return
 	}
-	dirty := w.dirtyTabsForClose(ids)
-	if len(dirty) == 0 {
-		w.finishClose(ids, saveSession, then)
-		return
-	}
-	w.confirm = &closeRequest{ids: ids, dirty: dirty, saveSession: saveSession, then: then, open: true}
+	w.closing = &closeRequest{ids: ids, saveSession: saveSession, then: then}
+	w.continueClose()
 }
 
 func (w *Workbench) finishClose(ids []int, saveSession bool, then func()) {
@@ -112,27 +108,29 @@ func (w *Workbench) continueClose() {
 	if req == nil {
 		return
 	}
-	for _, id := range req.dirty {
-		t := w.tab(id)
-		if t == nil {
-			continue
-		}
-		if t.saving {
-			return
-		}
-		if t.dirty() {
-			w.closing = nil
+	for _, id := range req.ids {
+		if t := w.tab(id); t != nil && w.savingTab(t) != nil {
 			return
 		}
 	}
 	w.closing = nil
+	if req.dirty = w.dirtyTabsForClose(req.ids); len(req.dirty) != 0 {
+		req.open = true
+		w.confirm = req
+		return
+	}
 	w.finishClose(req.ids, req.saveSession, req.then)
 }
 
 // abortClose gives up the request waiting for t's save, which failed.
 func (w *Workbench) abortClose(t *docTab) {
-	if w.closing != nil && slices.Contains(w.closing.dirty, t.id) {
-		w.closing = nil
+	if req := w.closing; req != nil {
+		for _, peer := range append(w.peerTabs(t), t) {
+			if slices.Contains(req.ids, peer.id) {
+				w.closing = nil
+				return
+			}
+		}
 	}
 }
 
