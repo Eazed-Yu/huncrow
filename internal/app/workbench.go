@@ -338,6 +338,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	w.loadFonts()
 	w.loadStandaloneDrafts(true)
 	w.checkOnboarding()
+	w.watchFileDrops(win)
 }
 
 // View builds the window's content.

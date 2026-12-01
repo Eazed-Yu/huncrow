@@ -162,3 +162,17 @@ func uncleanAbs(path string) (string, error) {
 	}
 	return absolute + rest, nil
 }
+
+// SplitDirs sorts paths, keeping their order, into the directories among
+// them and the rest. A path whose kind cannot be read counts as a file, so
+// that opening it reports why.
+func SplitDirs(paths []string) (dirs, files []string) {
+	for _, path := range paths {
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			dirs = append(dirs, path)
+		} else {
+			files = append(files, path)
+		}
+	}
+	return dirs, files
+}

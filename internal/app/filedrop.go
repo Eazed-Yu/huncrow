@@ -1,0 +1,35 @@
+package app
+
+import (
+	"github.com/egoist/mygo"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+// watchFileDrops opens what is dropped on the window from another app, such
+// as Finder or Explorer: a folder becomes the workspace, files open in tabs.
+// Elements that take dropped files themselves, like the terminal, keep them.
+func (w *Workbench) watchFileDrops(win *mygo.Window) {
+	win.OnFileDrop(func(e *mygo.FileDropEvent) {
+		paths := append([]string(nil), e.Paths...)
+		go func() {
+			dirs, files := fsutil.SplitDirs(paths)
+			w.update(func() { w.openDropped(dirs, files) })
+		}()
+	})
+}
+
+// openDropped opens the first dropped folder as the workspace, which may ask
+// to close the open tabs; with no folder among them, it opens the files.
+func (w *Workbench) openDropped(dirs, files []string) {
+	if w.shutDown {
+		return
+	}
+	if len(dirs) > 0 {
+		w.openFolder(dirs[0])
+		return
+	}
+	for _, path := range files {
+		w.openExternalFile(path, false)
+	}
+}
