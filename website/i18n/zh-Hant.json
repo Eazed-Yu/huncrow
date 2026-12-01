@@ -1,0 +1,440 @@
+{
+  "name": "繁體中文",
+  "meta": {
+    "title": "Huncrow — 極速輕量、實力滿格的純原生程式碼編輯器",
+    "description": "Huncrow 是一款以 Go 與 MyGo 打造的純原生跨平台程式碼編輯器：零 Electron、毫秒級冷啟動、低至 80 MB 記憶體佔用，內建完整 LSP、Git 提交圖譜、分割檢視、Markdown 預覽與原生終端機。",
+    "keywords": "Huncrow, 飢餓的烏鴉, 原生程式碼編輯器, 輕量編輯器, 極速編輯器, Go 編輯器, MyGo, 零 Electron, LSP, Git 圖譜, macOS Windows Linux",
+    "og_alt": "Huncrow 純原生程式碼編輯器，曜石暗色與琥珀金品牌視覺",
+    "og_title": [
+      "快如掠影，輕若無物，",
+      "卻一點兒也不弱"
+    ],
+    "download_title": "下載 Huncrow — macOS、Windows 與 Linux 原生版本",
+    "download_description": "下載 Huncrow {version} 純原生程式碼編輯器：提供 macOS 簽署公證 DMG、Windows 安裝程式與可攜式 ZIP、Linux .deb / .rpm / .tar.gz。",
+    "notfound_title": "找不到頁面 — Huncrow"
+  },
+  "boot": {
+    "label": "正在喚醒原生工作台…"
+  },
+  "nav": {
+    "main": "主導覽",
+    "home": "首頁",
+    "speed": "速度與記憶體",
+    "features": "硬核能力",
+    "themes": "配色主題",
+    "download": "下載",
+    "faq": "常見問題",
+    "github": "Huncrow 的 GitHub 儲存庫",
+    "menu": "選單",
+    "language": "語言",
+    "theme": "外觀",
+    "theme_auto": "跟隨系統",
+    "theme_light": "淺色",
+    "theme_dark": "深色",
+    "skip": "跳至正文",
+    "top": "回到頂部"
+  },
+  "palette": {
+    "label": "命令面板",
+    "placeholder": "搜尋頁面、主題、設定與快捷操作",
+    "empty": "沒有符合項目",
+    "go": "前往",
+    "demo": "互動式工作台",
+    "hint": "↑↓ 選擇 · ↵ 確認 · esc 關閉"
+  },
+  "hero": {
+    "title": [
+      "一隻飢餓的烏鴉，",
+      "想快點打開你的檔案"
+    ],
+    "origin": "「Huncrow 源自 hunger crow，意為一隻飢餓的烏鴉。」",
+    "lead": "Huncrow 是一款為 macOS、Windows 與 Linux 打造的純原生程式碼編輯器。告別 Electron 與瀏覽器核心——毫秒級啟動、記憶體佔用低至 80 MB，卻完整內建 LSP 智慧補全、Git 提交圖譜、分割編輯、Markdown 預覽與原生終端機，輕而不弱。",
+    "cta": "免費下載 Huncrow",
+    "cta_for": {
+      "macos": "下載 macOS 版",
+      "windows": "下載 Windows 版",
+      "linux": "下載 Linux 版"
+    },
+    "cta_other": "其他平台",
+    "note": "零 WebView · 純原生 Go 繪製 · 支援 macOS、Windows 與 Linux"
+  },
+  "lyrics": {
+    "badge": "烏鴉的精神",
+    "song": "《烏鴉》",
+    "author_prefix": "詞 / 曲",
+    "author": "許嵩",
+    "tagline": "不是所有編輯器都要寄居在臃腫的瀏覽器裡，振翅輕飛，鋒芒不減，絕不勉強合群。",
+    "play": "繼續流動",
+    "pause": "暫停流動",
+    "lines": [
+      {
+        "text": "當我又降落這裡",
+        "sub": "When I touch down here once again"
+      },
+      {
+        "text": "穿行在蠻荒森林",
+        "sub": "Weaving through the untamed wilderness"
+      },
+      {
+        "text": "撲騰著倔強卻又分叉的羽翼",
+        "sub": "Beating stubborn, forked wings against the wind"
+      },
+      {
+        "text": "飛上枝頭的都風趣",
+        "sub": "Those perched high on branches look polished and witty"
+      },
+      {
+        "text": "佔了巢的都在竊喜",
+        "sub": "Those who claimed the nests smile quietly to themselves"
+      },
+      {
+        "text": "但想到你 就不會勉強合群",
+        "sub": "Yet thinking of you, I will never force myself to fit in"
+      }
+    ]
+  },
+  "perf": {
+    "kicker": "速度與記憶體佔用",
+    "title": "快到指尖剛落，輕到幾乎無感",
+    "lead": "以 Go 編譯為原生機器碼、MyGo 直接繪製介面——沒有 Chromium 核心、沒有 Node.js 堆記憶體、沒有風扇狂轉。瞬間開啟專案，常駐記憶體低至 80 MB，卻毫不妥協生產力。",
+    "replay": "重新開始速度對比",
+    "running": "測速對比中…",
+    "race_title": "冷啟動與記憶體佔用即時對比",
+    "race_sub": "單視窗開啟真實程式碼儲存庫（含語法突顯、檔案樹與 Git 狀態就緒）",
+    "startup_label": "冷啟動耗時",
+    "memory_label": "常規工作區記憶體",
+    "huncrow_tag": "純原生 Go · 零 WebView",
+    "electron_tag": "Chromium + Node.js 核心",
+    "jvm_tag": "重型 JVM IDE",
+    "stats": [
+      {
+        "icon": "zap",
+        "num": "42",
+        "unit": "ms",
+        "label": "毫秒級冷啟動",
+        "note": "手指尚未離開按鍵，視窗與緩衝區便已就緒，開啟檔案毫不拖泥帶水。"
+      },
+      {
+        "icon": "cpu",
+        "num": "80",
+        "unit": "MB",
+        "label": "超低記憶體佔用",
+        "note": "相較動輒 600 MB+ 的 Electron 編輯器最高節省 85%+ 記憶體，同時開啟多個專案依舊輕快如常。"
+      },
+      {
+        "icon": "gauge",
+        "num": "120",
+        "unit": "fps",
+        "label": "原生流暢幀率",
+        "note": "GPU 加速原生文字與排版管線，大型檔案捲動、分割縮放始終跟手不掉幀。"
+      },
+      {
+        "icon": "layers",
+        "num": "17+",
+        "unit": "硬核內建",
+        "label": "一點兒也不弱",
+        "note": "LSP 診斷補全、6 軌 Git 圖譜、全能列、原生終端機、Markdown 預覽與 17 套主題全系標配。"
+      }
+    ]
+  },
+  "features": {
+    "kicker": "輕量，但絕不妥協",
+    "title": "羽翼輕盈，卻一點兒也不弱",
+    "lead": "輕量不等於簡陋。日常寫程式、讀源碼、審提交、跑指令所需的一切現代工程能力，全數以原生速度內嵌其中。",
+    "filters": [
+      { "key": "all", "label": "全部能力" },
+      { "key": "code", "label": "編輯與 LSP" },
+      { "key": "nav", "label": "檢索與 Git" },
+      { "key": "ui", "label": "終端與自訂" }
+    ],
+    "items": [
+      {
+        "icon": "square-code",
+        "cat": "code",
+        "title": "完整內建 LSP 智慧引擎",
+        "text": "原生整合語言伺服器協定：智慧補全、懸停文件、跳轉定義與即時診斷一氣呵成。",
+        "points": [
+          "開箱支援 Go (gopls)、TypeScript/JS、Python (pyright)、Rust (rust-analyzer) 與 C/C++ (clangd)",
+          "行內錯誤／警告底線標示，連動底部問題面板一鍵定位",
+          "支援多定義快速選擇彈窗，並自動提供語言伺服器安裝指引"
+        ]
+      },
+      {
+        "icon": "git-branch",
+        "cat": "nav",
+        "title": "專業 Git 工作台與多軌提交圖譜",
+        "text": "暫存、比對、切分支、逐行追溯（Blame）與彩色提交圖譜，全數原生繪製、流暢順手。",
+        "points": [
+          "內建 6 色分支泳道 Git 提交歷史圖譜，分支合併一目了然",
+          "差異比對檢視與安全捨棄保護（放棄變更前自動寫入本機備份）",
+          "標題列快速切換分支、遠端同步推送與逐行 Git Blame"
+        ]
+      },
+      {
+        "icon": "search",
+        "cat": "nav",
+        "title": "全能列與併發全文檢索",
+        "text": "按下 ⌘P 或連按兩次 Shift 呼出全能列，透過前綴無縫切換檔案、命令、符號、行號與專案搜尋。",
+        "points": [
+          "統一前綴直達：檔案、> 命令、@ 符號、: 行號、# 全域搜尋、? 說明",
+          "自動遵循 .gitignore 的多執行緒正規表示式搜尋與批次取代",
+          "數萬檔案儲存庫毫秒級模糊匹配與近期檔案記憶"
+        ]
+      },
+      {
+        "icon": "columns-2",
+        "cat": "code",
+        "title": "分割編輯與膠囊分頁",
+        "text": "左右雙欄對照編輯、流暢拖曳分割、多字元編碼切換與超大檔案安全保護。",
+        "points": [
+          "支援 UTF-8、UTF-16、GBK、GB18030、Big5、Shift-JIS 編碼與 LF/CRLF 自由轉換",
+          "智慧辨識超大檔案與超長行，自動切換唯讀保護，絕不卡死編輯器",
+          "膠囊式分頁、溢出下拉搜尋、釘選分頁與工作區工作階段自動還原"
+        ]
+      },
+      {
+        "icon": "terminal",
+        "cat": "ui",
+        "title": "原生整合終端機面板",
+        "text": "底部面板內建真實 PTY 終端機，與「問題」和「輸出」共用空間，隨時展開或一鍵最大化。",
+        "points": [
+          "完整 16 色 ANSI 終端調色盤，隨編輯器配色主題即時連動",
+          "智慧快速鍵白名單：終端聚焦時優先回應 Shell 按鍵，常用應用快速鍵依然流暢",
+          "支援多工作階段切換與一鍵於檔案所在目錄開啟終端機"
+        ]
+      },
+      {
+        "icon": "eye",
+        "cat": "code",
+        "title": "純原生 Markdown 分割預覽",
+        "text": "邊寫文件邊預覽排版效果——完全由原生元件繪製，無需悄悄塞進一個 WebView。",
+        "points": [
+          "完整繪製表格、清單、引言區塊與語法突顯程式碼區塊",
+          "支援自由拖曳分割比例，字體與配色自動跟隨淺／深色主題",
+          "零瀏覽器算繪開銷，長篇文件捲動依然跟手"
+        ]
+      },
+      {
+        "icon": "palette",
+        "cat": "ui",
+        "title": "17 套內建配色 + VS Code 主題匯入",
+        "text": "以 Huncrow 曜石暗色與暖紙淺色搭配 #F2A93B 品牌琥珀金為首，並相容匯入 VS Code 主題。",
+        "points": [
+          "支援跟隨系統自動切換淺／深色外觀，切換瞬間生效不閃爍",
+          "內建 Tokyo Night、Catppuccin、Gruvbox、GitHub、Dracula、Nord、Kanagawa 等 17 套精選方案",
+          "支援直接匯入 VS Code .json 與 .vsix 主題套件，settings.json 熱重載"
+        ]
+      },
+      {
+        "icon": "languages",
+        "cat": "ui",
+        "title": "多語言內建與擴充語言包",
+        "text": "內建繁體中文、简体中文與 English，同時支援放入外部 JSON 語言包自由擴充。",
+        "points": [
+          "內嵌 JetBrains Mono 程式碼字體，搭配 Lucide 圖示與 Material 檔案圖示",
+          "macOS 原生選單列、Windows/Linux 自適應標題列選單與和弦快速鍵",
+          "全平台簽章校驗與增量應用程式內自動更新"
+        ]
+      }
+    ]
+  },
+  "themes": {
+    "kicker": "原生配色系統",
+    "title": "17 套內建主題——點擊即時為上方工作台換裝",
+    "lead": "每個介面層級、語法突顯、Git 分支泳道與終端 ANSI 色彩皆經過細緻調校，同時適配淺色與深色模式，亦支援直接匯入 VS Code 主題。",
+    "badge_dual": "淺色 & 深色",
+    "badge_dark": "深色",
+    "active": "目前 Demo 主題",
+    "apply_toast": "已將 Demo 切換為 {name} 主題"
+  },
+  "demo": {
+    "aria": "可互動的 Huncrow 原生編輯器示範：可瀏覽檔案樹、切換分頁、呼出全能列、檢視 Git 差異與提交圖譜、預覽 Markdown、操作內建終端機與切換配色主題。",
+    "hint": "這是一個可以互動的工作台：點擊左側檔案、開啟頂部全能列、體驗 Git 暫存與提交圖譜、在終端輸入 help 或 crow，或切換內建主題。",
+    "omnibar_placeholder": "跳轉到檔案、命令、符號…",
+    "omni_empty": "沒有找到符合項目",
+    "omni_tip": "提示：輸入 > 搜尋命令，: 跳轉行號，@ 搜尋符號",
+    "rail_files": "檔案",
+    "rail_search": "搜尋",
+    "rail_git": "Git",
+    "rail_terminal": "終端機",
+    "rail_settings": "主題與外觀",
+    "panel_files": "檔案總管",
+    "panel_search": "專案搜尋",
+    "panel_git": "原始檔控制",
+    "panel_themes": "配色主題",
+    "search_placeholder": "在專案中搜尋文字…",
+    "search_hits": "在 {f} 個檔案中找到 {n} 處相符",
+    "search_none": "沒有找到相符結果",
+    "git_staged": "已暫存的變更",
+    "git_changes": "變更",
+    "git_commit_placeholder": "提交訊息（例如 feat: 極速啟動）",
+    "git_commit_btn": "提交",
+    "git_committed": "已在 {branch} 分支提交 {hash}",
+    "git_graph_title": "提交歷史圖譜",
+    "git_clean": "工作區很乾淨——烏鴉還餓著，快寫點程式碼吧！",
+    "tab_terminal": "終端機",
+    "tab_problems": "問題",
+    "tab_output": "輸出",
+    "split_toggle": "分割編輯器",
+    "blame_toggle": "切換逐行追溯",
+    "wrap_toggle": "切換自動換行",
+    "md_preview": "Markdown 預覽",
+    "lsp_ready": "gopls v0.18",
+    "status_ln": "行 {line}，欄 {col}",
+    "status_spaces": "Tab 4",
+    "updates": "檢查更新",
+    "up_to_date": "Huncrow {version} 已是最新版本",
+    "theme_hint": "選擇一套 Huncrow 內建配色：",
+    "branch_switched": "已切換至分支 {branch}",
+    "presets": [
+      { "key": "code", "label": "程式碼與 LSP", "icon": "square-code" },
+      { "key": "omnibar", "label": "全能列 ⌘P", "icon": "command" },
+      { "key": "git", "label": "Git 與圖譜", "icon": "git-branch" },
+      { "key": "markdown", "label": "Markdown 預覽", "icon": "eye" },
+      { "key": "search", "label": "全文檢索", "icon": "search" },
+      { "key": "terminal", "label": "內建終端機", "icon": "terminal" },
+      { "key": "split", "label": "分割對照", "icon": "columns-2" },
+      { "key": "themes", "label": "配色主題", "icon": "palette" }
+    ]
+  },
+  "glance": {
+    "title": "Huncrow 一覽",
+    "rows": [
+      ["程式名稱", "Huncrow —— 源自 hunger crow，意為飢餓的烏鴉"],
+      ["底層架構", "Go + MyGo 純原生繪製，零 Electron、零 WebView"],
+      ["冷啟動速度", "約 42 ms 瞬時冷啟動"],
+      ["記憶體佔用", "約 80 MB 起常規工作區佔用"],
+      ["支援平台", "macOS 13+（Apple Silicon / Intel）、Windows 與 Linux（x64 / Arm64）"],
+      ["LSP 語言智慧", "內建 Go、TypeScript/JS、Python、Rust、C/C++ 及自訂 LSP 設定"],
+      ["Git 工具集", "暫存提交、差異比對、逐行 Blame、分支切換與 6 軌彩色提交圖譜"],
+      ["配色主題", "17 套內建淺／深色主題 + 直接匯入 VS Code JSON / VSIX 主題"],
+      ["介面語言", "繁體中文、简体中文、English，支援擴充 JSON 語言包"],
+      ["安裝套件體積", "約 {size}"]
+    ]
+  },
+  "download": {
+    "title": "下載 Huncrow",
+    "lead": "原生支援 macOS、Windows 與 Linux。",
+    "version_date": "版本 {version}，發佈於 {date}",
+    "version": "版本 {version}",
+    "recommended": "推薦用於目前裝置",
+    "all": "全部下載與安裝說明",
+    "release_notes": "更新日誌",
+    "all_releases": "GitHub 全部版本",
+    "file": "檔案",
+    "size": "大小",
+    "get": "下載",
+    "install": "安裝說明",
+    "for_platform": "下載 {platform} 版 Huncrow",
+    "other_platforms": "其他平台",
+    "verify_title": "驗證下載檔案",
+    "verify_text": "每個發行版本皆附帶 SHA256SUMS 校驗檔，下載後可比對對應檔案的雜湊值。",
+    "checksums": "SHA256SUMS",
+    "requirements": "系統需求",
+    "platforms": {
+      "macos": {
+        "name": "macOS",
+        "req": "macOS 13 以上 · 已簽署並公證的原生 DMG",
+        "description": "下載 macOS 版 Huncrow {version}：支援 Apple Silicon 與 Intel Mac 的簽署公證原生 DMG 安裝檔。",
+        "files": {
+          "mac_arm64": "Apple Silicon (arm64)",
+          "mac_amd64": "Intel (x64)"
+        },
+        "steps": [
+          "開啟 DMG 映像檔，將 Huncrow 拖進「應用程式」資料夾即可。",
+          "後續版本可於應用程式內直接下載並增量更新。"
+        ],
+        "verify": "shasum -a 256 huncrow-{version}-arm64.dmg"
+      },
+      "windows": {
+        "name": "Windows",
+        "req": "Windows x64 或 Arm64 · 無需系統管理員權限",
+        "description": "下載 Windows x64 / Arm64 版 Huncrow {version}，提供使用者層級安裝程式與可攜式 ZIP。",
+        "files": {
+          "win_setup": "x64 安裝程式",
+          "win_portable": "x64 可攜式 ZIP",
+          "win_setup_arm64": "Arm64 安裝程式",
+          "win_portable_arm64": "Arm64 可攜式 ZIP"
+        },
+        "steps": [
+          "安裝程式預設安裝至目前使用者的 %LOCALAPPDATA%\\Programs\\Huncrow，支援應用程式內更新。",
+          "可攜版解壓縮至任意可寫資料夾後執行 Huncrow.exe，設定預設存放於 %APPDATA%\\Huncrow。"
+        ],
+        "verify": "Get-FileHash .\\huncrow-setup-{version}-amd64.exe -Algorithm SHA256"
+      },
+      "linux": {
+        "name": "Linux",
+        "req": "x64 (amd64) 或 Arm64 (aarch64) · .deb / .rpm / .tar.gz",
+        "description": "下載 Linux x64 / Arm64 版 Huncrow {version}，提供 .deb、.rpm 與 .tar.gz 封裝。",
+        "files": {
+          "linux_deb": "x64 .deb 套件",
+          "linux_rpm": "x64 .rpm 套件",
+          "linux_tar": "x64 .tar.gz 壓縮檔",
+          "linux_deb_arm64": "Arm64 .deb 套件",
+          "linux_rpm_arm64": "Arm64 .rpm 套件",
+          "linux_tar_arm64": "Arm64 .tar.gz 壓縮檔"
+        },
+        "steps": [
+          "使用系統套件管理員直接安裝 .deb 或 .rpm 套件。",
+          "或將 install.sh 置於 .tar.gz 同目錄，執行 sh install.sh 安裝至 ~/.local。"
+        ],
+        "verify": "sha256sum -c --ignore-missing SHA256SUMS"
+      }
+    }
+  },
+  "faq": {
+    "title": "常見問題",
+    "items": [
+      {
+        "q": "為什麼叫 Huncrow？",
+        "a": "Huncrow 這個名字源自 hunger crow，意為飢餓的烏鴉——一隻渴望立刻撲向你的程式碼、在毫秒之間將檔案打開充飢的烏鴉，倔強輕盈，不隨笨重潮流。"
+      },
+      {
+        "q": "為什麼 Huncrow 啟動這麼快、記憶體佔用這麼低？",
+        "a": "Huncrow 使用 Go 編譯為原生二進位檔，並透過 MyGo 直接進行純原生算繪，完全不綑綁 Electron、Chromium 或 WebView。省去整個瀏覽器執行階段後，冷啟動縮短至毫秒級，常駐記憶體低至 80 MB 左右。"
+      },
+      {
+        "q": "這麼輕量，功能會不會很陽春？",
+        "a": "一點兒也不弱。Huncrow 內建了 Go/TS/Python/Rust/C++ LSP 智慧補全與診斷、完整 Git 面板與 6 軌提交歷史圖譜、行內 Blame、多執行緒全文檢索取代、分割編輯、原生 Markdown 預覽、真實終端機面板以及 17 套內建配色主題。"
+      },
+      {
+        "q": "可以用我喜歡的 VS Code 配色主題嗎？",
+        "a": "可以。除了內建的 17 套淺／深色主題外，你可以直接在「設定 → 外觀」中匯入 VS Code 的 .json 或 .vsix 主題檔案。"
+      },
+      {
+        "q": "支援哪些作業系統與語言？",
+        "a": "原生支援 macOS 13+（Apple Silicon 與 Intel）、Windows（x64 與 Arm64）以及 Linux（x64 與 Arm64）。預設內建繁體中文、简体中文與 English，亦可載入外部 JSON 語言包。"
+      }
+    ]
+  },
+  "cta": {
+    "title": "告別笨重，振翅輕飛",
+    "text": "讓這隻飢餓的烏鴉，在毫秒間為你打開下一份程式碼。"
+  },
+  "footer": {
+    "tagline": "Huncrow —— 極速、輕量、實力滿格的純原生程式碼編輯器。",
+    "product": "產品",
+    "project": "專案",
+    "release_notes": "更新日誌",
+    "source": "GitHub 原始碼",
+    "issues": "問題回報",
+    "copyright": "© {year} Huncrow · Licoy 出品"
+  },
+  "copy": {
+    "copy": "複製",
+    "copied": "已複製"
+  },
+  "banner": {
+    "text": "本頁面也提供繁體中文版本。",
+    "go": "切換為繁體中文",
+    "close": "關閉"
+  },
+  "notfound": {
+    "title": "這根樹枝上空無一物",
+    "text": "你造訪的頁面可能已經飛走，或從未在此落腳。",
+    "home": "返回 Huncrow 首頁"
+  },
+  "a11y": {
+    "breadcrumb": "麵包屑導覽"
+  }
+}

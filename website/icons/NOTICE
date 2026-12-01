@@ -1,0 +1,4 @@
+Extra UI icons in this directory follow Lucide (ISC License; see
+../../resources/licenses/lucide-LICENSE). The site also reads icons directly
+from ../../internal/icons/svg/ (Lucide v1.84.0) and file/folder icons from
+../../internal/fileicons/svg/ (Material Icon Theme v5.40.0, MIT).

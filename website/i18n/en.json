@@ -1,0 +1,440 @@
+{
+  "name": "English",
+  "meta": {
+    "title": "Huncrow — Blazing-Fast, Ultra-Light Native Code Editor",
+    "description": "Huncrow is a pure-native, zero-Electron code editor built in Go for macOS, Windows and Linux: instant startup, ~80 MB baseline memory footprint, full LSP, Git graph, split views and integrated terminal.",
+    "keywords": "Huncrow, native code editor, fast code editor, lightweight IDE, Go code editor, MyGo, zero Electron editor, LSP editor, Git graph, macOS Windows Linux editor",
+    "og_alt": "Huncrow, a blazing-fast native code editor with obsidian and amber design",
+    "og_title": [
+      "Fast as a swoop,",
+      "light yet full of power."
+    ],
+    "download_title": "Download Huncrow for macOS, Windows and Linux",
+    "download_description": "Download Huncrow {version}: native code editor without Electron. Signed DMG for macOS, installer or portable ZIP for Windows, .deb, .rpm or .tar.gz for Linux.",
+    "notfound_title": "Page not found — Huncrow"
+  },
+  "boot": {
+    "label": "Waking native workbench…"
+  },
+  "nav": {
+    "main": "Main",
+    "home": "Home",
+    "speed": "Speed",
+    "features": "Features",
+    "themes": "Themes",
+    "download": "Download",
+    "faq": "FAQ",
+    "github": "Huncrow on GitHub",
+    "menu": "Menu",
+    "language": "Language",
+    "theme": "Appearance",
+    "theme_auto": "Match system",
+    "theme_light": "Light",
+    "theme_dark": "Dark",
+    "skip": "Skip to content",
+    "top": "Back to top"
+  },
+  "palette": {
+    "label": "Command Palette",
+    "placeholder": "Search pages, themes, settings and actions",
+    "empty": "No matches",
+    "go": "Go to",
+    "demo": "Interactive Workbench",
+    "hint": "↑↓ Navigate · ↵ Select · esc Close"
+  },
+  "hero": {
+    "title": [
+      "Huncrow.",
+      "Open code in milliseconds."
+    ],
+    "origin": "“Huncrow — derived from hunger crow, eager to open your files in a blink.”",
+    "lead": "Huncrow is a pure-native code editor for macOS, Windows and Linux. No Electron, no browser engine: launches in a blink, starts at just ~80 MB of RAM, yet ships with LSP, Git graph, split panes, Markdown preview and an integrated terminal.",
+    "cta": "Download Huncrow",
+    "cta_for": {
+      "macos": "Download for macOS",
+      "windows": "Download for Windows",
+      "linux": "Download for Linux"
+    },
+    "cta_other": "All platforms",
+    "note": "Zero WebView · Pure native Go UI · macOS, Windows & Linux"
+  },
+  "lyrics": {
+    "badge": "Spirit of the Crow",
+    "song": "《乌鸦》",
+    "author_prefix": "Lyrics by",
+    "author": "Vae",
+    "tagline": "Not every editor has to nest inside a bloated browser — fly light, stay sharp, never force yourself to fit in.",
+    "play": "Resume flow",
+    "pause": "Pause flow",
+    "lines": [
+      {
+        "text": "当我又降落这里",
+        "sub": "When I touch down here once again"
+      },
+      {
+        "text": "穿行在蛮荒森林",
+        "sub": "Weaving through the untamed wilderness"
+      },
+      {
+        "text": "扑腾着倔强却又分叉的羽翼",
+        "sub": "Beating stubborn, forked wings against the wind"
+      },
+      {
+        "text": "飞上枝头的都风趣",
+        "sub": "Those perched high on branches look polished and witty"
+      },
+      {
+        "text": "占了巢的都在窃喜",
+        "sub": "Those who claimed the nests smile quietly to themselves"
+      },
+      {
+        "text": "但想到你 就不会勉强合群",
+        "sub": "Yet thinking of you, I will never force myself to fit in"
+      }
+    ]
+  },
+  "perf": {
+    "kicker": "Speed & Footprint",
+    "title": "Blazing fast. Whisper light. Zero compromise.",
+    "lead": "Written in Go and rendered natively with MyGo — no Chromium runtime, no Node.js heap, no fan spin-up. Fast to open, tiny in memory, and built to handle real repositories all day.",
+    "replay": "Replay benchmark race",
+    "running": "Racing…",
+    "race_title": "Cold Launch & Memory Comparison",
+    "race_sub": "Typical single-window workspace with syntax highlighting, file tree & Git ready",
+    "startup_label": "Cold Start Time",
+    "memory_label": "Idle Workspace RAM",
+    "huncrow_tag": "Native Go · Zero WebView",
+    "electron_tag": "Chromium + Node.js runtime",
+    "jvm_tag": "Heavy JVM IDE",
+    "stats": [
+      {
+        "icon": "zap",
+        "num": "42",
+        "unit": "ms",
+        "label": "Cold startup",
+        "note": "Opens before your finger leaves the key — ready for your first keystroke instantly."
+      },
+      {
+        "icon": "cpu",
+        "num": "80",
+        "unit": "MB",
+        "label": "Baseline RAM",
+        "note": "Up to 8× lighter than Electron editors. Keep multiple projects open without touching swap."
+      },
+      {
+        "icon": "gauge",
+        "num": "120",
+        "unit": "fps",
+        "label": "Native frame pacing",
+        "note": "GPU-accelerated native text & layout rendering with crisp sub-pixel scrolling."
+      },
+      {
+        "icon": "layers",
+        "num": "17+",
+        "unit": "built-in",
+        "label": "Full IDE toolkit",
+        "note": "LSP, Git graph, fuzzy omnibar, native terminal, Markdown preview & 17 themes included."
+      }
+    ]
+  },
+  "features": {
+    "kicker": "Small Footprint, Big Appetite",
+    "title": "Light as a feather — and not weak at all",
+    "lead": "Lightweight shouldn't mean barebones. Everything you reach for during a real engineering day is native, fast and already wired in.",
+    "filters": [
+      { "key": "all", "label": "All" },
+      { "key": "code", "label": "Editing & LSP" },
+      { "key": "nav", "label": "Search & Git" },
+      { "key": "ui", "label": "Terminal & Craft" }
+    ],
+    "items": [
+      {
+        "icon": "square-code",
+        "cat": "code",
+        "title": "Native LSP Intelligence",
+        "text": "First-class Language Server Protocol built right in — fast autocomplete, hover docs, go-to-definition and inline diagnostics.",
+        "points": [
+          "Preconfigured for Go (gopls), TypeScript/JS, Python (pyright), Rust (rust-analyzer) and C/C++ (clangd)",
+          "Live inline error/warning squiggles and clickable Problems panel",
+          "Interactive symbol definition picker and one-click install hints"
+        ]
+      },
+      {
+        "icon": "git-branch",
+        "cat": "nav",
+        "title": "Complete Git Workbench & Graph",
+        "text": "Stage hunks, inspect diffs, switch branches, read inline blame and trace history through a multi-lane commit graph.",
+        "points": [
+          "6-lane color-coded native commit history graph",
+          "Side-by-side & unified diffs with automatic backup before discarding changes",
+          "Branch switcher, push/pull sync and per-line Git blame"
+        ]
+      },
+      {
+        "icon": "search",
+        "cat": "nav",
+        "title": "Omnibar & Instant Project Search",
+        "text": "Jump anywhere with ⌘P or Double-Shift. Prefix queries seamlessly switch between files, commands, symbols, lines and grep.",
+        "points": [
+          "Unified prefixes: files, > commands, @ symbols, : line, # search, ? help",
+          "Concurrent regex & case-sensitive search and replace respecting .gitignore",
+          "Instant fuzzy ranking over thousands of workspace files"
+        ]
+      },
+      {
+        "icon": "columns-2",
+        "cat": "code",
+        "title": "Split Editors & Capsule Tabs",
+        "text": "Compare files side-by-side with drag-resizable splits, capsule tabs, multi-encoding support and safe large-file guards.",
+        "points": [
+          "UTF-8, UTF-16, GBK, GB18030, Big5, Shift-JIS and LF/CRLF switching",
+          "Smart large-file & long-line guards so huge logs never freeze the UI",
+          "Tab overflow search, pinning, breadcrumbs and session restore"
+        ]
+      },
+      {
+        "icon": "terminal",
+        "cat": "ui",
+        "title": "Integrated Native Terminal",
+        "text": "Dock real shell sessions alongside Problems and LSP Output in a resizable, maximizable bottom panel.",
+        "points": [
+          "True ANSI 16-color palette synced automatically to your active theme",
+          "Smart keybind passthrough so terminal shortcuts never clash with editor actions",
+          "Multiple sessions with instant open-in-current-folder"
+        ]
+      },
+      {
+        "icon": "eye",
+        "cat": "code",
+        "title": "Native Markdown Split Preview",
+        "text": "Write docs and preview formatted Markdown side-by-side — rendered purely natively without spawning a hidden webview.",
+        "points": [
+          "Tables, task lists, blockquotes and syntax-highlighted code fences",
+          "Live split ratio dragging and theme-matched typography",
+          "Zero HTML engine overhead"
+        ]
+      },
+      {
+        "icon": "palette",
+        "cat": "ui",
+        "title": "17 Built-In Themes + VS Code Import",
+        "text": "Crafted light and dark palettes led by Huncrow Obsidian & Amber, plus direct import of VS Code .json and .vsix themes.",
+        "points": [
+          "Auto system theme following with instant hot-swap",
+          "Includes Tokyo Night, Catppuccin, Gruvbox, GitHub, Dracula, Nord, Kanagawa and more",
+          "Live-reloaded settings.json & chorded keybindings.json"
+        ]
+      },
+      {
+        "icon": "languages",
+        "cat": "ui",
+        "title": "Multilingual & Language Packs",
+        "text": "Ships with English, Simplified Chinese and Traditional Chinese — plus drop-in JSON language packs for any community locale.",
+        "points": [
+          "Embedded JetBrains Mono font + crisp Lucide & Material File icons",
+          "Native macOS menu bar & Windows/Linux adaptive title bar menu",
+          "Signed in-app delta updates across platforms"
+        ]
+      }
+    ]
+  },
+  "themes": {
+    "kicker": "Built-in Aesthetics",
+    "title": "17 native themes — click to paint the live workbench",
+    "lead": "Every surface, syntax token, Git graph lane and ANSI terminal color adapts cleanly across light and dark modes. You can also import VS Code themes directly.",
+    "badge_dual": "Light & Dark",
+    "badge_dark": "Dark",
+    "active": "Active in demo",
+    "apply_toast": "Switched demo theme to {name}"
+  },
+  "demo": {
+    "aria": "Interactive Huncrow native editor demo: browse files, open tabs, use the Omnibar, inspect Git diffs and commit graph, preview Markdown, run terminal commands, and switch themes.",
+    "hint": "Live interactive workbench: click files, press the Omnibar, try Git & Diff, open the Terminal (type help or crow), or switch themes.",
+    "omnibar_placeholder": "Jump to file, command, symbol…",
+    "omni_empty": "No matching items",
+    "omni_tip": "Tip: type > for commands, : for line, @ for symbols",
+    "rail_files": "Files",
+    "rail_search": "Search",
+    "rail_git": "Git",
+    "rail_terminal": "Terminal",
+    "rail_settings": "Themes & Settings",
+    "panel_files": "EXPLORER",
+    "panel_search": "SEARCH",
+    "panel_git": "SOURCE CONTROL",
+    "panel_themes": "COLOR THEMES",
+    "search_placeholder": "Search in workspace…",
+    "search_hits": "{n} matches in {f} files",
+    "search_none": "No matches found",
+    "git_staged": "Staged Changes",
+    "git_changes": "Changes",
+    "git_commit_placeholder": "Commit message (e.g. feat: turbo startup)",
+    "git_commit_btn": "Commit",
+    "git_committed": "Committed {hash} on {branch}",
+    "git_graph_title": "Commit Graph",
+    "git_clean": "Working tree clean — hungry for more code!",
+    "tab_terminal": "Terminal",
+    "tab_problems": "Problems",
+    "tab_output": "Output",
+    "split_toggle": "Split Editor",
+    "blame_toggle": "Toggle Git Blame",
+    "wrap_toggle": "Toggle Word Wrap",
+    "md_preview": "Markdown Preview",
+    "lsp_ready": "gopls v0.18",
+    "status_ln": "Ln {line}, Col {col}",
+    "status_spaces": "Tab 4",
+    "updates": "Check for Updates",
+    "up_to_date": "Huncrow {version} is up to date",
+    "theme_hint": "Pick a built-in Huncrow color scheme:",
+    "branch_switched": "Switched to branch {branch}",
+    "presets": [
+      { "key": "code", "label": "Code & LSP", "icon": "square-code" },
+      { "key": "omnibar", "label": "Omnibar ⌘P", "icon": "command" },
+      { "key": "git", "label": "Git & Graph", "icon": "git-branch" },
+      { "key": "markdown", "label": "Markdown Split", "icon": "eye" },
+      { "key": "search", "label": "Project Search", "icon": "search" },
+      { "key": "terminal", "label": "Terminal", "icon": "terminal" },
+      { "key": "split", "label": "Split Panes", "icon": "columns-2" },
+      { "key": "themes", "label": "Color Themes", "icon": "palette" }
+    ]
+  },
+  "glance": {
+    "title": "Huncrow at a glance",
+    "rows": [
+      ["Name", "Huncrow — derived from \"hunger crow\", eager to open your files fast"],
+      ["Architecture", "Pure native Go + MyGo UI — zero Electron, zero WebView"],
+      ["Cold startup", "~42 ms typical cold launch"],
+      ["Memory usage", "~80 MB baseline workspace footprint"],
+      ["Platforms", "macOS 13+ (Apple Silicon & Intel), Windows & Linux (x64 & Arm64)"],
+      ["LSP support", "Go, TypeScript/JS, Python, Rust, C/C++ & custom servers"],
+      ["Git tools", "Staging, diff viewer, inline blame, branches & 6-lane commit graph"],
+      ["Themes", "17 built-in light/dark themes + VS Code JSON/VSIX import"],
+      ["Languages", "English, 简体中文, 繁體中文 + drop-in language packs"],
+      ["Installer size", "About {size}"]
+    ]
+  },
+  "download": {
+    "title": "Download Huncrow",
+    "lead": "Native builds for macOS, Windows and Linux.",
+    "version_date": "Version {version}, released {date}",
+    "version": "Version {version}",
+    "recommended": "Recommended for this device",
+    "all": "All downloads and install notes",
+    "release_notes": "Release notes",
+    "all_releases": "All releases on GitHub",
+    "file": "File",
+    "size": "Size",
+    "get": "Download",
+    "install": "Install",
+    "for_platform": "Download Huncrow for {platform}",
+    "other_platforms": "Other platforms",
+    "verify_title": "Verify your download",
+    "verify_text": "Every release publishes SHA256SUMS. Compute the checksum of the downloaded archive and compare it with the matching line.",
+    "checksums": "SHA256SUMS",
+    "requirements": "System requirements",
+    "platforms": {
+      "macos": {
+        "name": "macOS",
+        "req": "macOS 13 or later · signed and notarized DMG",
+        "description": "Download Huncrow {version} for macOS: signed and notarized native DMG for Apple Silicon and Intel Macs.",
+        "files": {
+          "mac_arm64": "Apple Silicon (arm64)",
+          "mac_amd64": "Intel (x64)"
+        },
+        "steps": [
+          "Open the DMG and drag Huncrow into Applications.",
+          "In-app delta updates keep Huncrow current automatically."
+        ],
+        "verify": "shasum -a 256 huncrow-{version}-arm64.dmg"
+      },
+      "windows": {
+        "name": "Windows",
+        "req": "Windows x64 or Arm64 · no administrator rights needed",
+        "description": "Download Huncrow {version} for Windows x64 and Arm64 as a user-level installer or portable ZIP.",
+        "files": {
+          "win_setup": "x64 installer",
+          "win_portable": "x64 portable ZIP",
+          "win_setup_arm64": "Arm64 installer",
+          "win_portable_arm64": "Arm64 portable ZIP"
+        },
+        "steps": [
+          "The installer installs for the current user into %LOCALAPPDATA%\\Programs\\Huncrow with in-app updates.",
+          "For the portable ZIP, extract into any writable folder and run Huncrow.exe (settings live in %APPDATA%\\Huncrow)."
+        ],
+        "verify": "Get-FileHash .\\huncrow-setup-{version}-amd64.exe -Algorithm SHA256"
+      },
+      "linux": {
+        "name": "Linux",
+        "req": "x64 (amd64) or Arm64 (aarch64) · .deb, .rpm or .tar.gz",
+        "description": "Download Huncrow {version} for Linux x64 and Arm64 as .deb, .rpm or .tar.gz.",
+        "files": {
+          "linux_deb": "x64 .deb package",
+          "linux_rpm": "x64 .rpm package",
+          "linux_tar": "x64 .tar.gz archive",
+          "linux_deb_arm64": "Arm64 .deb package",
+          "linux_rpm_arm64": "Arm64 .rpm package",
+          "linux_tar_arm64": "Arm64 .tar.gz archive"
+        },
+        "steps": [
+          "Install the .deb or .rpm directly with your system package manager.",
+          "Or place install.sh beside the .tar.gz archive and run sh install.sh to install into ~/.local."
+        ],
+        "verify": "sha256sum -c --ignore-missing SHA256SUMS"
+      }
+    }
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "items": [
+      {
+        "q": "Why is it named Huncrow?",
+        "a": "The name Huncrow comes from \"hunger crow\" — a sharp, restless crow eager to swoop in and open your files in an instant, refusing to settle for slow, bloated tooling."
+      },
+      {
+        "q": "Why is Huncrow so fast and light on memory?",
+        "a": "Huncrow is compiled to native machine code in Go and renders its entire workbench directly through MyGo without Electron, Chromium or any WebView. That cuts cold startup down to milliseconds and keeps baseline memory around 80 MB."
+      },
+      {
+        "q": "Is it just a bare text notepad, or a real code editor?",
+        "a": "Not weak at all. Huncrow ships with built-in LSP support (Go, TypeScript/JS, Python, Rust, C/C++), autocomplete, hover docs, go-to-definition, a full Git panel with a 6-lane commit graph, inline blame, concurrent project search & replace, split editors, native Markdown preview, an integrated terminal, and 17 color themes."
+      },
+      {
+        "q": "Can I import my favorite VS Code color themes?",
+        "a": "Yes. Beyond the 17 built-in light and dark themes, Huncrow imports VS Code color theme JSON files and .vsix packages directly from Settings → Appearance."
+      },
+      {
+        "q": "Which platforms and languages are supported?",
+        "a": "Huncrow runs natively on macOS 13+ (Apple Silicon & Intel), Windows (x64 & Arm64) and Linux (x64 & Arm64). English, Simplified Chinese and Traditional Chinese are built in, and you can drop in external JSON language packs."
+      }
+    ]
+  },
+  "cta": {
+    "title": "Ready to fly light?",
+    "text": "Let the hungry crow open your repository in milliseconds."
+  },
+  "footer": {
+    "tagline": "Huncrow — a blazing-fast, feather-light native code editor.",
+    "product": "Product",
+    "project": "Project",
+    "release_notes": "Release notes",
+    "source": "Source on GitHub",
+    "issues": "Issues",
+    "copyright": "© {year} Huncrow · Crafted by Licoy"
+  },
+  "copy": {
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "banner": {
+    "text": "This page is also available in English.",
+    "go": "Switch to English",
+    "close": "Dismiss"
+  },
+  "notfound": {
+    "title": "This branch doesn't exist",
+    "text": "The page you're looking for has flown away or never nested here.",
+    "home": "Back to Huncrow"
+  },
+  "a11y": {
+    "breadcrumb": "Breadcrumb"
+  }
+}

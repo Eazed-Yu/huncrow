@@ -1,0 +1,525 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="hero">
+  <canvas class="hero-field" data-field aria-hidden="true"></canvas>
+  <div class="hero-aura" aria-hidden="true"></div>
+  <div class="wrap hero-in">
+    <h1 class="hero-title reveal">{% for line in t.hero.title %}<span>{{ line }}</span>{{ ' ' if not loop.last }}{% endfor %}</h1>
+    <p class="hero-origin reveal"><em>{{ t.hero.origin }}</em></p>
+    <p class="hero-lead reveal">{{ t.hero.lead }}</p>
+    <div class="hero-cta reveal">
+      <a class="btn btn-primary btn-lg btn-glow" href="{{ url('download') }}" data-dl-cta>{{ icon('download') }}<span data-dl-label>{{ t.hero.cta }}</span></a>
+      <a class="btn btn-quiet btn-lg" href="{{ url('download') }}">{{ t.hero.cta_other }}{{ icon('chevron-right') }}</a>
+    </div>
+    <p class="hero-note reveal"><span class="dl-meta" data-dl-meta></span>{{ t.hero.note }}</p>
+  </div>
+
+  <div class="wrap demo-wrap">
+    <div class="demo reveal" role="region" aria-label="{{ t.demo.aria }}" data-demo>
+      <div class="win" data-win>
+        <!-- Title Bar (faithful to internal/app/titlebar.go) -->
+        <div class="win-bar">
+          <div class="win-lead">
+            <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+            <button type="button" class="switcher" data-demo-project title="huncrow">
+              <img src="{{ file('logo-64.png') }}" width="15" height="15" alt="" decoding="async">
+              <strong>huncrow</strong>
+            </button>
+            <span class="bar-sep">/</span>
+            <div class="branch-wrap">
+              <button type="button" class="switcher" data-branch-btn aria-haspopup="true" aria-expanded="false">
+                {{ icon('git-branch') }}<span data-branch-label>main</span><span class="dirty-star" data-branch-dirty>*</span>{{ icon('chevron-down') }}
+              </button>
+              <div class="win-pop branch-pop" data-branch-pop hidden>
+                <button type="button" class="pop-row on" data-branch-pick="main">{{ icon('git-branch') }}<span>main</span>{{ icon('check') }}</button>
+                <button type="button" class="pop-row" data-branch-pick="feat/fast-lsp">{{ icon('git-branch') }}<span>feat/fast-lsp</span></button>
+                <button type="button" class="pop-row" data-branch-pick="feat/git-graph">{{ icon('git-branch') }}<span>feat/git-graph</span></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="win-center-bar">
+            <button type="button" class="omnibar-btn" data-omni-open aria-haspopup="dialog">
+              {{ icon('search') }}
+              <span>{{ t.demo.omnibar_placeholder }}</span>
+              <kbd data-omni-kbd>⌘P</kbd>
+            </button>
+          </div>
+
+          <div class="win-actions">
+            <button type="button" class="wbtn" data-demo-update aria-label="{{ t.demo.updates }}" title="{{ t.demo.updates }}">{{ icon('cloud-download') }}</button>
+            <a class="wbtn" href="{{ github }}" rel="noopener" aria-label="{{ t.nav.github }}" title="{{ t.nav.github }}">{{ icon('github') }}</a>
+          </div>
+        </div>
+
+        <!-- Omnibar Overlay (faithful to internal/app/omnibar.go) -->
+        <div class="omni-overlay" data-omni-overlay hidden>
+          <div class="omni-box">
+            <div class="omni-input-row">
+              {{ icon('search') }}
+              <input type="text" data-omni-input placeholder="{{ t.demo.omnibar_placeholder }}" aria-label="{{ t.demo.omnibar_placeholder }}" autocomplete="off" spellcheck="false">
+              <kbd>esc</kbd>
+            </div>
+            <div class="omni-prefixes">
+              <button type="button" data-omni-prefix="">Files</button>
+              <button type="button" data-omni-prefix=">">&gt; Cmd</button>
+              <button type="button" data-omni-prefix="@">@ Sym</button>
+              <button type="button" data-omni-prefix=":">: Line</button>
+            </div>
+            <ul class="omni-list" data-omni-list role="listbox"></ul>
+            <div class="omni-foot">{{ t.demo.omni_tip }}</div>
+          </div>
+        </div>
+
+        <!-- Workbench Body (rail | leftPanel | center) -->
+        <div class="win-body">
+          <nav class="win-rail" aria-label="{{ t.palette.demo }}">
+            <button type="button" class="rail-btn on" data-rail="files" aria-label="{{ t.demo.rail_files }}" title="{{ t.demo.rail_files }}" aria-pressed="true">{{ icon('files') }}</button>
+            <button type="button" class="rail-btn" data-rail="search" aria-label="{{ t.demo.rail_search }}" title="{{ t.demo.rail_search }}" aria-pressed="false">{{ icon('search') }}</button>
+            <button type="button" class="rail-btn" data-rail="git" aria-label="{{ t.demo.rail_git }}" title="{{ t.demo.rail_git }}" aria-pressed="false">{{ icon('git-branch') }}<span class="rail-badge" data-git-badge>2</span></button>
+            <span class="rail-spacer"></span>
+            <button type="button" class="rail-btn" data-rail-term aria-label="{{ t.demo.rail_terminal }}" title="{{ t.demo.rail_terminal }}" aria-pressed="false">{{ icon('terminal') }}</button>
+            <button type="button" class="rail-btn" data-rail="themes" aria-label="{{ t.demo.rail_settings }}" title="{{ t.demo.rail_settings }}" aria-pressed="false">{{ icon('palette') }}</button>
+          </nav>
+
+          <aside class="win-side" data-win-side>
+            <!-- Files view -->
+            <div class="side-pane" data-side-view="files">
+              <div class="side-head">
+                <span>{{ t.demo.panel_files }}</span>
+                <button type="button" class="wbtn wbtn-xs" data-tree-collapse title="Collapse">{{ icon('chevrons-down-up') }}</button>
+              </div>
+              <div class="side-scroll" data-file-tree>
+                <div class="tree-item folder open">{{ icon('chevron-down') }}{{ file_icon('folder-app-open') }}<span>internal/app</span></div>
+                <button type="button" class="tree-item file on" data-open-file="internal/app/workbench.go">{{ file_icon('go') }}<span>workbench.go</span><i class="git-dot mod"></i></button>
+                <button type="button" class="tree-item file" data-open-file="internal/theme/theme.go">{{ file_icon('go') }}<span>theme.go</span></button>
+                <button type="button" class="tree-item file" data-open-file="internal/lsp/registry.go">{{ file_icon('go') }}<span>registry.go</span><i class="git-dot add"></i></button>
+                <button type="button" class="tree-item file" data-open-file="main.go">{{ file_icon('go') }}<span>main.go</span></button>
+                <button type="button" class="tree-item file" data-open-file="README.md">{{ file_icon('markdown') }}<span>README.md</span></button>
+                <button type="button" class="tree-item file" data-open-file="mygo.json">{{ file_icon('json') }}<span>mygo.json</span></button>
+              </div>
+            </div>
+
+            <!-- Search view -->
+            <div class="side-pane" data-side-view="search" hidden>
+              <div class="side-head"><span>{{ t.demo.panel_search }}</span></div>
+              <div class="search-controls">
+                <div class="search-box">
+                  {{ icon('search') }}
+                  <input type="text" data-search-input placeholder="{{ t.demo.search_placeholder }}" aria-label="{{ t.demo.search_placeholder }}" autocomplete="off" spellcheck="false">
+                  <button type="button" class="stog" data-search-case title="Match Case" aria-pressed="false">Aa</button>
+                  <button type="button" class="stog" data-search-regex title="Regex" aria-pressed="false">.*</button>
+                </div>
+                <div class="search-meta" data-search-meta></div>
+              </div>
+              <div class="side-scroll" data-search-results></div>
+            </div>
+
+            <!-- Git view -->
+            <div class="side-pane" data-side-view="git" hidden>
+              <div class="side-head"><span>{{ t.demo.panel_git }}</span></div>
+              <form class="git-commit-box" data-git-form>
+                <input type="text" data-git-msg placeholder="{{ t.demo.git_commit_placeholder }}" aria-label="{{ t.demo.git_commit_placeholder }}" autocomplete="off">
+                <button type="submit" class="btn-mini">{{ icon('git-commit-horizontal') }}<span>{{ t.demo.git_commit_btn }}</span></button>
+              </form>
+              <div class="side-scroll git-scroll">
+                <div class="git-list" data-git-list></div>
+                <div class="git-graph-head">{{ icon('history') }}<span>{{ t.demo.git_graph_title }}</span></div>
+                <div class="git-graph" data-git-graph></div>
+              </div>
+            </div>
+
+            <!-- Themes view -->
+            <div class="side-pane" data-side-view="themes" hidden>
+              <div class="side-head"><span>{{ t.demo.panel_themes }}</span></div>
+              <p class="side-note">{{ t.demo.theme_hint }}</p>
+              <div class="side-scroll theme-pick-list" data-demo-theme-list></div>
+            </div>
+          </aside>
+
+          <!-- Center: Tabs + Pathbar + Editor / Split / Diff / Markdown + Bottom Panel -->
+          <div class="win-center">
+            <div class="tab-bar">
+              <div class="tabs-scroll" data-demo-tabs>
+                <span class="ctab on">{{ file_icon('go') }}<span>workbench.go</span></span>
+                <span class="ctab">{{ file_icon('markdown') }}<span>README.md</span></span>
+              </div>
+              <div class="tab-tools">
+                <button type="button" class="wbtn wbtn-xs" data-toggle-blame title="{{ t.demo.blame_toggle }}" aria-label="{{ t.demo.blame_toggle }}" aria-pressed="false">{{ icon('history') }}</button>
+                <button type="button" class="wbtn wbtn-xs" data-toggle-wrap title="{{ t.demo.wrap_toggle }}" aria-label="{{ t.demo.wrap_toggle }}" aria-pressed="false">{{ icon('text-wrap') }}</button>
+                <button type="button" class="wbtn wbtn-xs" data-toggle-split title="{{ t.demo.split_toggle }}" aria-label="{{ t.demo.split_toggle }}" aria-pressed="false">{{ icon('columns-2') }}</button>
+              </div>
+            </div>
+
+            <div class="path-bar" data-path-bar>
+              <span>huncrow</span>{{ icon('chevron-right') }}<span>internal</span>{{ icon('chevron-right') }}<span>app</span>{{ icon('chevron-right') }}<strong>workbench.go</strong>
+            </div>
+
+            <div class="editor-stage" data-editor-stage>
+              <div class="editor-pane primary" data-editor-primary>
+                <div class="code-view" data-code-view>
+                  <div class="code-line"><span class="ln">1</span><span class="lc"><span class="sk">package</span> app</span></div>
+                  <div class="code-line"><span class="ln">2</span><span class="lc"><span class="sc">// Huncrow: a hungry crow eager to open your files in milliseconds.</span></span></div>
+                  <div class="code-line active"><span class="ln">3</span><span class="lc"><span class="sk">func</span> <span class="sf">Launch</span>(root <span class="st">string</span>) <span class="st">*Workbench</span> {</span></div>
+                  <div class="code-line"><span class="ln">4</span><span class="lc">    <span class="sk">return</span> &amp;<span class="st">Workbench</span>{ColdStartMs: <span class="sn">42</span>, Engine: <span class="ss">"pure-native-go"</span>}</span></div>
+                  <div class="code-line"><span class="ln">5</span><span class="lc">}</span></div>
+                </div>
+                <div class="lsp-hover" data-lsp-hover hidden></div>
+              </div>
+              <div class="editor-pane secondary" data-editor-secondary hidden></div>
+            </div>
+
+            <!-- Bottom Panel (Terminal / Problems / Output) -->
+            <div class="bottom-panel" data-bottom-panel hidden>
+              <div class="bottom-head">
+                <div class="bottom-pills" role="tablist">
+                  <button type="button" role="tab" class="bpill on" data-bottom-tab="terminal">{{ icon('terminal') }}<span>{{ t.demo.tab_terminal }}</span></button>
+                  <button type="button" role="tab" class="bpill" data-bottom-tab="problems">{{ icon('triangle-alert') }}<span>{{ t.demo.tab_problems }}</span><em class="pcount">1</em></button>
+                  <button type="button" role="tab" class="bpill" data-bottom-tab="output">{{ icon('file-text') }}<span>{{ t.demo.tab_output }}</span></button>
+                </div>
+                <button type="button" class="wbtn wbtn-xs" data-bottom-close aria-label="Close">{{ icon('x') }}</button>
+              </div>
+              <div class="bottom-body" data-bottom-view="terminal">
+                <div class="term-log" data-term-log></div>
+                <form class="term-prompt" data-term-form>
+                  <span class="tp-user">huncrow</span><span class="tp-path">~/huncrow</span><span class="tp-sym">❯</span>
+                  <input type="text" data-term-input placeholder="help · bench · git status · crow" aria-label="Terminal input" autocomplete="off" spellcheck="false">
+                </form>
+              </div>
+              <div class="bottom-body problems-body" data-bottom-view="problems" hidden data-problems-list></div>
+              <div class="bottom-body output-body" data-bottom-view="output" hidden data-output-log></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Bar (faithful to internal/app/statusbar.go) -->
+        <div class="win-status">
+          <div class="st-left">
+            <button type="button" class="st-btn" data-st-problems>
+              <span class="st-err">{{ icon('circle-x') }}<b>0</b></span>
+              <span class="st-warn">{{ icon('triangle-alert') }}<b>1</b></span>
+            </button>
+            <button type="button" class="st-btn st-lsp" data-st-lsp>
+              {{ icon('circle-check') }}<span>{{ t.demo.lsp_ready }}</span>
+            </button>
+          </div>
+          <div class="st-right">
+            <span class="st-item" data-st-cursor>{{ t.demo.status_ln | fill(line=14, col=22) }}</span>
+            <span class="st-item hide-sm">{{ t.demo.status_spaces }}</span>
+            <span class="st-item hide-sm">UTF-8</span>
+            <span class="st-item hide-sm">LF</span>
+            <span class="st-item st-lang" data-st-lang>Go</span>
+            <button type="button" class="st-btn st-theme-chip" data-st-theme-open>
+              <i class="st-swatch" data-st-swatch></i><span data-st-theme-name>Huncrow</span>
+            </button>
+          </div>
+        </div>
+        <div class="win-toast" data-win-toast hidden></div>
+      </div>
+
+      <!-- Template icons for JS rendering -->
+      <template data-icons>
+        {% for n in ['check', 'chevron-down', 'chevron-right', 'x', 'git-branch', 'git-commit-horizontal', 'file-diff', 'circle-check', 'triangle-alert', 'circle-x', 'info', 'search', 'terminal', 'columns-2', 'eye', 'palette', 'history', 'square-code', 'square-function', 'command', 'sparkles', 'zap'] %}<span data-i="{{ n }}">{{ icon(n) }}</span>{% endfor %}
+        {% for n in ['go', 'markdown', 'json', 'yaml', 'rust', 'python', 'typescript', 'file', 'folder', 'folder-open', 'folder-app', 'folder-app-open', 'folder-src', 'folder-src-open', 'folder-config', 'folder-config-open'] %}{{ file_icon(n) }}{% endfor %}
+      </template>
+    </div>
+
+    <div class="demo-presets reveal" data-demo-presets>
+      {% for p in t.demo.presets %}
+      <button type="button" class="preset-pill{% if loop.first %} on{% endif %}" data-preset="{{ p.key }}">{{ icon(p.icon) }}<span>{{ p.label }}</span></button>
+      {% endfor %}
+    </div>
+    <p class="demo-hint reveal">{{ icon('mouse') }}<span>{{ t.demo.hint }}</span></p>
+  </div>
+</section>
+
+<!-- Flowing Lyrics Stage: Vae (许嵩) 《乌鸦》 -->
+<section class="section lyrics-sec" id="spirit" aria-labelledby="lyrics-heading">
+  <div class="wrap">
+    <div class="lyrics-stage reveal" data-lyrics>
+      <canvas class="lyrics-embers" data-embers aria-hidden="true"></canvas>
+
+      <!-- Continuous dual-track kinetic flowing lyrics ribbon -->
+      <div class="lyrics-marquee" aria-hidden="true">
+        <div class="marquee-track">
+          {% for rep in range(2) %}
+          <div class="marquee-group">
+            {% for line in t.lyrics.lines %}
+            <span>{{ line.text }}</span><i>·</i>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="marquee-track reverse">
+          {% for rep in range(2) %}
+          <div class="marquee-group">
+            {% for line in t.lyrics.lines %}
+            <span>{{ line.text }}</span><i>✦</i>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="lyrics-inner">
+        <div class="lyrics-top">
+          <span class="lyrics-badge">{{ icon('feather') }}<span>{{ t.lyrics.badge }}</span></span>
+          <div class="lyrics-controls">
+            <span class="lyrics-credit">{{ icon('music') }}<span>{{ t.lyrics.author_prefix }} <strong>{{ t.lyrics.author }}</strong> · {{ t.lyrics.song }}</span></span>
+            <button type="button" class="icon-btn lyrics-toggle" data-lyrics-toggle aria-label="{{ t.lyrics.pause }}" title="{{ t.lyrics.pause }}" aria-pressed="false">
+              {{ icon('pause') }}{{ icon('play') }}
+            </button>
+          </div>
+        </div>
+
+        <h2 class="sr" id="lyrics-heading">{{ t.lyrics.author }} {{ t.lyrics.song }}</h2>
+
+        <!-- Interactive flowing verse stream -->
+        <ol class="lyrics-lines" data-lyrics-lines>
+          {% for line in t.lyrics.lines %}
+          <li class="lyric-line{% if loop.first %} active{% endif %}" data-lyric-idx="{{ loop.index0 }}" tabindex="0">
+            <span class="lyric-idx mono">0{{ loop.index }}</span>
+            <div class="lyric-copy">
+              <span class="lyric-main">{{ line.text }}</span>
+              <span class="lyric-sub">{{ line.sub }}</span>
+            </div>
+            <span class="lyric-bar" aria-hidden="true"><i></i></span>
+          </li>
+          {% endfor %}
+        </ol>
+
+        <div class="lyrics-foot">
+          <p class="lyrics-tagline">{{ t.lyrics.tagline }}</p>
+          <span class="lyrics-sig">—— {{ t.lyrics.author }} {{ t.lyrics.song }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Speed & Ultra-Low Memory Section -->
+<section class="section alt" id="speed" aria-labelledby="speed-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <span class="kicker">{{ icon('zap') }}<span>{{ t.perf.kicker }}</span></span>
+      <h2 id="speed-title">{{ t.perf.title }}</h2>
+      <p>{{ t.perf.lead }}</p>
+    </header>
+
+    <div class="stat-grid">
+      {% for st in t.perf.stats %}
+      <article class="card stat-card spot reveal" style="--i: {{ loop.index0 }}">
+        <span class="stat-icon">{{ icon(st.icon) }}</span>
+        <div class="stat-val">
+          <strong class="stat-num" data-count="{{ st.num }}">{{ st.num }}</strong><span class="stat-unit">{{ st.unit }}</span>
+        </div>
+        <h3>{{ st.label }}</h3>
+        <p>{{ st.note }}</p>
+      </article>
+      {% endfor %}
+    </div>
+
+    <!-- Interactive Benchmark Race Card -->
+    <div class="card race-card reveal" data-race>
+      <div class="race-head">
+        <div>
+          <h3>{{ t.perf.race_title }}</h3>
+          <p class="muted">{{ t.perf.race_sub }}</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-race-replay>
+          {{ icon('refresh-cw') }}<span data-race-btn-label>{{ t.perf.replay }}</span>
+        </button>
+      </div>
+
+      <div class="race-cols">
+        <!-- Cold Start Race -->
+        <div class="race-group">
+          <div class="race-group-title">{{ icon('zap') }}<span>{{ t.perf.startup_label }}</span></div>
+          <div class="race-row winner" data-race-bar="start-huncrow" data-target="42" data-max="2400" data-unit="ms">
+            <div class="race-meta">
+              <span class="race-name"><img src="{{ file('logo-64.png') }}" width="16" height="16" alt="" decoding="async"><strong>Huncrow</strong><em>{{ t.perf.huncrow_tag }}</em></span>
+              <span class="race-readout mono" data-race-val>42 ms</span>
+            </div>
+            <div class="race-track"><div class="race-fill huncrow" style="--pct: 4%"></div></div>
+          </div>
+          <div class="race-row" data-race-bar="start-electron" data-target="1280" data-max="2400" data-unit="ms">
+            <div class="race-meta">
+              <span class="race-name"><strong>Electron Editor</strong><em>{{ t.perf.electron_tag }}</em></span>
+              <span class="race-readout mono" data-race-val>1,280 ms</span>
+            </div>
+            <div class="race-track"><div class="race-fill heavy" style="--pct: 54%"></div></div>
+          </div>
+          <div class="race-row" data-race-bar="start-jvm" data-target="2350" data-max="2400" data-unit="ms">
+            <div class="race-meta">
+              <span class="race-name"><strong>Heavy IDE</strong><em>{{ t.perf.jvm_tag }}</em></span>
+              <span class="race-readout mono" data-race-val>2,350 ms</span>
+            </div>
+            <div class="race-track"><div class="race-fill heavier" style="--pct: 98%"></div></div>
+          </div>
+        </div>
+
+        <!-- Memory Footprint Race -->
+        <div class="race-group">
+          <div class="race-group-title">{{ icon('cpu') }}<span>{{ t.perf.memory_label }}</span></div>
+          <div class="race-row winner" data-race-bar="mem-huncrow" data-target="80" data-max="1400" data-unit="MB">
+            <div class="race-meta">
+              <span class="race-name"><img src="{{ file('logo-64.png') }}" width="16" height="16" alt="" decoding="async"><strong>Huncrow</strong><em>{{ t.perf.huncrow_tag }}</em></span>
+              <span class="race-readout mono" data-race-val>80 MB</span>
+            </div>
+            <div class="race-track"><div class="race-fill huncrow" style="--pct: 6%"></div></div>
+          </div>
+          <div class="race-row" data-race-bar="mem-electron" data-target="620" data-max="1400" data-unit="MB">
+            <div class="race-meta">
+              <span class="race-name"><strong>Electron Editor</strong><em>{{ t.perf.electron_tag }}</em></span>
+              <span class="race-readout mono" data-race-val>620 MB</span>
+            </div>
+            <div class="race-track"><div class="race-fill heavy" style="--pct: 45%"></div></div>
+          </div>
+          <div class="race-row" data-race-bar="mem-jvm" data-target="1340" data-max="1400" data-unit="MB">
+            <div class="race-meta">
+              <span class="race-name"><strong>Heavy IDE</strong><em>{{ t.perf.jvm_tag }}</em></span>
+              <span class="race-readout mono" data-race-val>1,340 MB</span>
+            </div>
+            <div class="race-track"><div class="race-fill heavier" style="--pct: 96%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Section: Light yet Not Weak at All -->
+<section class="section" id="features" aria-labelledby="features-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <span class="kicker">{{ icon('sparkles') }}<span>{{ t.features.kicker }}</span></span>
+      <h2 id="features-title">{{ t.features.title }}</h2>
+      <p>{{ t.features.lead }}</p>
+    </header>
+    <div class="seg feat-filters reveal" role="tablist" aria-label="{{ t.features.title }}" data-feat-filters>
+      {% for flt in t.features.filters %}
+      <button type="button" role="tab" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}" data-filter="{{ flt.key }}">{{ flt.label }}</button>
+      {% endfor %}
+    </div>
+    <div class="feat-grid" data-feat-grid>
+      {% for f in t.features["items"] %}
+      <article class="card feat spot reveal{% if loop.index <= 4 %} feat-lg{% endif %}" data-cat="{{ f.cat }}" style="--i: {{ loop.index0 % 4 }}">
+        <span class="feat-icon">{{ icon(f.icon) }}</span>
+        <h3>{{ f.title }}</h3>
+        <p>{{ f.text }}</p>
+        <ul class="ticks">
+          {% for p in f.points %}
+          <li>{{ icon('check') }}<span>{{ p }}</span></li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Built-in Themes Gallery -->
+<section class="section alt" id="themes" aria-labelledby="themes-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <span class="kicker">{{ icon('palette') }}<span>{{ t.themes.kicker }}</span></span>
+      <h2 id="themes-title">{{ t.themes.title }}</h2>
+      <p>{{ t.themes.lead }}</p>
+    </header>
+    <div class="theme-gallery" data-theme-gallery>
+      {% for th in themes %}
+      {% set d = th.dark %}
+      <button type="button" class="theme-card spot reveal{% if loop.first %} on{% endif %}" data-pick-theme="{{ th.id }}" style="--i: {{ loop.index0 % 4 }}">
+        <div class="tc-preview" style="background: {{ d.base }}; border-color: {{ d.line }};">
+          <div class="tc-bar" style="background: {{ d.chrome }}; border-bottom-color: {{ d.line }};">
+            <i style="background: {{ d.accent }}"></i>
+            <span style="background: {{ d.text3 }}"></span>
+          </div>
+          <div class="tc-body">
+            <div class="tc-rail" style="background: {{ d.chrome }}; border-right-color: {{ d.line }};">
+              <i style="background: {{ d.accent }}"></i>
+              <i style="background: {{ d.text3 }}"></i>
+            </div>
+            <div class="tc-code">
+              <div class="tc-row"><i style="width:28%;background:{{ d.kw }}"></i><i style="width:42%;background:{{ d.fn }}"></i></div>
+              <div class="tc-row"><i style="width:18%;background:{{ d.ty }}"></i><i style="width:52%;background:{{ d.str }}"></i></div>
+              <div class="tc-row"><i style="width:46%;background:{{ d.cm }}"></i><i style="width:24%;background:{{ d.num }}"></i></div>
+            </div>
+          </div>
+        </div>
+        <div class="tc-meta">
+          <strong>{{ th.name }}</strong>
+          <span class="tc-tag">{{ t.themes.badge_dual if th.kind == 'dual' else t.themes.badge_dark }}</span>
+        </div>
+        <div class="tc-swatches" aria-hidden="true">
+          <i style="background:{{ d.base }}"></i>
+          <i style="background:{{ d.accent }}"></i>
+          <i style="background:{{ d.kw }}"></i>
+          <i style="background:{{ d.fn }}"></i>
+          <i style="background:{{ d.str }}"></i>
+        </div>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- At a Glance -->
+<section class="section" id="glance" aria-labelledby="glance-title">
+  <div class="wrap narrow">
+    <header class="sec-head reveal"><h2 id="glance-title">{{ t.glance.title }}</h2></header>
+    <dl class="spec card reveal">
+      {% for k, val in t.glance.rows %}
+      <div><dt>{{ k }}</dt><dd>{{ val | fill(**v) }}</dd></div>
+      {% endfor %}
+    </dl>
+  </div>
+</section>
+
+<!-- Download -->
+<section class="section alt" id="download" aria-labelledby="download-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <h2 id="download-title">{{ t.download.title }}</h2>
+      <p>{{ t.download.lead }} {{ (t.download.version_date if release.date else t.download.version) | fill(**v) }}</p>
+    </header>
+    {% include "_platforms.html" %}
+    <p class="dl-links reveal">
+      <a href="{{ url('download') }}">{{ t.download.all }}{{ icon('chevron-right') }}</a>
+      <a href="{{ release.url }}" rel="noopener">{{ t.download.release_notes }}{{ icon('arrow-up-right') }}</a>
+      <a href="{{ release.assets.sha256sums.url }}" rel="noopener">{{ t.download.checksums }}{{ icon('arrow-up-right') }}</a>
+    </p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section" id="faq" aria-labelledby="faq-title">
+  <div class="wrap narrow">
+    <header class="sec-head reveal"><h2 id="faq-title">{{ t.faq.title }}</h2></header>
+    <div class="faq">
+      {% for q in t.faq["items"] %}
+      <details class="qa reveal"{% if loop.first %} open{% endif %}>
+        <summary><h3>{{ q.q }}</h3>{{ icon('plus') }}</summary>
+        <div class="qa-a"><p>{{ q.a | fill(**v) }}</p></div>
+      </details>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- CTA Band -->
+<section class="cta-band">
+  <div class="wrap">
+    <div class="cta-in reveal">
+      <div class="cta-dots" aria-hidden="true"></div>
+      <img src="{{ file('icon-192.png') }}" width="76" height="76" alt="" loading="lazy" decoding="async">
+      <h2>{{ t.cta.title }}</h2>
+      <p>{{ t.cta.text }}</p>
+      <div class="hero-cta">
+        <a class="btn btn-cta-dark btn-lg" href="{{ url('download') }}" data-dl-cta>{{ icon('download') }}<span data-dl-label>{{ t.hero.cta }}</span></a>
+        <a class="btn btn-ghost btn-lg" href="{{ github }}" rel="noopener">{{ icon('github') }}GitHub</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
