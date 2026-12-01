@@ -149,6 +149,21 @@ type Workbench struct {
 	tabLastActive     int
 	tabOverflowSearch string
 
+	// Split editor state (2 groups: 0 = left/primary, 1 = right/secondary).
+	activeGroup       int
+	groupActive       [2]int
+	splitOpen         bool
+	splitRatio        float32
+	tabGroup          [2]tabGroupUI
+	splitCenterWidth  float32
+	splitLeftPx       float32
+	splitArea         ui.Handle
+	splitInit         bool
+	paneHandles       [2]ui.Handle
+	editorHandles     [2]ui.Handle
+	paneFocused       [2]bool
+	focusGroupPending int
+
 	// Markdown split preview ratio and cached theme.
 	mdSplitPct    float32
 	mdThemeDark   bool
@@ -215,6 +230,7 @@ func New(o Options) *Workbench {
 		bottomHeight: theme.BottomPanelHeight,
 		nextID:       1,
 		mdSplitPct:   theme.MarkdownSplitDefault,
+		splitRatio:   splitRatioDefault,
 	}
 	w.lsp.words = completion.NewWords()
 	w.lsp.wordIdx = newWordIndexer(w.lsp.words)

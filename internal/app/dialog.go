@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -26,6 +27,46 @@ func (w *Workbench) askClose(ids []int, then func()) {
 	w.askCloseWithSave(ids, false, then)
 }
 
+// dirtyTabsForClose returns one representative tab ID per dirty buffer that
+// would lose unsaved changes if all tabs in ids were closed. When another view
+// of the same shared *editor.Buffer remains open outside ids, closing this tab
+// does not prompt.
+func (w *Workbench) dirtyTabsForClose(ids []int) []int {
+	closing := make(map[int]bool, len(ids))
+	for _, id := range ids {
+		closing[id] = true
+	}
+	survivingBuf := make(map[*editor.Buffer]bool)
+	survivingMetaDirty := make(map[*editor.Buffer]bool)
+	for _, t := range w.tabs {
+		if !closing[t.id] && t.st != nil && t.st.Buffer != nil {
+			survivingBuf[t.st.Buffer] = true
+			if t.metaDirty {
+				survivingMetaDirty[t.st.Buffer] = true
+			}
+		}
+	}
+	seenBuf := make(map[*editor.Buffer]bool)
+	var dirty []int
+	for _, id := range ids {
+		t := w.tab(id)
+		if t == nil || !t.dirty() {
+			continue
+		}
+		if t.st != nil && t.st.Buffer != nil {
+			if survivingBuf[t.st.Buffer] && (!t.metaDirty || survivingMetaDirty[t.st.Buffer]) {
+				continue
+			}
+			if seenBuf[t.st.Buffer] {
+				continue
+			}
+			seenBuf[t.st.Buffer] = true
+		}
+		dirty = append(dirty, id)
+	}
+	return dirty
+}
+
 // askCloseWithSave closes the tabs of ids and runs then; when saveSession is
 // true, the workspace session is flushed before tabs are dropped (used when
 // switching folders or closing the window).
@@ -33,12 +74,7 @@ func (w *Workbench) askCloseWithSave(ids []int, saveSession bool, then func()) {
 	if w.confirm != nil || w.closing != nil {
 		return
 	}
-	var dirty []int
-	for _, id := range ids {
-		if t := w.tab(id); t != nil && t.dirty() {
-			dirty = append(dirty, id)
-		}
-	}
+	dirty := w.dirtyTabsForClose(ids)
 	if len(dirty) == 0 {
 		w.finishClose(ids, saveSession, then)
 		return

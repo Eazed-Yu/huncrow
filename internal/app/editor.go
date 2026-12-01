@@ -109,6 +109,9 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	if err != nil {
 		if keep && errors.Is(err, fs.ErrNotExist) {
 			t.deleted = true
+			for _, peer := range w.peerTabs(t) {
+				peer.deleted = true
+			}
 			return
 		}
 		t.kind, t.err, t.st = kindFailed, err.Error(), nil
@@ -155,6 +158,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	default:
 		t.info = infoNone
 	}
+	sharedPeer := (*docTab)(nil)
 	if keep && t.st != nil {
 		st := t.st
 		sels, y := st.Selections(), st.ScrollY()
@@ -168,6 +172,14 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 			st.SetSelections(sels...)
 		}
 		st.SetScrollY(y)
+	} else if peer := w.textPeerTab(t); peer != nil {
+		sharedPeer = peer
+		tab := t
+		t.st = &editor.State{
+			Buffer:  peer.st.Buffer,
+			OnInput: func(ev ui.InputEvent) bool { return w.editorInputFor(tab, ev) },
+			Label:   t.name(),
+		}
 	} else {
 		buf := editor.NewBuffer(doc.Text)
 		buf.SetLanguage(lang)
@@ -181,16 +193,33 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	t.st.ReadOnly = doc.ReadOnly || long
 	t.kind = kindText
 	w.attachEditorLSP(t)
-	if lspEligible(t) {
-		if keep && t.lspOpen {
-			w.syncTabDocument(t)
+	if sharedPeer != nil {
+		t.lspOpen = sharedPeer.lspOpen
+		t.lspLang = sharedPeer.lspLang
+		t.lspVer = sharedPeer.lspVer
+		t.lspText = sharedPeer.lspText
+		t.wordsReady = sharedPeer.wordsReady
+		t.wordsVer = sharedPeer.wordsVer
+		if sharedPeer.st.DiffBase != nil {
+			w.setBase(t, sharedPeer.st.DiffBase)
 		} else {
-			w.lspOpenTab(t)
+			w.loadBase(t)
 		}
 	} else {
-		w.lspCloseTab(t)
+		if lspEligible(t) {
+			if keep && t.lspOpen {
+				w.syncTabDocument(t)
+			} else {
+				w.lspOpenTab(t)
+			}
+		} else {
+			w.lspCloseTab(t)
+		}
+		w.loadBase(t)
 	}
-	w.loadBase(t)
+	if keep {
+		w.syncPeerAfterLoad(t)
+	}
 	if t.goRange != nil {
 		applyByteRange(t.st, *t.goRange)
 		t.goRange = nil
@@ -215,6 +244,12 @@ func (w *Workbench) check(t *docTab) {
 		t.recheck = true
 		return
 	}
+	for _, peer := range w.peerTabs(t) {
+		if peer.saving {
+			peer.recheck = true
+			return
+		}
+	}
 	path, stamp, gen := t.path, t.stamp, t.loadGen
 	go func() {
 		state, err := document.Check(path, stamp)
@@ -225,15 +260,27 @@ func (w *Workbench) check(t *docTab) {
 			switch state {
 			case document.Deleted:
 				t.deleted = true
+				for _, peer := range w.peerTabs(t) {
+					peer.deleted = true
+				}
 			case document.Modified:
 				t.deleted = false
+				for _, peer := range w.peerTabs(t) {
+					peer.deleted = false
+				}
 				if t.dirty() {
 					t.conflict = true
+					for _, peer := range w.peerTabs(t) {
+						peer.conflict = true
+					}
 				} else {
 					w.load(t, true)
 				}
 			default:
 				t.deleted = false
+				for _, peer := range w.peerTabs(t) {
+					peer.deleted = false
+				}
 			}
 		})
 	}()
@@ -303,6 +350,9 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 	if err != nil {
 		if errors.Is(err, document.ErrConflict) {
 			t.conflict = true
+			for _, peer := range w.peerTabs(t) {
+				peer.conflict = true
+			}
 		} else {
 			w.toast(locales.SaveFailed(t.name(), err.Error()))
 		}
@@ -322,6 +372,7 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 		}
 		t.st.Buffer.MarkSaved()
 	}
+	w.syncPeerAfterSave(t, path, enc, eol, stamp)
 	w.lspSaveTab(t, written)
 	if t.recheck {
 		t.recheck = false
@@ -333,6 +384,9 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 // useDisk loads t's file again, dropping the unsaved changes.
 func (w *Workbench) useDisk(t *docTab) {
 	t.conflict = false
+	for _, peer := range w.peerTabs(t) {
+		peer.conflict = false
+	}
 	w.load(t, true)
 }
 
@@ -340,6 +394,9 @@ func (w *Workbench) useDisk(t *docTab) {
 // disk's.
 func (w *Workbench) keepMine(t *docTab) {
 	t.conflict, t.force = false, true
+	for _, peer := range w.peerTabs(t) {
+		peer.conflict, peer.force = false, true
+	}
 }
 
 // configure gives t's editor the settings and the palette as it builds.
@@ -409,19 +466,25 @@ func (w *Workbench) indentOf(t *docTab) (int, editor.IndentStyle) {
 	return size, style
 }
 
-// editorArea is what the editor shows of the active tab: its text, its
-// image, or a page telling why it cannot.
+// editorArea renders group 0's editor area.
 func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
-	t := w.activeTab()
+	w.editorAreaFor(c, p, 0)
+}
+
+// editorAreaFor is what editor group gi shows of its active tab: its text, its
+// image, or a page telling why it cannot.
+func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
+	gs := strconv.Itoa(gi)
+	t := w.activeTabIn(gi)
 	if t == nil {
 		w.welcome(c, p)
 		return
 	}
 	if t.conflict {
-		w.conflictBanner(c.Key("banner-conflict"), p, t)
+		w.conflictBanner(c.Key("banner-conflict-"+gs), p, t, gs)
 	}
 	if t.info != infoNone && t.kind == kindText {
-		infoBanner(c.Key("banner-info"), p, t.info)
+		infoBanner(c.Key("banner-info-"+gs), p, t.info)
 	}
 	switch t.kind {
 	case kindLoading:
@@ -442,6 +505,10 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 		default:
 			editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Bind(&t.editorHandle).Grow(1).MinHeight(0)
 			t.editorBounds = t.editorHandle.Bounds(c)
+			if w.focusGroupPending == gi+1 {
+				w.focusGroupPending = 0
+				t.editorHandle.Focus(c)
+			}
 		}
 		w.syncTabDocument(t)
 		if t.hasScroll && t.mdMode != mdModePreview {
@@ -471,7 +538,7 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 // system gives it.
 func (w *Workbench) openExternally(c *ui.Context, p *theme.Palette, t *docTab) {
 	path := t.path
-	textButton(c.Key("notice-open"), p, locales.ActionOpenExternally(), buttonNormal).OnClick(func() {
+	textButton(c.Key("notice-open-"+strconv.Itoa(t.id)), p, locales.ActionOpenExternally(), buttonNormal).OnClick(func() {
 		go func() { _ = mygo.Shell.OpenPath(path) }()
 	})
 }
@@ -518,12 +585,12 @@ func notice(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint string, a
 
 // conflictBanner asks what to do with a file changed on disk while it has
 // unsaved changes, under the path bar.
-func (w *Workbench) conflictBanner(c *ui.Context, p *theme.Palette, t *docTab) {
+func (w *Workbench) conflictBanner(c *ui.Context, p *theme.Palette, t *docTab, gs string) {
 	banner(c, p, icons.Warning, p.Warning, locales.BannerChangedOnDisk(), func() {
-		textButton(c.Key("banner-compare"), p, locales.ActionCompare(), buttonSmall).
+		textButton(c.Key("banner-compare-"+gs), p, locales.ActionCompare(), buttonSmall).
 			OnClick(func() { w.openDiff(diffDisk, t.path, 0) })
-		textButton(c.Key("banner-use-disk"), p, locales.ActionUseDisk(), buttonSmall).OnClick(func() { w.useDisk(t) })
-		textButton(c.Key("banner-keep-mine"), p, locales.ActionKeepMine(), buttonSmallPrimary).
+		textButton(c.Key("banner-use-disk-"+gs), p, locales.ActionUseDisk(), buttonSmall).OnClick(func() { w.useDisk(t) })
+		textButton(c.Key("banner-keep-mine-"+gs), p, locales.ActionKeepMine(), buttonSmallPrimary).
 			OnClick(func() { w.keepMine(t) })
 	})
 }
@@ -557,41 +624,61 @@ func banner(c *ui.Context, p *theme.Palette, icon *ui.SVG, iconColor ui.Color, m
 		})
 }
 
-// pathBar is the path of the active tab's file, relative to the folder,
-// whose parts reveal themselves in the tree, with the editor's tools at
-// its end.
+// pathBar renders group 0's path bar.
 func (w *Workbench) pathBar(c *ui.Context, p *theme.Palette) {
-	t := w.activeTab()
+	w.pathBarFor(c, p, 0)
+}
+
+// pathBarFor is the path of editor group gi's active tab file, relative to the
+// folder, whose parts reveal themselves in the tree, with the editor's tools at
+// its end.
+func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
+	gs := strconv.Itoa(gi)
+	t := w.activeTabIn(gi)
 	ui.Row(c).Height(theme.PathBarHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space14).Gap(theme.Space3).
 		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).FontSize(theme.FontSmall).TextColor(p.Text3).
 		Role(ui.RoleNavigation).Label(locales.PathBar()).Children(func() {
 		ui.Row(c).Grow(1).MinWidth(0).Gap(theme.Space3).Clip().Children(func() {
-			w.crumbs(c, p, t)
+			w.crumbsFor(c, p, t, gs)
 		})
 		text := t != nil && t.kind == kindText
 		if isMarkdownTab(t) {
 			tab := t
 			IconButton{Icon: icons.SplitEditor, Label: locales.ActionMarkdownSplit(), On: tab.mdMode == mdModeSplit}.
-				Build(c.Key("md-split-btn")).OnClick(func() { w.toggleMarkdownSplit(tab) })
+				Build(c.Key("md-split-btn-" + gs)).OnClick(func() {
+				w.setActiveGroup(gi)
+				w.toggleMarkdownSplit(tab)
+			})
 			previewIcon, previewLabel := icons.Preview, locales.ActionMarkdownPreview()
 			if tab.mdMode == mdModePreview {
 				previewIcon, previewLabel = icons.Code, locales.ActionMarkdownEdit()
 			}
 			IconButton{Icon: previewIcon, Label: previewLabel, On: tab.mdMode == mdModePreview}.
-				Build(c.Key("md-preview-btn")).OnClick(func() { w.toggleMarkdownPreview(tab) })
+				Build(c.Key("md-preview-btn-" + gs)).OnClick(func() {
+				w.setActiveGroup(gi)
+				w.toggleMarkdownPreview(tab)
+			})
 			separator(c, p)
 		}
 		editorVisible := text && t.mdMode != mdModePreview
 		IconButton{Icon: icons.Search, Label: locales.ActionFind(), Keys: w.shortcut("editor.find"), Disabled: !editorVisible}.
-			Build(c.Key("editor-find")).OnClick(func() { w.runEditor(editor.Find) })
+			Build(c.Key("editor-find-" + gs)).OnClick(func() {
+			w.setActiveGroup(gi)
+			if tab := w.activeTabIn(gi); tab != nil && tab.st != nil {
+				tab.st.Run(editor.Find)
+			}
+		})
 		IconButton{Icon: icons.WordWrap, Label: locales.ActionWordWrap(), On: w.wrap, Disabled: !editorVisible}.
-			Build(c.Key("editor-wrap")).OnClick(func() { w.wrap = !w.wrap })
+			Build(c.Key("editor-wrap-" + gs)).OnClick(func() {
+			w.setActiveGroup(gi)
+			w.wrap = !w.wrap
+		})
 		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: t == nil || t.kind == kindSettings}.
-			Build(c.Key("editor-tools"))
+			Build(c.Key("editor-tools-" + gs))
 		if t != nil && t.kind != kindSettings {
 			tab := t
 			w.popupMenu(c, p, more, popupMenuOptions{
-				ID:        "editor-more",
+				ID:        "editor-more-" + gs,
 				At:        ui.AnchorBottomEnd,
 				Self:      ui.AnchorTopEnd,
 				MarginTop: theme.Space4,
@@ -600,9 +687,9 @@ func (w *Workbench) pathBar(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// crumbs are the parts of the path bar: the folder, the folders down to
-// the file, and the file.
-func (w *Workbench) crumbs(c *ui.Context, p *theme.Palette, t *docTab) {
+// crumbsFor renders the parts of the path bar for group gs: the folder, the
+// folders down to the file, and the file.
+func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs string) {
 	if t == nil {
 		if name := w.projectName(); name != "" {
 			ui.Text(c, name).TextColor(p.Text2).SingleLine()
@@ -628,7 +715,7 @@ func (w *Workbench) crumbs(c *ui.Context, p *theme.Palette, t *docTab) {
 		if base != "" {
 			path = filepath.Join(append([]string{base}, parts[1:i+1]...)...)
 		}
-		b := ui.ButtonBase(c.Key("crumb-"+strconv.Itoa(i))).Padding(0, theme.Space3).Radius(theme.RadiusS).
+		b := ui.ButtonBase(c.Key("crumb-"+gs+"-"+strconv.Itoa(i))).Padding(0, theme.Space3).Radius(theme.RadiusS).
 			MinWidth(0).Shrink(1).Label(part)
 		if b.Hovered() {
 			b.Background(p.Hover)

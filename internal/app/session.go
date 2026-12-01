@@ -83,14 +83,22 @@ func (w *Workbench) sessionState() session.State {
 	}
 	tabs := make([]session.Tab, 0, len(w.tabs))
 	active := [2]int{-1, -1}
+	activeIDs := [2]int{w.activeTabIDIn(0), w.activeTabIDIn(1)}
 	for _, t := range w.tabs {
 		if t.kind == kindSettings || t.kind == kindDiff || t.path == "" {
 			continue
 		}
+		g := t.group
+		if g != 0 && g != 1 {
+			g = 0
+		}
+		if !w.splitOpen {
+			g = 0
+		}
 		stTab := session.Tab{
 			Path:   t.path,
 			Pinned: !t.preview,
-			Group:  0,
+			Group:  g,
 		}
 		switch {
 		case t.st != nil:
@@ -105,8 +113,8 @@ func (w *Workbench) sessionState() session.State {
 				stTab.Scroll = t.goScroll
 			}
 		}
-		if t.id == w.active {
-			active[0] = len(tabs)
+		if t.id == activeIDs[g] {
+			active[g] = len(tabs)
 		}
 		tabs = append(tabs, stTab)
 	}
@@ -123,11 +131,17 @@ func (w *Workbench) sessionState() session.State {
 		}
 		slices.Sort(expanded)
 	}
+	splitRatio := float32(0)
+	if w.splitOpen {
+		splitRatio = clampSplitRatio(w.splitRatio)
+	}
 	return session.State{
 		Version:     sessionStateVersion,
 		Root:        root,
 		Tabs:        tabs,
 		Active:      active,
+		Split:       w.splitOpen,
+		SplitRatio:  splitRatio,
 		SidebarW:    w.leftWidth,
 		SidebarOpen: w.leftOpen,
 		PanelH:      w.bottomHeight,
@@ -165,7 +179,8 @@ func hasSavedSession(st session.State) bool {
 		len(st.Expanded) > 0 ||
 		st.SearchQuery != "" ||
 		st.SidebarOpen ||
-		st.PanelOpen
+		st.PanelOpen ||
+		st.Split
 }
 
 // syncSession detects workspace state changes at the end of a frame and
@@ -226,6 +241,10 @@ func (w *Workbench) restoreSession(st session.State) {
 		w.bottomMax = false
 		w.bottomHeight = theme.BottomPanelHeight
 		w.section = sectionTerminal
+		w.splitOpen = false
+		w.splitRatio = splitRatioDefault
+		w.activeGroup = 0
+		w.groupActive = [2]int{}
 		return
 	}
 	w.view = parseLeftView(st.View)
@@ -241,6 +260,11 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 	w.search.query = st.SearchQuery
 	w.search.asked, w.search.pending = "", ""
+	w.splitOpen = false
+	w.splitRatio = clampSplitRatio(st.SplitRatio)
+	w.activeGroup = 0
+	w.groupActive = [2]int{}
+	w.active = 0
 
 	root := w.ws.Root()
 	for _, rel := range st.Expanded {
@@ -257,15 +281,28 @@ func (w *Workbench) restoreSession(st session.State) {
 		}
 	}
 
-	seen := make(map[string]bool, len(st.Tabs))
+	type groupPath struct {
+		group int
+		path  string
+	}
+	seen := make(map[groupPath]bool, len(st.Tabs))
 	for i, stTab := range st.Tabs {
-		if stTab.Path == "" || seen[stTab.Path] {
+		g := stTab.Group
+		if g != 0 && g != 1 {
+			g = 0
+		}
+		if !st.Split {
+			g = 0
+		}
+		key := groupPath{group: g, path: stTab.Path}
+		if stTab.Path == "" || seen[key] {
 			continue
 		}
-		seen[stTab.Path] = true
+		seen[key] = true
 		pos := editor.Pos{Line: max(stTab.Line, 0), Col: max(stTab.Col, 0)}
 		t := &docTab{
 			id:        w.nextID,
+			group:     g,
 			path:      stTab.Path,
 			preview:   !stTab.Pinned,
 			goTo:      &pos,
@@ -274,14 +311,13 @@ func (w *Workbench) restoreSession(st session.State) {
 		}
 		w.nextID++
 		w.tabs = append(w.tabs, t)
-		if i == st.Active[0] {
-			w.active = t.id
+		if i == st.Active[g] {
+			w.groupActive[g] = t.id
 		}
 		w.load(t, false)
 	}
-	if w.active == 0 && len(w.tabs) > 0 {
-		w.active = w.tabs[0].id
-	}
+	w.splitOpen = st.Split
+	w.reconcileGroups()
 
 	if w.bottomOpen && w.section == sectionTerminal && len(w.term.sessions) == 0 {
 		w.newTerminal(root)
@@ -378,6 +414,11 @@ func (w *Workbench) finishCloseFolder() {
 	w.git.msg = ""
 	w.search.query = ""
 	w.bottomMax = false
+	w.splitOpen = false
+	w.splitRatio = splitRatioDefault
+	w.activeGroup = 0
+	w.groupActive = [2]int{}
+	w.active = 0
 	w.rebuildAppMenu()
 	w.loadRecent(false)
 }

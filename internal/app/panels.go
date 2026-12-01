@@ -96,17 +96,12 @@ func emptyState(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint strin
 	})
 }
 
-// center is the editor area: the tab bar, the path bar, the editor and the
-// bottom panel under them.
+// center is the editor area: the editor group(s) (tab bar, path bar, editor)
+// and the bottom panel under them.
 func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Background(p.Base).Role(ui.RoleMain).
 		Children(func() {
-			w.tabBar(c, p)
-			w.pathBar(c, p)
-			if !(w.bottomOpen && w.bottomMax) {
-				area := ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() { w.editorArea(c, p) })
-				w.defPickerView(c, p, area)
-			}
+			w.editorSplitArea(c, p)
 			if w.bottomOpen {
 				if w.bottomMax {
 					w.bottomPanel(c, p, 0, true)
