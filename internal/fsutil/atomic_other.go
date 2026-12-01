@@ -2,9 +2,20 @@
 
 package fsutil
 
-import "os"
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+)
 
-func publishFile(source, destination string, o AtomicWriteOptions) error {
+func publishFile(source, destination string, o AtomicWriteOptions) (err error) {
+	parent, _ := filepath.Split(destination)
+	dir, err := os.Open(parent)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, dir.Close()) }()
 	if o.BeforeCommit != nil {
 		if err := o.BeforeCommit(); err != nil {
 			return err
@@ -12,7 +23,15 @@ func publishFile(source, destination string, o AtomicWriteOptions) error {
 	}
 	if o.NoReplace {
 		// Linking publishes the fully synced inode without replacing any entry.
-		return os.Link(source, destination)
+		if err := os.Link(source, destination); err != nil {
+			return err
+		}
+		err = os.Remove(source)
+	} else if err := os.Rename(source, destination); err != nil {
+		return err
 	}
-	return os.Rename(source, destination)
+	if syncErr := dir.Sync(); syncErr != nil {
+		err = errors.Join(err, fmt.Errorf("sync parent after publishing %q: %w", destination, syncErr))
+	}
+	return err
 }
