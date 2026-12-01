@@ -1,6 +1,8 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/gitx"
@@ -48,5 +50,32 @@ func TestTrustedFolderShowsNoBanner(t *testing.T) {
 	}
 	if w := openTestFolder(t, data, root); w.ask != nil || w.trust.ctx == nil || w.trustBannerShown() {
 		t.Fatalf("a trusted folder opens trusted without asking or a banner: ask = %+v", w.ask)
+	}
+}
+
+func TestOpenFolderOpensReadme(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"main.go", "readme.txt", "README.md"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := openTestFolder(t, t.TempDir(), root)
+	if len(w.tabs) != 1 {
+		t.Fatalf("tabs = %d, want the README alone", len(w.tabs))
+	}
+	tab := w.tabs[0]
+	if filepath.Base(tab.path) != "README.md" || !tab.preview || tab.mdMode != mdModePreview || w.active != tab.id {
+		t.Fatalf("README tab = %q preview %v mode %v active %v", tab.path, tab.preview, tab.mdMode, w.active == tab.id)
+	}
+}
+
+func TestOpenFolderWithoutReadmeOpensNothing(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "main.go"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if w := openTestFolder(t, t.TempDir(), root); len(w.tabs) != 0 {
+		t.Fatalf("tabs = %d, want none", len(w.tabs))
 	}
 }

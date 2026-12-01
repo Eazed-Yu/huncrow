@@ -10,6 +10,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/gitx"
+	mdpkg "github.com/Licoy/huncrow/internal/markdown"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -70,6 +71,8 @@ type loadedFolder struct {
 	trust    gitx.WorkspaceIdentity
 	trusted  bool
 	trustErr error
+	// readme is the folder's README to open when it restores no tabs.
+	readme string
 }
 
 func loadFolder(dir, currentRoot, stateDir string, fallback document.Encoding, o workspace.Options) (loadedFolder, error) {
@@ -85,7 +88,19 @@ func loadFolder(dir, currentRoot, stateDir string, fallback document.Encoding, o
 			folder.state, folder.stateErr = session.LoadWorkspace(stateDir, ws)
 		}
 	}
+	if !folder.same {
+		folder.readme = ws.Readme()
+	}
 	return folder, nil
+}
+
+// openReadme shows the README of a folder just opened without tabs, in a
+// preview tab, rendered when it is Markdown.
+func (w *Workbench) openReadme(path string) {
+	t := w.openFile(path, true)
+	if t != nil && mdpkg.IsMarkdownPath(path) {
+		t.mdMode = mdModePreview
+	}
 }
 
 func (f loadedFolder) close() {
@@ -145,6 +160,9 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 	w.setWorkspace(folder.ws, w.wsGen, folder.state, folder.same)
 	if folder.drafts.owner != nil {
 		w.installDrafts(folder.drafts, false)
+	}
+	if !folder.same && folder.readme != "" && len(w.tabs) == 0 {
+		w.openReadme(folder.readme)
 	}
 	w.rebuildAppMenu()
 	w.noteWorkspaceOpened(folder.ws.Root())
