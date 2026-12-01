@@ -37,6 +37,9 @@ var (
 var (
 	Project = load("folder-3-line")
 	Branch  = load("git-branch-line")
+	Update  = load("arrow-up-circle-line")
+	GitHub  = load("github-line")
+	Menu    = load("menu-line")
 )
 
 // Chevrons and arrows.
