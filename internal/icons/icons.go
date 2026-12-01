@@ -1,9 +1,10 @@
-// Package icons embeds the action icons: Remix Icon 4.8.0 (Apache-2.0, see
-// resources/licenses/remixicon-LICENSE), as the npm package remixicon@4.8.0
-// ships them. Only the icons the workbench uses are embedded, under
-// semantic names.
+// Package icons embeds the action icons: Lucide 1.84.0 (ISC / MIT, see
+// resources/licenses/lucide-LICENSE), as the npm package lucide-static@1.84.0
+// ships them (with github.svg retained from lucide-static@0.577.0, ISC, before
+// Lucide 1.x removed brand icons). Only the icons the workbench uses are
+// embedded, under semantic names.
 //
-// The SVGs fill with currentColor, so ui.Icon draws them in the text color
+// The SVGs stroke with currentColor, so ui.Icon draws them in the text color
 // it inherits, or the one TextColor gives it, as high as its FontSize.
 package icons
 
@@ -26,116 +27,116 @@ func load(name string) *ui.SVG {
 
 // Rail and panels.
 var (
-	Files    = load("file-copy-2-line")
-	Search   = load("search-line")
-	Git      = load("git-branch-line")
-	Terminal = load("terminal-line")
-	Settings = load("settings-3-line")
+	Files    = load("files")
+	Search   = load("search")
+	Git      = load("git-branch")
+	Terminal = load("terminal")
+	Settings = load("settings")
 )
 
 // Title bar.
 var (
-	Project = load("folder-3-line")
-	Branch  = load("git-branch-line")
-	Update  = load("arrow-up-circle-line")
-	GitHub  = load("github-line")
-	Menu    = load("menu-line")
+	Project = load("folder")
+	Branch  = load("git-branch")
+	Update  = load("cloud-download")
+	GitHub  = load("github")
+	Menu    = load("menu")
 )
 
 // Chevrons and arrows.
 var (
-	ChevronDown  = load("arrow-down-s-line")
-	ChevronRight = load("arrow-right-s-line")
-	ArrowLeft    = load("arrow-left-line")
-	ArrowRight   = load("arrow-right-line")
+	ChevronDown  = load("chevron-down")
+	ChevronRight = load("chevron-right")
+	ArrowLeft    = load("arrow-left")
+	ArrowRight   = load("arrow-right")
 )
 
 // Actions.
 var (
-	NewFile     = load("file-add-line")
-	NewFolder   = load("folder-add-line")
-	CollapseAll = load("contract-up-down-line")
-	Refresh     = load("refresh-line")
-	Clear       = load("close-circle-line")
-	More        = load("more-line")
-	SplitEditor = load("layout-column-line")
+	NewFile     = load("file-plus")
+	NewFolder   = load("folder-plus")
+	CollapseAll = load("chevrons-down-up")
+	Refresh     = load("refresh-cw")
+	Clear       = load("circle-x")
+	More        = load("ellipsis")
+	SplitEditor = load("columns-2")
 	WordWrap    = load("text-wrap")
-	Blame       = load("git-commit-line")
-	Close       = load("close-line")
-	Add         = load("add-line")
-	Maximize    = load("fullscreen-line")
-	Restore     = load("fullscreen-exit-line")
-	Edit        = load("edit-line")
-	Delete      = load("delete-bin-line")
-	Copy        = load("clipboard-line")
-	CodeFile    = load("file-code-line")
-	Pin         = load("pushpin-line")
-	Focus       = load("focus-3-line")
-	Sun         = load("sun-line")
-	Moon        = load("moon-line")
-	Computer    = load("computer-line")
-	Translate   = load("translate-2")
-	FontFamily  = load("font-size")
-	Preview     = load("eye-line")
-	Code        = load("code-s-slash-line")
-	Indent      = load("indent-increase")
-	Newline     = load("corner-down-left-line")
-	Save        = load("save-line")
+	Blame       = load("git-commit-horizontal")
+	Close       = load("x")
+	Add         = load("plus")
+	Maximize    = load("maximize-2")
+	Restore     = load("minimize-2")
+	Edit        = load("pencil")
+	Delete      = load("trash-2")
+	Copy        = load("copy")
+	CodeFile    = load("file-code")
+	Pin         = load("pin")
+	Focus       = load("crosshair")
+	Sun         = load("sun")
+	Moon        = load("moon")
+	Computer    = load("monitor")
+	Translate   = load("languages")
+	FontFamily  = load("type")
+	Preview     = load("eye")
+	Code        = load("code-xml")
+	Indent      = load("list-indent-increase")
+	Newline     = load("corner-down-left")
+	Save        = load("save")
 )
 
 // Status and placeholders.
 var (
-	Error      = load("close-circle-line")
-	Warning    = load("error-warning-line")
-	Session    = load("terminal-box-line")
-	FolderOpen = load("folder-open-line")
-	Brand      = load("quill-pen-line")
-	Info       = load("information-line")
-	Recent     = load("history-line")
+	Error      = load("circle-x")
+	Warning    = load("triangle-alert")
+	Session    = load("square-terminal")
+	FolderOpen = load("folder-open")
+	Brand      = load("feather")
+	Info       = load("info")
+	Recent     = load("history")
 )
 
 // Notices of the editor, for files it does not edit.
 var (
-	Image    = load("image-line")
-	Binary   = load("file-forbid-line")
-	TooLarge = load("file-warning-line")
+	Image    = load("image")
+	Binary   = load("file-x")
+	TooLarge = load("file-exclamation-point")
 )
 
 // Search.
 var (
-	Replace       = load("exchange-line")
-	ReplaceInFile = load("find-replace-line")
-	ReplaceAll    = load("check-double-line")
-	Exclude       = load("subtract-line")
+	Replace       = load("replace")
+	ReplaceInFile = load("replace")
+	ReplaceAll    = load("replace-all")
+	Exclude       = load("minus")
 )
 
 // Git.
 var (
-	Push      = load("upload-2-line")
-	Pull      = load("download-2-line")
-	Sync      = load("loop-left-line")
-	Check     = load("check-line")
-	Minus     = load("subtract-line")
-	Discard   = load("arrow-go-back-line")
-	OpenFile  = load("file-text-line")
-	Commit    = load("git-commit-line")
-	Remote    = load("cloud-line")
-	Repo      = load("git-repository-line")
-	NewBranch = load("add-line")
-	Diff      = load("file-transfer-line")
+	Push      = load("upload")
+	Pull      = load("download")
+	Sync      = load("refresh-cw")
+	Check     = load("check")
+	Minus     = load("minus")
+	Discard   = load("undo-2")
+	OpenFile  = load("file-text")
+	Commit    = load("git-commit-horizontal")
+	Remote    = load("cloud")
+	Repo      = load("folder-git-2")
+	NewBranch = load("plus")
+	Diff      = load("file-diff")
 )
 
 // LSP and completion kinds.
 var (
-	LSPReady      = load("checkbox-circle-line")
-	KindFunction  = load("function-line")
-	KindVariable  = load("brackets-line")
-	KindField     = load("price-tag-3-line")
-	KindKeyword   = load("key-2-line")
-	KindSnippet   = load("code-box-line")
-	KindModule    = load("box-3-line")
-	KindType      = load("braces-line")
-	KindInterface = load("node-tree")
-	KindConstant  = load("hashtag")
-	KindText      = load("text")
+	LSPReady      = load("circle-check")
+	KindFunction  = load("square-function")
+	KindVariable  = load("brackets")
+	KindField     = load("tag")
+	KindKeyword   = load("key-round")
+	KindSnippet   = load("square-code")
+	KindModule    = load("box")
+	KindType      = load("braces")
+	KindInterface = load("network")
+	KindConstant  = load("hash")
+	KindText      = load("text-align-start")
 )

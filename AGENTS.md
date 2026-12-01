@@ -29,7 +29,7 @@
 
 ## 图标
 
-- 操作图标：Remix Icon 4.8.0，line 风格（激活态可用 fill）。不得升级到 4.9 及以上版本。
+- 操作图标：Lucide 1.84.0（`lucide-static@1.84.0`，ISC / MIT）。
 - 文件图标：Material Icon Theme 5.40.0。
 - 一律原样内嵌 SVG 并保留许可证文件；禁止手绘 SVG、图标字体和运行时下载。
 
