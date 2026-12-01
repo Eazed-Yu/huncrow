@@ -14,6 +14,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/app"
 	"github.com/Licoy/huncrow/internal/fonts"
+	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -26,18 +27,29 @@ func main() {
 	if dir := os.Getenv("HUNCROW_USER_DATA"); dir != "" {
 		mygo.App.SetPath(mygo.PathUserData, dir)
 	}
+	dataDir := userData()
+	var langPackDir string
+	if dataDir != "" {
+		langPackDir = filepath.Join(dataDir, "locales")
+	}
+	packs, langPackErr := loadLanguagePacks(langPackDir)
+	if langPackErr != nil {
+		log.Printf("language packs: %v", langPackErr)
+	}
 	mygo.Use(native.New(updater.Options{}))
 	mygo.App.WhenReady(func() {
-		dataDir := userData()
 		wb := app.New(app.Options{
-			UserData: dataDir,
-			StateDir: stateDir(dataDir),
-			CacheDir: cacheDir(),
-			HomeDir:  homeDir(),
-			Environ:  os.Environ,
-			Trasher:  trasher{},
-			Watcher:  watchFiles,
-			Updates:  appUpdates{},
+			UserData:    dataDir,
+			StateDir:    stateDir(dataDir),
+			CacheDir:    cacheDir(),
+			HomeDir:     homeDir(),
+			Environ:     os.Environ,
+			Trasher:     trasher{},
+			Watcher:     watchFiles,
+			Updates:     appUpdates{},
+			LangPacks:   packs,
+			LangPackDir: langPackDir,
+			LangPackErr: langPackErr,
 			// HUNCROW_OPEN opens a folder as the window opens, for
 			// development and automation.
 			Open: os.Getenv("HUNCROW_OPEN"),
@@ -64,6 +76,18 @@ func main() {
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+func loadLanguagePacks(dir string) (langpack.Result, error) {
+	result, err := langpack.Load(dir, locales.Files(), "en", locales.Catalog.Languages())
+	if err != nil || len(result.Packs) == 0 {
+		return result, err
+	}
+	if err := locales.Catalog.Add(result.FS()); err != nil {
+		result.Packs = nil
+		return result, err
+	}
+	return result, nil
 }
 
 type appUpdates struct{}

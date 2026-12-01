@@ -76,16 +76,6 @@ func (w *Workbench) settingsMenuEntries() []menuEntry {
 		})
 	}
 
-	langSub := make([]menuEntry, 0, len(localeTags))
-	for _, tag := range localeTags {
-		t := tag
-		langSub = append(langSub, menuEntry{
-			Label:   localeName(t),
-			Checked: w.set.Locale == t,
-			Do:      func() { w.setLocaleSetting(t) },
-		})
-	}
-
 	return []menuEntry{
 		{
 			Icon:     icons.Settings,
@@ -108,7 +98,7 @@ func (w *Workbench) settingsMenuEntries() []menuEntry {
 		{
 			Icon:  icons.Translate,
 			Label: locales.MenuLanguage(),
-			Sub:   langSub,
+			Sub:   w.localeMenuEntries(),
 		},
 	}
 }

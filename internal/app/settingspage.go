@@ -323,7 +323,11 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		}
 		var keys []settings.KeyInfo
 		for _, k := range settings.Keys() {
-			if categoryOf(k.Key) == cat && matches(k.Key, settingName(k.Key), settingHint(k.Key)) {
+			if categoryOf(k.Key) != cat {
+				continue
+			}
+			if matches(k.Key, settingName(k.Key), settingHint(k.Key)) ||
+				k.Key == "workbench.locale" && matches(locales.LangPacksTitle()) {
 				keys = append(keys, k)
 			}
 		}
@@ -343,6 +347,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 			Padding(theme.Space16, 0, theme.Space8, 0)
 		for _, k := range keys {
 			w.settingItem(c.Key(k.Key), p, k)
+			if k.Key == "workbench.locale" {
+				w.languagePacksSection(c.Key("language-packs"), p)
+			}
 		}
 		if cat == catKeys {
 			w.keybindingsSection(c, p, actions)
@@ -399,15 +406,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 		w.themePickerSection(c.Key("ctl"), p)
 		return
 	case "workbench.locale":
-		sel := max(slices.Index(localeTags, s.Locale), 0)
-		var pills []Pill
-		for _, tag := range localeTags {
-			pills = append(pills, Pill{Text: localeName(tag)})
-		}
-		Pills(c.Key("ctl"), settingName(k.Key), &sel, pills)
-		if localeTags[sel] != s.Locale {
-			w.setLocaleSetting(localeTags[sel])
-		}
+		w.localeSelect(c.Key("ctl"), p)
 		return
 	case "editor.fontFamily":
 		w.fontFamilySelect(c.Key("ctl"), p, k)

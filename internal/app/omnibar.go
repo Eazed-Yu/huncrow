@@ -7,7 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/egoist/mygo/i18n"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
@@ -345,17 +344,18 @@ func (w *Workbench) commandItems(query string) []omniItem {
 // pickerItems are the choices of the picker open matching query.
 func (w *Workbench) pickerItems(query string) []omniItem {
 	var items []omniItem
-	add := func(title string, on bool, run func()) {
-		if pos, _, ok := fuzzy(query, title); ok {
-			items = append(items, omniItem{title: title, hl: pos, on: on, run: func(bool) { run() }})
-		}
-	}
 	switch w.omni.picker {
 	case pickTheme:
 		return w.themePickerOmniItems(query)
 	case pickLocale:
-		for _, tag := range localeTags {
-			add(localeName(tag), w.set.Locale == tag, func() { w.setLocaleSetting(tag) })
+		for _, choice := range w.localeChoices() {
+			title := choice.label()
+			if pos, _, ok := fuzzy(query, title); ok {
+				items = append(items, omniItem{
+					title: title, hl: pos, on: choice.selected, disabled: choice.unavailable,
+					run: func(bool) { w.setLocaleSetting(choice.tag) },
+				})
+			}
 		}
 	}
 	return items
@@ -695,20 +695,4 @@ func modeName(m theme.Mode) string {
 		return locales.ThemeDark()
 	}
 	return locales.ThemeSystem()
-}
-
-// localeTags are the languages the user may choose, "" following the
-// system's.
-var localeTags = []string{"", "en", "zh-Hans", "zh-Hant"}
-
-// localeName names a language in itself, and following the system's in the
-// language shown.
-func localeName(tag string) string {
-	if tag == "" {
-		return locales.LocaleSystem()
-	}
-	if name := i18n.Autonym(tag); name != "" {
-		return name
-	}
-	return tag
 }

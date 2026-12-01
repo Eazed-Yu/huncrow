@@ -15,6 +15,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -61,6 +62,10 @@ type Options struct {
 	CacheDir string
 	// Updates provides the native update window and its availability state.
 	Updates Updates
+	// LangPacks contains the registered external catalogs and validation problems.
+	LangPacks   langpack.Result
+	LangPackDir string
+	LangPackErr error
 }
 
 // Workbench is the state of the main window. Its methods run on the main

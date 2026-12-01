@@ -3304,6 +3304,272 @@ func (msgs Messages) SettingWorkbenchLocaleHint() string {
 	return Catalog.Format(msgs.locale, "settingWorkbenchLocaleHint", nil)
 }
 
+// LocaleUnavailable says "{tag} (Unavailable)"
+// in the language the app shows.
+//
+// A saved language tag whose catalog is unavailable.
+func LocaleUnavailable(tag string) string { return In(i18n.Locale()).LocaleUnavailable(tag) }
+
+// LocaleUnavailable says "{tag} (Unavailable)"
+// in the language of msgs.
+//
+// A saved language tag whose catalog is unavailable.
+func (msgs Messages) LocaleUnavailable(tag string) string {
+	return Catalog.Format(msgs.locale, "localeUnavailable", map[string]any{"tag": tag})
+}
+
+// LangPacksTitle says "Language Packs"
+// in the language the app shows.
+//
+// The heading of the external language packs section in Appearance
+// settings.
+func LangPacksTitle() string { return In(i18n.Locale()).LangPacksTitle() }
+
+// LangPacksTitle says "Language Packs"
+// in the language of msgs.
+//
+// The heading of the external language packs section in Appearance
+// settings.
+func (msgs Messages) LangPacksTitle() string {
+	return Catalog.Format(msgs.locale, "langPacksTitle", nil)
+}
+
+// LangPacksOpenFolder says "Open Language Packs Folder"
+// in the language the app shows.
+//
+// Button to open the folder for external language packs in the system file
+// manager.
+func LangPacksOpenFolder() string { return In(i18n.Locale()).LangPacksOpenFolder() }
+
+// LangPacksOpenFolder says "Open Language Packs Folder"
+// in the language of msgs.
+//
+// Button to open the folder for external language packs in the system file
+// manager.
+func (msgs Messages) LangPacksOpenFolder() string {
+	return Catalog.Format(msgs.locale, "langPacksOpenFolder", nil)
+}
+
+// LangPacksRestartHint says "Language pack changes take effect after you restart the app."
+// in the language the app shows.
+//
+// Hint explaining when changes to language pack files are loaded.
+func LangPacksRestartHint() string { return In(i18n.Locale()).LangPacksRestartHint() }
+
+// LangPacksRestartHint says "Language pack changes take effect after you restart the app."
+// in the language of msgs.
+//
+// Hint explaining when changes to language pack files are loaded.
+func (msgs Messages) LangPacksRestartHint() string {
+	return Catalog.Format(msgs.locale, "langPacksRestartHint", nil)
+}
+
+// LangPacksEmpty says "To add a language, place a <tag>.json file in the language packs folder."
+// in the language the app shows.
+//
+// Shown when there are no external packs or validation problems.
+func LangPacksEmpty() string { return In(i18n.Locale()).LangPacksEmpty() }
+
+// LangPacksEmpty says "To add a language, place a <tag>.json file in the language packs folder."
+// in the language of msgs.
+//
+// Shown when there are no external packs or validation problems.
+func (msgs Messages) LangPacksEmpty() string {
+	return Catalog.Format(msgs.locale, "langPacksEmpty", nil)
+}
+
+// LangPackMissing says "{count, plural, one {# untranslated message} other {# untranslated messages}} · English fallback"
+// in the language the app shows.
+//
+// The number of source messages missing from an external pack. English is
+// the final fallback.
+func LangPackMissing(count int) string { return In(i18n.Locale()).LangPackMissing(count) }
+
+// LangPackMissing says "{count, plural, one {# untranslated message} other {# untranslated messages}} · English fallback"
+// in the language of msgs.
+//
+// The number of source messages missing from an external pack. English is
+// the final fallback.
+func (msgs Messages) LangPackMissing(count int) string {
+	return Catalog.Format(msgs.locale, "langPackMissing", map[string]any{"count": count})
+}
+
+// LangPacksOpenFailed says "Could not open the language packs folder ({detail})"
+// in the language the app shows.
+//
+// Toast shown when creating or opening the language packs folder fails.
+func LangPacksOpenFailed(detail string) string { return In(i18n.Locale()).LangPacksOpenFailed(detail) }
+
+// LangPacksOpenFailed says "Could not open the language packs folder ({detail})"
+// in the language of msgs.
+//
+// Toast shown when creating or opening the language packs folder fails.
+func (msgs Messages) LangPacksOpenFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "langPacksOpenFailed", map[string]any{"detail": detail})
+}
+
+// LangPacksLoadFailed says "Could not load language packs."
+// in the language the app shows.
+//
+// Problem shown when loading or registering external language packs fails.
+func LangPacksLoadFailed() string { return In(i18n.Locale()).LangPacksLoadFailed() }
+
+// LangPacksLoadFailed says "Could not load language packs."
+// in the language of msgs.
+//
+// Problem shown when loading or registering external language packs fails.
+func (msgs Messages) LangPacksLoadFailed() string {
+	return Catalog.Format(msgs.locale, "langPacksLoadFailed", nil)
+}
+
+// LangPackReadFailed says "Could not read the file or folder."
+// in the language the app shows.
+//
+// Language pack problem when reading a pack or scanning the folder fails.
+func LangPackReadFailed() string { return In(i18n.Locale()).LangPackReadFailed() }
+
+// LangPackReadFailed says "Could not read the file or folder."
+// in the language of msgs.
+//
+// Language pack problem when reading a pack or scanning the folder fails.
+func (msgs Messages) LangPackReadFailed() string {
+	return Catalog.Format(msgs.locale, "langPackReadFailed", nil)
+}
+
+// LangPackTooLarge says "The file exceeds the size limit."
+// in the language the app shows.
+//
+// Language pack problem for a file that exceeds the size limit.
+func LangPackTooLarge() string { return In(i18n.Locale()).LangPackTooLarge() }
+
+// LangPackTooLarge says "The file exceeds the size limit."
+// in the language of msgs.
+//
+// Language pack problem for a file that exceeds the size limit.
+func (msgs Messages) LangPackTooLarge() string {
+	return Catalog.Format(msgs.locale, "langPackTooLarge", nil)
+}
+
+// LangPackInvalidJSON says "The file contains invalid JSON or an invalid value."
+// in the language the app shows.
+//
+// Language pack problem for malformed JSON or a value of the wrong type.
+func LangPackInvalidJSON() string { return In(i18n.Locale()).LangPackInvalidJSON() }
+
+// LangPackInvalidJSON says "The file contains invalid JSON or an invalid value."
+// in the language of msgs.
+//
+// Language pack problem for malformed JSON or a value of the wrong type.
+func (msgs Messages) LangPackInvalidJSON() string {
+	return Catalog.Format(msgs.locale, "langPackInvalidJSON", nil)
+}
+
+// LangPackInvalidTag says "The file name must use a valid, canonical language tag."
+// in the language the app shows.
+//
+// Language pack problem when the file name is an invalid or noncanonical
+// language tag.
+func LangPackInvalidTag() string { return In(i18n.Locale()).LangPackInvalidTag() }
+
+// LangPackInvalidTag says "The file name must use a valid, canonical language tag."
+// in the language of msgs.
+//
+// Language pack problem when the file name is an invalid or noncanonical
+// language tag.
+func (msgs Messages) LangPackInvalidTag() string {
+	return Catalog.Format(msgs.locale, "langPackInvalidTag", nil)
+}
+
+// LangPackBuiltinTag says "This tag belongs to a built-in language."
+// in the language the app shows.
+//
+// Language pack problem when the tag is already used by a built-in catalog.
+func LangPackBuiltinTag() string { return In(i18n.Locale()).LangPackBuiltinTag() }
+
+// LangPackBuiltinTag says "This tag belongs to a built-in language."
+// in the language of msgs.
+//
+// Language pack problem when the tag is already used by a built-in catalog.
+func (msgs Messages) LangPackBuiltinTag() string {
+	return Catalog.Format(msgs.locale, "langPackBuiltinTag", nil)
+}
+
+// LangPackDuplicateTag says "Multiple files use this language tag."
+// in the language the app shows.
+//
+// Language pack problem when multiple files use the same tag, ignoring
+// case.
+func LangPackDuplicateTag() string { return In(i18n.Locale()).LangPackDuplicateTag() }
+
+// LangPackDuplicateTag says "Multiple files use this language tag."
+// in the language of msgs.
+//
+// Language pack problem when multiple files use the same tag, ignoring
+// case.
+func (msgs Messages) LangPackDuplicateTag() string {
+	return Catalog.Format(msgs.locale, "langPackDuplicateTag", nil)
+}
+
+// LangPackTagMismatch says "The @@locale value must match the file name."
+// in the language the app shows.
+//
+// Language pack problem when @@locale does not match the tag in the file
+// name.
+func LangPackTagMismatch() string { return In(i18n.Locale()).LangPackTagMismatch() }
+
+// LangPackTagMismatch says "The @@locale value must match the file name."
+// in the language of msgs.
+//
+// Language pack problem when @@locale does not match the tag in the file
+// name.
+func (msgs Messages) LangPackTagMismatch() string {
+	return Catalog.Format(msgs.locale, "langPackTagMismatch", nil)
+}
+
+// LangPackUnknownKey says "The source catalog has no message with this key."
+// in the language the app shows.
+//
+// Language pack problem for a key absent from the source catalog.
+func LangPackUnknownKey() string { return In(i18n.Locale()).LangPackUnknownKey() }
+
+// LangPackUnknownKey says "The source catalog has no message with this key."
+// in the language of msgs.
+//
+// Language pack problem for a key absent from the source catalog.
+func (msgs Messages) LangPackUnknownKey() string {
+	return Catalog.Format(msgs.locale, "langPackUnknownKey", nil)
+}
+
+// LangPackInvalidMessage says "The message uses invalid ICU MessageFormat syntax."
+// in the language the app shows.
+//
+// Language pack problem for an invalid ICU message.
+func LangPackInvalidMessage() string { return In(i18n.Locale()).LangPackInvalidMessage() }
+
+// LangPackInvalidMessage says "The message uses invalid ICU MessageFormat syntax."
+// in the language of msgs.
+//
+// Language pack problem for an invalid ICU message.
+func (msgs Messages) LangPackInvalidMessage() string {
+	return Catalog.Format(msgs.locale, "langPackInvalidMessage", nil)
+}
+
+// LangPackArgMismatch says "The message has an unknown or incompatible argument."
+// in the language the app shows.
+//
+// Language pack problem for an argument absent from or incompatible with
+// the source message.
+func LangPackArgMismatch() string { return In(i18n.Locale()).LangPackArgMismatch() }
+
+// LangPackArgMismatch says "The message has an unknown or incompatible argument."
+// in the language of msgs.
+//
+// Language pack problem for an argument absent from or incompatible with
+// the source message.
+func (msgs Messages) LangPackArgMismatch() string {
+	return Catalog.Format(msgs.locale, "langPackArgMismatch", nil)
+}
+
 // SettingWorkbenchTheme says "Theme"
 // in the language the app shows.
 //

@@ -1194,6 +1194,93 @@
   "@settingWorkbenchLocaleHint": {
     "description": "The description of a setting on the settings page."
   },
+  "localeUnavailable": "{tag} (Unavailable)",
+  "@localeUnavailable": {
+    "description": "A saved language tag whose catalog is unavailable.",
+    "placeholders": {
+      "tag": {
+        "type": "String"
+      }
+    }
+  },
+  "langPacksTitle": "Language Packs",
+  "@langPacksTitle": {
+    "description": "The heading of the external language packs section in Appearance settings."
+  },
+  "langPacksOpenFolder": "Open Language Packs Folder",
+  "@langPacksOpenFolder": {
+    "description": "Button to open the folder for external language packs in the system file manager."
+  },
+  "langPacksRestartHint": "Language pack changes take effect after you restart the app.",
+  "@langPacksRestartHint": {
+    "description": "Hint explaining when changes to language pack files are loaded."
+  },
+  "langPacksEmpty": "To add a language, place a <tag>.json file in the language packs folder.",
+  "@langPacksEmpty": {
+    "description": "Shown when there are no external packs or validation problems."
+  },
+  "langPackMissing": "{count, plural, one {# untranslated message} other {# untranslated messages}} · English fallback",
+  "@langPackMissing": {
+    "description": "The number of source messages missing from an external pack. English is the final fallback.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "langPacksOpenFailed": "Could not open the language packs folder ({detail})",
+  "@langPacksOpenFailed": {
+    "description": "Toast shown when creating or opening the language packs folder fails.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "langPacksLoadFailed": "Could not load language packs.",
+  "@langPacksLoadFailed": {
+    "description": "Problem shown when loading or registering external language packs fails."
+  },
+  "langPackReadFailed": "Could not read the file or folder.",
+  "@langPackReadFailed": {
+    "description": "Language pack problem when reading a pack or scanning the folder fails."
+  },
+  "langPackTooLarge": "The file exceeds the size limit.",
+  "@langPackTooLarge": {
+    "description": "Language pack problem for a file that exceeds the size limit."
+  },
+  "langPackInvalidJSON": "The file contains invalid JSON or an invalid value.",
+  "@langPackInvalidJSON": {
+    "description": "Language pack problem for malformed JSON or a value of the wrong type."
+  },
+  "langPackInvalidTag": "The file name must use a valid, canonical language tag.",
+  "@langPackInvalidTag": {
+    "description": "Language pack problem when the file name is an invalid or noncanonical language tag."
+  },
+  "langPackBuiltinTag": "This tag belongs to a built-in language.",
+  "@langPackBuiltinTag": {
+    "description": "Language pack problem when the tag is already used by a built-in catalog."
+  },
+  "langPackDuplicateTag": "Multiple files use this language tag.",
+  "@langPackDuplicateTag": {
+    "description": "Language pack problem when multiple files use the same tag, ignoring case."
+  },
+  "langPackTagMismatch": "The @@locale value must match the file name.",
+  "@langPackTagMismatch": {
+    "description": "Language pack problem when @@locale does not match the tag in the file name."
+  },
+  "langPackUnknownKey": "The source catalog has no message with this key.",
+  "@langPackUnknownKey": {
+    "description": "Language pack problem for a key absent from the source catalog."
+  },
+  "langPackInvalidMessage": "The message uses invalid ICU MessageFormat syntax.",
+  "@langPackInvalidMessage": {
+    "description": "Language pack problem for an invalid ICU message."
+  },
+  "langPackArgMismatch": "The message has an unknown or incompatible argument.",
+  "@langPackArgMismatch": {
+    "description": "Language pack problem for an argument absent from or incompatible with the source message."
+  },
   "settingWorkbenchTheme": "Theme",
   "@settingWorkbenchTheme": {
     "description": "The name of a setting on the settings page."
