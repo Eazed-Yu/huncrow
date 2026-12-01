@@ -292,6 +292,9 @@ func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
 		}
 		return false
 	}
+	if w.columnSelectionInput(t, ev) {
+		return true
+	}
 	if ev.Kind != ui.InputKeyDown {
 		return false
 	}

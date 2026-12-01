@@ -135,6 +135,7 @@ type docTab struct {
 	wordsVer   uint64
 	comp       completionTabState
 	hover      hoverTabState
+	colSel     columnSelState
 }
 
 func (t *docTab) dirty() bool { return (t.st != nil && t.st.Buffer.Modified()) || t.metaDirty }

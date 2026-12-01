@@ -400,10 +400,13 @@ func (w *Workbench) configure(t *docTab, p *theme.Palette) {
 	st := t.st
 	st.Font = w.codeFont()
 	st.TabSize, st.Indent = w.indentOf(t)
-	st.SoftWrap = w.wrap
 	st.LineNumbers = editor.LineNumbersOn
 	if !w.set.EditorLineNumbers {
 		st.LineNumbers = editor.LineNumbersOff
+	}
+	applyEditorOptions(st, w.set, w.wrap)
+	if !editorSelectionModeIsColumn(w.set.EditorSelectionMode) {
+		t.colSel.reset()
 	}
 	st.Theme = w.editorTheme(p)
 	w.syncEditorDiagBackgrounds(t, p)
@@ -484,6 +487,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		ui.Box(c).Grow(1).MinHeight(0)
 	case kindText:
 		w.configure(t, p)
+		w.syncColumnDrag(t)
 		if t.preview && t.st.Buffer.Modified() {
 			t.preview = false
 		}
