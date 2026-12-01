@@ -48,7 +48,7 @@ func (w *Workspace) renameEntry(files *os.Root, from, to string) error {
 	target, err := files.Lstat(to)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		return existingError(files.Rename(from, to))
+		return renameVacant(files, from, to)
 	case err != nil:
 		return err
 	case filepath.Base(from) == filepath.Base(to) || !strings.EqualFold(filepath.Base(from), filepath.Base(to)):
@@ -121,7 +121,7 @@ func stagedRename(files *os.Root, from, to string) error {
 	}
 
 	pending := filepath.Join(temp, "entry")
-	if err := files.Rename(from, pending); err != nil {
+	if err := renameVacant(files, from, pending); err != nil {
 		return errors.Join(err, files.Remove(temp))
 	}
 	if err := renameVacant(files, pending, to); err != nil {
@@ -134,10 +134,22 @@ func stagedRename(files *os.Root, from, to string) error {
 }
 
 func renameVacant(files *os.Root, from, to string) error {
-	if err := requireVacant(files, to); err != nil {
+	source, err := files.OpenFile(filepath.Dir(from), renameDirFlags, 0)
+	if err != nil {
 		return err
 	}
-	return existingError(files.Rename(from, to))
+	defer source.Close()
+	target, err := files.OpenFile(filepath.Dir(to), renameDirFlags, 0)
+	if err != nil {
+		return err
+	}
+	defer target.Close()
+	// Parent handles come from os.Root; the kernel receives only the leaf names.
+	err = renameAtNoReplace(source, filepath.Base(from), target, filepath.Base(to))
+	if err == nil {
+		return nil
+	}
+	return existingError(&os.LinkError{Op: "rename", Old: from, New: to, Err: err})
 }
 
 func requireVacant(files *os.Root, path string) error {

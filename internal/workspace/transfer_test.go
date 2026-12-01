@@ -190,3 +190,58 @@ func TestWorkspaceTrashBatch(t *testing.T) {
 	}
 	workspaceFileContents(t, filepath.Join(w.Root(), "fail"), "")
 }
+
+func TestWorkspaceConcurrentDestination(t *testing.T) {
+	w := fileWorkspace(t, workspace.Options{})
+	other, err := workspace.Open(w.Root(), workspace.Options{})
+	workspaceRequire(t, err)
+	workspaceRequire(t, w.CreateDir("target"))
+	workspaceRequire(t, w.CreateDir("from"))
+	writeWorkspaceFile(t, w.Root(), "from/item", "move source")
+	writeWorkspaceFile(t, w.Root(), "renamed", "rename source")
+
+	type result struct {
+		source string
+		data   string
+		err    error
+	}
+	start := make(chan struct{})
+	done := make(chan result, 2)
+	go func() {
+		<-start
+		_, err := w.Move([]string{"from/item"}, "target")
+		done <- result{"from/item", "move source", err}
+	}()
+	go func() {
+		<-start
+		err := other.Rename("renamed", "target/item")
+		done <- result{"renamed", "rename source", err}
+	}()
+	close(start)
+	successes := 0
+	for range 2 {
+		r := <-done
+		if r.err == nil {
+			successes++
+			workspaceFileContents(t, filepath.Join(w.Root(), "target/item"), r.data)
+		} else {
+			workspaceExpect(t, r.err, workspace.ErrExists)
+			workspaceFileContents(t, filepath.Join(w.Root(), r.source), r.data)
+		}
+	}
+	if successes != 1 {
+		t.Fatalf("successful transfers = %d, want 1", successes)
+	}
+}
+
+func TestWorkspaceRenameKeepsExistingDirectory(t *testing.T) {
+	w := fileWorkspace(t, workspace.Options{})
+	for _, dir := range []string{"source", "target"} {
+		workspaceRequire(t, w.CreateDir(dir))
+	}
+	workspaceExpect(t, w.Rename("source", "target"), workspace.ErrExists)
+	for _, dir := range []string{"source", "target"} {
+		_, err := os.Stat(filepath.Join(w.Root(), dir))
+		workspaceRequire(t, err)
+	}
+}
