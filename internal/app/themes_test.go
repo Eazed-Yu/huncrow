@@ -427,7 +427,7 @@ func TestThemeCardWholeBlockHoverAndClick(t *testing.T) {
 	}
 
 	for _, mode := range []theme.Mode{theme.ModeLight, theme.ModeDark} {
-		w := New(Options{UserData: dir})
+		w := New(Options{})
 		w.mode = mode
 		w.themes.reg = colortheme.NewRegistry([]colortheme.Theme{userTheme})
 		w.set.ColorTheme = colortheme.DefaultID
