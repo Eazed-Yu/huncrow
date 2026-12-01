@@ -1,4 +1,5 @@
 {
+  "bannerLossyDecode": "部分字符无法解码，请选择原始编码重新打开后再保存此文件。",
   "fileOperationBusy": "此路径正在进行文件操作，请在操作完成后重试。",
   "@@locale": "zh-Hans",
   "appName": "Huncrow",

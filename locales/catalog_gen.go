@@ -36,6 +36,22 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// BannerLossyDecode says "Some characters could not be decoded. Reopen with the source encoding before saving this file."
+// in the language the app shows.
+//
+// Warns that text is lossy and the source encoding must be selected before
+// saving the original.
+func BannerLossyDecode() string { return In(i18n.Locale()).BannerLossyDecode() }
+
+// BannerLossyDecode says "Some characters could not be decoded. Reopen with the source encoding before saving this file."
+// in the language of msgs.
+//
+// Warns that text is lossy and the source encoding must be selected before
+// saving the original.
+func (msgs Messages) BannerLossyDecode() string {
+	return Catalog.Format(msgs.locale, "bannerLossyDecode", nil)
+}
+
 // FileOperationBusy says "A file operation is in progress for this path. Try again when it finishes."
 // in the language the app shows.
 //

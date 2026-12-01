@@ -112,3 +112,20 @@ func TestSaveKeepsBufferWhenDiskChangesBeforeCompletion(t *testing.T) {
 		}
 	}
 }
+
+func TestLossyDocumentRequiresExplicitReopenBeforeSaving(t *testing.T) {
+	tab := makeEditorTab(1, filepath.Join(t.TempDir(), "file"), "disk")
+	w := setupSplitWorkbench(tab)
+	w.loaded(tab, &document.Doc{Text: "decoded", Lossy: true, Encoding: document.UTF8, EOL: document.LF}, nil, false, nil, true)
+	w.splitTab(tab.id)
+	peer := w.groupTabs(1)[0]
+	peer.st.Buffer.Set("edited")
+	w.save(peer)
+	w.saveTabWithEncoding(peer, document.Latin1)
+	if !peer.lossy || peer.saving || peer.enc != document.UTF8 || w.canAutoSave(peer) {
+		t.Fatal("a split view of lossy text allowed overwriting the original")
+	}
+	if entries := w.statusEncodingMenuEntries(peer); entries[0].Disabled || !entries[1].Disabled {
+		t.Fatal("encoding menu did not keep explicit reopen available")
+	}
+}

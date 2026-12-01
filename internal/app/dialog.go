@@ -190,7 +190,7 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 	for _, id := range req.dirty {
 		if t := w.tab(id); t != nil {
 			names = append(names, t.name())
-			canSave = canSave && t.kind == kindText && t.st != nil && !t.st.ReadOnly && (!t.conflict || t.deleted)
+			canSave = canSave && t.canSaveOriginal() && (!t.conflict || t.deleted)
 		}
 	}
 	ui.DialogBase(c.Key("confirm-close"), &req.open, func(backdrop, panel ui.Element) {

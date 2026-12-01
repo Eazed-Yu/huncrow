@@ -212,7 +212,7 @@ func (w *Workbench) statusEncodingMenuEntries(t *docTab) []menuEntry {
 		{
 			Icon:     icons.Save,
 			Label:    locales.StatusEncodingSave(),
-			Disabled: t.st.ReadOnly,
+			Disabled: !t.canSaveOriginal(),
 			Sub:      saveSub,
 		},
 	}
@@ -334,7 +334,7 @@ func (w *Workbench) requestReopenWithEncoding(t *docTab, enc document.Encoding) 
 
 // saveTabWithEncoding switches t's target encoding and writes the file immediately.
 func (w *Workbench) saveTabWithEncoding(t *docTab, enc document.Encoding) {
-	if t == nil || t.kind != kindText || t.st == nil || t.st.ReadOnly {
+	if t == nil || !t.canSaveOriginal() {
 		return
 	}
 	w.setTabMetadata(t, enc, t.eol)

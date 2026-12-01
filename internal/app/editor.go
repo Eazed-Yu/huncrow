@@ -174,6 +174,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	t.enc, t.eol, t.indent, t.stamp, t.size = doc.Encoding, doc.EOL, doc.Indent, doc.Stamp, doc.Stamp.Size
 	t.savedEnc, t.savedEOL, t.metaDirty = doc.Encoding, doc.EOL, false
 	t.savedText = nil
+	t.lossy = doc.Lossy
 	t.metaVer++
 	t.deleted, t.conflict, t.force = false, false, false
 	if !keep {
@@ -377,7 +378,11 @@ func (w *Workbench) save(t *docTab) {
 // writes even when the buffer has no pending text edits (for example, after
 // choosing "Save with Encoding").
 func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
-	if t.kind != kindText || t.st == nil || t.st.ReadOnly || (t.conflict && !t.deleted) ||
+	if t.lossy {
+		w.toast(locales.BannerLossyDecode())
+		return
+	}
+	if !t.canSaveOriginal() || (t.conflict && !t.deleted) ||
 		(!forceWrite && !t.dirty() && !t.deleted && !t.force) {
 		return
 	}
@@ -405,7 +410,7 @@ func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
 		eol = w.newEOL()
 	}
 	o := document.SaveOptions{
-		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline, Force: t.force && !t.deleted,
+		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline, Force: t.force && !t.deleted, SourceEncoding: t.savedEnc,
 	}
 	go func() {
 		stamp, err := document.Save(before.path, text, enc, eol, expect, o)
@@ -605,6 +610,9 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		w.conflictBanner(c.Key("banner-conflict-"+gs), p, t, gs)
 	}
 	w.fileStateBanner(c, p, t, gs)
+	if t.lossy {
+		banner(c.Key("banner-lossy-"+gs), p, icons.Warning, p.Warning, locales.BannerLossyDecode(), nil)
+	}
 	if t.info != infoNone && t.kind == kindText {
 		infoBanner(c.Key("banner-info-"+gs), p, t.info)
 	}
@@ -691,7 +699,7 @@ func (w *Workbench) fileStateBanner(c *ui.Context, p *theme.Palette, t *docTab, 
 		})
 	case t.deleted:
 		banner(c.Key("banner-deleted-"+gs), p, icons.Warning, p.Warning, locales.BannerDeletedOnDisk(), func() {
-			if t.kind == kindText && t.st != nil && !t.st.ReadOnly {
+			if t.canSaveOriginal() {
 				setButtonDisabled(textButton(c.Key("recreate"), p, locales.ActionRecreateFile(), buttonSmall), t.saving).
 					OnClick(func() { w.save(t) })
 			} else {

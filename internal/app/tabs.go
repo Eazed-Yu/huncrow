@@ -70,6 +70,7 @@ type docTab struct {
 	// imgW and imgH are the image's size in pixels, 0 when unknown.
 	imgW, imgH int
 	info       tabInfo
+	lossy      bool
 
 	// The file as loaded or last saved.
 	enc    document.Encoding
@@ -166,6 +167,10 @@ func matchesSavedText(buffer *editor.Buffer, saved string) bool {
 		return match
 	})
 	return match
+}
+
+func (t *docTab) canSaveOriginal() bool {
+	return t.kind == kindText && t.st != nil && !t.st.ReadOnly && !t.lossy
 }
 
 func (t *docTab) needsClosePrompt() bool { return t.dirty() || t.deleted || t.conflict || t.force }
