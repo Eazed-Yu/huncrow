@@ -98,6 +98,11 @@ func (w *Workbench) savedAs(t *docTab, path string, result saveResult) {
 		w.reportSaveAsFailure(filepath.Base(path), result.err)
 		return
 	}
+	if result.verifyErr != nil {
+		w.abortClose(t)
+		w.reportSaveAsFailure(filepath.Base(path), result.verifyErr)
+		return
+	}
 	if result.diskState != document.Unchanged {
 		w.abortClose(t)
 		w.reportSaveAsFailure(filepath.Base(path), document.ErrConflict)

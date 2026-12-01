@@ -1,6 +1,7 @@
 package app
 
 import (
+	"io/fs"
 	"path/filepath"
 	"testing"
 
@@ -127,5 +128,25 @@ func TestLossyDocumentRequiresExplicitReopenBeforeSaving(t *testing.T) {
 	}
 	if entries := w.statusEncodingMenuEntries(peer); entries[0].Disabled || !entries[1].Disabled {
 		t.Fatal("encoding menu did not keep explicit reopen available")
+	}
+}
+
+func TestSaveVerificationErrorRetainsDraftAndReportsFailure(t *testing.T) {
+	tab := makeEditorTab(1, filepath.Join(t.TempDir(), "file"), "old")
+	w := setupSplitWorkbench(tab)
+	tab.st.Buffer.Set("written")
+	before := snapshotReload(tab)
+	tab.st.Buffer.Undo()
+	tab.saving = true
+	w.saved(tab, saveResult{
+		before: before, text: "written", written: "written",
+		enc: document.UTF8, eol: document.LF, stamp: document.Stamp{Size: 7}, verifyErr: fs.ErrPermission,
+	})
+	if !tab.conflict || tab.saveErr != fs.ErrPermission || w.canCloseImmediately() {
+		t.Fatal("an unreadable post-save destination must keep the in-memory copy protected")
+	}
+	views := w.draftViews(nil)
+	if len(views) != 1 || views[0].buffer.String() != "old" {
+		t.Fatal("failed disk verification dropped the current draft")
 	}
 }

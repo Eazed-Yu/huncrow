@@ -428,13 +428,14 @@ type saveResult struct {
 	stamp         document.Stamp
 	diskState     document.State
 	err           error
+	verifyErr     error
 }
 
 func (result saveResult) write(path string, expect document.Stamp, opts document.SaveOptions) saveResult {
 	result.stamp, result.err = document.Save(path, result.text, result.enc, result.eol, expect, opts)
 	result.written = document.PrepareText(result.text, opts)
 	if result.err == nil {
-		result.diskState, result.err = document.Check(path, result.stamp)
+		result.diskState, result.verifyErr = document.Check(path, result.stamp)
 	}
 	return result
 }
@@ -446,10 +447,10 @@ func (w *Workbench) isSameDocument(t *docTab, before reloadSnapshot) bool {
 func (w *Workbench) saved(t *docTab, result saveResult) {
 	before := result.before
 	current := w.isSameDocument(t, before)
-	if current && t.recheck && result.err == nil && result.diskState == document.Unchanged {
+	if current && t.recheck && result.err == nil && result.verifyErr == nil && result.diskState == document.Unchanged {
 		t.recheck = false
 		go func() {
-			result.diskState, result.err = document.Check(before.path, result.stamp)
+			result.diskState, result.verifyErr = document.Check(before.path, result.stamp)
 			w.update(func() { w.saved(t, result) })
 		}()
 		return
@@ -471,6 +472,11 @@ func (w *Workbench) saved(t *docTab, result saveResult) {
 		return
 	}
 	w.applySavedDocument(t, result)
+	if result.verifyErr != nil {
+		w.markDiskConflict(t)
+		w.saveFailed(t, result.verifyErr)
+		return
+	}
 	switch result.diskState {
 	case document.Deleted:
 		w.markDiskDeleted(t, true)
@@ -499,7 +505,7 @@ func (w *Workbench) applySavedDocument(t *docTab, result saveResult) {
 		t.savedText = &result.written
 	}
 	w.syncPeerAfterSave(t, result.before.path, result.before.metaVer, result.enc, result.eol, result.stamp)
-	if result.diskState == document.Unchanged {
+	if result.diskState == document.Unchanged && result.verifyErr == nil {
 		w.lspSaveTab(t, result.written)
 	}
 }
