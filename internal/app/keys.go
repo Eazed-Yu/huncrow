@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/theme"
 )
 
 // Shortcut is the first binding of an action in the keymap, as the views
@@ -264,10 +265,33 @@ func (w *Workbench) editorChord(chord keymap.Chord) bool {
 	return false
 }
 
-// editorInput sees the editor's key presses before the editor: those of
-// the keymap run their actions, the rest are the editor's.
+// editorInput sees the active editor's input before the editor.
 func (w *Workbench) editorInput(ev ui.InputEvent) bool {
+	return w.editorInputFor(w.activeTab(), ev)
+}
+
+// editorInputFor sees t's editor input before the editor: right-click /
+// macOS Ctrl-click / Shift+F10 / Menu key open Huncrow's custom-drawn context
+// menu (suppressing MyGo's native NSMenu), keymap chords run their actions,
+// and the rest are the editor's.
+func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
+	if ev.Kind == ui.InputPointerDown && (ev.Button == 1 || (w.goos == "darwin" && ev.Button == 0 && ev.Mods&ui.Ctrl != 0)) {
+		if t != nil && t.st != nil {
+			w.openContextMenu(t.editorBounds.X+ev.X, t.editorBounds.Y+ev.Y, w.editorContextMenuEntries(t))
+			return true
+		}
+		return false
+	}
 	if ev.Kind != ui.InputKeyDown {
+		return false
+	}
+	if ev.Key == ui.KeyContextMenu || (ev.Key == ui.KeyF10 && ev.Mods == ui.Shift) {
+		if t != nil && t.st != nil {
+			x := t.editorBounds.X + min(t.editorBounds.W/2, theme.Space24)
+			y := t.editorBounds.Y + min(t.editorBounds.H/2, theme.Space24)
+			w.openContextMenu(x, y, w.editorContextMenuEntries(t))
+			return true
+		}
 		return false
 	}
 	key := ev.Key

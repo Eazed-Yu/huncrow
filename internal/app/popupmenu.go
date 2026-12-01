@@ -3,6 +3,8 @@ package app
 import (
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 
@@ -48,20 +50,23 @@ type popupMenuOptions struct {
 // popupMenuState holds the active custom-drawn popup or context menu of the
 // workbench. Only one menu is open at a time.
 type popupMenuState struct {
-	id           string
-	ctx          bool
-	x, y         float32
-	entries      []menuEntry
-	onClose      func()
-	subIdx       int
-	hi           int
-	subHi        int
-	inSub        bool
-	listState    ui.ListState
-	searchLast   string
-	justOpened   bool
-	panelHandle  ui.Handle
-	searchHandle ui.Handle
+	id              string
+	ctx             bool
+	x, y            float32
+	entries         []menuEntry
+	onClose         func()
+	subIdx          int
+	hi              int
+	subHi           int
+	inSub           bool
+	kbNav           bool
+	lastPtrHover    int
+	lastSubPtrHover int
+	listState       ui.ListState
+	searchLast      string
+	justOpened      bool
+	panelHandle     ui.Handle
+	searchHandle    ui.Handle
 }
 
 func (w *Workbench) openAnchoredMenu(id string, onClose func()) {
@@ -78,6 +83,9 @@ func (w *Workbench) openAnchoredMenu(id string, onClose func()) {
 	w.menu.hi = -1
 	w.menu.subHi = -1
 	w.menu.inSub = false
+	w.menu.kbNav = false
+	w.menu.lastPtrHover = -1
+	w.menu.lastSubPtrHover = -1
 	w.menu.searchLast = ""
 	w.menu.justOpened = true
 	w.menu.listState.ScrollTo(0, ui.Start)
@@ -101,6 +109,9 @@ func (w *Workbench) openContextMenu(x, y float32, entries []menuEntry) {
 	w.menu.hi = -1
 	w.menu.subHi = -1
 	w.menu.inSub = false
+	w.menu.kbNav = false
+	w.menu.lastPtrHover = -1
+	w.menu.lastSubPtrHover = -1
 	w.menu.searchLast = ""
 	w.menu.justOpened = true
 	w.menu.listState.ScrollTo(0, ui.Start)
@@ -116,6 +127,9 @@ func (w *Workbench) closePopupMenu() {
 	w.menu.hi = -1
 	w.menu.subHi = -1
 	w.menu.inSub = false
+	w.menu.kbNav = false
+	w.menu.lastPtrHover = -1
+	w.menu.lastSubPtrHover = -1
 	w.menu.searchLast = ""
 	w.menu.justOpened = false
 	if onClose != nil {
@@ -222,6 +236,7 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 	if searchPtr != nil && m.searchLast != query {
 		m.searchLast = query
 		m.hi = firstMenuHighlight(items)
+		m.kbNav = m.hi >= 0
 		m.subIdx, m.subHi, m.inSub = -1, -1, false
 		m.listState.ScrollTo(0, ui.Start)
 	}
@@ -248,7 +263,7 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 	panel := ui.Column(c.Key("popup-menu-panel-"+opts.ID)).Bind(&m.panelHandle).
 		AttachTo(anchor, at, self).
 		Margin(opts.MarginTop, opts.MarginRight, opts.MarginBottom, opts.MarginLeft).
-		MinWidth(minW).MaxWidth(maxW).Padding(theme.Space4).AlignItems(ui.Stretch).
+		MinWidth(minW).MaxWidth(maxW).Padding(theme.Space4).Gap(theme.Space2).AlignItems(ui.Stretch).
 		Background(p.Elev).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
 		Focusable().FocusRing(false).Role(ui.RoleMenu)
 	theme.ShadowPopover.On(panel, p)
@@ -256,13 +271,15 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 	var subAnchor ui.Element
 	var subEntries []menuEntry
 	var subTriggerIdx int
+	curPtrHover := -1
+	curSubPtrHover := -1
 	hasIcons := menuHasIcons(items)
 	useVirtualList := opts.MaxHeight > 0 && !menuHasSubmenus(items)
 
 	panel.Children(func() {
 		if searchPtr != nil {
 			w.menuSearchBar(c, p, searchPtr, searchPlaceholder, items, useVirtualList)
-			ui.Box(c).Height(theme.Hairline).Margin(theme.Space4, theme.Space4).Background(p.Line).Shrink(0)
+			ui.Box(c).Height(theme.Hairline).Margin(theme.Space2, theme.Space4).Background(p.Line).Shrink(0)
 		}
 		if len(items) == 0 {
 			ui.Row(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Children(func() {
@@ -274,13 +291,15 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 			ui.List(c.Key("popup-menu-list-"+opts.ID), &m.listState, len(items)).
 				MaxHeight(opts.MaxHeight).Label(opts.ID).Rows(func(row ui.ListRow) {
 				idx := row.Index
-				w.menuItemRow(row.Context, p, items[idx], idx, false, hasIcons, row.Hovered())
+				ui.Column(row.Context).Padding(theme.Space1, 0).AlignItems(ui.Stretch).Children(func() {
+					w.menuItemRow(row.Context, p, items[idx], idx, false, hasIcons, row.Hovered(), &curPtrHover)
+				})
 			})
 			return
 		}
 		buildRows := func() {
 			for i, e := range items {
-				r := w.menuItemRow(c.Key(i), p, e, i, false, hasIcons, false)
+				r := w.menuItemRow(c.Key(i), p, e, i, false, hasIcons, false, &curPtrHover)
 				if i == m.subIdx && len(e.Sub) > 0 && !e.Disabled {
 					subAnchor = r
 					subEntries = e.Sub
@@ -290,7 +309,7 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 		}
 		if opts.MaxHeight > 0 {
 			ui.Scroll(c.Key("popup-menu-scroll-" + opts.ID)).MaxHeight(opts.MaxHeight).Children(func() {
-				ui.Column(c).AlignItems(ui.Stretch).Children(buildRows)
+				ui.Column(c).Gap(theme.Space2).AlignItems(ui.Stretch).Children(buildRows)
 			})
 		} else {
 			buildRows()
@@ -301,14 +320,24 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 		m.panelHandle.Focus(c)
 	}
 
-	// Render level-1 submenu if active.
-	if subAnchor.Valid() && len(subEntries) > 0 {
-		w.renderSubmenuPanel(c, p, subAnchor, subTriggerIdx, subEntries)
+	// Render level-1 submenu if still active after building all main rows.
+	if m.subIdx == subTriggerIdx && subAnchor.Valid() && len(subEntries) > 0 {
+		w.renderSubmenuPanel(c, p, subAnchor, subTriggerIdx, subEntries, &curSubPtrHover)
+	} else {
+		subEntries = nil
+	}
+
+	m.lastPtrHover = curPtrHover
+	m.lastSubPtrHover = curSubPtrHover
+	if !m.kbNav && curPtrHover < 0 && curSubPtrHover < 0 && m.subIdx < 0 {
+		m.hi = -1
+		m.subHi = -1
+		m.inSub = false
 	}
 
 	// Keyboard navigation when the panel (not a search input) has focus.
 	if searchPtr == nil {
-		w.handleMenuKeys(panel, items, subEntries, useVirtualList)
+		w.handleMenuKeys(c, panel, items, subEntries, useVirtualList)
 	}
 
 	if panel.OverlayShortcut(0, ui.KeyEscape) || (!justOpened && panel.PressedOutside()) {
@@ -344,15 +373,19 @@ func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string
 		}
 		switch {
 		case in.Shortcut(0, ui.KeyDown):
+			m.kbNav = true
 			m.hi = nextMenuHighlight(items, m.hi, 1)
 			if useVirtualList && m.hi >= 0 {
 				m.listState.ScrollIntoView(m.hi)
 			}
+			c.Invalidate()
 		case in.Shortcut(0, ui.KeyUp):
+			m.kbNav = true
 			m.hi = nextMenuHighlight(items, m.hi, -1)
 			if useVirtualList && m.hi >= 0 {
 				m.listState.ScrollIntoView(m.hi)
 			}
+			c.Invalidate()
 		case in.Submitted():
 			if m.hi >= 0 && m.hi < len(items) && menuEntrySelectable(items[m.hi]) {
 				do := items[m.hi].Do
@@ -367,25 +400,25 @@ func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string
 	})
 }
 
-func (w *Workbench) renderSubmenuPanel(c *ui.Context, p *theme.Palette, anchor ui.Element, parentIdx int, entries []menuEntry) {
+func (w *Workbench) renderSubmenuPanel(c *ui.Context, p *theme.Palette, anchor ui.Element, parentIdx int, entries []menuEntry, ptrHover *int) {
 	hasIcons := menuHasIcons(entries)
 	subPanel := ui.Column(c.Key("popup-submenu-"+strconv.Itoa(parentIdx))).
 		AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorTopStart).
 		Margin(0, theme.Space4).
-		MinWidth(theme.MenuMinWidth).MaxWidth(theme.MenuMaxWidth).Padding(theme.Space4).
+		MinWidth(theme.MenuMinWidth).MaxWidth(theme.MenuMaxWidth).Padding(theme.Space4).Gap(theme.Space2).
 		AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
 		Role(ui.RoleMenu)
 	theme.ShadowPopover.On(subPanel, p)
 	subPanel.Children(func() {
 		for i, e := range entries {
-			w.menuItemRow(c.Key(i), p, e, i, true, hasIcons, false)
+			w.menuItemRow(c.Key(i), p, e, i, true, hasIcons, false, ptrHover)
 		}
 	})
 }
 
-func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, idx int, isSub bool, reserveIcon bool, rowHovered bool) ui.Element {
+func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, idx int, isSub bool, reserveIcon bool, rowHovered bool, ptrHover *int) ui.Element {
 	if e.Sep {
-		return ui.Box(c).Height(theme.Hairline).Margin(theme.Space4, theme.Space6).Background(p.Line).Shrink(0)
+		return ui.Box(c).Height(theme.Hairline).Margin(theme.Space3, theme.Space6).Background(p.Line).Shrink(0)
 	}
 	if e.Header {
 		return ui.Row(c).Height(theme.MenuHeaderHeight).Padding(theme.Space4, theme.Space8, 0, theme.Space8).
@@ -398,32 +431,43 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 	hasSub := len(e.Sub) > 0
 	row := ui.ButtonBase(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Gap(theme.Space8).
 		Radius(theme.RadiusS).Justify(ui.Start).Role(ui.RoleMenuItem).Label(e.Label).Disabled(e.Disabled)
-	if hasSub {
-		row.Expanded(!isSub && m.subIdx == idx)
-	}
 	if e.Checked {
 		row.Checked(true)
 	}
 	hovered := !e.Disabled && (row.Hovered() || rowHovered)
 	if hovered {
+		*ptrHover = idx
+		lastHover := m.lastPtrHover
 		if isSub {
-			m.inSub = true
-			m.subHi = idx
-		} else {
-			m.inSub = false
-			m.hi = idx
-			if hasSub {
-				m.subIdx = idx
-				m.subHi = -1
-			} else if m.subIdx >= 0 {
-				m.subIdx = -1
-				m.subHi = -1
+			lastHover = m.lastSubPtrHover
+		}
+		if !m.kbNav || idx != lastHover {
+			wasKb := m.kbNav
+			prevSubIdx := m.subIdx
+			m.kbNav = false
+			if isSub {
+				m.inSub = true
+				m.subHi = idx
+			} else {
+				m.inSub = false
+				m.hi = idx
+				if hasSub {
+					m.subIdx = idx
+					m.subHi = -1
+				} else if m.subIdx >= 0 {
+					m.subIdx = -1
+					m.subHi = -1
+				}
+			}
+			if wasKb || prevSubIdx != m.subIdx {
+				c.Invalidate()
 			}
 		}
 	}
-	active := !e.Disabled && (hovered ||
-		(!isSub && (m.hi == idx || (hasSub && m.subIdx == idx))) ||
-		(isSub && m.inSub && m.subHi == idx))
+	if hasSub {
+		row.Expanded(!isSub && m.subIdx == idx)
+	}
+	active := menuItemActive(m, idx, isSub, hasSub, e.Disabled, hovered)
 
 	iconColor := p.Text2
 	labelColor := p.Text
@@ -445,6 +489,7 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 		}
 	}
 
+	hasTrailing := e.Note != "" || e.Shortcut != "" || hasSub || e.Checked
 	row.Children(func() {
 		if reserveIcon || e.Icon != nil || e.Image != nil {
 			ui.Row(c).Size(theme.MenuIconCol, theme.MenuIconCol).Center().Shrink(0).Children(func() {
@@ -460,12 +505,15 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 		if e.InlineNote != "" {
 			ui.Text(c, e.InlineNote).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0).Shrink(1)
 		}
-		ui.Spacer(c)
+		spacer := ui.Spacer(c)
+		if hasTrailing {
+			spacer.MinWidth(theme.Space4)
+		}
 		if e.Note != "" {
 			ui.Text(c, e.Note).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().Shrink(0)
 		}
 		if e.Shortcut != "" {
-			ui.Text(c, e.Shortcut).Font(theme.CodeFont).FontSize(theme.FontKbd).TextColor(noteColor).SingleLine().Shrink(0)
+			ui.Text(c, formatMenuShortcut(e.Shortcut)).FontSize(theme.FontKbd).TextColor(noteColor).SingleLine().Shrink(0)
 		}
 		switch {
 		case hasSub:
@@ -492,10 +540,11 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 	return row
 }
 
-func (w *Workbench) handleMenuKeys(panel ui.Element, items, subItems []menuEntry, useVirtualList bool) {
+func (w *Workbench) handleMenuKeys(c *ui.Context, panel ui.Element, items, subItems []menuEntry, useVirtualList bool) {
 	m := &w.menu
 	switch {
 	case panel.Shortcut(0, ui.KeyDown):
+		m.kbNav = true
 		if m.inSub && len(subItems) > 0 {
 			m.subHi = nextMenuHighlight(subItems, m.subHi, 1)
 		} else {
@@ -505,7 +554,9 @@ func (w *Workbench) handleMenuKeys(panel ui.Element, items, subItems []menuEntry
 				m.listState.ScrollIntoView(m.hi)
 			}
 		}
+		c.Invalidate()
 	case panel.Shortcut(0, ui.KeyUp):
+		m.kbNav = true
 		if m.inSub && len(subItems) > 0 {
 			m.subHi = nextMenuHighlight(subItems, m.subHi, -1)
 		} else {
@@ -515,17 +566,22 @@ func (w *Workbench) handleMenuKeys(panel ui.Element, items, subItems []menuEntry
 				m.listState.ScrollIntoView(m.hi)
 			}
 		}
+		c.Invalidate()
 	case panel.Shortcut(0, ui.KeyRight):
 		if !m.inSub && m.hi >= 0 && m.hi < len(items) && len(items[m.hi].Sub) > 0 && !items[m.hi].Disabled {
+			m.kbNav = true
 			m.subIdx = m.hi
 			m.inSub = true
 			m.subHi = firstMenuHighlight(items[m.hi].Sub)
+			c.Invalidate()
 		}
 	case panel.Shortcut(0, ui.KeyLeft):
 		if m.inSub || m.subIdx >= 0 {
+			m.kbNav = true
 			m.inSub = false
 			m.subIdx = -1
 			m.subHi = -1
+			c.Invalidate()
 		}
 	case panel.Shortcut(0, ui.KeyEnter), panel.Shortcut(0, ui.KeySpace):
 		if m.inSub && m.subHi >= 0 && m.subHi < len(subItems) && menuEntrySelectable(subItems[m.subHi]) {
@@ -536,9 +592,11 @@ func (w *Workbench) handleMenuKeys(panel ui.Element, items, subItems []menuEntry
 			}
 		} else if m.hi >= 0 && m.hi < len(items) && menuEntrySelectable(items[m.hi]) {
 			if len(items[m.hi].Sub) > 0 {
+				m.kbNav = true
 				m.subIdx = m.hi
 				m.inSub = true
 				m.subHi = firstMenuHighlight(items[m.hi].Sub)
+				c.Invalidate()
 			} else {
 				do := items[m.hi].Do
 				w.closePopupMenu()
@@ -548,6 +606,54 @@ func (w *Workbench) handleMenuKeys(panel ui.Element, items, subItems []menuEntry
 			}
 		}
 	}
+}
+
+// formatMenuShortcut inserts a thin space after macOS modifier symbols
+// (⌃, ⌥, ⇧, ⌘) before the following glyph so symbols like "⌘⌫" or "⇧⌘P"
+// never visually collide in proportional UI fonts. Non-macOS strings such
+// as "Ctrl+K S" are returned unchanged.
+func formatMenuShortcut(s string) string {
+	if !strings.ContainsAny(s, "⌃⌥⇧⌘") {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s) + 6)
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		b.WriteRune(r)
+		i += size
+		if isMacModSymbol(r) && i < len(s) {
+			next, _ := utf8.DecodeRuneInString(s[i:])
+			if !unicode.IsSpace(next) {
+				b.WriteRune('\u2009')
+			}
+		}
+	}
+	return b.String()
+}
+
+func isMacModSymbol(r rune) bool {
+	switch r {
+	case '⌃', '⌥', '⇧', '⌘':
+		return true
+	}
+	return false
+}
+
+// menuItemActive reports whether menu row idx should paint in its active/hover
+// state. In pointer mode (!m.kbNav), only the currently hovered item (or the
+// parent item of an open submenu) is active, so moving off an item clears its
+// highlight immediately with zero retention. In keyboard mode (m.kbNav), only
+// the keyboard-focused index (and open submenu parent) is active.
+func menuItemActive(m *popupMenuState, idx int, isSub, hasSub, disabled, hovered bool) bool {
+	if disabled {
+		return false
+	}
+	if m.kbNav {
+		return (!isSub && (m.hi == idx || (hasSub && m.subIdx == idx))) ||
+			(isSub && m.inSub && m.subHi == idx)
+	}
+	return hovered || (!isSub && hasSub && m.subIdx == idx)
 }
 
 func menuEntrySelectable(e menuEntry) bool {

@@ -58,11 +58,13 @@ type docTab struct {
 	path string
 	// preview is the tab a single click opens, which the next one
 	// replaces, until it is edited or double-clicked.
-	preview bool
-	kind    tabKind
-	err     string
-	st      *editor.State
-	img     ui.ImageSource
+	preview      bool
+	kind         tabKind
+	err          string
+	st           *editor.State
+	editorHandle ui.Handle
+	editorBounds ui.Rect
+	img          ui.ImageSource
 	// imgW and imgH are the image's size in pixels, 0 when unknown.
 	imgW, imgH int
 	info       tabInfo

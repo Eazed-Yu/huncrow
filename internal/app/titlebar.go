@@ -91,6 +91,6 @@ func kbd(c *ui.Context, p *theme.Palette, keys string) {
 	ui.Row(c).Padding(0, theme.Space5).Radius(theme.RadiusS).Background(p.Chrome).
 		Border(theme.Hairline, p.Line).BorderWidth(theme.Hairline, theme.Hairline, theme.KbdBottomWidth, theme.Hairline).
 		Children(func() {
-			ui.Text(c, keys).Font(theme.CodeFont).FontSize(theme.FontKbd).TextColor(p.Text2).SingleLine()
+			ui.Text(c, formatMenuShortcut(keys)).FontSize(theme.FontKbd).TextColor(p.Text2).SingleLine()
 		})
 }

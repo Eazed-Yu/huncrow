@@ -1,0 +1,413 @@
+package app
+
+import (
+	"testing"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+func TestMenuFormatShortcut(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"⌘⌫", "⌘\u2009⌫"},
+		{"⇧⌘P", "⇧\u2009⌘\u2009P"},
+		{"⌃⌥⇧⌘⌫", "⌃\u2009⌥\u2009⇧\u2009⌘\u2009⌫"},
+		{"⌘K ⌘S", "⌘\u2009K ⌘\u2009S"},
+		{"⌘\u2009⌫", "⌘\u2009⌫"},
+		{"Ctrl+K S", "Ctrl+K S"},
+		{"Ctrl+Shift+P", "Ctrl+Shift+P"},
+		{"F12", "F12"},
+	}
+	for _, tc := range cases {
+		if got := formatMenuShortcut(tc.in); got != tc.want {
+			t.Errorf("formatMenuShortcut(%q) = %q; want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestPopupMenuHoverAndKeyboardHandoff(t *testing.T) {
+	w := New(Options{})
+	var chosen string
+	entries := []menuEntry{
+		{Label: "First", Shortcut: "⌘X", Do: func() { chosen = "First" }},
+		{Label: "Second", Shortcut: "⌘C", Do: func() { chosen = "Second" }},
+		{Label: "Third", Shortcut: "⌘⌫", Do: func() { chosen = "Third" }},
+	}
+
+	view := func(c *ui.Context) {
+		p := theme.Apply(c, theme.ModeLight)
+		ui.Column(c).Fill().Children(func() {
+			ui.Box(c).Fill()
+		})
+		w.contextMenuView(c, p)
+	}
+
+	tt := ui.NewTester(view, 600, 400)
+	w.openContextMenu(40, 40, entries)
+	tt.Frame()
+
+	r0, ok0 := tt.Find("First")
+	r1, ok1 := tt.Find("Second")
+	if !ok0 || !ok1 {
+		t.Fatalf("expected menu items visible, ok0=%v ok1=%v texts=%v", ok0, ok1, tt.Texts())
+	}
+
+	// Hover item 0: pointer mode highlights item 0 only.
+	tt.Move(r0.X+r0.W/2, r0.Y+r0.H/2)
+	if w.menu.kbNav {
+		t.Fatal("pointer hover should keep kbNav false")
+	}
+	if w.menu.lastPtrHover != 0 || w.menu.hi != 0 {
+		t.Fatalf("after hovering item 0: lastPtrHover=%d hi=%d; want 0, 0", w.menu.lastPtrHover, w.menu.hi)
+	}
+	if !menuItemActive(&w.menu, 0, false, false, false, true) || menuItemActive(&w.menu, 1, false, false, false, false) {
+		t.Fatal("expected only item 0 active when hovering item 0")
+	}
+
+	// Move pointer from item 0 to item 1: item 0 must clear immediately with zero retention.
+	tt.Move(r1.X+r1.W/2, r1.Y+r1.H/2)
+	if w.menu.kbNav {
+		t.Fatal("moving pointer between items should keep kbNav false")
+	}
+	if w.menu.lastPtrHover != 1 || w.menu.hi != 1 {
+		t.Fatalf("after hovering item 1: lastPtrHover=%d hi=%d; want 1, 1", w.menu.lastPtrHover, w.menu.hi)
+	}
+	if menuItemActive(&w.menu, 0, false, false, false, false) {
+		t.Fatal("item 0 must not remain active after pointer moved to item 1")
+	}
+	if !menuItemActive(&w.menu, 1, false, false, false, true) {
+		t.Fatal("item 1 must be active while hovered")
+	}
+
+	// Move pointer outside the menu: zero items remain highlighted.
+	tt.Move(5, 5)
+	if w.menu.kbNav || w.menu.lastPtrHover != -1 || w.menu.hi != -1 {
+		t.Fatalf("after pointer leave: kbNav=%v lastPtrHover=%d hi=%d; want false, -1, -1",
+			w.menu.kbNav, w.menu.lastPtrHover, w.menu.hi)
+	}
+	for i := range entries {
+		if menuItemActive(&w.menu, i, false, false, false, false) {
+			t.Fatalf("item %d must not remain active after pointer leaves menu", i)
+		}
+	}
+
+	// Keyboard navigation enters kbNav mode and highlights m.hi.
+	tt.Key(0, ui.KeyDown)
+	if !w.menu.kbNav || w.menu.hi != 0 {
+		t.Fatalf("after KeyDown: kbNav=%v hi=%d; want true, 0", w.menu.kbNav, w.menu.hi)
+	}
+	if !menuItemActive(&w.menu, 0, false, false, false, false) || menuItemActive(&w.menu, 1, false, false, false, false) {
+		t.Fatal("keyboard mode should highlight only m.hi=0")
+	}
+
+	tt.Key(0, ui.KeyDown)
+	if !w.menu.kbNav || w.menu.hi != 1 {
+		t.Fatalf("after second KeyDown: kbNav=%v hi=%d; want true, 1", w.menu.kbNav, w.menu.hi)
+	}
+
+	// Moving pointer onto item 0 hands off cleanly from keyboard mode to pointer mode.
+	tt.Move(r0.X+r0.W/2, r0.Y+r0.H/2)
+	if w.menu.kbNav || w.menu.hi != 0 || w.menu.lastPtrHover != 0 {
+		t.Fatalf("after pointer handoff to item 0: kbNav=%v hi=%d lastPtrHover=%d; want false, 0, 0",
+			w.menu.kbNav, w.menu.hi, w.menu.lastPtrHover)
+	}
+
+	// Pressing KeyDown while pointer still rests on item 0 switches back to keyboard mode
+	// without the resting pointer stealing highlight back to item 0.
+	tt.Key(0, ui.KeyDown)
+	if !w.menu.kbNav || w.menu.hi != 1 {
+		t.Fatalf("after KeyDown with pointer resting on item 0: kbNav=%v hi=%d; want true, 1",
+			w.menu.kbNav, w.menu.hi)
+	}
+	if menuItemActive(&w.menu, 0, false, false, false, true) {
+		t.Fatal("resting pointer on item 0 must not highlight item 0 while kbNav highlights item 1")
+	}
+	if !menuItemActive(&w.menu, 1, false, false, false, false) {
+		t.Fatal("item 1 must be active in kbNav mode")
+	}
+
+	// Pressing Enter runs the keyboard-highlighted item and closes the menu.
+	tt.Key(0, ui.KeyEnter)
+	if chosen != "Second" {
+		t.Fatalf("chosen = %q; want Second", chosen)
+	}
+	if w.menu.ctx {
+		t.Fatal("menu should close after activating item with Enter")
+	}
+}
+
+func TestPopupMenuSubmenuAndVirtualListHover(t *testing.T) {
+	w := New(Options{})
+	var subChosen string
+	entries := []menuEntry{
+		{
+			Label: "Parent",
+			Sub: []menuEntry{
+				{Label: "Child A", Do: func() { subChosen = "Child A" }},
+				{Label: "Child B", Do: func() { subChosen = "Child B" }},
+			},
+		},
+		{Label: "After Parent"},
+	}
+
+	view := func(c *ui.Context) {
+		p := theme.Apply(c, theme.ModeLight)
+		ui.Column(c).Fill().Children(func() { ui.Box(c).Fill() })
+		w.contextMenuView(c, p)
+	}
+
+	tt := ui.NewTester(view, 600, 400)
+	w.openContextMenu(40, 40, entries)
+	tt.Frame()
+
+	rParent, ok := tt.Find("Parent")
+	if !ok {
+		t.Fatal("expected Parent item")
+	}
+	rAfter, ok := tt.Find("After Parent")
+	if !ok {
+		t.Fatal("expected After Parent item")
+	}
+
+	// Hovering Parent opens its submenu; moving to Child B highlights only Child B.
+	tt.Move(rParent.X+rParent.W/2, rParent.Y+rParent.H/2)
+	if w.menu.subIdx != 0 || !tt.HasText("Child A") || !tt.HasText("Child B") {
+		t.Fatalf("hovering Parent should open submenu, subIdx=%d texts=%v", w.menu.subIdx, tt.Texts())
+	}
+	rChildB, ok := tt.Find("Child B")
+	if !ok {
+		t.Fatal("expected Child B in open submenu")
+	}
+	tt.Move(rChildB.X+rChildB.W/2, rChildB.Y+rChildB.H/2)
+	if !w.menu.inSub || w.menu.lastSubPtrHover != 1 {
+		t.Fatalf("hovering Child B: inSub=%v lastSubPtrHover=%d; want true, 1", w.menu.inSub, w.menu.lastSubPtrHover)
+	}
+
+	// Moving to sibling After Parent closes the submenu and clears parent highlight.
+	tt.Move(rAfter.X+rAfter.W/2, rAfter.Y+rAfter.H/2)
+	if w.menu.subIdx != -1 || w.menu.inSub || tt.HasText("Child A") {
+		t.Fatalf("hovering sibling should close submenu, subIdx=%d inSub=%v", w.menu.subIdx, w.menu.inSub)
+	}
+	if menuItemActive(&w.menu, 0, false, true, false, false) {
+		t.Fatal("Parent must not remain active after moving to sibling After Parent")
+	}
+
+	// Re-open submenu and click Child B.
+	tt.Move(rParent.X+rParent.W/2, rParent.Y+rParent.H/2)
+	if err := tt.Click("Child B"); err != nil {
+		t.Fatalf("Click(Child B): %v", err)
+	}
+	if subChosen != "Child B" || w.menu.ctx {
+		t.Fatalf("subChosen=%q ctx=%v; want Child B, false", subChosen, w.menu.ctx)
+	}
+
+	// Searchable virtualized menu: filtering enters kbNav on first match; pointer leave clears hover.
+	query := ""
+	virtEntries := func() []menuEntry {
+		return []menuEntry{
+			{Search: &query, Label: "Filter…"},
+			{Label: "Alpha"},
+			{Label: "Beta"},
+			{Label: "Gamma"},
+		}
+	}
+	virtView := func(c *ui.Context) {
+		p := theme.Apply(c, theme.ModeLight)
+		btn := ui.ButtonBase(c.Key("virt-trigger")).Size(80, 24).Label("Open")
+		w.popupMenu(c, p, btn, popupMenuOptions{
+			ID:        "virt-test",
+			MaxHeight: theme.MenuMaxHeight,
+		}, virtEntries)
+	}
+	vt := ui.NewTester(virtView, 600, 400)
+	if err := vt.Click("Open"); err != nil {
+		t.Fatalf("Click(Open): %v", err)
+	}
+	rAlpha, okA := vt.Find("Alpha")
+	rBeta, okB := vt.Find("Beta")
+	if !okA || !okB {
+		t.Fatalf("expected Alpha and Beta in virtual list, okA=%v okB=%v", okA, okB)
+	}
+	vt.Move(rAlpha.X+rAlpha.W/2, rAlpha.Y+rAlpha.H/2)
+	if w.menu.lastPtrHover != 0 {
+		t.Fatalf("virtual list hover Alpha: lastPtrHover=%d; want 0", w.menu.lastPtrHover)
+	}
+	vt.Move(rBeta.X+rBeta.W/2, rBeta.Y+rBeta.H/2)
+	if w.menu.lastPtrHover != 1 || menuItemActive(&w.menu, 0, false, false, false, false) {
+		t.Fatalf("virtual list hover Beta: lastPtrHover=%d; want 1 and Alpha cleared", w.menu.lastPtrHover)
+	}
+	vt.Move(550, 350)
+	if w.menu.lastPtrHover != -1 || w.menu.hi != -1 {
+		t.Fatalf("virtual list pointer leave: lastPtrHover=%d hi=%d; want -1, -1", w.menu.lastPtrHover, w.menu.hi)
+	}
+
+	// Typing into search bar filters and sets kbNav=true on the first match.
+	vt.Type("gam")
+	if !w.menu.kbNav || w.menu.hi != 0 || !vt.HasText("Gamma") || vt.HasText("Alpha") {
+		t.Fatalf("after typing 'gam': kbNav=%v hi=%d texts=%v", w.menu.kbNav, w.menu.hi, vt.Texts())
+	}
+}
+
+func TestEditorContextMenuRightClickAndCommands(t *testing.T) {
+	w := New(Options{})
+	w.goos = "darwin"
+	w.leftOpen = false
+
+	buf := editor.NewBuffer("hello world")
+	tab := &docTab{
+		id:       1,
+		path:     "/tmp/demo.go",
+		kind:     kindText,
+		enc:      document.UTF8,
+		eol:      document.LF,
+		savedEnc: document.UTF8,
+		savedEOL: document.LF,
+	}
+	tab.st = &editor.State{
+		Buffer:  buf,
+		OnInput: func(ev ui.InputEvent) bool { return w.editorInputFor(tab, ev) },
+		Label:   "demo.go",
+	}
+	w.tabs = []*docTab{tab}
+	w.active = tab.id
+
+	tt := ui.NewTester(w.View, 900, 600)
+	if tab.editorBounds.W <= 0 || tab.editorBounds.H <= 0 {
+		t.Fatalf("expected non-zero committed editorBounds, got %+v", tab.editorBounds)
+	}
+
+	clickX := tab.editorBounds.X + 40
+	clickY := tab.editorBounds.Y + 30
+
+	// Right-click opens custom context menu and suppresses MyGo's native menu.
+	tt.RightClickAt(clickX, clickY)
+	if !w.menu.ctx {
+		t.Fatal("right-clicking editor should open custom context menu")
+	}
+	if native := tt.Menu(); native != nil {
+		t.Fatalf("native context menu should be suppressed, got %v", native)
+	}
+	if !tt.HasText(editorMenuSelectAll()) || !tt.HasText(editorMenuTransform()) {
+		t.Fatalf("custom editor menu missing expected items, texts=%v", tt.Texts())
+	}
+
+	// Invoking Select All executes on t.st and closes the menu.
+	if err := tt.Click(editorMenuSelectAll()); err != nil {
+		t.Fatalf("Click(%q): %v", editorMenuSelectAll(), err)
+	}
+	if w.menu.ctx {
+		t.Fatal("menu should close after clicking Select All")
+	}
+	if got := tab.st.SelectedText(); got != "hello world" {
+		t.Fatalf("SelectedText() = %q; want %q", got, "hello world")
+	}
+
+	// Right-click again, open Transform submenu, and invoke Uppercase.
+	tt.RightClickAt(clickX, clickY)
+	if !w.menu.ctx {
+		t.Fatal("second right-click should open custom context menu")
+	}
+	transformRect, ok := tt.Find(editorMenuTransform())
+	if !ok {
+		t.Fatal("expected Transform submenu trigger in editor context menu")
+	}
+	tt.Move(transformRect.X+transformRect.W/2, transformRect.Y+transformRect.H/2)
+	if !tt.HasText(editorMenuUppercase()) {
+		t.Fatalf("hovering Transform should open submenu with Uppercase, texts=%v", tt.Texts())
+	}
+	if err := tt.Click(editorMenuUppercase()); err != nil {
+		t.Fatalf("Click(%q): %v", editorMenuUppercase(), err)
+	}
+	if got := tab.st.Buffer.String(); got != "HELLO WORLD" {
+		t.Fatalf("Buffer after Uppercase = %q; want %q", got, "HELLO WORLD")
+	}
+
+	// macOS Ctrl+click also opens the custom menu without triggering native menu.
+	tt.ClickAtWith(ui.Ctrl, clickX, clickY)
+	if !w.menu.ctx || tt.Menu() != nil {
+		t.Fatalf("Ctrl+click on darwin should open custom menu only, ctx=%v native=%v", w.menu.ctx, tt.Menu())
+	}
+	tt.Key(0, ui.KeyEscape)
+	if w.menu.ctx {
+		t.Fatal("Escape should close custom context menu")
+	}
+
+	// Focus editor and press Shift+F10 to open the custom context menu via keyboard.
+	tt.ClickAt(clickX, clickY)
+	tt.Key(ui.Shift, ui.KeyF10)
+	if !w.menu.ctx || tt.Menu() != nil {
+		t.Fatalf("Shift+F10 in editor should open custom menu only, ctx=%v native=%v", w.menu.ctx, tt.Menu())
+	}
+}
+
+func TestEditorContextMenuEntriesConditions(t *testing.T) {
+	w := New(Options{})
+	w.goos = "darwin"
+	tab := makeEditorTab(1, "/tmp/sample.go", "alpha\nbeta\n")
+	tab.st.OnDefinition = func(int) {}
+
+	findEntry := func(entries []menuEntry, label string) (menuEntry, bool) {
+		for _, e := range entries {
+			if e.Label == label {
+				return e, true
+			}
+		}
+		return menuEntry{}, false
+	}
+
+	entries := w.editorContextMenuEntries(tab)
+	if e, ok := findEntry(entries, locales.ActionEditorDefinition()); !ok || e.Shortcut == "" {
+		t.Fatalf("expected Go to Definition entry when OnDefinition is set, got %+v", entries)
+	}
+	selMenu, ok := findEntry(entries, editorMenuSelection())
+	if !ok {
+		t.Fatal("missing Selection submenu")
+	}
+	splitLines, ok := findEntry(selMenu.Sub, editorMenuSplitIntoLines())
+	if !ok || !splitLines.Disabled {
+		t.Fatalf("Split Into Lines should be disabled when selection is empty, got %+v", splitLines)
+	}
+
+	// Non-empty selection enables Split Into Lines.
+	tab.st.Select(0, 5)
+	entries = w.editorContextMenuEntries(tab)
+	selMenu, _ = findEntry(entries, editorMenuSelection())
+	splitLines, _ = findEntry(selMenu.Sub, editorMenuSplitIntoLines())
+	if splitLines.Disabled {
+		t.Fatal("Split Into Lines should be enabled when selection is non-empty")
+	}
+
+	// Read-only disables Cut/Paste and omits Toggle Comment and Transform.
+	tab.st.ReadOnly = true
+	entries = w.editorContextMenuEntries(tab)
+	cut, ok := findEntry(entries, editorMenuCut())
+	if !ok || !cut.Disabled {
+		t.Fatalf("Cut should be disabled when ReadOnly, got %+v", cut)
+	}
+	paste, ok := findEntry(entries, editorMenuPaste())
+	if !ok || !paste.Disabled {
+		t.Fatalf("Paste should be disabled when ReadOnly, got %+v", paste)
+	}
+	if _, ok := findEntry(entries, editorMenuToggleComment()); ok {
+		t.Fatal("Toggle Comment should be omitted when ReadOnly")
+	}
+	if _, ok := findEntry(entries, editorMenuTransform()); ok {
+		t.Fatal("Transform submenu should be omitted when ReadOnly")
+	}
+
+	// File items and Split Right are present for tabs with a file path.
+	if _, ok := findEntry(entries, editorMenuSplitRight()); !ok {
+		t.Fatal("missing Split Right entry")
+	}
+	if _, ok := findEntry(entries, locales.ActionCopyPath()); !ok {
+		t.Fatal("missing Copy Path entry")
+	}
+}

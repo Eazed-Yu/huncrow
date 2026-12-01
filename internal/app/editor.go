@@ -171,7 +171,12 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	} else {
 		buf := editor.NewBuffer(doc.Text)
 		buf.SetLanguage(lang)
-		t.st = &editor.State{Buffer: buf, OnInput: w.editorInput, Label: t.name()}
+		tab := t
+		t.st = &editor.State{
+			Buffer:  buf,
+			OnInput: func(ev ui.InputEvent) bool { return w.editorInputFor(tab, ev) },
+			Label:   t.name(),
+		}
 	}
 	t.st.ReadOnly = doc.ReadOnly || long
 	t.kind = kindText
@@ -435,7 +440,8 @@ func (w *Workbench) editorArea(c *ui.Context, p *theme.Palette) {
 		case mdModePreview:
 			w.markdownPreviewPane(c, p, t, true)
 		default:
-			editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Grow(1).MinHeight(0)
+			editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Bind(&t.editorHandle).Grow(1).MinHeight(0)
+			t.editorBounds = t.editorHandle.Bounds(c)
 		}
 		w.syncTabDocument(t)
 		if t.hasScroll && t.mdMode != mdModePreview {
