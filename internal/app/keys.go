@@ -193,7 +193,7 @@ func (w *Workbench) declareKeys(c *ui.Context) {
 	if w.chordExpired() {
 		w.pending = nil
 	}
-	if w.termHasFocus {
+	if w.termHasFocus && !w.omni.open {
 		return
 	}
 	for _, p := range w.keyIdx.firsts {
@@ -201,20 +201,30 @@ func (w *Workbench) declareKeys(c *ui.Context) {
 	}
 	if len(w.pending) == 1 {
 		for _, p := range w.keyIdx.then[w.pending[0]] {
+			if slices.ContainsFunc(w.keyIdx.firsts, func(f keyPress) bool { return f.mods == p.mods && f.key == p.key }) {
+				continue
+			}
 			c.OnWindowShortcut(p.mods, p.key, func() { w.press(p.km, false) })
 		}
-		c.After(time.Until(w.pendingAt.Add(chordTimeout)))
+		c.OnWindowShortcut(0, ui.KeyEscape, func() { w.pending = nil })
+		if remaining := time.Until(w.pendingAt.Add(chordTimeout)); remaining > 0 {
+			c.After(remaining)
+		}
 	}
 }
 
 func (w *Workbench) chordExpired() bool {
-	return len(w.pending) > 0 && time.Since(w.pendingAt) > chordTimeout
+	return len(w.pending) > 0 && time.Since(w.pendingAt) >= chordTimeout
 }
 
 // press resolves a key press against the keymap, with the chord's first
 // key when one waits, and runs the action it completes. It reports whether
 // the press was the keymap's: an action's key, or the first of a chord.
 func (w *Workbench) press(k keymap.Key, inEditor bool) bool {
+	if w.hasModalDialog() {
+		return false
+	}
+	w.doubleShift.cancel()
 	ctx := keymap.Context{"editorFocus": inEditor, treeFocus: false}
 	if w.chordExpired() {
 		w.pending = nil

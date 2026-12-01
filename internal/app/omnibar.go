@@ -14,6 +14,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/search"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -49,12 +50,16 @@ type omniState struct {
 	text  string
 	input ui.Handle
 	// placed tells that the caret went to the end of the text given as
-	// the omnibar opened.
-	placed bool
-	picker omniPicker
-	sel    int
-	list   ui.ListState
-	items  []omniItem
+	// the omnibar opened; focusInput requests focus on the text input even
+	// when the omnibar was already open; filesMode lists workspace files on
+	// an empty query after choosing the "Go to File" help item.
+	placed     bool
+	focusInput bool
+	filesMode  bool
+	picker     omniPicker
+	sel        int
+	list       ui.ListState
+	items      []omniItem
 	// built is the text and picker the items were made for; gen orders
 	// the lookups of files in the background.
 	built string
@@ -86,9 +91,22 @@ type omniItem struct {
 
 // openOmni opens the omnibar with text, the prefix of a mode.
 func (w *Workbench) openOmni(text string) {
+	w.closePopupMenu()
+	w.branches.open = false
+	w.projects.open = false
+	w.lsp.defPicker.open = false
 	o := &w.omni
 	o.open, o.text, o.placed, o.picker, o.sel = true, text, false, pickNone, 0
+	o.filesMode = false
+	o.focusInput = true
 	o.stale = true
+}
+
+// openOmniFiles opens the omnibar in file-browsing mode, listing workspace
+// files immediately before any query is typed.
+func (w *Workbench) openOmniFiles() {
+	w.openOmni("")
+	w.omni.filesMode = true
 }
 
 // openPicker opens the omnibar on a list of choices.
@@ -97,7 +115,11 @@ func (w *Workbench) openPicker(p omniPicker) {
 	w.omni.picker = p
 }
 
-func (w *Workbench) closeOmni() { w.omni.open = false }
+func (w *Workbench) closeOmni() {
+	w.omni.open = false
+	w.omni.filesMode = false
+	w.omni.focusInput = false
+}
 
 // omniIndexed follows the file index as it changes: the files the omnibar
 // shows are found again.
@@ -108,7 +130,13 @@ func (w *Workbench) omniIndexed() {
 }
 
 // omniKey is what the omnibar's rows depend on.
-func (o *omniState) key() string { return strconv.Itoa(int(o.picker)) + "\x00" + o.text }
+func (o *omniState) key() string {
+	files := "0"
+	if o.filesMode {
+		files = "1"
+	}
+	return strconv.Itoa(int(o.picker)) + "\x00" + files + "\x00" + o.text
+}
 
 // refreshOmni makes the rows of the text typed, as it changes.
 func (w *Workbench) refreshOmni() {
@@ -122,22 +150,32 @@ func (w *Workbench) refreshOmni() {
 	var items []omniItem
 	switch {
 	case o.picker != pickNone:
+		o.filesMode = false
 		items = w.pickerItems(text)
 	case strings.HasPrefix(text, prefixCommands):
+		o.filesMode = false
 		items = w.commandItems(strings.TrimSpace(text[len(prefixCommands):]))
 	case strings.HasPrefix(text, prefixSymbols):
+		o.filesMode = false
 		title := locales.OmniSymbolsNeedLSP()
 		if w.activeHasLSP() {
 			title = locales.OmniSymbolsComingSoon()
 		}
 		items = []omniItem{{title: title, icon: icons.Info, disabled: true}}
 	case strings.HasPrefix(text, prefixLine):
+		o.filesMode = false
 		items = w.lineItems(strings.TrimSpace(text[len(prefixLine):]))
 	case strings.HasPrefix(text, prefixSearch):
+		o.filesMode = false
 		items = w.searchItems(strings.TrimSpace(text[len(prefixSearch):]))
 	case strings.HasPrefix(text, prefixHelp):
+		o.filesMode = false
 		items = w.helpItems()
 	case strings.TrimSpace(text) == "":
+		if o.filesMode {
+			w.findFiles("")
+			return
+		}
 		items = append(w.recentItems(), w.helpItems()...)
 	default:
 		w.findFiles(strings.TrimSpace(text))
@@ -172,21 +210,26 @@ func (w *Workbench) findFiles(pattern string) {
 		return
 	}
 	ix, gen := w.index.ix, o.gen
+	apply := func(matches []search.FileMatch) {
+		if gen != w.omni.gen || !w.omni.open {
+			return
+		}
+		items := make([]omniItem, 0, len(matches))
+		for _, m := range matches {
+			items = append(items, w.fileItem(m.Path, m.Positions))
+		}
+		if len(items) == 0 {
+			items = append(items, omniItem{title: locales.OmniNoFiles(), icon: icons.Info, disabled: true})
+		}
+		w.setOmniItems(items)
+	}
+	if w.win == nil {
+		apply(ix.Find(pattern, omniFileLimit))
+		return
+	}
 	go func() {
 		matches := ix.Find(pattern, omniFileLimit)
-		w.update(func() {
-			if gen != w.omni.gen || !w.omni.open {
-				return
-			}
-			items := make([]omniItem, 0, len(matches))
-			for _, m := range matches {
-				items = append(items, w.fileItem(m.Path, m.Positions))
-			}
-			if len(items) == 0 {
-				items = append(items, omniItem{title: locales.OmniNoFiles(), icon: icons.Info, disabled: true})
-			}
-			w.setOmniItems(items)
-		})
+		w.update(func() { apply(matches) })
 	}()
 }
 
@@ -395,9 +438,12 @@ func (w *Workbench) helpItems() []omniItem {
 		{prefixSearch, locales.OmniHelpSearch()},
 		{prefixHelp, locales.OmniHelpHelp()},
 	} {
-		items = append(items, omniItem{title: h.text, prefix: h.prefix, help: true, run: func(bool) {
-			w.openOmni(h.prefix)
-		}})
+		prefix := h.prefix
+		run := func(bool) { w.openOmni(prefix) }
+		if prefix == "" {
+			run = func(bool) { w.openOmniFiles() }
+		}
+		items = append(items, omniItem{title: h.text, prefix: prefix, help: true, run: run})
 	}
 	return items
 }
@@ -474,6 +520,10 @@ func (w *Workbench) omniInput(c *ui.Context, p *theme.Palette) {
 		in := ui.TextInputBase(c.Key("omni-input"), &o.text).Bind(&o.input).Grow(1).MinWidth(0).
 			FontSize(theme.FontBody).TextColor(p.Text).Placeholder(placeholder).PlaceholderColor(p.Text3).
 			Label(placeholder).AutoFocus()
+		if o.focusInput {
+			o.focusInput = false
+			o.input.Focus(c)
+		}
 		if !o.placed {
 			o.placed = true
 			n := utf8.RuneCountInString(o.text)
@@ -527,18 +577,22 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 	o := &w.omni
 	items := o.items
 	ui.List(c.Key("omni-list"), &o.list, len(items)).MaxHeight(theme.OmniListMax).Padding(theme.Space4).
-		Label(locales.OmnibarPlaceholder()).Rows(func(row ui.ListRow) {
+		KeepFocus().Label(locales.OmnibarPlaceholder()).Rows(func(row ui.ListRow) {
 		c := row.Context
-		it := items[row.Index]
-		r := ui.Row(c).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
-			FontSize(theme.FontUI).TextColor(p.Text)
+		idx := row.Index
+		it := items[idx]
+		b := ui.ButtonBase(c.Key(idx)).FillWidth().Height(theme.OmniRowHeight).
+			Justify(ui.Start).AlignItems(ui.Center).
+			Padding(0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
+			FontSize(theme.FontUI).TextColor(p.Text).FocusRing(false).KeepFocus().
+			Disabled(it.disabled).Label(it.title)
 		switch {
-		case row.Index == o.sel && !it.disabled:
-			r.Background(p.Select)
-		case row.Hovered() && !it.disabled:
-			r.Background(p.Hover)
+		case idx == o.sel && !it.disabled:
+			b.Background(p.Select)
+		case b.Hovered() && !it.disabled:
+			b.Background(p.Hover)
 		}
-		r.Label(it.title).Children(func() {
+		b.Children(func() {
 			switch {
 			case it.file != "":
 				ui.Image(c, fileicons.Lookup(it.file, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
@@ -571,8 +625,8 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 				kbd(c, p, it.keys)
 			}
 		})
-		if r.RowClicked() {
-			w.chooseOmni(row.Index, false)
+		if !it.disabled {
+			b.OnClick(func() { w.chooseOmni(idx, false) })
 		}
 	})
 }
@@ -614,13 +668,13 @@ func (w *Workbench) omniFooter(c *ui.Context, p *theme.Palette) {
 	}
 	ui.Row(c).Height(theme.SearchFilterRowH).Padding(0, theme.Space12).Gap(theme.Space12).
 		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).FontSize(theme.FontCaption).TextColor(p.Text3).
-		Children(func() {
-			ui.Text(c, locales.OmniFooterChoose(keys("up")+keys("down"))).SingleLine()
-			ui.Text(c, locales.OmniFooterOpen(keys("enter"))).SingleLine()
-			ui.Text(c, locales.OmniFooterSide(keys("mod+enter"))).SingleLine()
-			ui.Spacer(c)
-			ui.Text(c, locales.OmniFooterClose(keys("escape"))).SingleLine()
-		})
+		KeepFocus().Children(func() {
+		ui.Text(c, locales.OmniFooterChoose(keys("up")+keys("down"))).SingleLine()
+		ui.Text(c, locales.OmniFooterOpen(keys("enter"))).SingleLine()
+		ui.Text(c, locales.OmniFooterSide(keys("mod+enter"))).SingleLine()
+		ui.Spacer(c)
+		ui.Text(c, locales.OmniFooterClose(keys("escape"))).SingleLine()
+	})
 }
 
 // modeName names an appearance.

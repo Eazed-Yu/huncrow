@@ -71,12 +71,14 @@ type Workbench struct {
 	// set is the user's settings; keys the keymap, keyIdx its key
 	// presses, cmds the actions they run, pending the first key of a chord
 	// waiting for its second.
-	set       settings.Settings
-	keys      *keymap.Keymap
-	keyIdx    keyIndex
-	cmds      map[string]func()
-	pending   keymap.Chord
-	pendingAt time.Time
+	set         settings.Settings
+	keys        *keymap.Keymap
+	keyIdx      keyIndex
+	cmds        map[string]func()
+	pending     keymap.Chord
+	pendingAt   time.Time
+	rootHandle  ui.Handle
+	doubleShift doubleShiftState
 	// settingsGen orders reloads of settings.json; watchingSettings tells
 	// that its directory is watched.
 	settingsGen      uint64
@@ -316,8 +318,14 @@ func (w *Workbench) View(c *ui.Context) {
 	}
 	w.toasts = w.toasts[:0]
 	w.termHasFocus = w.termFocused(c)
+	w.syncDoubleShiftMods(c)
 	w.declareKeys(c)
-	ui.Column(c).Fill().AlignItems(ui.Stretch).Children(func() {
+	root := ui.Column(c).Fill().AlignItems(ui.Stretch).
+		Bind(&w.rootHandle).Focusable().FocusRing(false).ObserveInput(w.observeWindowInput)
+	if !w.hasModalOrOverlay() && !w.rootHandle.FocusWithin(c) {
+		root.Focus(ui.FocusOptions{PreventScroll: true})
+	}
+	root.Children(func() {
 		w.titleBar(c, p)
 		ui.Row(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			w.rail(c, p)
