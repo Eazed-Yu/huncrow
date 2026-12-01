@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
+	"github.com/egoist/mygo/plugins/updater/native"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/app"
@@ -21,6 +23,10 @@ func main() {
 	if err := fonts.Register(); err != nil {
 		log.Fatal(err)
 	}
+	if dir := os.Getenv("HUNCROW_USER_DATA"); dir != "" {
+		mygo.App.SetPath(mygo.PathUserData, dir)
+	}
+	mygo.Use(native.New(updater.Options{}))
 	mygo.App.WhenReady(func() {
 		dataDir := userData()
 		wb := app.New(app.Options{
@@ -31,6 +37,7 @@ func main() {
 			Environ:  os.Environ,
 			Trasher:  trasher{},
 			Watcher:  watchFiles,
+			Updates:  appUpdates{},
 			// HUNCROW_OPEN opens a folder as the window opens, for
 			// development and automation.
 			Open: os.Getenv("HUNCROW_OPEN"),
@@ -41,10 +48,10 @@ func main() {
 		}
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:                locales.AppName(),
-			Width:                1280,
-			Height:               800,
-			MinWidth:             720,
-			MinHeight:            480,
+			Width:                theme.WindowWidth,
+			Height:               theme.WindowHeight,
+			MinWidth:             theme.WindowMinWidth,
+			MinHeight:            theme.WindowMinHeight,
 			StateKey:             "main",
 			TitleBarStyle:        mygo.TitleBarHidden,
 			TrafficLightPosition: &mygo.Point{X: int(theme.Space14), Y: int(theme.Space14)},
@@ -59,12 +66,16 @@ func main() {
 	}
 }
 
-// userData is the directory of the user's settings: HUNCROW_USER_DATA,
-// which keeps automation away from the user's own, else the app's.
+type appUpdates struct{}
+
+func (appUpdates) Enabled() bool             { return mygo.Updater.Enabled() }
+func (appUpdates) Check()                    { updater.CheckForUpdates() }
+func (appUpdates) Available() string         { return updater.AvailableVersion() }
+func (appUpdates) OnChange(fn func()) func() { return updater.OnChange(fn) }
+
+// userData is the application data directory, with the automation
+// override applied to both the workbench and its plugins.
 func userData() string {
-	if dir := os.Getenv("HUNCROW_USER_DATA"); dir != "" {
-		return dir
-	}
 	dir, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {
 		log.Print(err)

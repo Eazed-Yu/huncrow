@@ -67,14 +67,13 @@ func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.The
 	userTheme := th.FilePath != ""
 
 	card := ui.ButtonBase(c).Column().Width(theme.ThemeCardWidth).Radius(theme.RadiusL).
-		Background(p.Elev).AlignItems(ui.Stretch).Justify(ui.Start).Clip().
-		Label(th.Name).Selected(active).Cursor(ui.CursorPointer)
+		AlignItems(ui.Stretch).Justify(ui.Start).Clip().
+		Label(th.Name).Selected(active).Background(p.Elev).Cursor(ui.CursorPointer)
 	if userTheme {
 		// Expose nested Edit/Delete IconButtons in the accessibility tree.
 		card.Role(ui.RoleGroup)
 	}
 
-	var footer ui.Element
 	var actionHovered bool
 	card.Children(func() {
 		// Miniature IDE preview strip.
@@ -104,7 +103,7 @@ func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.The
 		})
 
 		// Footer: theme title + badges on the left, Edit/Delete icon buttons on the right.
-		footer = ui.Row(c).Padding(theme.Space8, theme.Space10).Gap(theme.Space4).AlignItems(ui.Center).
+		footer := ui.Row(c).Padding(theme.Space8, theme.Space10).Gap(theme.Space4).AlignItems(ui.Center).
 			BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line)
 		footer.Children(func() {
 			ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Start).Children(func() {
@@ -154,15 +153,10 @@ func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.The
 	})
 
 	cardHovered := (card.Hovered() || card.Pressed()) && !actionHovered
-	switch {
-	case active:
-		theme.ShadowPill.On(card.Border(theme.ThemeBorderSelected, p.Accent), p)
-	case cardHovered:
-		card.Background(p.Hover.Over(p.Elev)).Border(theme.Hairline, c.Theme().Focus)
+	card.Border(theme.Hairline, p.Line)
+	if cardHovered {
+		card.Background(p.Hover.Over(p.Elev))
 		theme.ShadowPill.On(card, p)
-		footer.BorderColor(p.Select.Over(p.Line))
-	default:
-		card.Border(theme.Hairline, p.Line)
 	}
 	card.OnClick(func() { w.setColorTheme(id) })
 	return cardHovered

@@ -303,11 +303,12 @@ func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchIt
 		}
 		r := ui.Row(c).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
 			FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer)
-		switch {
-		case row.Index == b.sel:
-			r.Background(p.Select)
-		case row.Hovered():
+		if row.Hovered() {
 			r.Background(p.Hover)
+		}
+		if row.Index == b.sel {
+			color = p.AccentText
+			r.TextColor(p.AccentText)
 		}
 		r.Label(title).Children(func() {
 			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(color).Shrink(0)

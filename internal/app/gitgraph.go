@@ -140,6 +140,7 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 func (w *Workbench) gitGraphList(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	rows := g.graphRows
+	selected := keyboardRows(&g.historyList)
 	g.historyList.Key = func(i int) any {
 		r := rows[i]
 		switch r.kind {
@@ -171,25 +172,47 @@ func (w *Workbench) gitGraphList(c *ui.Context, p *theme.Palette) {
 		}
 		return ""
 	}
-	ui.List(c.Key("git-list-graph"), &g.historyList, len(rows)).Grow(1).MinHeight(0).
-		Padding(0, theme.ScrollbarGutter, theme.Space4, 0).
-		Label(locales.GitGroupGraph()).Rows(func(row ui.ListRow) {
-		r := rows[row.Index]
-		switch r.kind {
-		case graphRowCommit:
-			w.gitCommitRow(row, p, r.commitIdx)
-		case graphRowDetailLoading:
-			w.gitCommitLoadingRow(row, p)
-		case graphRowDetailError:
-			w.gitCommitErrorRow(row, p)
-		case graphRowDetailMeta:
-			w.gitCommitMetaRow(row, p, r.hash)
-		case graphRowDetailFile:
-			w.gitCommitFileRow(row, p, r.hash, r.file)
-		case graphRowLoadMore:
-			w.gitLoadMoreRow(row, p)
+	listTheme(c, p).Children(func() {
+		list := ui.List(c.Key("git-list-graph"), &g.historyList, len(rows)).Grow(1).MinHeight(0).
+			Padding(0, theme.ScrollbarGutter, theme.Space4, 0).
+			Label(locales.GitGroupGraph())
+		if list.Focused() && list.Shortcut(0, ui.KeyEnter) && *selected >= 0 && *selected < len(rows) {
+			w.activateGitGraphRow(rows[*selected])
 		}
+		list.Rows(func(row ui.ListRow) { w.gitGraphRow(row, p, rows[row.Index]) })
 	})
+}
+
+func (w *Workbench) gitGraphRow(row ui.ListRow, p *theme.Palette, r gitGraphRow) {
+	switch r.kind {
+	case graphRowCommit:
+		w.gitCommitRow(row, p, r.commitIdx)
+	case graphRowDetailLoading:
+		w.gitCommitLoadingRow(row, p)
+	case graphRowDetailError:
+		w.gitCommitErrorRow(row, p)
+	case graphRowDetailMeta:
+		w.gitCommitMetaRow(row, p, r.hash)
+	case graphRowDetailFile:
+		w.gitCommitFileRow(row, p, r.hash, r.file)
+	case graphRowLoadMore:
+		w.gitLoadMoreRow(row, p)
+	}
+}
+
+func (w *Workbench) activateGitGraphRow(row gitGraphRow) {
+	switch row.kind {
+	case graphRowCommit:
+		w.toggleCommitExpand(row.hash)
+	case graphRowDetailFile:
+		if detail, ok := w.git.details[row.hash]; ok {
+			w.openCommitDiff(detail, row.file)
+		}
+	case graphRowLoadMore:
+		if !w.git.historyMoreBusy {
+			w.loadGitHistory(false)
+		}
+	}
 }
 
 func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
@@ -204,9 +227,6 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 	hovered := row.Hovered()
 
 	rowBg := p.Base
-	if expanded {
-		rowBg = p.Select.Over(rowBg)
-	}
 	if hovered {
 		rowBg = p.Hover.Over(rowBg)
 	}
@@ -214,16 +234,9 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 	tip := commitTooltip(cm, time.Now())
 	e := ui.Row(c).Height(theme.GitGraphRowHeight).Padding(0, theme.Space6, 0, 0).Gap(theme.Space4).
 		Radius(theme.RadiusS).FontSize(theme.FontUI).TextColor(p.Text).
-		Cursor(ui.CursorPointer).Label(cm.Subject).Tooltip(tip)
-	if expanded {
-		e.Background(p.Select)
-	}
+		Cursor(ui.CursorPointer).Label(cm.Subject).Tooltip(tip).Expanded(expanded)
 	if hovered {
-		if expanded {
-			e.Background(p.Hover.Over(p.Select))
-		} else {
-			e.Background(p.Hover)
-		}
+		e.Background(p.Hover)
 	}
 
 	graphW := theme.GitGraphPadLeft + float32(gr.MaxLane+1)*theme.GitGraphLaneWidth
@@ -234,6 +247,9 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 			drawCommitGraph(pt, rect, gr, p, rowBg)
 		})
 		subj := ui.Text(c, cm.Subject).FontSize(theme.FontUI).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1).Grow(1)
+		if expanded || row.Selected() {
+			subj.TextColor(p.AccentText)
+		}
 		if cm.IsHead {
 			subj.FontWeight(theme.WeightSemibold)
 		}
@@ -371,6 +387,9 @@ func (w *Workbench) gitCommitFileRow(row ui.ListRow, p *theme.Palette, hash stri
 			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 			title := ui.Text(c, name).TextColor(markColor(p, mark.kind)).SingleLine().MinWidth(0).Shrink(0).
 				MaxWidth(theme.TabTitleMax)
+			if row.Selected() {
+				title.TextColor(p.AccentText)
+			}
 			if mark.kind == markDeleted {
 				title.Strikethrough()
 			}

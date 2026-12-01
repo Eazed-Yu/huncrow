@@ -280,6 +280,7 @@ func (w *Workbench) recentItems() []omniItem {
 type omniCommand struct {
 	name, action string
 	run          func()
+	disabled     bool
 }
 
 // omniCommands are the commands of the omnibar: every action of the
@@ -301,6 +302,7 @@ func (w *Workbench) omniCommands() []omniCommand {
 		)
 	}
 	return append(cmds,
+		omniCommand{name: actionName(actionCheckUpdates), action: actionCheckUpdates, run: func() { w.run(actionCheckUpdates) }, disabled: w.opts.Updates == nil},
 		omniCommand{name: locales.CommandPickTheme(), run: func() { w.openPicker(pickTheme) }},
 		omniCommand{name: locales.CommandPickLocale(), run: func() { w.openPicker(pickLocale) }},
 		omniCommand{name: locales.ActionOpenSettingsJSON(), run: w.openSettings},
@@ -320,7 +322,7 @@ func (w *Workbench) commandItems(query string) []omniItem {
 		if !ok {
 			continue
 		}
-		it := omniItem{title: cmd.name, hl: pos, run: func(bool) { cmd.run() }}
+		it := omniItem{title: cmd.name, hl: pos, disabled: cmd.disabled, run: func(bool) { cmd.run() }}
 		if cmd.action != "" {
 			it.keys = w.shortcut(cmd.action).Text
 		}
@@ -594,18 +596,21 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 		if !it.disabled {
 			b.Cursor(ui.CursorPointer)
 		}
-		switch {
-		case idx == o.sel && !it.disabled:
-			b.Background(p.Select)
-		case b.Hovered() && !it.disabled:
+		if b.Hovered() && !it.disabled {
 			b.Background(p.Hover)
+		}
+		color, iconColor := p.Text, p.Text3
+		if it.disabled {
+			color = p.Text3
+		} else if idx == o.sel {
+			color, iconColor = p.AccentText, p.AccentText
 		}
 		b.Children(func() {
 			switch {
 			case it.file != "":
 				ui.Image(c, fileicons.Lookup(it.file, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 			case it.icon != nil:
-				ui.Icon(c, it.icon).FontSize(theme.IconSize).TextColor(p.Text3)
+				ui.Icon(c, it.icon).FontSize(theme.IconSize).TextColor(iconColor)
 			}
 			if it.help {
 				ui.Row(c).Width(theme.OmniPrefixWidth).Shrink(0).Children(func() {
@@ -615,10 +620,6 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 					}
 					kbd(c, p, prefix)
 				})
-			}
-			color := p.Text
-			if it.disabled {
-				color = p.Text3
 			}
 			ui.RichText(c, highlight(it.title, it.hl, p)...).TextColor(color).SingleLine().MinWidth(0).Shrink(0)
 			if it.detail != "" {

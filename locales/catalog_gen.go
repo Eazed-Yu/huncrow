@@ -672,41 +672,41 @@ func (msgs Messages) ActionClosePanel() string {
 	return Catalog.Format(msgs.locale, "actionClosePanel", nil)
 }
 
-// TerminalEmpty says "Terminal sessions will appear here."
+// TerminalEmpty says "Choose {action} to start a session."
 // in the language the app shows.
 //
-// The terminal section before a session starts.
-func TerminalEmpty() string { return In(i18n.Locale()).TerminalEmpty() }
+// Empty panel hint naming the action and its configured keyboard shortcut.
+func TerminalEmpty(action string) string { return In(i18n.Locale()).TerminalEmpty(action) }
 
-// TerminalEmpty says "Terminal sessions will appear here."
+// TerminalEmpty says "Choose {action} to start a session."
 // in the language of msgs.
 //
-// The terminal section before a session starts.
-func (msgs Messages) TerminalEmpty() string {
-	return Catalog.Format(msgs.locale, "terminalEmpty", nil)
+// Empty panel hint naming the action and its configured keyboard shortcut.
+func (msgs Messages) TerminalEmpty(action string) string {
+	return Catalog.Format(msgs.locale, "terminalEmpty", map[string]any{"action": action})
 }
 
-// ProblemsEmpty says "No problems have been detected."
+// ProblemsEmpty says "Choose {action} to get started. Diagnostics appear here as you edit."
 // in the language the app shows.
 //
-// The problems section without diagnostics.
-func ProblemsEmpty() string { return In(i18n.Locale()).ProblemsEmpty() }
+// Empty panel hint naming the action and its configured keyboard shortcut.
+func ProblemsEmpty(action string) string { return In(i18n.Locale()).ProblemsEmpty(action) }
 
-// ProblemsEmpty says "No problems have been detected."
+// ProblemsEmpty says "Choose {action} to get started. Diagnostics appear here as you edit."
 // in the language of msgs.
 //
-// The problems section without diagnostics.
-func (msgs Messages) ProblemsEmpty() string {
-	return Catalog.Format(msgs.locale, "problemsEmpty", nil)
+// Empty panel hint naming the action and its configured keyboard shortcut.
+func (msgs Messages) ProblemsEmpty(action string) string {
+	return Catalog.Format(msgs.locale, "problemsEmpty", map[string]any{"action": action})
 }
 
-// OutputEmpty says "No output yet."
+// OutputEmpty says "Use the channel selector above to view other logs."
 // in the language the app shows.
 //
 // The output section before anything is logged.
 func OutputEmpty() string { return In(i18n.Locale()).OutputEmpty() }
 
-// OutputEmpty says "No output yet."
+// OutputEmpty says "Use the channel selector above to view other logs."
 // in the language of msgs.
 //
 // The output section before anything is logged.
@@ -1384,13 +1384,13 @@ func (msgs Messages) BannerNoHighlight() string {
 	return Catalog.Format(msgs.locale, "bannerNoHighlight", nil)
 }
 
-// BannerReadOnly says "The file is read-only."
+// BannerReadOnly says "This file is read-only. Check its permissions if you need to edit it."
 // in the language the app shows.
 //
 // The banner over a file the user cannot write.
 func BannerReadOnly() string { return In(i18n.Locale()).BannerReadOnly() }
 
-// BannerReadOnly says "The file is read-only."
+// BannerReadOnly says "This file is read-only. Check its permissions if you need to edit it."
 // in the language of msgs.
 //
 // The banner over a file the user cannot write.
@@ -2836,13 +2836,13 @@ func (msgs Messages) SearchRunning(count int, files int) string {
 	return Catalog.Format(msgs.locale, "searchRunning", map[string]any{"count": count, "files": files})
 }
 
-// SearchNoResults says "No results"
+// SearchNoResults says "No results. Try another query or adjust the search filters."
 // in the language the app shows.
 //
 // The search view's summary when nothing matches.
 func SearchNoResults() string { return In(i18n.Locale()).SearchNoResults() }
 
-// SearchNoResults says "No results"
+// SearchNoResults says "No results. Try another query or adjust the search filters."
 // in the language of msgs.
 //
 // The search view's summary when nothing matches.
@@ -8508,18 +8508,22 @@ func (msgs Messages) MenuActionColumnSelectionMode() string {
 	return Catalog.Format(msgs.locale, "menuActionColumnSelectionMode", nil)
 }
 
-// MenuToastUpdatesComingSoon says "Updates coming soon"
+// UpdateVersionAvailable says "Check for Updates… Version {version} is available"
 // in the language the app shows.
 //
-// Placeholder toast shown when checking for updates.
-func MenuToastUpdatesComingSoon() string { return In(i18n.Locale()).MenuToastUpdatesComingSoon() }
+// Tooltip and accessible name for the update button when a new version is
+// available.
+func UpdateVersionAvailable(version string) string {
+	return In(i18n.Locale()).UpdateVersionAvailable(version)
+}
 
-// MenuToastUpdatesComingSoon says "Updates coming soon"
+// UpdateVersionAvailable says "Check for Updates… Version {version} is available"
 // in the language of msgs.
 //
-// Placeholder toast shown when checking for updates.
-func (msgs Messages) MenuToastUpdatesComingSoon() string {
-	return Catalog.Format(msgs.locale, "menuToastUpdatesComingSoon", nil)
+// Tooltip and accessible name for the update button when a new version is
+// available.
+func (msgs Messages) UpdateVersionAvailable(version string) string {
+	return Catalog.Format(msgs.locale, "updateVersionAvailable", map[string]any{"version": version})
 }
 
 // SettingEditorSelectionMode says "Selection Mode"
@@ -8904,4 +8908,382 @@ func SettingEditorScrollPastEndHint() string {
 // Description of the editor.scrollPastEnd setting.
 func (msgs Messages) SettingEditorScrollPastEndHint() string {
 	return Catalog.Format(msgs.locale, "settingEditorScrollPastEndHint", nil)
+}
+
+// FilesFolderEmpty says "This folder is empty."
+// in the language the app shows.
+//
+// Message for an open folder with no files.
+func FilesFolderEmpty() string { return In(i18n.Locale()).FilesFolderEmpty() }
+
+// FilesFolderEmpty says "This folder is empty."
+// in the language of msgs.
+//
+// Message for an open folder with no files.
+func (msgs Messages) FilesFolderEmpty() string {
+	return Catalog.Format(msgs.locale, "filesFolderEmpty", nil)
+}
+
+// SearchInvalidRegex says "Invalid regular expression. Edit the pattern or turn off Use Regular Expression."
+// in the language the app shows.
+//
+// Search summary when the regular expression is invalid.
+func SearchInvalidRegex() string { return In(i18n.Locale()).SearchInvalidRegex() }
+
+// SearchInvalidRegex says "Invalid regular expression. Edit the pattern or turn off Use Regular Expression."
+// in the language of msgs.
+//
+// Search summary when the regular expression is invalid.
+func (msgs Messages) SearchInvalidRegex() string {
+	return Catalog.Format(msgs.locale, "searchInvalidRegex", nil)
+}
+
+// ActionRetry says "Retry"
+// in the language the app shows.
+//
+// Button to retry a failed file operation.
+func ActionRetry() string { return In(i18n.Locale()).ActionRetry() }
+
+// ActionRetry says "Retry"
+// in the language of msgs.
+//
+// Button to retry a failed file operation.
+func (msgs Messages) ActionRetry() string {
+	return Catalog.Format(msgs.locale, "actionRetry", nil)
+}
+
+// FileReadHint says "Check that the file is accessible, then retry opening it. Details are in Output."
+// in the language the app shows.
+//
+// Next step after a file could not be read.
+func FileReadHint() string { return In(i18n.Locale()).FileReadHint() }
+
+// FileReadHint says "Check that the file is accessible, then retry opening it. Details are in Output."
+// in the language of msgs.
+//
+// Next step after a file could not be read.
+func (msgs Messages) FileReadHint() string {
+	return Catalog.Format(msgs.locale, "fileReadHint", nil)
+}
+
+// FileReadPermission says "You do not have permission to read this file. Check its permissions, then retry."
+// in the language the app shows.
+//
+// Next step after a file read was denied.
+func FileReadPermission() string { return In(i18n.Locale()).FileReadPermission() }
+
+// FileReadPermission says "You do not have permission to read this file. Check its permissions, then retry."
+// in the language of msgs.
+//
+// Next step after a file read was denied.
+func (msgs Messages) FileReadPermission() string {
+	return Catalog.Format(msgs.locale, "fileReadPermission", nil)
+}
+
+// FileReadMissing says "The file could not be found. Check its location, then retry."
+// in the language the app shows.
+//
+// Next step when a file does not exist.
+func FileReadMissing() string { return In(i18n.Locale()).FileReadMissing() }
+
+// FileReadMissing says "The file could not be found. Check its location, then retry."
+// in the language of msgs.
+//
+// Next step when a file does not exist.
+func (msgs Messages) FileReadMissing() string {
+	return Catalog.Format(msgs.locale, "fileReadMissing", nil)
+}
+
+// FileReadError says "Couldn’t open {name}: {error}"
+// in the language the app shows.
+//
+// Detailed file read error in the Output panel.
+func FileReadError(name string, error string) string {
+	return In(i18n.Locale()).FileReadError(name, error)
+}
+
+// FileReadError says "Couldn’t open {name}: {error}"
+// in the language of msgs.
+//
+// Detailed file read error in the Output panel.
+func (msgs Messages) FileReadError(name string, error string) string {
+	return Catalog.Format(msgs.locale, "fileReadError", map[string]any{"name": name, "error": error})
+}
+
+// SavePermissionHint says "Check write permissions, then retry saving."
+// in the language the app shows.
+//
+// Next step after an attempt to save was denied.
+func SavePermissionHint() string { return In(i18n.Locale()).SavePermissionHint() }
+
+// SavePermissionHint says "Check write permissions, then retry saving."
+// in the language of msgs.
+//
+// Next step after an attempt to save was denied.
+func (msgs Messages) SavePermissionHint() string {
+	return Catalog.Format(msgs.locale, "savePermissionHint", nil)
+}
+
+// SaveRetryHint says "Couldn’t save the file. Check Output for details, then retry."
+// in the language the app shows.
+//
+// Next step after a file could not be saved.
+func SaveRetryHint() string { return In(i18n.Locale()).SaveRetryHint() }
+
+// SaveRetryHint says "Couldn’t save the file. Check Output for details, then retry."
+// in the language of msgs.
+//
+// Next step after a file could not be saved.
+func (msgs Messages) SaveRetryHint() string {
+	return Catalog.Format(msgs.locale, "saveRetryHint", nil)
+}
+
+// BannerDeletedOnDisk says "This file was deleted from disk."
+// in the language the app shows.
+//
+// Editor banner for a file deleted outside the app.
+func BannerDeletedOnDisk() string { return In(i18n.Locale()).BannerDeletedOnDisk() }
+
+// BannerDeletedOnDisk says "This file was deleted from disk."
+// in the language of msgs.
+//
+// Editor banner for a file deleted outside the app.
+func (msgs Messages) BannerDeletedOnDisk() string {
+	return Catalog.Format(msgs.locale, "bannerDeletedOnDisk", nil)
+}
+
+// ActionRecreateFile says "Recreate File"
+// in the language the app shows.
+//
+// Button to save a new copy at the deleted file’s original location.
+func ActionRecreateFile() string { return In(i18n.Locale()).ActionRecreateFile() }
+
+// ActionRecreateFile says "Recreate File"
+// in the language of msgs.
+//
+// Button to save a new copy at the deleted file’s original location.
+func (msgs Messages) ActionRecreateFile() string {
+	return Catalog.Format(msgs.locale, "actionRecreateFile", nil)
+}
+
+// TabUnsavedDeleted says "This file was deleted from disk and has unsaved changes."
+// in the language the app shows.
+//
+// Accessible description for a tab whose file was deleted while it has
+// unsaved changes.
+func TabUnsavedDeleted() string { return In(i18n.Locale()).TabUnsavedDeleted() }
+
+// TabUnsavedDeleted says "This file was deleted from disk and has unsaved changes."
+// in the language of msgs.
+//
+// Accessible description for a tab whose file was deleted while it has
+// unsaved changes.
+func (msgs Messages) TabUnsavedDeleted() string {
+	return Catalog.Format(msgs.locale, "tabUnsavedDeleted", nil)
+}
+
+// ProblemCount says "{count, plural, one {# problem} other {# problems}}"
+// in the language the app shows.
+//
+// Accessible problem count for a badge.
+func ProblemCount(count int) string { return In(i18n.Locale()).ProblemCount(count) }
+
+// ProblemCount says "{count, plural, one {# problem} other {# problems}}"
+// in the language of msgs.
+//
+// Accessible problem count for a badge.
+func (msgs Messages) ProblemCount(count int) string {
+	return Catalog.Format(msgs.locale, "problemCount", map[string]any{"count": count})
+}
+
+// TitlePathSeparator says "/"
+// in the language the app shows.
+//
+// Separator between project and branch in the title bar.
+func TitlePathSeparator() string { return In(i18n.Locale()).TitlePathSeparator() }
+
+// TitlePathSeparator says "/"
+// in the language of msgs.
+//
+// Separator between project and branch in the title bar.
+func (msgs Messages) TitlePathSeparator() string {
+	return Catalog.Format(msgs.locale, "titlePathSeparator", nil)
+}
+
+// TitleUncommittedMarker says "*"
+// in the language the app shows.
+//
+// Symbol marking the current branch with uncommitted changes.
+func TitleUncommittedMarker() string { return In(i18n.Locale()).TitleUncommittedMarker() }
+
+// TitleUncommittedMarker says "*"
+// in the language of msgs.
+//
+// Symbol marking the current branch with uncommitted changes.
+func (msgs Messages) TitleUncommittedMarker() string {
+	return Catalog.Format(msgs.locale, "titleUncommittedMarker", nil)
+}
+
+// SearchCaseGlyph says "Aa"
+// in the language the app shows.
+//
+// Symbol on the case-sensitive search toggle.
+func SearchCaseGlyph() string { return In(i18n.Locale()).SearchCaseGlyph() }
+
+// SearchCaseGlyph says "Aa"
+// in the language of msgs.
+//
+// Symbol on the case-sensitive search toggle.
+func (msgs Messages) SearchCaseGlyph() string {
+	return Catalog.Format(msgs.locale, "searchCaseGlyph", nil)
+}
+
+// SearchWordGlyph says "ab"
+// in the language the app shows.
+//
+// Symbol on the whole-word search toggle.
+func SearchWordGlyph() string { return In(i18n.Locale()).SearchWordGlyph() }
+
+// SearchWordGlyph says "ab"
+// in the language of msgs.
+//
+// Symbol on the whole-word search toggle.
+func (msgs Messages) SearchWordGlyph() string {
+	return Catalog.Format(msgs.locale, "searchWordGlyph", nil)
+}
+
+// SearchRegexGlyph says ".*"
+// in the language the app shows.
+//
+// Symbol on the regular-expression search toggle.
+func SearchRegexGlyph() string { return In(i18n.Locale()).SearchRegexGlyph() }
+
+// SearchRegexGlyph says ".*"
+// in the language of msgs.
+//
+// Symbol on the regular-expression search toggle.
+func (msgs Messages) SearchRegexGlyph() string {
+	return Catalog.Format(msgs.locale, "searchRegexGlyph", nil)
+}
+
+// ConfirmTrashTitle says "Delete {name}?"
+// in the language the app shows.
+//
+// Confirmation title before moving a workspace file or folder to the system
+// trash.
+func ConfirmTrashTitle(name string) string { return In(i18n.Locale()).ConfirmTrashTitle(name) }
+
+// ConfirmTrashTitle says "Delete {name}?"
+// in the language of msgs.
+//
+// Confirmation title before moving a workspace file or folder to the system
+// trash.
+func (msgs Messages) ConfirmTrashTitle(name string) string {
+	return Catalog.Format(msgs.locale, "confirmTrashTitle", map[string]any{"name": name})
+}
+
+// ConfirmTrashBody says "Restore the item from the system trash if you need it again."
+// in the language the app shows.
+//
+// Explains how to recover an item moved to the system trash.
+func ConfirmTrashBody() string { return In(i18n.Locale()).ConfirmTrashBody() }
+
+// ConfirmTrashBody says "Restore the item from the system trash if you need it again."
+// in the language of msgs.
+//
+// Explains how to recover an item moved to the system trash.
+func (msgs Messages) ConfirmTrashBody() string {
+	return Catalog.Format(msgs.locale, "confirmTrashBody", nil)
+}
+
+// ConfirmUseDisk says "Use the disk version of {name}?"
+// in the language the app shows.
+//
+// Confirmation title before replacing unsaved edits with the disk version.
+func ConfirmUseDisk(name string) string { return In(i18n.Locale()).ConfirmUseDisk(name) }
+
+// ConfirmUseDisk says "Use the disk version of {name}?"
+// in the language of msgs.
+//
+// Confirmation title before replacing unsaved edits with the disk version.
+func (msgs Messages) ConfirmUseDisk(name string) string {
+	return Catalog.Format(msgs.locale, "confirmUseDisk", map[string]any{"name": name})
+}
+
+// ThemeDefaultCustomName says "Custom Theme"
+// in the language the app shows.
+//
+// Default name of a new theme when there is no base name.
+func ThemeDefaultCustomName() string { return In(i18n.Locale()).ThemeDefaultCustomName() }
+
+// ThemeDefaultCustomName says "Custom Theme"
+// in the language of msgs.
+//
+// Default name of a new theme when there is no base name.
+func (msgs Messages) ThemeDefaultCustomName() string {
+	return Catalog.Format(msgs.locale, "themeDefaultCustomName", nil)
+}
+
+// ThemeCustomSuffix says "Custom"
+// in the language the app shows.
+//
+// Suffix added to the name of a duplicated theme. Use one word without
+// spaces.
+func ThemeCustomSuffix() string { return In(i18n.Locale()).ThemeCustomSuffix() }
+
+// ThemeCustomSuffix says "Custom"
+// in the language of msgs.
+//
+// Suffix added to the name of a duplicated theme. Use one word without
+// spaces.
+func (msgs Messages) ThemeCustomSuffix() string {
+	return Catalog.Format(msgs.locale, "themeCustomSuffix", nil)
+}
+
+// OutputGitDiscard says "Discarding changes to {files}"
+// in the language the app shows.
+//
+// Output line when discarding Git changes to the listed files.
+func OutputGitDiscard(files string) string { return In(i18n.Locale()).OutputGitDiscard(files) }
+
+// OutputGitDiscard says "Discarding changes to {files}"
+// in the language of msgs.
+//
+// Output line when discarding Git changes to the listed files.
+func (msgs Messages) OutputGitDiscard(files string) string {
+	return Catalog.Format(msgs.locale, "outputGitDiscard", map[string]any{"files": files})
+}
+
+// StatusDiagnosticCounts says "{errors}, {warnings}"
+// in the language the app shows.
+//
+// Accessible status bar title combining pluralized error and warning
+// counts.
+func StatusDiagnosticCounts(errors string, warnings string) string {
+	return In(i18n.Locale()).StatusDiagnosticCounts(errors, warnings)
+}
+
+// StatusDiagnosticCounts says "{errors}, {warnings}"
+// in the language of msgs.
+//
+// Accessible status bar title combining pluralized error and warning
+// counts.
+func (msgs Messages) StatusDiagnosticCounts(errors string, warnings string) string {
+	return Catalog.Format(msgs.locale, "statusDiagnosticCounts", map[string]any{"errors": errors, "warnings": warnings})
+}
+
+// ProblemSeverityMessage says "{severity}: {message}"
+// in the language the app shows.
+//
+// Accessible Problems panel row title with severity and diagnostic text.
+func ProblemSeverityMessage(severity string, message string) string {
+	return In(i18n.Locale()).ProblemSeverityMessage(severity, message)
+}
+
+// ProblemSeverityMessage says "{severity}: {message}"
+// in the language of msgs.
+//
+// Accessible Problems panel row title with severity and diagnostic text.
+func (msgs Messages) ProblemSeverityMessage(severity string, message string) string {
+	return Catalog.Format(msgs.locale, "problemSeverityMessage", map[string]any{"severity": severity, "message": message})
 }

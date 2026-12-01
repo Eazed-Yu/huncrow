@@ -59,14 +59,17 @@ type Options struct {
 	// CacheDir is the app's cache, where discarded Git changes are backed
 	// up; "" keeps no backups.
 	CacheDir string
+	// Updates provides the native update window and its availability state.
+	Updates Updates
 }
 
 // Workbench is the state of the main window. Its methods run on the main
 // thread; goroutines change it through Window.Update.
 type Workbench struct {
-	win  *mygo.Window
-	goos string
-	opts Options
+	win         *mygo.Window
+	goos        string
+	opts        Options
+	stopUpdates func()
 
 	// set is the user's settings; keys the keymap, keyIdx its key
 	// presses, cmds the actions they run, pending the first key of a chord
@@ -274,6 +277,7 @@ func New(o Options) *Workbench {
 // the most recent existing workspace.
 func (w *Workbench) Attach(win *mygo.Window) {
 	w.win = win
+	w.watchUpdates(win.Invalidate)
 	w.syncThemeSource()
 	setLocale(w.set.Locale)
 	mygo.App.OnLocaleChanged(func(string) {

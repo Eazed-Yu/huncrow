@@ -257,16 +257,15 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 			for cat := range catCount {
 				on := pg.filter == "" && pg.cat == cat
 				b := ui.ButtonBase(c.Key(cat)).Height(theme.SettingsNavItemH).Padding(0, theme.Space8).
-					Radius(theme.RadiusS).Justify(ui.Start).Label(categoryName(cat)).Selected(on).Cursor(ui.CursorPointer)
+					Radius(theme.RadiusS).Justify(ui.Start).Label(categoryName(cat)).Selected(on).
+					Background(ui.Transparent).Cursor(ui.CursorPointer)
 				color := p.Text2
-				switch {
-				case on:
-					// Chosen shows in the text's color, without a background.
-					b.Background(ui.Transparent)
-					color = p.AccentText
-				case b.Hovered() || b.Pressed():
+				if b.Hovered() || b.Pressed() {
 					b.Background(p.Hover)
 					color = p.Text
+				}
+				if on {
+					color = p.AccentText
 				}
 				b.Children(func() {
 					t := ui.Text(c, categoryName(cat)).FontSize(theme.FontUI).TextColor(color).SingleLine()
@@ -642,10 +641,10 @@ func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *stri
 			item := sel.Item(v).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Radius(theme.RadiusS).
 				Cursor(ui.CursorPointer)
 			color := p.Text
-			switch {
-			case item.Highlighted():
-				item.Background(p.Select)
-			case v == *value:
+			if item.Highlighted() {
+				item.Background(p.Hover)
+			}
+			if v == *value {
 				color = p.AccentText
 			}
 			item.Children(func() { ui.Text(c, enumLabel(k.Key, v)).FontSize(theme.FontUI).TextColor(color) })

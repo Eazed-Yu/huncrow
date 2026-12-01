@@ -152,8 +152,9 @@ func (w *Workbench) nativeAppMenuItems() []*mygo.MenuItem {
 			Click:    w.menuClick(w.openKeybindings),
 		},
 		{
-			Label: menuActionCheckUpdates(),
-			Click: w.menuClick(w.checkForUpdates),
+			Label:    menuActionCheckUpdates(),
+			Disabled: w.opts.Updates == nil,
+			Click:    w.menuClick(func() { w.run(actionCheckUpdates) }),
 		},
 		mygo.Separator(),
 		{Role: mygo.RoleServices, Submenu: []*mygo.MenuItem{}},
@@ -521,8 +522,9 @@ func (w *Workbench) nativeHelpMenuItems() []*mygo.MenuItem {
 			Click: w.menuClick(w.openGitHub),
 		},
 		{
-			Label: menuActionCheckUpdates(),
-			Click: w.menuClick(w.checkForUpdates),
+			Label:    menuActionCheckUpdates(),
+			Disabled: w.opts.Updates == nil,
+			Click:    w.menuClick(func() { w.run(actionCheckUpdates) }),
 		},
 	}
 }
@@ -955,9 +957,10 @@ func (w *Workbench) appHelpMenuEntries() []menuEntry {
 			Do:    w.openGitHub,
 		},
 		{
-			Icon:  icons.Update,
-			Label: menuActionCheckUpdates(),
-			Do:    w.checkForUpdates,
+			Icon:     icons.Update,
+			Label:    menuActionCheckUpdates(),
+			Disabled: w.opts.Updates == nil,
+			Do:       func() { w.run(actionCheckUpdates) },
 		},
 	}
 }
@@ -995,10 +998,6 @@ func (w *Workbench) toggleColumnSelectionNativeItem() *mygo.MenuItem {
 }
 
 // Menu and title bar action helpers.
-
-func (w *Workbench) checkForUpdates() {
-	w.toast(menuToastUpdatesComingSoon())
-}
 
 func (w *Workbench) openGitHub() {
 	w.services.OpenURL(huncrowRepoURL)
@@ -1177,7 +1176,7 @@ func menuLabelEdit() string               { return locales.MenuLabelEdit() }
 func menuLabelGo() string                 { return locales.MenuLabelGo() }
 func menuLabelHelp() string               { return locales.MenuLabelHelp() }
 func menuActionSettingsEllipsis() string  { return locales.MenuActionSettingsEllipsis() }
-func menuActionCheckUpdates() string      { return locales.MenuActionCheckUpdates() }
+func menuActionCheckUpdates() string      { return actionName(actionCheckUpdates) }
 func menuActionGitHub() string            { return locales.MenuActionGitHub() }
 func menuActionGitHubRepo() string        { return locales.MenuActionGitHubRepo() }
 func menuActionRedo() string              { return locales.MenuActionRedo() }
@@ -1189,4 +1188,3 @@ func menuActionCommandPalette() string    { return locales.MenuActionCommandPale
 func menuActionSourceControl() string     { return locales.MenuActionSourceControl() }
 func menuActionToggleFullScreen() string  { return locales.MenuActionToggleFullScreen() }
 func menuActionClearTerminal() string     { return locales.MenuActionClearTerminal() }
-func menuToastUpdatesComingSoon() string  { return locales.MenuToastUpdatesComingSoon() }

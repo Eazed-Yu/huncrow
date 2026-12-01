@@ -16,6 +16,8 @@ const (
 	Small ButtonSize = iota
 	// Regular is the rail's 26 DIPs.
 	Regular
+	// Compact fits within tabs and menu search fields.
+	Compact
 )
 
 // IconButton is a button showing only an icon. Every button of only an icon
@@ -40,6 +42,8 @@ type IconButton struct {
 	Size  ButtonSize
 	// Badge is a count shown over the button's top corner, "" for none.
 	Badge string
+	// Dot marks a status included in Label.
+	Dot bool
 	// Framed gives the button a border, as high as a form's text
 	// buttons, as the menu beside the commit button.
 	Framed bool
@@ -52,11 +56,14 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 		panic("app: IconButton needs a Label")
 	}
 	p := theme.Of(c)
-	side := theme.IconButtonSmall
-	if b.Size == Regular {
+	side, iconSize := theme.IconButtonSmall, theme.IconSize
+	switch b.Size {
+	case Regular:
 		side = theme.IconButtonRegular
+	case Compact:
+		side, iconSize = theme.TabCloseSize, theme.IconSmall
 	}
-	e := ui.ButtonBase(c).Size(side, side).Radius(theme.RadiusS).Label(b.Label)
+	e := ui.ButtonBase(c).Size(side, side).Radius(theme.RadiusS).Shrink(0).Label(b.Label)
 	if b.Framed {
 		e.Size(theme.CommitButtonH, theme.CommitButtonH).Radius(theme.RadiusM).Border(theme.Hairline, p.Line).
 			Background(p.Base)
@@ -75,18 +82,20 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 	e.Disabled(b.Disabled)
 	if !b.Disabled {
 		e.Cursor(ui.CursorPointer)
+	} else {
+		e.Cursor(ui.CursorDefault)
 	}
 
 	idle, hot := p.Text2, p.Text
 	if b.Quiet {
 		idle, hot = p.Text3, p.Text2
 	}
-	hover := p.Hover
 	if b.Danger {
-		idle, hot, hover = p.Deleted, p.Deleted, p.ErrSoft
+		idle, hot = p.Deleted, p.Deleted
 	}
 	color := idle
 	if !b.Disabled && (e.Hovered() || e.Pressed()) {
+		hover := p.Hover
 		if b.Framed {
 			hover = hover.Over(p.Base)
 		}
@@ -97,9 +106,14 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 		color = p.AccentText
 	}
 	e.Children(func() {
-		ui.Icon(c, b.Icon).FontSize(theme.IconSize).TextColor(color)
+		ui.Icon(c, b.Icon).FontSize(iconSize).TextColor(color)
 		if b.Badge != "" {
-			badge(c, p, b.Badge)
+			badge(c, p, b.Badge, b.Description)
+		}
+		if b.Dot {
+			ui.Box(c).Absolute().Top(theme.Space2).Right(theme.Space2).
+				Size(theme.BadgeDotSize, theme.BadgeDotSize).Radius(theme.RadiusFull).
+				Background(p.Accent).Label(b.Label).PassThrough()
 		}
 	})
 	return e
@@ -107,11 +121,11 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 
 // badge draws a count over the top corner of the element being built, in
 // the accent, ringed in the chrome it sits on.
-func badge(c *ui.Context, p *theme.Palette, text string) {
+func badge(c *ui.Context, p *theme.Palette, text, description string) {
 	ui.Row(c).Absolute().Top(-theme.Space1).Right(-theme.Space3).
 		MinWidth(theme.BadgeHeight).Height(theme.BadgeHeight).Padding(0, theme.Space3).Justify(ui.Center).
 		Radius(theme.RadiusFull).Background(p.Accent).Shadow(0, 0, 0, theme.BadgeRing, p.Chrome).
-		PassThrough().Children(func() {
+		Label(description).PassThrough().Children(func() {
 		ui.Text(c, text).FontSize(theme.FontBadge).FontWeight(theme.WeightBold).TextColor(p.OnAccent).SingleLine()
 	})
 }

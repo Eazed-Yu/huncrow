@@ -459,10 +459,16 @@ func buildProblemRows(byFile map[string][]problemEntry, collapsed map[string]boo
 // problemsView renders the bottom panel's Problems section grouped by file.
 func (w *Workbench) problemsView(c *ui.Context, p *theme.Palette) {
 	if w.problems.total == 0 {
-		emptyState(c, p, icons.Check, locales.ProblemsEmptyTitle(), locales.ProblemsEmpty())
+		action := w.withKeys(locales.ActionGoToFile(), "omnibar.files")
+		if w.ws == nil {
+			action = w.withKeys(locales.ActionOpenFolder(), "folder.open")
+		}
+		emptyState(c, p, icons.Check, locales.ProblemsEmptyTitle(),
+			locales.ProblemsEmpty(action))
 		return
 	}
 	rows := buildProblemRows(w.problems.byFile, w.problems.collapsed, w.relPath)
+	selected := keyboardRows(&w.problems.list)
 	w.problems.list.Label = func(i int) string {
 		if i < 0 || i >= len(rows) {
 			return ""
@@ -472,20 +478,31 @@ func (w *Workbench) problemsView(c *ui.Context, p *theme.Palette) {
 		}
 		return firstDiagLine(rows[i].entry.message)
 	}
-	ui.List(c.Key("problems-list"), &w.problems.list, len(rows)).Grow(1).MinHeight(0).
-		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space6).
-		Label(locales.PanelProblems()).Rows(func(row ui.ListRow) {
-		r := rows[row.Index]
-		rc := row.Context
-		if r.isFile {
-			w.problemFileRow(rc, p, r, row.Hovered())
-			return
+	listTheme(c, p).Children(func() {
+		list := ui.List(c.Key("problems-list"), &w.problems.list, len(rows)).Grow(1).MinHeight(0).
+			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space6).
+			Label(locales.PanelProblems())
+		if list.Focused() && list.Shortcut(0, ui.KeyEnter) && *selected >= 0 && *selected < len(rows) {
+			r := rows[*selected]
+			if r.isFile {
+				w.toggleProblemFile(r.path)
+			} else {
+				w.openProblem(r.entry)
+			}
 		}
-		w.problemItemRow(rc, p, r.entry, row.Hovered())
+		list.Rows(func(row ui.ListRow) {
+			r := rows[row.Index]
+			if r.isFile {
+				w.problemFileRow(row, p, r)
+				return
+			}
+			w.problemItemRow(row, p, r.entry)
+		})
 	})
 }
 
-func (w *Workbench) problemFileRow(c *ui.Context, p *theme.Palette, r problemRow, hovered bool) {
+func (w *Workbench) problemFileRow(row ui.ListRow, p *theme.Palette, r problemRow) {
+	c := row.Context
 	collapsed := w.problems.collapsed[r.path]
 	chev := icons.ChevronDown
 	if collapsed {
@@ -498,12 +515,17 @@ func (w *Workbench) problemFileRow(c *ui.Context, p *theme.Palette, r problemRow
 	}
 
 	b := ui.ButtonBase(c).Justify(ui.Start).Height(theme.ProblemFileRow).Padding(0, theme.Space8).Gap(theme.Space6).
-		Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(r.rel)
-	if hovered || b.Hovered() {
+		Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(r.rel).
+		Description(locales.ProblemCount(r.count)).Expanded(!collapsed)
+	if row.Hovered() || b.Hovered() {
 		b.Background(p.Hover)
 	}
 	b.Children(func() {
-		ui.Icon(c, chev).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		color := p.Text3
+		if row.Selected() {
+			color = p.AccentText
+		}
+		ui.Icon(c, chev).FontSize(theme.IconSmall).TextColor(color).Shrink(0)
 		ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
 		ui.Text(c, name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text).SingleLine().Shrink(0)
 		if dir != "" {
@@ -517,14 +539,19 @@ func (w *Workbench) problemFileRow(c *ui.Context, p *theme.Palette, r problemRow
 		})
 	})
 	if b.Clicked() {
-		if w.problems.collapsed == nil {
-			w.problems.collapsed = make(map[string]bool)
-		}
-		w.problems.collapsed[r.path] = !collapsed
+		w.toggleProblemFile(r.path)
 	}
 }
 
-func (w *Workbench) problemItemRow(c *ui.Context, p *theme.Palette, e problemEntry, hovered bool) {
+func (w *Workbench) toggleProblemFile(path string) {
+	if w.problems.collapsed == nil {
+		w.problems.collapsed = make(map[string]bool)
+	}
+	w.problems.collapsed[path] = !w.problems.collapsed[path]
+}
+
+func (w *Workbench) problemItemRow(row ui.ListRow, p *theme.Palette, e problemEntry) {
+	c := row.Context
 	icon, sevLabel := diagSeverityIcon(e.severity)
 	sevColor := diagSeverityColor(e.severity, p)
 	msg := firstDiagLine(e.message)
@@ -532,8 +559,9 @@ func (w *Workbench) problemItemRow(c *ui.Context, p *theme.Palette, e problemEnt
 	loc := fmt.Sprintf("%d:%d", e.line+1, max(1, e.col1))
 
 	b := ui.ButtonBase(c).Justify(ui.Start).Height(theme.ProblemItemRow).Padding(0, theme.Space8, 0, theme.Space24).
-		Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(sevLabel + ": " + msg)
-	if hovered || b.Hovered() {
+		Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+		Label(locales.ProblemSeverityMessage(sevLabel, msg))
+	if row.Hovered() || b.Hovered() {
 		b.Background(p.Hover)
 	}
 	b.Children(func() {
@@ -542,13 +570,18 @@ func (w *Workbench) problemItemRow(c *ui.Context, p *theme.Palette, e problemEnt
 		if src != "" {
 			ui.Text(c, src).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine().Shrink(0)
 		}
-		ui.Text(c, loc).Font(theme.CodeFont).FontSize(theme.FontSmall).TextColor(p.Text3).
+		color := p.Text3
+		if row.Selected() {
+			color = p.AccentText
+		}
+		ui.Text(c, loc).Font(theme.CodeFont).FontSize(theme.FontSmall).TextColor(color).
 			MinWidth(theme.ProblemLocWidth).TextAlign(ui.End).SingleLine().Shrink(0)
 	})
 	if b.Clicked() {
-		w.jumpToLocation(lsp.Location{
-			Path:  e.path,
-			Range: lsp.Range{Start: e.start, End: e.end},
-		})
+		w.openProblem(e)
 	}
+}
+
+func (w *Workbench) openProblem(e problemEntry) {
+	w.jumpToLocation(lsp.Location{Path: e.path, Range: lsp.Range{Start: e.start, End: e.end}})
 }

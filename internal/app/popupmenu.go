@@ -304,10 +304,13 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 		}
 		if useVirtualList {
 			ui.List(c.Key("popup-menu-list-"+opts.ID), &m.listState, len(items)).
-				MaxHeight(opts.MaxHeight).Padding(0, theme.ScrollbarGutter, 0, 0).Label(opts.ID).Rows(func(row ui.ListRow) {
+				MaxHeight(opts.MaxHeight).Padding(0, theme.ScrollbarGutter, 0, 0).Rows(func(row ui.ListRow) {
 				idx := row.Index
 				ui.Column(row.Context).Padding(theme.Space1, 0).AlignItems(ui.Stretch).Children(func() {
-					w.menuItemRow(row.Context, p, items[idx], idx, false, hasIcons, row.Hovered(), &curPtrHover)
+					r := w.menuItemRow(row.Context, p, items[idx], idx, false, hasIcons, row.Hovered(), &curPtrHover)
+					if idx == m.hi && !items[idx].Disabled && !m.inSub {
+						panel.ActiveDescendant(r)
+					}
 				})
 			})
 			return
@@ -315,6 +318,9 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 		buildRows := func() {
 			for i, e := range items {
 				r := w.menuItemRow(c.Key(i), p, e, i, false, hasIcons, false, &curPtrHover)
+				if i == m.hi && !e.Disabled && !m.inSub {
+					panel.ActiveDescendant(r)
+				}
 				if i == m.subIdx && len(e.Sub) > 0 && !e.Disabled {
 					subAnchor = r
 					subEntries = e.Sub
@@ -377,14 +383,8 @@ func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string
 			Grow(1).MinWidth(0).FontSize(theme.FontUI).TextColor(p.Text).
 			Placeholder(placeholder).PlaceholderColor(p.Text3).Label(placeholder).AutoFocus()
 		if *query != "" {
-			clearBtn := ui.ButtonBase(c.Key("menu-search-clear")).Size(theme.TabCloseSize, theme.TabCloseSize).
-				Center().Radius(theme.RadiusS).Label(locales.ActionClearResults()).Cursor(ui.CursorPointer)
-			if clearBtn.Hovered() {
-				clearBtn.Background(p.Hover)
-			}
-			clearBtn.Children(func() {
-				ui.Icon(c, icons.Close).FontSize(theme.IconSmall).TextColor(p.Text3)
-			})
+			clearBtn := IconButton{Icon: icons.Close, Label: locales.ActionClearResults(), Size: Compact, Quiet: true}.
+				Build(c.Key("menu-search-clear"))
 			clearBtn.OnClick(func() {
 				*query = ""
 				m.searchHandle.Focus(c)
@@ -458,7 +458,7 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 		row.Cursor(ui.CursorPointer)
 	}
 	if e.Checked {
-		row.Checked(true)
+		row.Role(ui.RoleMenuItemCheckBox).Checked(true)
 	}
 	hovered := !e.Disabled && (row.Hovered() || rowHovered)
 	if hovered {
@@ -503,16 +503,13 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 		iconColor, labelColor, noteColor = p.Text3, p.Text3, p.Text3
 	case e.Danger:
 		iconColor, labelColor = p.Deleted, p.Deleted
-		if active {
-			row.Background(p.ErrSoft)
-		}
 	default:
 		if e.Tint.A > 0 {
 			iconColor = e.Tint
 		}
-		if active {
-			row.Background(p.Hover)
-		}
+	}
+	if active {
+		row.Background(p.Hover)
 	}
 
 	hasTrailing := e.Note != "" || e.Shortcut != "" || hasSub || e.Checked

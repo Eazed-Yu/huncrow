@@ -194,7 +194,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 	mode, file := d.mode, d.file
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
 	if mode == diffDisk && buf == nil {
-		d.err = locales.DiffFailed(fs.ErrNotExist.Error())
+		d.err = locales.FileReadMissing()
 		return
 	}
 	ctx := w.git.ctx
@@ -332,7 +332,10 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 	}
 	switch {
 	case d.err != "":
-		notice(c, p, icons.Warning, locales.NoticeFailedTitle(), d.err, nil)
+		notice(c, p, icons.Warning, locales.NoticeFailedTitle(), d.err, func() {
+			textButton(c.Key("diff-retry"), p, locales.ActionRetry(), buttonNormal).
+				OnClick(func() { w.loadDiff(t) })
+		})
 		return
 	case d.notText:
 		notice(c, p, icons.Binary, locales.DiffNotText(), "", nil)

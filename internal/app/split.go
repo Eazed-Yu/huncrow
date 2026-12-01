@@ -309,6 +309,7 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 	dst.customLang = src.customLang
 	dst.info = src.info
 	dst.deleted = src.deleted
+	dst.saveErr = src.saveErr
 	dst.conflict = src.conflict
 	dst.force = src.force
 	dst.loadGen = src.loadGen
@@ -379,6 +380,7 @@ func (w *Workbench) syncPeerAfterSave(t *docTab, path string, enc document.Encod
 			peer.stamp = stamp
 		}
 		peer.deleted = false
+		peer.saveErr = nil
 		peer.conflict = false
 		peer.force = false
 		peer.enc = enc
@@ -404,6 +406,8 @@ func (w *Workbench) syncPeerAfterLoad(t *docTab) {
 		peer.metaDirty = t.metaDirty
 		peer.metaVer++
 		peer.deleted = t.deleted
+		peer.err = t.err
+		peer.saveErr = t.saveErr
 		peer.conflict = t.conflict
 		peer.force = t.force
 		peer.info = t.info

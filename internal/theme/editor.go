@@ -64,13 +64,13 @@ func Editor(p *Palette) *editor.Theme {
 }
 
 // Tree returns the theme of a tree of rows, as the file tree, built on
-// the window's theme base: rows chosen in the select token rather than the
-// solid accent, the pointer's row in the hover gray, at RadiusS.
+// the window's theme base: selected rows use accent foreground, and the
+// pointer's row uses the hover gray.
 func Tree(base *ui.Theme, p *Palette) *ui.Theme {
 	t := *base
-	t.Accent = p.Select
-	t.InactiveAccent = p.Select
-	t.AccentText = p.Text
+	t.Accent = p.Accent.Alpha(0)
+	t.InactiveAccent = t.Accent
+	t.AccentText = p.AccentText
 	t.SurfaceHover = p.Hover
 	t.Background = p.Base
 	t.Radius = RadiusS

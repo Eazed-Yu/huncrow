@@ -6,6 +6,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
 
 // Pill is a segment of Pills: its text, and a count after it unless 0.
@@ -26,14 +27,17 @@ func Pills(c *ui.Context, label string, selected *int, items []Pill) ui.Element 
 	parts.Track.Children(func() {
 		for i, it := range items {
 			seg := parts.Segment(i).Height(theme.PillHeight).Padding(0, theme.Space10).Gap(theme.Space5).
-				Radius(theme.RadiusS).Cursor(ui.CursorPointer)
+				Radius(theme.RadiusS).Cursor(ui.CursorPointer).Label(it.Text)
 			on := i == *selected
 			color := p.Text2
+			if seg.Hovered() || seg.Pressed() {
+				seg.Background(p.Hover)
+			}
 			if on {
-				theme.ShadowPill.On(seg.Background(p.Elev), p)
-				color = p.Text
-			} else if seg.Hovered() {
-				color = p.Text
+				color = p.AccentText
+			}
+			if it.Count > 0 {
+				seg.Description(locales.ProblemCount(it.Count))
 			}
 			seg.Children(func() {
 				t := ui.Text(c, it.Text).FontSize(theme.FontSmall).TextColor(color).SingleLine()

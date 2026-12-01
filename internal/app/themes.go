@@ -393,8 +393,8 @@ func (w *Workbench) importThemeFromURL(raw string) {
 			}
 			w.themes.importing = false
 			if err != nil {
-				w.themes.importErr = err.Error()
-				w.toast(themeStrImportFailed(err.Error()))
+				w.themes.importErr = themeStrImportFailed(err.Error())
+				w.toast(w.themes.importErr)
 				return
 			}
 			if len(imported) == 0 {
@@ -456,8 +456,8 @@ func (w *Workbench) importThemeFromFile() {
 			}
 			w.themes.importing = false
 			if importErr != nil {
-				w.themes.importErr = importErr.Error()
-				w.toast(themeStrImportFailed(importErr.Error()))
+				w.themes.importErr = themeStrImportFailed(importErr.Error())
+				w.toast(w.themes.importErr)
 				return
 			}
 			if len(imported) == 0 {
@@ -507,7 +507,7 @@ func (w *Workbench) closeCustomThemeCreator() {
 // "Huncrow Custom 2", "Dracula Custom").
 func (w *Workbench) suggestCustomThemeName() string {
 	reg := w.themeRegistry()
-	baseName := "Huncrow"
+	baseName := locales.AppName()
 	if cur, ok := reg.Lookup(w.activeThemeID()); ok {
 		if n := strings.TrimSpace(cur.Name); n != "" {
 			baseName = n
@@ -532,16 +532,25 @@ func (w *Workbench) suggestCustomThemeName() string {
 func customThemeNamePrefix(base string) string {
 	base = strings.TrimSpace(base)
 	if base == "" {
-		return "Custom Theme"
+		return locales.ThemeDefaultCustomName()
 	}
 	fields := strings.Fields(base)
-	if len(fields) >= 2 && isDigits(fields[len(fields)-1]) && strings.EqualFold(fields[len(fields)-2], "custom") {
+	if len(fields) >= 2 && isDigits(fields[len(fields)-1]) && customThemeSuffix(fields[len(fields)-2]) {
 		return strings.Join(fields[:len(fields)-1], " ")
 	}
-	if strings.EqualFold(fields[len(fields)-1], "custom") {
+	if customThemeSuffix(fields[len(fields)-1]) {
 		return strings.Join(fields, " ")
 	}
-	return base + " Custom"
+	return base + " " + locales.ThemeCustomSuffix()
+}
+
+func customThemeSuffix(s string) bool {
+	for _, lang := range [...]string{"en", "zh-Hans", "zh-Hant"} {
+		if strings.EqualFold(s, locales.In(lang).ThemeCustomSuffix()) {
+			return true
+		}
+	}
+	return false
 }
 
 func isDigits(s string) bool {
@@ -591,8 +600,8 @@ func (w *Workbench) createCustomTheme() {
 		w.themeUpdate(func() {
 			w.themes.creatingCustom = false
 			if err != nil {
-				w.themes.importErr = err.Error()
-				w.toast(themeStrCreateFailed(err.Error()))
+				w.themes.importErr = themeStrCreateFailed(err.Error())
+				w.toast(w.themes.importErr)
 				return
 			}
 			if gen == w.themes.loadGen {

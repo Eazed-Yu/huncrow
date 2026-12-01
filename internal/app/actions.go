@@ -5,6 +5,7 @@ import "github.com/Licoy/huncrow/locales"
 // actionNames are the names of the keymap's actions, as the omnibar's
 // commands and the shortcuts' settings show them.
 var actionNames = map[string]func() string{
+	actionCheckUpdates:        locales.MenuActionCheckUpdates,
 	"omnibar.files":           locales.ActionOmnibarFiles,
 	"omnibar.commands":        locales.ActionOmnibarCommands,
 	"omnibar.symbols":         locales.ActionOmnibarSymbols,

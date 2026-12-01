@@ -272,9 +272,14 @@ func TestMenuDarwinNativeAppMenu(t *testing.T) {
 
 func clickMenuItem(t *testing.T, tt *ui.Tester, label string) {
 	t.Helper()
-	info, ok := tt.AccessByRole(ui.RoleMenuItem, label)
+	clickMenuItemRole(t, tt, ui.RoleMenuItem, label)
+}
+
+func clickMenuItemRole(t *testing.T, tt *ui.Tester, role ui.Role, label string) {
+	t.Helper()
+	info, ok := tt.AccessByRole(role, label)
 	if !ok {
-		t.Fatalf("no menu item with role RoleMenuItem and label %q (texts=%v)", label, tt.Texts())
+		t.Fatalf("no menu item with role %v and label %q (texts=%v)", role, label, tt.Texts())
 	}
 	tt.ClickAt(info.Bounds.X+info.Bounds.W/2, info.Bounds.Y+info.Bounds.H/2)
 }
@@ -315,7 +320,7 @@ func TestTitleBarMenuWindowsAndLinux(t *testing.T) {
 			if err := tt.Click(locales.MenuView()); err != nil {
 				t.Fatalf("Click(View) #2: %v", err)
 			}
-			clickMenuItem(t, tt, locales.ActionPanelLeft())
+			clickMenuItemRole(t, tt, ui.RoleMenuItemCheckBox, locales.ActionPanelLeft())
 			if w.leftOpen {
 				t.Fatal("View > Toggle Left Panel should close left panel")
 			}
@@ -439,6 +444,8 @@ func TestTitleBarRightButtonsOrderAndActions(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			w := newMenuTestWorkbench(tc.goos)
+			updates := &fakeUpdates{}
+			w.opts.Updates = updates
 			w.mode = tc.mode
 			tt := ui.NewTester(w.View, tc.width, 720)
 			tt.SetTitleBar(tc.bar)
@@ -464,13 +471,12 @@ func TestTitleBarRightButtonsOrderAndActions(t *testing.T) {
 					rGitHub.X+rGitHub.W, rightLimit)
 			}
 
-			// Clicking Update triggers placeholder toast.
+			// A manual check opens the updater even in a development build.
 			if err := tt.Click(menuActionCheckUpdates()); err != nil {
 				t.Fatalf("Click(Update): %v", err)
 			}
-			tt.Frame()
-			if !tt.HasText(menuToastUpdatesComingSoon()) {
-				t.Fatalf("expected toast %q after clicking Update, texts=%v", menuToastUpdatesComingSoon(), tt.Texts())
+			if updates.checks != 1 {
+				t.Fatalf("update checks = %d; want 1", updates.checks)
 			}
 
 			// Clicking GitHub opens the repository URL.

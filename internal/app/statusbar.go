@@ -24,7 +24,7 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 		Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
 		FontSize(theme.FontCaption).TextColor(p.Text2).Role(ui.RoleStatus).Children(func() {
 		diag := statusButton(c.Key("status-diagnostics"), p,
-			locales.StatusErrors(w.problems.errors)+", "+locales.StatusWarnings(w.problems.warnings),
+			locales.StatusDiagnosticCounts(locales.StatusErrors(w.problems.errors), locales.StatusWarnings(w.problems.warnings)),
 			locales.PanelProblems(), func() {
 				ui.Icon(c, icons.Error).FontSize(theme.IconSmall).TextColor(p.Deleted)
 				ui.Text(c, strconv.Itoa(w.problems.errors))

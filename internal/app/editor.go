@@ -110,9 +110,14 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 			}
 			return
 		}
-		t.kind, t.err, t.st = kindFailed, err.Error(), nil
+		t.err = err
+		if !keep || t.st == nil {
+			t.kind, t.st = kindFailed, nil
+		}
+		w.logf(outputApp, true, locales.FileReadError(t.name(), err.Error()))
 		return
 	}
+	t.err, t.saveErr = nil, nil
 	t.enc, t.eol, t.indent, t.stamp, t.size = doc.Encoding, doc.EOL, doc.Indent, doc.Stamp, doc.Stamp.Size
 	t.savedEnc, t.savedEOL, t.metaDirty = doc.Encoding, doc.EOL, false
 	t.metaVer++
@@ -350,7 +355,13 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 				peer.conflict = true
 			}
 		} else {
-			w.toast(locales.SaveFailed(t.name(), err.Error()))
+			t.saveErr = err
+			for _, peer := range w.peerTabs(t) {
+				peer.saveErr = err
+			}
+			msg := locales.SaveFailed(t.name(), err.Error())
+			w.logf(outputApp, true, msg)
+			w.toast(msg)
 		}
 		w.abortClose(t)
 		return
@@ -358,6 +369,7 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 	if t.path == path {
 		t.stamp = stamp
 	}
+	t.saveErr = nil
 	t.deleted, t.conflict, t.force = false, false, false
 	if t.metaVer == metaVer {
 		t.savedEnc, t.savedEOL, t.metaDirty = enc, eol, false
@@ -479,6 +491,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 	if t.conflict {
 		w.conflictBanner(c.Key("banner-conflict-"+gs), p, t, gs)
 	}
+	w.fileStateBanner(c, p, t, gs)
 	if t.info != infoNone && t.kind == kindText {
 		infoBanner(c.Key("banner-info-"+gs), p, t.info)
 	}
@@ -523,7 +536,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 			w.openExternally(c, p, t)
 		})
 	case kindFailed:
-		notice(c, p, icons.Warning, locales.NoticeFailedTitle(), t.err, nil)
+		w.fileReadNotice(c, p, t, gs)
 	case kindSettings:
 		w.settingsView(c, p)
 	case kindDiff:
@@ -531,12 +544,70 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 	}
 }
 
+func (w *Workbench) fileReadNotice(c *ui.Context, p *theme.Palette, t *docTab, gs string) {
+	notice(c, p, icons.Warning, locales.NoticeFailedTitle(), readFailureHint(t.err), func() {
+		textButton(c.Key("notice-retry-"+gs), p, locales.ActionRetry(), buttonNormal).
+			OnClick(func() { w.load(t, false) })
+	})
+}
+
+func readFailureHint(err error) string {
+	switch {
+	case errors.Is(err, fs.ErrPermission):
+		return locales.FileReadPermission()
+	case errors.Is(err, fs.ErrNotExist):
+		return locales.FileReadMissing()
+	default:
+		return locales.FileReadHint()
+	}
+}
+
+func saveFailureHint(err error) string {
+	if errors.Is(err, fs.ErrPermission) {
+		return locales.SavePermissionHint()
+	}
+	return locales.SaveRetryHint()
+}
+
+func (w *Workbench) fileStateBanner(c *ui.Context, p *theme.Palette, t *docTab, gs string) {
+	switch {
+	case t.saveErr != nil && !t.conflict:
+		banner(c.Key("banner-save-"+gs), p, icons.Warning, p.Deleted, saveFailureHint(t.saveErr), func() {
+			setButtonDisabled(textButton(c.Key("retry-save"), p, locales.ActionRetry(), buttonSmall), t.saving).
+				OnClick(func() { w.saveTab(t, true) })
+		})
+	case t.deleted:
+		banner(c.Key("banner-deleted-"+gs), p, icons.Warning, p.Warning, locales.BannerDeletedOnDisk(), func() {
+			if t.kind == kindText && t.st != nil && !t.st.ReadOnly {
+				setButtonDisabled(textButton(c.Key("recreate"), p, locales.ActionRecreateFile(), buttonSmall), t.saving).
+					OnClick(func() { w.save(t) })
+			} else {
+				textButton(c.Key("close-deleted"), p, locales.ActionCloseTab(), buttonSmall).
+					OnClick(func() { w.askClose([]int{t.id}, nil) })
+			}
+		})
+	case t.err != nil && t.kind != kindFailed:
+		banner(c.Key("banner-read-"+gs), p, icons.Warning, p.Deleted, readFailureHint(t.err), func() {
+			textButton(c.Key("retry-load"), p, locales.ActionRetry(), buttonSmall).
+				OnClick(func() { w.load(t, true) })
+		})
+	}
+}
+
 // openExternally is a page's button opening the file in the app the
 // system gives it.
 func (w *Workbench) openExternally(c *ui.Context, p *theme.Palette, t *docTab) {
-	path := t.path
+	path, name := t.path, t.name()
 	textButton(c.Key("notice-open-"+strconv.Itoa(t.id)), p, locales.ActionOpenExternally(), buttonNormal).OnClick(func() {
-		go func() { _ = mygo.Shell.OpenPath(path) }()
+		go func() {
+			if err := mygo.Shell.OpenPath(path); err != nil {
+				w.update(func() {
+					msg := locales.FileReadError(name, err.Error())
+					w.logf(outputApp, true, msg)
+					w.toast(msg)
+				})
+			}
+		}()
 	})
 }
 
@@ -586,10 +657,24 @@ func (w *Workbench) conflictBanner(c *ui.Context, p *theme.Palette, t *docTab, g
 	banner(c, p, icons.Warning, p.Warning, locales.BannerChangedOnDisk(), func() {
 		textButton(c.Key("banner-compare-"+gs), p, locales.ActionCompare(), buttonSmall).
 			OnClick(func() { w.openDiff(diffDisk, t.path, 0) })
-		textButton(c.Key("banner-use-disk-"+gs), p, locales.ActionUseDisk(), buttonSmall).OnClick(func() { w.useDisk(t) })
+		textButton(c.Key("banner-use-disk-"+gs), p, locales.ActionUseDisk(), buttonSmall).
+			OnClick(func() { w.askUseDisk(t) })
 		textButton(c.Key("banner-keep-mine-"+gs), p, locales.ActionKeepMine(), buttonSmallPrimary).
 			OnClick(func() { w.keepMine(t) })
 	})
+}
+
+func (w *Workbench) askUseDisk(t *docTab) {
+	path := t.path
+	w.ask = &askRequest{
+		title: locales.ConfirmUseDisk(t.name()), body: locales.ConfirmReopenEncodingBody(),
+		confirm: locales.ActionUseDisk(), danger: true, open: true,
+		do: func() {
+			if w.hasTab(t) && t.path == path && t.conflict {
+				w.useDisk(t)
+			}
+		},
+	}
 }
 
 // infoBanner tells how a text file opened, under the path bar.
@@ -714,9 +799,7 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 		}
 		b := ui.ButtonBase(c.Key("crumb-"+gs+"-"+strconv.Itoa(i))).Padding(0, theme.Space3).Radius(theme.RadiusS).
 			MinWidth(0).Shrink(1).Label(part)
-		if base != "" {
-			b.Cursor(ui.CursorPointer)
-		}
+		setButtonDisabled(b, base == "").DimDisabled(false)
 		if b.Hovered() {
 			b.Background(p.Hover)
 		}

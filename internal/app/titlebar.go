@@ -44,13 +44,16 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		project.OnClick(w.toggleProjects)
 		w.projectPanel(c, p, project)
 		if g := &w.git; g.repo != nil && g.loaded {
-			ui.Text(c, "/").TextColor(p.Text3).Margin(0, theme.Space1)
+			ui.Text(c, locales.TitlePathSeparator()).TextColor(p.Text3).Margin(0, theme.Space1)
 			branch := switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
 				ui.Text(c, branchLabel(g.status)).SingleLine()
 				if len(g.status.Files) > 0 {
-					ui.Text(c, "*").FontSize(theme.FontCaption).TextColor(p.Text3).Label(locales.TitleUncommitted())
+					ui.Text(c, locales.TitleUncommittedMarker()).FontSize(theme.FontCaption).TextColor(p.Text3)
 				}
 			})
+			if len(g.status.Files) > 0 {
+				branch.Description(locales.TitleUncommitted())
+			}
 			branch.OnClick(w.toggleBranches)
 			w.branchPanel(c, p, branch)
 		}
@@ -61,10 +64,7 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		})
 		ui.Row(c).Width(theme.TitleBarEndWidth).MinWidth(theme.IconButtonSmall*2 + theme.Space2).Shrink(1).
 			Justify(ui.End).AlignItems(ui.Center).Gap(theme.Space2).Children(func() {
-			IconButton{
-				Icon:  icons.Update,
-				Label: menuActionCheckUpdates(),
-			}.Build(c.Key("title-update")).OnClick(w.checkForUpdates)
+			w.updateButton().Build(c.Key("title-update")).OnClick(func() { w.run(actionCheckUpdates) })
 			IconButton{
 				Icon:  icons.GitHub,
 				Label: menuActionGitHub(),
@@ -136,9 +136,12 @@ func titleBarMenuButton(c *ui.Context, p *theme.Palette, label string, open bool
 	b := ui.ButtonBase(c).Height(theme.SwitcherHeight).Shrink(0).Padding(0, theme.Space6).
 		Radius(theme.RadiusS).Role(ui.RoleMenuButton).Label(label).Cursor(ui.CursorPointer)
 	color := p.Text2
-	if open || b.Hovered() || b.Pressed() {
+	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
 		color = p.Text
+	}
+	if open {
+		color = p.AccentText
 	}
 	b.Children(func() {
 		ui.Text(c, label).FontSize(theme.FontUI).TextColor(color).SingleLine()

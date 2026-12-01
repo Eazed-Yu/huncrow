@@ -96,6 +96,18 @@ func emptyState(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint strin
 	})
 }
 
+func keyboardRows(list *ui.ListState) *int {
+	if list.Selected == nil {
+		selected := -1
+		list.Selected = &selected
+	}
+	return list.Selected
+}
+
+func listTheme(c *ui.Context, p *theme.Palette) ui.Element {
+	return ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch)
+}
+
 // center is the editor area: the editor group(s) (tab bar, path bar, editor)
 // and the bottom panel under them.
 func (w *Workbench) center(c *ui.Context, p *theme.Palette) {

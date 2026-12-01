@@ -259,10 +259,19 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 	t.state.Prefix = func(r ui.OutlineRow) { treePrefix(c, p, r) }
 	t.springSeen, t.doubled = false, false
 	w.treeRootRow(c, p, root)
+	children := w.treeChildren(root)
+	if t.loaded(root) && !t.loading[root] && len(children) == 0 {
+		ui.Column(c).Shrink(0).Gap(theme.Space6).Padding(theme.Space12).Children(func() {
+			ui.Text(c, locales.FilesFolderEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3)
+			textButton(c.Key("files-empty-create"), p, locales.ActionNewFile(), buttonNormal).
+				Tooltip(w.withKeys(locales.ActionNewFile(), "tree.newFile")).
+				OnClick(func() { w.startCreateAt(root, false) })
+		})
+	}
 	var outline ui.Element
 	ui.Themed(c, theme.Tree(c.Theme(), p)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
 		Background(ui.Transparent).Children(func() {
-		outline = ui.Outline(c, &t.state, w.treeChildren(root), w.treeChildren, func(path string) {
+		outline = ui.Outline(c, &t.state, children, w.treeChildren, func(path string) {
 			w.treeRow(c, p, path)
 		}).Grow(1).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
 		w.contextMenuWith(outline, t.selectRoot, func() []menuEntry {
@@ -287,15 +296,14 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 		Margin(0, theme.Space6, theme.Space2, theme.Space6).
 		Padding(0, theme.Space8, 0, theme.Space8).Gap(theme.Space6).
 		Radius(theme.RadiusS).Justify(ui.Start).Cursor(ui.CursorPointer).
-		Label(name).Tooltip(locales.TreeRootSelect()).Selected(selected)
+		Label(name).Tooltip(locales.TreeRootSelect()).Selected(selected).Background(ui.Transparent)
 	color := p.Text2
-	switch {
-	case selected:
-		row.Background(p.Select)
-		color = p.Text
-	case row.Hovered() || row.Pressed():
+	if row.Hovered() || row.Pressed() {
 		row.Background(p.Hover)
 		color = p.Text
+	}
+	if selected {
+		color = p.AccentText
 	}
 	if _, ok := ui.DragOver[treeDrag](row); ok {
 		row.Background(p.Hover)
@@ -375,6 +383,9 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		}
 		if kind != markNone && !e.IsDir {
 			name.TextColor(markColor(p, kind))
+		}
+		if w.selectedPath() == path {
+			name.TextColor(p.AccentText).FontWeight(theme.WeightSemibold)
 		}
 		if tab := w.tabFor(path); tab != nil && tab.dirty() {
 			name.TextColor(p.AccentText)
@@ -788,11 +799,24 @@ func (w *Workbench) commitEdit() {
 	}
 }
 
-// trash moves path to the trash, in the background.
+// trash asks before moving path to the system trash.
 func (w *Workbench) trash(path string) {
 	if w.ws == nil || path == "" || path == w.ws.Root() {
 		return
 	}
+	gen := w.wsGen
+	w.ask = &askRequest{
+		title: locales.ConfirmTrashTitle(filepath.Base(path)), body: locales.ConfirmTrashBody(),
+		confirm: locales.ActionDelete(), danger: true, open: true,
+		do: func() {
+			if gen == w.wsGen {
+				w.moveToTrash(path)
+			}
+		},
+	}
+}
+
+func (w *Workbench) moveToTrash(path string) {
 	ws, gen := w.ws, w.wsGen
 	go func() {
 		err := ws.Trash([]string{path})

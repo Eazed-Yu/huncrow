@@ -627,16 +627,18 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 						kind = meta.kind
 					}
 					row := m.Item(i).Row().Justify(ui.Start).Height(theme.CompletionRowHeight).Padding(0, theme.Space7).
-						Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer)
-					switch {
-					case i == selected:
-						row.Background(p.Select)
-					case row.Hovered():
+						Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+						Background(ui.Transparent)
+					if row.Hovered() {
 						row.Background(p.Hover)
+					}
+					iconColor := completionKindColor(kind, p)
+					if i == selected {
+						iconColor = p.AccentText
 					}
 					row.Children(func() {
 						ui.Icon(c, completionKindIcon(kind)).FontSize(theme.CompletionIconSize).
-							TextColor(completionKindColor(kind, p)).Shrink(0)
+							TextColor(iconColor).Shrink(0)
 						ui.RichText(c, highlightCompletionLabel(it.Label, prefix, p)...).
 							Font(theme.CodeFont).FontSize(theme.FontUI).TextColor(p.Text).
 							SingleLine().MinWidth(0).Shrink(1)

@@ -20,8 +20,9 @@ const sessionStateVersion = 1
 
 // projectPicker is the title bar's project switcher popover state.
 type projectPicker struct {
-	open bool
-	list ui.ListState
+	open     bool
+	selected int
+	list     ui.ListState
 }
 
 func (w *Workbench) stateDir() string {
@@ -216,6 +217,10 @@ func (w *Workbench) shutdown() {
 		return
 	}
 	w.shutDown = true
+	if w.stopUpdates != nil {
+		w.stopUpdates()
+		w.stopUpdates = nil
+	}
 	w.flushSession()
 	w.sessionReady = false
 	if w.saver != nil {
@@ -427,6 +432,7 @@ func (w *Workbench) finishCloseFolder() {
 func (w *Workbench) toggleProjects() {
 	w.projects.open = !w.projects.open
 	if w.projects.open {
+		w.projects.selected = 0
 		w.loadRecent(false)
 	}
 }
@@ -469,21 +475,21 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 	row := ui.Row(c).Height(theme.RecentRowHeight).Gap(theme.Space2).Radius(theme.RadiusS).
 		Padding(0, theme.Space4, 0, 0)
 	hovered := row.Hovered()
-	if hovered && !e.Missing {
+	if hovered {
 		row.Background(p.Hover)
 	}
 	row.Children(func() {
 		btn := ui.ButtonBase(c.Key("open")).Grow(1).MinWidth(0).Height(theme.RecentRowHeight).
 			Padding(0, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusS).Justify(ui.Start).
-			Label(name).Tooltip(tip)
+			Label(name).Tooltip(tip).Cursor(ui.CursorPointer)
 		if e.Missing {
 			btn.Description(locales.RecentMissing())
-		} else {
-			btn.Cursor(ui.CursorPointer)
 		}
 		iconColor := p.Text3
 		nameColor := p.Text
-		if current {
+		pr := &w.projects
+		selected := inPopover && pr.selected >= 0 && pr.selected < len(w.recentFolders) && w.recentFolders[pr.selected].Path == e.Path
+		if current || selected {
 			iconColor = p.AccentText
 		}
 		if e.Missing {
@@ -509,21 +515,39 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 					SingleLine().Shrink(0)
 			}
 		})
-		btn.OnClick(func() {
-			if e.Missing {
-				w.toast(locales.RecentMissingToast())
-				return
-			}
-			if inPopover {
-				w.projects.open = false
-			}
-			if !current {
-				w.openFolder(e.Path)
-			}
-		})
+		btn.OnClick(func() { w.openRecentProject(e, inPopover) })
 		if hovered || e.Missing {
 			IconButton{Icon: icons.Close, Label: locales.ActionRemoveRecent()}.
 				Build(c.Key("remove")).Cursor(ui.CursorPointer).OnClick(func() { w.removeRecent(e.Path) })
+		}
+	})
+}
+
+func (w *Workbench) openRecentProject(e session.RecentEntry, inPopover bool) {
+	if e.Missing {
+		w.toast(locales.RecentMissingToast())
+		return
+	}
+	if inPopover {
+		w.projects.open = false
+	}
+	if w.ws == nil || !fsutil.EqualPath(w.ws.Root(), e.Path) {
+		w.openFolder(e.Path)
+	}
+}
+
+func (w *Workbench) projectRecentList(c *ui.Context, p *theme.Palette, entries []session.RecentEntry) {
+	pr := &w.projects
+	pr.list.Key = func(i int) any { return entries[i].Path }
+	pr.list.Selected = &pr.selected
+	pr.list.Label = func(i int) string { return filepath.Base(entries[i].Path) }
+	listTheme(c, p).Grow(0).Children(func() {
+		list := ui.List(c.Key("project-recent-list"), &pr.list, len(entries)).
+			MaxHeight(theme.ProjectListMax).AutoFocus().
+			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).Label(locales.WelcomeRecent())
+		list.Rows(func(row ui.ListRow) { w.recentProjectRow(row.Context, p, entries[row.Index], true) })
+		if list.Submitted() && pr.selected >= 0 && pr.selected < len(entries) {
+			w.openRecentProject(entries[pr.selected], true)
 		}
 	})
 }
@@ -554,23 +578,18 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 				ui.Text(c, locales.WelcomeRecentEmpty()).FontSize(theme.FontSmall).TextColor(p.Text3).
 					Padding(theme.Space6, theme.Space12, theme.Space10, theme.Space12)
 			} else {
-				entries := w.recentFolders
-				w.projects.list.Label = func(i int) string { return filepath.Base(entries[i].Path) }
-				ui.List(c.Key("project-recent-list"), &w.projects.list, len(entries)).
-					MaxHeight(theme.ProjectListMax).
-					Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
-					Label(locales.WelcomeRecent()).
-					Rows(func(row ui.ListRow) {
-						w.recentProjectRow(row.Context, p, entries[row.Index], true)
-					})
+				w.projectRecentList(c, p, w.recentFolders)
 			}
 			ui.Box(c).Height(theme.Hairline).Background(p.Line)
 			ui.Column(c).Padding(theme.Space4).Gap(theme.Space2).AlignItems(ui.Stretch).Children(func() {
-				w.projectActionRow(c.Key("project-open-folder"), p, icons.FolderOpen,
+				open := w.projectActionRow(c.Key("project-open-folder"), p, icons.FolderOpen,
 					locales.ActionOpenFolderEllipsis(), w.shortcut("folder.open").Text, func() {
 						w.projects.open = false
 						w.chooseFolder()
 					})
+				if len(w.recentFolders) == 0 {
+					open.AutoFocus()
+				}
 				if w.ws != nil {
 					w.projectActionRow(c.Key("project-close-folder"), p, icons.Close,
 						locales.ActionCloseFolder(), "", func() {
@@ -586,7 +605,7 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 	})
 }
 
-func (w *Workbench) projectActionRow(c *ui.Context, p *theme.Palette, icon *ui.SVG, label, keys string, do func()) {
+func (w *Workbench) projectActionRow(c *ui.Context, p *theme.Palette, icon *ui.SVG, label, keys string, do func()) ui.Element {
 	b := ui.ButtonBase(c).Height(theme.RecentRowHeight).Padding(0, theme.Space10).Gap(theme.Space8).
 		Radius(theme.RadiusM).Justify(ui.Start).Cursor(ui.CursorPointer).Label(label)
 	if b.Hovered() || b.Pressed() {
@@ -599,5 +618,5 @@ func (w *Workbench) projectActionRow(c *ui.Context, p *theme.Palette, icon *ui.S
 			kbd(c, p, keys)
 		}
 	})
-	b.OnClick(do)
+	return b.OnClick(do)
 }

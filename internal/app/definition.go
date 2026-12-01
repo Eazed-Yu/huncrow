@@ -246,7 +246,7 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 			}
 			ui.List(c.Key("lsp-def-list"), &dp.list, len(items)).MaxHeight(theme.DefPickerListMax).
 				Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
-				Label(title).Rows(func(row ui.ListRow) {
+				Label(title).AutoFocus().Rows(func(row ui.ListRow) {
 				i := row.Index
 				it := items[i]
 				rc := row.Context
@@ -255,17 +255,18 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 
 				b := ui.ButtonBase(rc).Justify(ui.Start).Height(theme.DefPickerRowHeight).Padding(0, theme.Space8).
 					Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-					Label(fmt.Sprintf("%s:%d", rel, it.line)).Selected(i == dp.sel)
-				switch {
-				case i == dp.sel:
-					b.Background(p.Select)
-				case row.Hovered() || b.Hovered():
+					Label(fmt.Sprintf("%s:%d", rel, it.line)).Selected(i == dp.sel).Background(ui.Transparent)
+				if row.Hovered() || b.Hovered() {
 					b.Background(p.Hover)
+				}
+				color := p.Text
+				if i == dp.sel {
+					color = p.AccentText
 				}
 				b.Children(func() {
 					ui.Image(rc, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
 					ui.Text(rc, fmt.Sprintf("%s:%d", rel, it.line)).FontSize(theme.FontSmall).
-						TextColor(p.Text).SingleLine().Shrink(0)
+						TextColor(color).SingleLine().Shrink(0)
 					if it.preview != "" {
 						ui.Text(rc, it.preview).Font(theme.CodeFont).FontSize(theme.FontCaption).
 							TextColor(p.Text3).SingleLine().Grow(1).MinWidth(0)

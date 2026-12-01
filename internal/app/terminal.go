@@ -439,7 +439,7 @@ func (w *Workbench) setTerminalFont() {
 // and the button starting another.
 func (w *Workbench) termCapsules(c *ui.Context, p *theme.Palette) {
 	ui.Row(c).MinWidth(0).Shrink(1).Gap(theme.Space4).Clip().Role(ui.RoleTabList).
-		Label(locales.TerminalSessions()).Children(func() {
+		Label(locales.TerminalSessions()).FocusGroup(ui.Horizontal).Children(func() {
 		for _, s := range w.term.sessions {
 			w.termCapsule(c.Key("term-cap-"+strconv.Itoa(s.id)), p, s)
 		}
@@ -465,9 +465,8 @@ func (w *Workbench) termCapsule(c *ui.Context, p *theme.Palette, s *termSession)
 	b := ui.ButtonBase(c).Height(theme.PillHeight).MinWidth(0).Shrink(1).MaxWidth(theme.TermCapsuleMax).
 		Padding(0, theme.Space8).Gap(theme.Space5).Radius(theme.RadiusS).Border(theme.Hairline, ui.Transparent).
 		Cursor(ui.CursorPointer).Role(ui.RoleTab).Label(label).Tooltip(tip)
-	if on {
-		theme.ShadowTab.On(b.Selected(true).Background(p.Elev).BorderColor(p.Line), p)
-	} else if b.Hovered() {
+	b.Selected(on).Background(ui.Transparent)
+	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
 	}
 	color := p.Text2
@@ -482,7 +481,11 @@ func (w *Workbench) termCapsule(c *ui.Context, p *theme.Palette, s *termSession)
 		b.Description(locales.TerminalExitCode(strconv.Itoa(s.code)))
 	}
 	b.Children(func() {
-		ui.Icon(c, icons.Session).FontSize(theme.IconSmall).TextColor(color).Shrink(0)
+		iconColor := color
+		if on {
+			iconColor = p.AccentText
+		}
+		ui.Icon(c, icons.Session).FontSize(theme.IconSmall).TextColor(iconColor).Shrink(0)
 		ui.Text(c, label).FontSize(theme.FontSmall).TextColor(color).SingleLine().MinWidth(0).Shrink(1)
 		if s.exited {
 			ui.Text(c, strconv.Itoa(s.code)).Font(theme.CodeFont).FontSize(theme.FontCount).TextColor(color).
@@ -562,7 +565,8 @@ func (w *Workbench) termMenuEntries(id int) []menuEntry {
 func (w *Workbench) terminalView(c *ui.Context, p *theme.Palette) {
 	s := w.term.current()
 	if s == nil {
-		emptyState(c, p, icons.Terminal, locales.TerminalEmptyTitle(), locales.TerminalEmpty())
+		emptyState(c, p, icons.Terminal, locales.TerminalEmptyTitle(),
+			locales.TerminalEmpty(w.withKeys(locales.ActionTerminalNew(), "terminal.new")))
 		return
 	}
 	if s.term == nil {

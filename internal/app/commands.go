@@ -6,6 +6,7 @@ import "github.com/egoist/mygo/ui/editor"
 // keymap does. Actions of features still to come say so.
 func (w *Workbench) commands() map[string]func() {
 	return map[string]func(){
+		actionCheckUpdates: w.checkForUpdates,
 		"omnibar.files":    func() { w.openOmni("") },
 		"omnibar.commands": func() { w.openOmni(prefixCommands) },
 		"omnibar.symbols":  func() { w.openOmni(prefixSymbols) },

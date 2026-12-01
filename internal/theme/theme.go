@@ -193,6 +193,11 @@ var Dark = Palette{
 
 // Sizes of the workbench's regions, in DIPs.
 const (
+	WindowWidth     = 1280
+	WindowHeight    = 800
+	WindowMinWidth  = 720
+	WindowMinHeight = 480
+
 	TitleBarHeight  float32 = 40
 	TabBarHeight    float32 = 40
 	PathBarHeight   float32 = 28
@@ -228,8 +233,9 @@ const (
 	EmptyIconSize     float32 = 28
 	WelcomeIconSize   float32 = 40
 
-	BadgeHeight float32 = 13
-	BadgeRing   float32 = 2
+	BadgeHeight  float32 = 13
+	BadgeRing    float32 = 2
+	BadgeDotSize float32 = 6
 
 	SwitcherHeight float32 = 26
 	SwitcherIcon   float32 = 14
@@ -241,6 +247,7 @@ const (
 
 	TabHeight      float32 = 28
 	TabCloseSize   float32 = 18
+	TabCloseOffset         = (TabHeight - TabCloseSize) / 2
 	SeparatorH     float32 = 16
 	PillHeight     float32 = 22
 	StatusItemH    float32 = 20
@@ -344,7 +351,6 @@ const (
 	ThemePreviewLineMed   float32 = 32
 	ThemePreviewLineLong  float32 = 44
 	ThemeSwatchSize       float32 = 8
-	ThemeBorderSelected   float32 = 2
 	ThemeBadgeHeight      float32 = 16
 	ThemeImportInputMin   float32 = 260
 

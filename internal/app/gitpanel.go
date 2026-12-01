@@ -198,7 +198,7 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 		b := ui.ButtonBase(c.Key("git-sync")).Height(theme.SyncButtonH).Padding(0, theme.Space8).Gap(theme.Space4).
 			Radius(theme.RadiusS).Border(theme.Hairline, p.Line).Background(p.Base).Shrink(0).Label(label)
 		if g.busy {
-			b.Disabled(true)
+			b.Disabled(true).Cursor(ui.CursorDefault)
 		} else {
 			b.Cursor(ui.CursorPointer)
 			if b.Hovered() || b.Pressed() {
@@ -226,6 +226,12 @@ func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 		}
 		ui.Text(c, text).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
+		if n == 0 {
+			linkButton(c.Key("git-edit-files"), p, locales.ActionGoToFile(), false).
+				Tooltip(w.withKeys(locales.ActionGoToFile(), "omnibar.files")).
+				OnClick(func() { w.run("omnibar.files") })
+			return
+		}
 		if n == g.conflicts {
 			return
 		}
@@ -449,7 +455,7 @@ func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string,
 func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title string, count int, collapsed *bool, conflict bool) {
 	b := ui.ButtonBase(c).Height(theme.GitGroupHeight).Shrink(0).
 		Padding(0, theme.Space10, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
-		Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Expanded(!*collapsed)
+		Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Description(locales.GitChanges(count)).Expanded(!*collapsed)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
 	}
@@ -476,12 +482,19 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title stri
 }
 
 func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, files []gitx.FileStatus, list *ui.ListState, label string) {
+	selected := keyboardRows(list)
 	list.Key = func(i int) any { return files[i].Path }
 	list.Label = func(i int) string { return files[i].Path }
-	ui.List(c, list, len(files)).Grow(1).MinHeight(0).
-		Padding(0, theme.ScrollbarGutter, theme.Space4, theme.Space6).
-		Label(label).Rows(func(row ui.ListRow) {
-		w.gitFileRow(row, p, files[row.Index])
+	listTheme(c, p).Children(func() {
+		el := ui.List(c, list, len(files)).Grow(1).MinHeight(0).
+			Padding(0, theme.ScrollbarGutter, theme.Space4, theme.Space6).
+			Label(label)
+		if el.Focused() && el.Shortcut(0, ui.KeyEnter) && *selected >= 0 && *selected < len(files) {
+			w.openGitFileDiff(files[*selected])
+		}
+		el.Rows(func(row ui.ListRow) {
+			w.gitFileRow(row, p, files[row.Index])
+		})
 	})
 }
 
@@ -508,6 +521,9 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, f gitx.FileStat
 		ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 		title := ui.Text(c, name).TextColor(markColor(p, mark.kind)).SingleLine().MinWidth(0).Shrink(0).
 			MaxWidth(theme.TabTitleMax)
+		if row.Selected() {
+			title.TextColor(p.AccentText)
+		}
 		if mark.kind == markDeleted {
 			title.Strikethrough()
 		}
@@ -533,12 +549,16 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, f gitx.FileStat
 			Width(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).Label(markName(mark)).Tooltip(markName(mark))
 	})
 	if e.RowClicked() {
-		mode := diffWorking
-		if checkOf(f) == ui.CheckOn {
-			mode = diffStaged
-		}
-		w.openDiff(mode, abs, 0)
+		w.openGitFileDiff(f)
 	}
+}
+
+func (w *Workbench) openGitFileDiff(f gitx.FileStatus) {
+	mode := diffWorking
+	if checkOf(f) == ui.CheckOn {
+		mode = diffStaged
+	}
+	w.openDiff(mode, w.git.absPath(f.Path), 0)
 }
 
 // stageBox is a file's check box: checked once staged, mixed while part

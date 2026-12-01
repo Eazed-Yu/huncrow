@@ -196,15 +196,21 @@
   "@actionClosePanel": {
     "description": "Hides the bottom panel."
   },
-  "terminalEmpty": "Terminal sessions will appear here.",
+  "terminalEmpty": "Choose {action} to start a session.",
   "@terminalEmpty": {
-    "description": "The terminal section before a session starts."
+    "description": "Empty panel hint naming the action and its configured keyboard shortcut.",
+    "placeholders": {
+      "action": { "type": "String" }
+    }
   },
-  "problemsEmpty": "No problems have been detected.",
+  "problemsEmpty": "Choose {action} to get started. Diagnostics appear here as you edit.",
   "@problemsEmpty": {
-    "description": "The problems section without diagnostics."
+    "description": "Empty panel hint naming the action and its configured keyboard shortcut.",
+    "placeholders": {
+      "action": { "type": "String" }
+    }
   },
-  "outputEmpty": "No output yet.",
+  "outputEmpty": "Use the channel selector above to view other logs.",
   "@outputEmpty": {
     "description": "The output section before anything is logged."
   },
@@ -460,7 +466,7 @@
   "@bannerNoHighlight": {
     "description": "The banner over a file too large to highlight."
   },
-  "bannerReadOnly": "The file is read-only.",
+  "bannerReadOnly": "This file is read-only. Check its permissions if you need to edit it.",
   "@bannerReadOnly": {
     "description": "The banner over a file the user cannot write."
   },
@@ -990,7 +996,7 @@
       }
     }
   },
-  "searchNoResults": "No results",
+  "searchNoResults": "No results. Try another query or adjust the search filters.",
   "@searchNoResults": {
     "description": "The search view's summary when nothing matches."
   },
@@ -3124,9 +3130,12 @@
   "@menuActionColumnSelectionMode": {
     "description": "Selection menu checkbox toggling rectangular column selection mode."
   },
-  "menuToastUpdatesComingSoon": "Updates coming soon",
-  "@menuToastUpdatesComingSoon": {
-    "description": "Placeholder toast shown when checking for updates."
+  "updateVersionAvailable": "Check for Updates… Version {version} is available",
+  "@updateVersionAvailable": {
+    "description": "Tooltip and accessible name for the update button when a new version is available.",
+    "placeholders": {
+      "version": { "type": "String" }
+    }
   },
   "settingEditorSelectionMode": "Selection Mode",
   "@settingEditorSelectionMode": {
@@ -3231,5 +3240,133 @@
   "settingEditorScrollPastEndHint": "Allow scrolling past the last line of the file.",
   "@settingEditorScrollPastEndHint": {
     "description": "Description of the editor.scrollPastEnd setting."
+  },
+  "filesFolderEmpty": "This folder is empty.",
+  "@filesFolderEmpty": {
+    "description": "Message for an open folder with no files."
+  },
+  "searchInvalidRegex": "Invalid regular expression. Edit the pattern or turn off Use Regular Expression.",
+  "@searchInvalidRegex": {
+    "description": "Search summary when the regular expression is invalid."
+  },
+  "actionRetry": "Retry",
+  "@actionRetry": {
+    "description": "Button to retry a failed file operation."
+  },
+  "fileReadHint": "Check that the file is accessible, then retry opening it. Details are in Output.",
+  "@fileReadHint": {
+    "description": "Next step after a file could not be read."
+  },
+  "fileReadPermission": "You do not have permission to read this file. Check its permissions, then retry.",
+  "@fileReadPermission": {
+    "description": "Next step after a file read was denied."
+  },
+  "fileReadMissing": "The file could not be found. Check its location, then retry.",
+  "@fileReadMissing": {
+    "description": "Next step when a file does not exist."
+  },
+  "fileReadError": "Couldn’t open {name}: {error}",
+  "@fileReadError": {
+    "description": "Detailed file read error in the Output panel.",
+    "placeholders": {
+      "name": { "type": "String" },
+      "error": { "type": "String" }
+    }
+  },
+  "savePermissionHint": "Check write permissions, then retry saving.",
+  "@savePermissionHint": {
+    "description": "Next step after an attempt to save was denied."
+  },
+  "saveRetryHint": "Couldn’t save the file. Check Output for details, then retry.",
+  "@saveRetryHint": {
+    "description": "Next step after a file could not be saved."
+  },
+  "bannerDeletedOnDisk": "This file was deleted from disk.",
+  "@bannerDeletedOnDisk": {
+    "description": "Editor banner for a file deleted outside the app."
+  },
+  "actionRecreateFile": "Recreate File",
+  "@actionRecreateFile": {
+    "description": "Button to save a new copy at the deleted file’s original location."
+  },
+  "tabUnsavedDeleted": "This file was deleted from disk and has unsaved changes.",
+  "@tabUnsavedDeleted": {
+    "description": "Accessible description for a tab whose file was deleted while it has unsaved changes."
+  },
+  "problemCount": "{count, plural, one {# problem} other {# problems}}",
+  "@problemCount": {
+    "description": "Accessible problem count for a badge.",
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "titlePathSeparator": "/",
+  "@titlePathSeparator": {
+    "description": "Separator between project and branch in the title bar."
+  },
+  "titleUncommittedMarker": "*",
+  "@titleUncommittedMarker": {
+    "description": "Symbol marking the current branch with uncommitted changes."
+  },
+  "searchCaseGlyph": "Aa",
+  "@searchCaseGlyph": {
+    "description": "Symbol on the case-sensitive search toggle."
+  },
+  "searchWordGlyph": "ab",
+  "@searchWordGlyph": {
+    "description": "Symbol on the whole-word search toggle."
+  },
+  "searchRegexGlyph": ".*",
+  "@searchRegexGlyph": {
+    "description": "Symbol on the regular-expression search toggle."
+  },
+  "confirmTrashTitle": "Delete {name}?",
+  "@confirmTrashTitle": {
+    "description": "Confirmation title before moving a workspace file or folder to the system trash.",
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "confirmTrashBody": "Restore the item from the system trash if you need it again.",
+  "@confirmTrashBody": {
+    "description": "Explains how to recover an item moved to the system trash."
+  },
+  "confirmUseDisk": "Use the disk version of {name}?",
+  "@confirmUseDisk": {
+    "description": "Confirmation title before replacing unsaved edits with the disk version.",
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "themeDefaultCustomName": "Custom Theme",
+  "@themeDefaultCustomName": {
+    "description": "Default name of a new theme when there is no base name."
+  },
+  "themeCustomSuffix": "Custom",
+  "@themeCustomSuffix": {
+    "description": "Suffix added to the name of a duplicated theme. Use one word without spaces."
+  },
+  "outputGitDiscard": "Discarding changes to {files}",
+  "@outputGitDiscard": {
+    "description": "Output line when discarding Git changes to the listed files.",
+    "placeholders": {
+      "files": { "type": "String" }
+    }
+  },
+  "statusDiagnosticCounts": "{errors}, {warnings}",
+  "@statusDiagnosticCounts": {
+    "description": "Accessible status bar title combining pluralized error and warning counts.",
+    "placeholders": {
+      "errors": { "type": "String" },
+      "warnings": { "type": "String" }
+    }
+  },
+  "problemSeverityMessage": "{severity}: {message}",
+  "@problemSeverityMessage": {
+    "description": "Accessible Problems panel row title with severity and diagnostic text.",
+    "placeholders": {
+      "severity": { "type": "String" },
+      "message": { "type": "String" }
+    }
   }
 }

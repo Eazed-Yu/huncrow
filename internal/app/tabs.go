@@ -61,8 +61,9 @@ type docTab struct {
 	// replaces, until it is edited or double-clicked.
 	preview      bool
 	kind         tabKind
-	err          string
+	err          error
 	st           *editor.State
+	tabHandle    ui.Handle
 	editorHandle ui.Handle
 	editorBounds ui.Rect
 	img          ui.ImageSource
@@ -102,6 +103,7 @@ type docTab struct {
 	// saving tells a save is under way; recheck that the file changed on
 	// disk meanwhile.
 	saving, recheck bool
+	saveErr         error
 	// deleted tells the file is gone from disk; conflict that it changed
 	// there while edited, which the banner asks about; force that the
 	// user keeps their version, which the next save writes over the disk's.
@@ -484,7 +486,8 @@ func (w *Workbench) tabBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			})
 		}
 		if wrap {
-			ui.Row(c.Key("tabs-wrap-" + gs)).Grow(1).MinWidth(0).Wrap().Gap(theme.Space4).Role(ui.RoleTabList).Children(func() {
+			ui.Row(c.Key("tabs-wrap-" + gs)).Grow(1).MinWidth(0).Wrap().Gap(theme.Space4).
+				Role(ui.RoleTabList).Children(func() {
 				if len(gt) == 0 {
 					welcomeTab(c.Key("tab-welcome-"+gs), p)
 				}
@@ -890,12 +893,19 @@ func welcomeTab(c *ui.Context, p *theme.Palette) {
 // pointer.
 func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab, gi, activeID int) {
 	on := t.id == activeID
-	groupActive := !w.splitOpen || gi == w.activeGroup
 	gu := &w.tabGroup[gi]
 	name := t.name()
-	b := ui.ButtonBase(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(0).
+	group := ui.Row(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(0).Role(ui.RoleGroup)
+	group.Children(func() { w.tabContents(c, p, t, group, gu, name, on) })
+}
+
+func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, group ui.Element, gu *tabGroupUI, name string, on bool) {
+	b := ui.ButtonBase(c.Key("tab-select")).Height(theme.TabHeight).Grow(1).
 		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
-		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name).Cursor(ui.CursorPointer)
+		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name).Cursor(ui.CursorPointer).
+		Bind(&t.tabHandle)
+	b.OnShortcut(0, ui.KeyLeft, func() { w.focusAdjacentTab(c, t, -1) })
+	b.OnShortcut(0, ui.KeyRight, func() { w.focusAdjacentTab(c, t, 1) })
 	if !w.set.WorkbenchTabsWrap && gu.tabRevealID != 0 && gu.tabRevealID == t.id {
 		b.ScrollIntoView()
 		gu.tabRevealID = 0
@@ -908,61 +918,60 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab, gi, ac
 	default:
 		b.Tooltip(w.relPath(t.path))
 	}
-	if on {
-		b.Selected(true)
-	}
-	hovered := b.Hovered()
-	color := p.Text2
+	b.Selected(on).Background(ui.Transparent)
 	switch {
-	case on && groupActive:
-		theme.ShadowTab.On(b.Background(p.Base).BorderColor(p.Line), p)
-		color = p.Text
-	case on:
-		b.Background(p.Base).BorderColor(p.Line)
-		color = p.Text2
-	case hovered:
+	case t.deleted && t.dirty():
+		b.Description(locales.TabUnsavedDeleted())
+	case t.deleted:
+		b.Description(locales.BannerDeletedOnDisk())
+	case t.dirty():
+		b.Description(locales.TabUnsaved())
+	}
+	hovered := group.Hovered() || b.Hovered()
+	showClose := hovered || group.FocusWithin()
+	if hovered {
 		b.Background(p.Hover)
+	}
+	iconColor := p.Text2
+	if on {
+		iconColor = p.AccentText
 	}
 	b.Children(func() {
 		switch t.kind {
 		case kindSettings:
-			ui.Icon(c, icons.Settings).FontSize(theme.TabIconSize).TextColor(p.Text2).Shrink(0)
+			ui.Icon(c, icons.Settings).FontSize(theme.TabIconSize).TextColor(iconColor).Shrink(0)
 		case kindDiff:
-			ui.Icon(c, icons.Diff).FontSize(theme.TabIconSize).TextColor(p.Text2).Shrink(0)
+			ui.Icon(c, icons.Diff).FontSize(theme.TabIconSize).TextColor(iconColor).Shrink(0)
 		default:
 			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
 		}
-		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().
+		title := ui.Text(c, name).FontSize(theme.FontUI).TextColor(p.Text2).SingleLine().
 			MaxWidth(theme.TabTitleMax)
+		if on {
+			title.TextColor(p.Text).FontWeight(theme.WeightSemibold)
+		}
 		if t.preview {
 			title.Italic()
 		}
 		if t.deleted {
 			title.Strikethrough()
 		}
-		switch {
-		case hovered:
-			x := ui.ButtonBase(c.Key("close-"+strconv.Itoa(t.id))).Size(theme.TabCloseSize, theme.TabCloseSize).
-				Shrink(0).Center().Radius(theme.RadiusS).Label(locales.ActionCloseTab()).
-				Tooltip(w.withKeys(locales.ActionCloseTab(), "tab.close")).Cursor(ui.CursorPointer)
-			if x.Hovered() {
-				x.Background(p.Hover)
+		slot := ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().PassThrough()
+		if !showClose {
+			color := p.Text3
+			if t.dirty() {
+				color = p.Accent
 			}
-			x.Children(func() { ui.Icon(c, icons.Close).FontSize(theme.IconSmall).TextColor(p.Text2) })
-			if x.Clicked() {
-				w.closeTabs([]int{t.id})
-			}
-		case t.dirty():
-			ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().
-				Label(locales.TabUnsaved()).Children(func() {
-				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(p.Accent)
-			})
-		default:
-			ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().Children(func() {
-				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(p.Text3)
+			slot.Children(func() {
+				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(color)
 			})
 		}
 	})
+	if showClose {
+		IconButton{Icon: icons.Close, Label: locales.ActionCloseTab(), Keys: w.shortcut("tab.close"), Size: Compact}.
+			Build(c.Key("close-" + strconv.Itoa(t.id))).Absolute().Right(theme.Space5).
+			Top(theme.TabCloseOffset).OnClick(func() { w.closeTabs([]int{t.id}) })
+	}
 	tabID := t.id
 	w.contextMenu(b, func() []menuEntry { return w.tabContextMenuEntries(tabID) })
 	if btn, ok := b.PressedButton(); ok && btn == 2 {
@@ -974,6 +983,15 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab, gi, ac
 	}
 	if b.Clicked() {
 		w.activate(t.id, true)
+	}
+}
+
+func (w *Workbench) focusAdjacentTab(c *ui.Context, current *docTab, step int) {
+	tabs := w.groupTabs(current.group)
+	if i := slices.Index(tabs, current); i >= 0 {
+		next := tabs[(i+step+len(tabs))%len(tabs)]
+		next.tabHandle.Focus(c)
+		w.tabGroup[current.group].tabRevealID = next.id
 	}
 }
 

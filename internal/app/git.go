@@ -1050,7 +1050,7 @@ func (w *Workbench) discard(files []string) {
 		return
 	}
 	g.busy = true
-	w.logf(outputGit, false, locales.OutputGitCommand("discard "+strings.Join(files, " ")))
+	w.logf(outputGit, false, locales.OutputGitDiscard(strings.Join(files, ", ")))
 	var undo gitx.Undo
 	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
 		u, err := r.Discard(ctx, files...)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"regexp/syntax"
 	"slices"
 	"strconv"
 	"strings"
@@ -56,7 +57,7 @@ type searchState struct {
 	files          []*searchFile
 	rows           []searchRow
 	summary        search.Summary
-	err            string
+	err            error
 	list           ui.ListState
 	replacing      bool
 }
@@ -153,7 +154,10 @@ func (w *Workbench) runSearch() {
 	s := &w.search
 	w.stopSearch()
 	s.asked, s.pending = s.signature(), ""
-	s.files, s.rows, s.err, s.summary = nil, nil, "", search.Summary{}
+	s.files, s.rows, s.err, s.summary = nil, nil, nil, search.Summary{}
+	if s.list.Selected != nil {
+		*s.list.Selected = -1
+	}
 	s.list.ScrollTo(0, ui.Start)
 	if s.query == "" || w.ws == nil {
 		return
@@ -207,7 +211,8 @@ func (w *Workbench) runSearch() {
 			s := &w.search
 			s.running, s.summary = false, sum
 			if err != nil && !errors.Is(err, context.Canceled) {
-				s.err = err.Error()
+				s.err = err
+				w.logf(outputApp, true, locales.SearchFailed(err.Error()))
 			}
 		})
 	}()
@@ -248,7 +253,7 @@ func (w *Workbench) dropResults() {
 	w.stopSearch()
 	s := &w.search
 	s.asked, s.pending = "", ""
-	s.files, s.rows, s.err, s.summary = nil, nil, "", search.Summary{}
+	s.files, s.rows, s.err, s.summary = nil, nil, nil, search.Summary{}
 	s.list.ScrollTo(0, ui.Start)
 }
 
@@ -258,7 +263,7 @@ func (w *Workbench) clearSearch() {
 	s := &w.search
 	s.query, s.replace = "", ""
 	s.asked, s.pending = s.signature(), ""
-	s.files, s.rows, s.err, s.summary = nil, nil, "", search.Summary{}
+	s.files, s.rows, s.err, s.summary = nil, nil, nil, search.Summary{}
 	s.focus = true
 }
 
@@ -347,9 +352,9 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 				if in.Submitted() {
 					w.runSearch()
 				}
-				searchToggle(c.Key("search-case"), p, "Aa", locales.SearchMatchCase(), &s.caseSens)
-				searchToggle(c.Key("search-word"), p, "ab", locales.SearchWholeWord(), &s.word)
-				searchToggle(c.Key("search-regex"), p, ".*", locales.SearchRegex(), &s.re)
+				searchToggle(c.Key("search-case"), p, locales.SearchCaseGlyph(), locales.SearchMatchCase(), &s.caseSens)
+				searchToggle(c.Key("search-word"), p, locales.SearchWordGlyph(), locales.SearchWholeWord(), &s.word)
+				searchToggle(c.Key("search-regex"), p, locales.SearchRegexGlyph(), locales.SearchRegex(), &s.re)
 			})
 		if !s.showReplace {
 			return
@@ -372,17 +377,16 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 }
 
 // searchToggle is a toggle of the query's options, showing its text, as
-// Aa: on, it has an accent border over the selection's fill.
+// Aa: on, the text glyph is in the accent.
 func searchToggle(c *ui.Context, p *theme.Palette, text, label string, on *bool) {
 	b := ui.ToggleBase(c, on).Size(theme.SearchToggleW, theme.SearchToggleH).Center().Radius(theme.RadiusS).
 		Border(theme.Hairline, ui.Transparent).Cursor(ui.CursorPointer).Label(label).Tooltip(label)
 	color := p.Text2
-	switch {
-	case *on:
-		b.BorderColor(p.Accent).Background(p.Select)
-		color = p.Text
-	case b.Hovered():
+	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
+	}
+	if *on {
+		color = p.AccentText
 	}
 	b.Children(func() {
 		ui.Text(c, text).Font(theme.CodeFont).FontSize(theme.FontToggle).TextColor(color).SingleLine()
@@ -443,10 +447,9 @@ func filterChip(c *ui.Context, p *theme.Palette, icon *ui.SVG, label string, act
 func (w *Workbench) searchSummary(c *ui.Context, p *theme.Palette) {
 	s := &w.search
 	var msg string
+	var syntaxErr *syntax.Error
 	color := p.Text3
 	switch {
-	case s.err != "":
-		msg, color = locales.SearchFailed(s.err), p.Deleted
 	case s.query == "":
 		return
 	case w.ws == nil:
@@ -455,6 +458,10 @@ func (w *Workbench) searchSummary(c *ui.Context, p *theme.Palette) {
 		msg = locales.SearchRunning(s.matchCount(), len(s.files))
 	case s.pending != "":
 		return
+	case errors.As(s.err, &syntaxErr):
+		msg, color = locales.SearchInvalidRegex(), p.Deleted
+	case s.err != nil:
+		msg, color = locales.SearchFailed(s.err.Error()), p.Deleted
 	case len(s.files) == 0:
 		msg = locales.SearchNoResults()
 	default:
@@ -473,6 +480,7 @@ func (w *Workbench) searchSummary(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) searchResults(c *ui.Context, p *theme.Palette) {
 	s := &w.search
 	rows := s.rows
+	selected := keyboardRows(&s.list)
 	s.list.Header = func(i int) bool { return i < len(rows) && rows[i].match < 0 }
 	s.list.Key = func(i int) any { return rows[i] }
 	s.list.Label = func(i int) string {
@@ -483,16 +491,26 @@ func (w *Workbench) searchResults(c *ui.Context, p *theme.Palette) {
 		}
 		return f.res.Matches[r.match].Preview
 	}
-	ui.List(c.Key("search-results"), &s.list, len(rows)).Grow(1).MinHeight(0).
-		Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).
-		Label(locales.SearchResults()).Rows(func(row ui.ListRow) {
-		r := rows[row.Index]
-		f := s.files[r.file]
-		if r.match < 0 {
-			w.searchFileRow(row, p, f)
-		} else {
-			w.searchHitRow(row, p, f, r.match)
-		}
+	listTheme(c, p).Children(func() {
+		ui.List(c.Key("search-results"), &s.list, len(rows)).Grow(1).MinHeight(0).
+			Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).
+			Label(locales.SearchResults()).OnSubmit(func() {
+			if *selected >= 0 && *selected < len(rows) {
+				r := rows[*selected]
+				if r.match >= 0 {
+					f := s.files[r.file]
+					w.openMatch(f.res.Path, f.res.Matches[r.match], false)
+				}
+			}
+		}).Rows(func(row ui.ListRow) {
+			r := rows[row.Index]
+			f := s.files[r.file]
+			if r.match < 0 {
+				w.searchFileRow(row, p, f)
+			} else {
+				w.searchHitRow(row, p, f, r.match)
+			}
+		})
 	})
 }
 
@@ -504,8 +522,9 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 	s := &w.search
 	r := ui.Row(c).Height(theme.SearchFileRow).Padding(0, theme.Space6, 0, theme.Space4).Gap(theme.Space6).
 		Radius(theme.RadiusM).Background(p.Base).FontSize(theme.FontUI).TextColor(p.Text).
-		Cursor(ui.CursorPointer).Label(f.name)
-	if row.Hovered() {
+		Cursor(ui.CursorPointer).Label(f.name).Focusable().Expanded(!f.closed)
+	hot := row.Hovered() || r.Focused()
+	if hot {
 		r.Background(p.Hover.Over(p.Base))
 	}
 	r.Children(func() {
@@ -518,7 +537,7 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 		ui.Text(c, f.name).FontWeight(theme.WeightSemibold).SingleLine().Shrink(0).MaxWidth(theme.TabTitleMax)
 		ui.Text(c, f.dir).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
-		if s.showReplace && row.Hovered() {
+		if s.showReplace && hot {
 			replaceDisabled := s.replacing || s.running
 			rb := IconButton{Icon: icons.ReplaceInFile, Label: locales.SearchReplaceInFile(),
 				Disabled: replaceDisabled}.Build(c.Key("replace-file"))
@@ -535,7 +554,7 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 				TextColor(p.Text2).SingleLine()
 		})
 	})
-	if r.RowClicked() {
+	if r.RowClicked() || r.Shortcut(0, ui.KeyEnter) {
 		f.closed = !f.closed
 		w.layoutResults()
 	}
@@ -554,7 +573,11 @@ func (w *Workbench) searchHitRow(row ui.ListRow, p *theme.Palette, f *searchFile
 		r.Background(p.Hover)
 	}
 	r.Children(func() {
-		ui.Text(c, strconv.Itoa(m.Line+1)).FontSize(theme.FontLineNo).TextColor(p.Text3).Width(theme.SearchLineNo).
+		color := p.Text3
+		if row.Selected() {
+			color = p.AccentText
+		}
+		ui.Text(c, strconv.Itoa(m.Line+1)).FontSize(theme.FontLineNo).TextColor(color).Width(theme.SearchLineNo).
 			TextAlign(ui.End).Padding(0, theme.Space10, 0, 0).Shrink(0).SingleLine()
 		before, match, after := previewParts(m)
 		spans := []ui.Span{{Text: before}}
@@ -570,9 +593,6 @@ func (w *Workbench) searchHitRow(row ui.ListRow, p *theme.Palette, f *searchFile
 	})
 	if r.RowClicked() {
 		w.openMatch(f.res.Path, m, true)
-	}
-	if r.RowDoubleClicked() {
-		w.openMatch(f.res.Path, m, false)
 	}
 }
 
