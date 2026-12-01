@@ -142,7 +142,7 @@ func separator(c *ui.Context, p *theme.Palette) {
 // the shortcuts worth knowing first.
 func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 	ui.Column(c).Grow(1).MinHeight(0).Center().Gap(theme.Space8).Padding(theme.Space24).Clip().Children(func() {
-		ui.Icon(c, icons.Brand).FontSize(theme.WelcomeIconSize).TextColor(p.Accent)
+		ui.Image(c, icons.Logo).Size(theme.WelcomeLogoSize, theme.WelcomeLogoSize).Shrink(0)
 		ui.Text(c, locales.AppName()).FontSize(theme.FontHero).FontWeight(theme.WeightSemibold).TextColor(p.Text)
 		ui.Text(c, locales.WelcomeTagline()).FontSize(theme.FontBody).TextColor(p.Text2).TextAlign(ui.Center)
 		if w.ws == nil {

@@ -698,7 +698,7 @@ func (w *Workbench) commitMenuEntries() []menuEntry {
 			Do:       func() { w.commit(commitAmend) },
 		},
 		{
-			Icon:     icons.Brand,
+			Icon:     icons.Signoff,
 			Label:    locales.GitCommitSignoff(),
 			Disabled: none,
 			Do:       func() { w.commit(commitSignoff) },

@@ -989,7 +989,7 @@ func welcomeTab(c *ui.Context, p *theme.Palette) {
 		Label(locales.TabWelcome())
 	theme.ShadowTab.On(t, p)
 	t.Children(func() {
-		ui.Icon(c, icons.Brand).FontSize(theme.TabIconSize).TextColor(p.AccentText)
+		ui.Image(c, icons.Logo).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)
 		ui.Text(c, locales.TabWelcome()).FontSize(theme.FontUI).TextColor(p.Text).SingleLine()
 	})
 }

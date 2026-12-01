@@ -6,6 +6,9 @@
 //
 // The SVGs stroke with currentColor, so ui.Icon draws them in the text color
 // it inherits, or the one TextColor gives it, as high as its FontSize.
+//
+// Logo is the exception: the app icon (resources/icon.png) as a bitmap,
+// cropped to its tile and rounded, drawn in its own colors with ui.Image.
 package icons
 
 import (
@@ -16,6 +19,18 @@ import (
 
 //go:embed svg/*.svg
 var files embed.FS
+
+//go:embed logo.png
+var logoPNG []byte
+
+// Logo is the app icon, for the welcome page and its tab.
+var Logo = func() ui.ImageSource {
+	src, err := ui.DecodeImage(logoPNG)
+	if err != nil {
+		panic("icons: logo: " + err.Error())
+	}
+	return src
+}()
 
 func load(name string) *ui.SVG {
 	data, err := files.ReadFile("svg/" + name + ".svg")
@@ -90,7 +105,6 @@ var (
 	Warning    = load("triangle-alert")
 	Session    = load("square-terminal")
 	FolderOpen = load("folder-open")
-	Brand      = load("feather")
 	Info       = load("info")
 	Recent     = load("history")
 )
@@ -120,6 +134,7 @@ var (
 	Discard   = load("undo-2")
 	OpenFile  = load("file-text")
 	Commit    = load("git-commit-horizontal")
+	Signoff   = load("feather")
 	Remote    = load("cloud")
 	Repo      = load("folder-git-2")
 	NewBranch = load("plus")

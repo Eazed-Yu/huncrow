@@ -231,7 +231,7 @@ const (
 	FileIconSize      float32 = 16
 	TabIconSize       float32 = 15
 	EmptyIconSize     float32 = 28
-	WelcomeIconSize   float32 = 40
+	WelcomeLogoSize   float32 = 64
 
 	BadgeHeight  float32 = 13
 	BadgeRing    float32 = 2
