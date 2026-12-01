@@ -290,28 +290,23 @@ func (w *Workbench) hasSurvivingPeer(t *docTab, closing map[int]bool) bool {
 	return false
 }
 
-// populatePeerTab copies shared buffer and metadata from src into dst, giving
-// dst its own independent editor.State (cursor, selection, scroll) while
-// live-syncing edits via the shared *editor.Buffer.
+func (dst *docTab) copyFileState(src *docTab) {
+	dst.enc, dst.eol, dst.indent = src.enc, src.eol, src.indent
+	dst.stamp, dst.size = src.stamp, src.size
+	dst.savedEnc, dst.savedEOL = src.savedEnc, src.savedEOL
+	dst.metaDirty, dst.metaVer = src.metaDirty, src.metaVer
+	dst.deleted, dst.conflict, dst.force = src.deleted, src.conflict, src.force
+	dst.info, dst.err, dst.saveErr = src.info, src.err, src.saveErr
+}
+
+// populatePeerTab copies the document into a separate editor view with its own
+// caret, selection and scroll position.
 func (w *Workbench) populatePeerTab(dst, src *docTab) {
 	dst.path = src.path
-	dst.enc = src.enc
-	dst.eol = src.eol
-	dst.indent = src.indent
-	dst.stamp = src.stamp
-	dst.size = src.size
-	dst.savedEnc = src.savedEnc
-	dst.savedEOL = src.savedEOL
-	dst.metaDirty = src.metaDirty
-	dst.metaVer = src.metaVer
+	dst.copyFileState(src)
 	dst.indentOverride = src.indentOverride
 	dst.langOverride = src.langOverride
 	dst.customLang = src.customLang
-	dst.info = src.info
-	dst.deleted = src.deleted
-	dst.saveErr = src.saveErr
-	dst.conflict = src.conflict
-	dst.force = src.force
 	dst.loadGen = src.loadGen
 
 	switch src.kind {
@@ -372,23 +367,15 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 	}
 }
 
-// syncPeerAfterSave propagates saved disk stamp, clean metadata, and cleared
-// deleted/conflict/force flags to all peer tabs sharing path or buffer with t.
-func (w *Workbench) syncPeerAfterSave(t *docTab, path string, enc document.Encoding, eol document.EOL, stamp document.Stamp) {
+// syncPeerAfterSave updates the disk baseline without losing newer metadata.
+func (w *Workbench) syncPeerAfterSave(t *docTab, path string, metaVer uint64, enc document.Encoding, eol document.EOL, stamp document.Stamp) {
 	for _, peer := range w.peerTabs(t) {
 		if peer.path == path {
 			peer.stamp = stamp
 		}
-		peer.deleted = false
+		peer.deleted, peer.conflict, peer.force = false, false, false
 		peer.saveErr = nil
-		peer.conflict = false
-		peer.force = false
-		peer.enc = enc
-		peer.eol = eol
-		peer.savedEnc = enc
-		peer.savedEOL = eol
-		peer.metaDirty = false
-		peer.metaVer++
+		peer.savedMetadata(metaVer, enc, eol)
 	}
 }
 
@@ -396,21 +383,7 @@ func (w *Workbench) syncPeerAfterSave(t *docTab, path string, enc document.Encod
 // selections to the refreshed shared buffer length.
 func (w *Workbench) syncPeerAfterLoad(t *docTab) {
 	for _, peer := range w.peerTabs(t) {
-		peer.enc = t.enc
-		peer.eol = t.eol
-		peer.indent = t.indent
-		peer.stamp = t.stamp
-		peer.size = t.size
-		peer.savedEnc = t.savedEnc
-		peer.savedEOL = t.savedEOL
-		peer.metaDirty = t.metaDirty
-		peer.metaVer++
-		peer.deleted = t.deleted
-		peer.err = t.err
-		peer.saveErr = t.saveErr
-		peer.conflict = t.conflict
-		peer.force = t.force
-		peer.info = t.info
+		peer.copyFileState(t)
 		if t.kind == kindText && t.st != nil {
 			if peer.st != nil {
 				peer.st.ReadOnly = t.st.ReadOnly

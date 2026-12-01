@@ -103,8 +103,8 @@ type docTab struct {
 	checkGen uint64
 	// saving tells a save is under way; recheck that the file changed on
 	// disk meanwhile.
-	saving, recheck bool
-	saveErr         error
+	saving, recheck, saveAgain bool
+	saveErr                    error
 	// deleted tells the file is gone from disk; conflict that it changed
 	// there while edited, which the banner asks about; force that the
 	// user keeps their version, which the next save writes over the disk's.
@@ -144,6 +144,18 @@ type docTab struct {
 func (t *docTab) dirty() bool { return (t.st != nil && t.st.Buffer.Modified()) || t.metaDirty }
 
 func (t *docTab) needsClosePrompt() bool { return t.dirty() || t.deleted }
+
+func (t *docTab) updateMetaDirty() {
+	t.metaDirty = t.eol != t.savedEOL || effectiveEncoding(t.enc) != effectiveEncoding(t.savedEnc)
+}
+
+func (t *docTab) savedMetadata(version uint64, enc document.Encoding, eol document.EOL) {
+	t.savedEnc, t.savedEOL = enc, eol
+	if t.metaVer == version {
+		t.enc, t.eol = enc, eol
+	}
+	t.updateMetaDirty()
+}
 
 func (t *docTab) name() string {
 	switch t.kind {

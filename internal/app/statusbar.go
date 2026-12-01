@@ -337,9 +337,7 @@ func (w *Workbench) saveTabWithEncoding(t *docTab, enc document.Encoding) {
 	if t == nil || t.kind != kindText || t.st == nil || t.st.ReadOnly {
 		return
 	}
-	t.enc = enc
-	t.metaVer++
-	t.metaDirty = true
+	w.setTabMetadata(t, enc, t.eol)
 	w.saveTab(t, true)
 }
 
@@ -352,12 +350,20 @@ func (w *Workbench) setTabEOL(t *docTab, eol document.EOL) {
 	if t.eol == eol {
 		return
 	}
-	t.eol = eol
-	t.metaVer++
-	t.preview = false
-	t.metaDirty = (t.savedEOL == "" || t.eol != t.savedEOL) ||
-		(t.savedEnc != "" && effectiveEncoding(t.enc) != effectiveEncoding(t.savedEnc))
+	w.setTabMetadata(t, t.enc, eol)
 	w.toast(locales.StatusEOLChanged(eolName(eol)))
+}
+
+func (w *Workbench) setTabMetadata(t *docTab, enc document.Encoding, eol document.EOL) {
+	version := t.metaVer + 1
+	for _, tab := range append(w.peerTabs(t), t) {
+		if tab.st == nil || tab.st.Buffer != t.st.Buffer {
+			continue
+		}
+		tab.enc, tab.eol, tab.metaVer = enc, eol, version
+		tab.preview = false
+		tab.updateMetaDirty()
+	}
 }
 
 // setTabLanguage sets the syntax highlighting language of t's buffer and records

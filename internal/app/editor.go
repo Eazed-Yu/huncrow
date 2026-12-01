@@ -228,6 +228,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 		st.SetScrollY(y)
 	} else if peer := w.textPeerTab(t); peer != nil {
 		sharedPeer = peer
+		t.copyFileState(peer)
 		tab := t
 		t.st = &editor.State{
 			Buffer:  peer.st.Buffer,
@@ -244,7 +245,11 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 			Label:   t.name(),
 		}
 	}
-	t.st.ReadOnly = doc.ReadOnly || long
+	if sharedPeer != nil {
+		t.st.ReadOnly = sharedPeer.st.ReadOnly
+	} else {
+		t.st.ReadOnly = doc.ReadOnly || long
+	}
 	t.kind = kindText
 	w.attachEditorLSP(t)
 	if sharedPeer != nil {
@@ -367,7 +372,11 @@ func (w *Workbench) save(t *docTab) {
 // writes even when the buffer has no pending text edits (for example, after
 // choosing "Save with Encoding").
 func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
-	if t.kind != kindText || t.st == nil || t.saving || t.st.ReadOnly || (!forceWrite && !t.dirty() && !t.deleted) {
+	if t.kind != kindText || t.st == nil || t.st.ReadOnly || (!forceWrite && !t.dirty() && !t.deleted) {
+		return
+	}
+	if saving := w.savingTab(t); saving != nil {
+		saving.saveAgain = saving.saveAgain || forceWrite
 		return
 	}
 	t.saving = true
@@ -398,7 +407,8 @@ func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
 }
 
 func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer uint64, enc document.Encoding, eol document.EOL, stamp document.Stamp, err error) {
-	t.saving = false
+	again := t.saveAgain
+	t.saving, t.saveAgain = false, false
 	if !w.hasTab(t) {
 		return
 	}
@@ -425,20 +435,21 @@ func (w *Workbench) saved(t *docTab, path, text, written string, ver, metaVer ui
 	}
 	t.saveErr = nil
 	t.deleted, t.conflict, t.force = false, false, false
-	if t.metaVer == metaVer {
-		t.savedEnc, t.savedEOL, t.metaDirty = enc, eol, false
-	}
+	t.savedMetadata(metaVer, enc, eol)
 	if t.st.Buffer.Version() == ver {
 		if written != text {
 			t.st.Buffer.Edit(textEdit(text, written))
 		}
 		t.st.Buffer.MarkSaved()
 	}
-	w.syncPeerAfterSave(t, path, enc, eol, stamp)
+	w.syncPeerAfterSave(t, path, metaVer, enc, eol, stamp)
 	w.lspSaveTab(t, written)
 	if t.recheck {
 		t.recheck = false
 		w.check(t)
+	}
+	if again {
+		w.save(t)
 	}
 	w.continueClose()
 }
