@@ -147,3 +147,56 @@ func assertEncodingFixture(t *testing.T, path, want string) {
 		t.Errorf("saved bytes = %x, want %x", got, want)
 	}
 }
+
+func TestLossyDecodingProtectsSource(t *testing.T) {
+	for _, tt := range []struct {
+		name, raw, text string
+		options         LoadOptions
+	}{
+		{"utf8", "a\xffb", "a�b", LoadOptions{}},
+		{"utf16le", "\xff\xfea\x00\x00\xd8b\x00", "a�b", LoadOptions{}},
+		{"utf16be", "\xfe\xff\x00a\xd8\x00\x00b", "a�b", LoadOptions{}},
+		{"gbk", "a\xffb", "a�b", LoadOptions{Fallback: GBK}},
+		{"gb18030", "a\x84\x31\xa4\x37\xffb", "a��b", LoadOptions{Fallback: GB18030}},
+		{"big5", "a\xffb", "a�b", LoadOptions{Fallback: Big5}},
+		{"shiftjis", "a\xffb", "a�b", LoadOptions{Fallback: ShiftJIS}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := writeEncodingFixture(t, tt.raw)
+			doc, err := Load(path, tt.options)
+			if err != nil || !doc.Lossy || doc.Text != tt.text {
+				t.Fatalf("Load = %+v, %v", doc, err)
+			}
+			decoded, err := Decode(path, []byte(tt.raw), tt.options)
+			if err != nil || !decoded.Lossy || decoded.Text != tt.text {
+				t.Fatalf("Decode = %+v, %v", decoded, err)
+			}
+			for _, force := range []bool{false, true} {
+				_, err := Save(path, doc.Text, UTF8, LF, doc.Stamp, SaveOptions{Force: force})
+				if !errors.Is(err, ErrLossy) {
+					t.Fatalf("Save (Force %t) = %v, want ErrLossy", force, err)
+				}
+				assertEncodingFixture(t, path, tt.raw)
+			}
+		})
+	}
+}
+
+func TestSaveAfterLosslessReopen(t *testing.T) {
+	const raw = "caf\xe9"
+	path := writeEncodingFixture(t, raw)
+	stamp := fixtureStamp(t, path)
+	if _, err := Save(path, "café", UTF8, LF, stamp, SaveOptions{}); !errors.Is(err, ErrLossy) {
+		t.Fatalf("Save with raw stamp = %v, want ErrLossy", err)
+	}
+	assertEncodingFixture(t, path, raw)
+
+	doc, err := Load(path, LoadOptions{Encoding: Latin1})
+	if err != nil || doc.Lossy || doc.Text != "café" {
+		t.Fatalf("Load = %+v, %v", doc, err)
+	}
+	if _, err := Save(path, doc.Text, UTF8, LF, doc.Stamp, SaveOptions{SourceEncoding: doc.Encoding}); err != nil {
+		t.Fatal(err)
+	}
+	assertEncodingFixture(t, path, "café")
+}

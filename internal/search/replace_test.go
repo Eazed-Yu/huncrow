@@ -260,3 +260,21 @@ func TestReplaceCanceledBeforeWriting(t *testing.T) {
 		t.Fatalf("canceled Replace = %+v, %v", got, err)
 	}
 }
+
+func TestReplaceSkipsLossyUTF16(t *testing.T) {
+	const raw = "\xff\xfef\x00o\x00o\x00\x00\xd8"
+	root := searchTempDir(t)
+	path := writeSearchFixture(t, root, "lossy.txt", raw)
+	stamp, err := document.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := Replace(t.Context(), root, Query{Pattern: "foo"}, "bar", []ReplaceTarget{{Path: path, Stamp: stamp}})
+	if err != nil || got.Files != 0 || len(got.Skipped) != 1 || !errors.Is(got.Skipped[0].Reason, document.ErrLossy) {
+		t.Fatalf("Replace = %+v, %v", got, err)
+	}
+	if disk := readSearchFixture(t, path); disk != raw {
+		t.Errorf("disk bytes = %x, want %x", disk, raw)
+	}
+}

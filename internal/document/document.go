@@ -68,6 +68,7 @@ type Doc struct {
 	EOL      EOL
 	Indent   Indent
 	ReadOnly bool
+	Lossy    bool // Text contains substitutions for undecodable bytes.
 	Stamp    Stamp
 }
 
@@ -82,6 +83,7 @@ var (
 	ErrConflict    = errors.New("document: file changed on disk")
 	ErrUnsupported = errors.New("document: unsupported encoding")
 	ErrNotText     = errors.New("document: not a text file")
+	ErrLossy       = errors.New("document: reopen with an encoding that decodes the original bytes")
 )
 
 // Load reads a regular file, identifies its kind and decodes text when present.
@@ -112,6 +114,7 @@ func Load(path string, o LoadOptions) (*Doc, error) {
 	if err != nil {
 		return nil, err
 	}
+	stamp.lossy = doc.Lossy
 	doc.Path, doc.Stamp, doc.ReadOnly = path, stamp, readOnly
 	return doc, nil
 }
@@ -153,11 +156,11 @@ func decodeDocument(name string, data []byte, o LoadOptions) (*Doc, error) {
 	doc := &Doc{Kind: detectKind(name, data)}
 	ext := strings.ToLower(filepath.Ext(name))
 	if doc.Kind == Text || (doc.Kind == Image && ext == ".svg") {
-		decoded, encoding, err := decodeText(data, o.Encoding, o.Fallback)
+		decoded, encoding, lossy, err := decodeText(data, o.Encoding, o.Fallback)
 		if err != nil {
 			return nil, err
 		}
-		doc.Encoding = encoding
+		doc.Encoding, doc.Lossy = encoding, lossy
 		doc.Text, doc.EOL = normalizeEOL(decoded)
 		doc.Indent = detectIndent(doc.Text)
 	}

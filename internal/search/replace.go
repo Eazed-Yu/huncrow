@@ -112,6 +112,9 @@ func (r replacement) replaceFile(ctx context.Context, root string, target Replac
 	if !searchable(doc) {
 		return 0, document.ErrNotText
 	}
+	if doc.Lossy {
+		return 0, document.ErrLossy
+	}
 	if doc.Encoding == document.Latin1 {
 		return 0, fmt.Errorf("%w: cannot determine original file encoding", document.ErrUnsupported)
 	}

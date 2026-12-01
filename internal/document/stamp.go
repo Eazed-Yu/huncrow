@@ -15,6 +15,7 @@ type Stamp struct {
 	Size    int64
 	ModTime time.Time
 	Sum     [32]byte
+	lossy   bool // The buffer associated with this stamp lost source characters.
 }
 
 type State uint8

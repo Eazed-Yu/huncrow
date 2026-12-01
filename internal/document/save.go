@@ -17,11 +17,15 @@ type SaveOptions struct {
 	TrimTrailingSpace bool
 	FinalNewline      bool
 	Force             bool
+	SourceEncoding    Encoding // Encoding used to read the existing buffer, if known.
 }
 
 // Save writes encoded text atomically. A zero expected stamp requests a new
 // file. The conflict check is optimistic with respect to other disk writers.
 func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions) (Stamp, error) {
+	if expect.lossy {
+		return Stamp{}, ErrLossy
+	}
 	if eol != LF && eol != CRLF {
 		return Stamp{}, fmt.Errorf("document: unsupported end of line %q", eol)
 	}
@@ -33,7 +37,7 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 	if err != nil {
 		return Stamp{}, err
 	}
-	destination, err := saveDestination(path, expect, o.Force)
+	destination, err := saveDestination(path, expect, enc, o)
 	if err != nil {
 		return Stamp{}, err
 	}
@@ -47,8 +51,8 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 	return Stamp{Size: int64(len(data)), ModTime: info.ModTime(), Sum: sha256.Sum256(data)}, nil
 }
 
-func saveDestination(path string, expect Stamp, force bool) (string, error) {
-	if !force && expect == (Stamp{}) {
+func saveDestination(path string, expect Stamp, enc Encoding, o SaveOptions) (string, error) {
+	if !o.Force && expect == (Stamp{}) {
 		if _, err := os.Lstat(path); err == nil {
 			return "", ErrConflict
 		} else if !errors.Is(err, fs.ErrNotExist) {
@@ -57,18 +61,34 @@ func saveDestination(path string, expect Stamp, force bool) (string, error) {
 		return resolveSaveParent(path)
 	}
 	destination, err := resolveSaveTarget(path)
-	if !force && errors.Is(err, fs.ErrNotExist) {
+	if !o.Force && errors.Is(err, fs.ErrNotExist) {
 		return "", ErrConflict
 	}
-	if err != nil || force {
+	if err != nil {
 		return destination, err
 	}
-	state, err := checkFile(destination, expect, false)
+	raw, info, err := readDocument(destination, defaultMaxSize)
+	if errors.Is(err, fs.ErrNotExist) {
+		if o.Force {
+			return destination, nil
+		}
+		return "", ErrConflict
+	}
 	if err != nil {
 		return "", err
 	}
-	if state != Unchanged {
+	if !o.Force && (int64(len(raw)) != expect.Size || info.Size() != expect.Size || sha256.Sum256(raw) != expect.Sum) {
 		return "", ErrConflict
+	}
+	if info.Size() > defaultMaxSize || int64(len(raw)) > defaultMaxSize {
+		return "", ErrNotText
+	}
+	_, _, lossy, err := decodeText(raw, o.SourceEncoding, enc)
+	if err != nil {
+		return "", err
+	}
+	if lossy {
+		return "", ErrLossy
 	}
 	return destination, nil
 }
