@@ -5,7 +5,9 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -139,8 +141,8 @@ func resolveSavePath(path string, create bool) (string, error) {
 	return destination, nil
 }
 
-func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) error {
-	raw, info, err := readDocument(destination, defaultReadOnlyOver)
+func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) (err error) {
+	file, info, err := openDocument(destination, math.MaxInt64)
 	if errors.Is(err, fs.ErrNotExist) {
 		if o.Force {
 			return nil
@@ -150,7 +152,8 @@ func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) er
 	if err != nil {
 		return err
 	}
-	if err := checkSaveContents(raw, info, expect, enc, o); err != nil {
+	defer func() { err = errors.Join(err, file.Close()) }()
+	if err := checkSaveContents(file, info, expect, enc, o); err != nil {
 		return err
 	}
 	info, err = regularFileInfo(destination)
@@ -164,12 +167,22 @@ func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) er
 	return checkWriteAccess(destination, readOnly, err)
 }
 
-func checkSaveContents(raw []byte, info fs.FileInfo, expect Stamp, enc Encoding, o SaveOptions) error {
-	if info.Size() > defaultReadOnlyOver || int64(len(raw)) > defaultReadOnlyOver {
-		return ErrReadOnly
-	}
-	if !o.Force && (int64(len(raw)) != expect.Size || info.Size() != expect.Size || sha256.Sum256(raw) != expect.Sum) {
+func checkSaveContents(file *os.File, info fs.FileInfo, expect Stamp, enc Encoding, o SaveOptions) error {
+	if !o.Force && info.Size() != expect.Size {
 		return ErrConflict
+	}
+	if info.Size() > defaultReadOnlyOver {
+		return checkOversizeSave(file, expect, o.Force)
+	}
+	raw, _, err := readLimited(file, info, defaultReadOnlyOver)
+	if err != nil {
+		return err
+	}
+	if !o.Force && (int64(len(raw)) != expect.Size || sha256.Sum256(raw) != expect.Sum) {
+		return ErrConflict
+	}
+	if int64(len(raw)) > defaultReadOnlyOver {
+		return ErrReadOnly
 	}
 	_, _, lossy, err := decodeText(raw, o.SourceEncoding, enc)
 	if err != nil {
@@ -179,6 +192,23 @@ func checkSaveContents(raw []byte, info fs.FileInfo, expect Stamp, enc Encoding,
 		return ErrLossy
 	}
 	return nil
+}
+
+func checkOversizeSave(file *os.File, expect Stamp, force bool) error {
+	if force || expect.Sum == ([32]byte{}) {
+		return ErrReadOnly
+	}
+	// Reading one byte beyond the expected size detects growth during hashing.
+	limit := min(expect.Size, math.MaxInt64-1) + 1
+	hash := sha256.New()
+	size, err := io.Copy(hash, io.LimitReader(file, limit))
+	if err != nil {
+		return err
+	}
+	if size != expect.Size || [32]byte(hash.Sum(nil)) != expect.Sum {
+		return ErrConflict
+	}
+	return ErrReadOnly
 }
 
 func checkWriteAccess(destination string, readOnly bool, err error) error {

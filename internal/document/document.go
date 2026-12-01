@@ -182,33 +182,32 @@ func decodeDocument(name string, data []byte, o LoadOptions) (*Doc, error) {
 }
 
 func readDocument(path string, limit int64) (_ []byte, _ fs.FileInfo, err error) {
-	info, err := regularFileInfo(path)
-	if err != nil {
-		return nil, nil, err
+	file, info, err := openDocument(path, limit)
+	if file == nil {
+		return nil, info, err
 	}
-	if info.Size() > limit {
-		return nil, info, nil
+	defer func() { err = errors.Join(err, file.Close()) }()
+	return readLimited(file, info, limit)
+}
+
+// openDocument skips opening files already known to exceed limit.
+func openDocument(path string, limit int64) (*os.File, fs.FileInfo, error) {
+	info, err := regularFileInfo(path)
+	if err != nil || info.Size() > limit {
+		return nil, info, err
 	}
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer func() {
-		if closeErr := file.Close(); closeErr != nil {
-			err = errors.Join(err, closeErr)
-		}
-	}()
 	info, err = file.Stat()
+	if err == nil && !info.Mode().IsRegular() {
+		err = &fs.PathError{Op: "open", Path: path, Err: ErrNotText}
+	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, errors.Join(err, file.Close())
 	}
-	if !info.Mode().IsRegular() {
-		return nil, nil, &fs.PathError{Op: "open", Path: path, Err: ErrNotText}
-	}
-	if info.Size() > limit {
-		return nil, info, nil
-	}
-	return readLimited(file, info, limit)
+	return file, info, nil
 }
 
 func readLimited(file *os.File, info fs.FileInfo, limit int64) ([]byte, fs.FileInfo, error) {

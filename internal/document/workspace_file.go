@@ -86,10 +86,7 @@ func (f File) Stat() (_ Stamp, err error) {
 		return Stamp{}, err
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
-	file, info, err := fsutil.OpenRegular(root, name)
-	if errors.Is(err, fsutil.ErrNotRegular) {
-		err = errors.Join(ErrNotText, err)
-	}
+	file, info, err := (rootFile{root, name}).open()
 	if err != nil {
 		return Stamp{}, err
 	}
@@ -207,14 +204,15 @@ func (f File) checkScopedSave(dir *os.Root, name, target string, expectedParent 
 	if !info.Mode().IsRegular() {
 		return ErrConflict
 	}
-	raw, opened, err := entry.read(defaultReadOnlyOver)
+	file, opened, err := entry.open()
 	if err != nil {
 		return err
 	}
+	defer func() { err = errors.Join(err, file.Close()) }()
 	if !os.SameFile(info, opened) {
 		return ErrConflict
 	}
-	if err := checkSaveContents(raw, info, stamp, enc, o); err != nil {
+	if err := checkSaveContents(file, opened, stamp, enc, o); err != nil {
 		return err
 	}
 	readOnly, err := entry.readOnly(info.Mode())
@@ -227,15 +225,20 @@ type rootFile struct {
 }
 
 func (f rootFile) read(limit int64) (_ []byte, _ fs.FileInfo, err error) {
-	file, info, err := fsutil.OpenRegular(f.root, f.name)
-	if errors.Is(err, fsutil.ErrNotRegular) {
-		err = errors.Join(ErrNotText, err)
-	}
+	file, info, err := f.open()
 	if err != nil {
 		return nil, nil, err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
 	return readLimited(file, info, limit)
+}
+
+func (f rootFile) open() (*os.File, fs.FileInfo, error) {
+	file, info, err := fsutil.OpenRegular(f.root, f.name)
+	if errors.Is(err, fsutil.ErrNotRegular) {
+		err = errors.Join(ErrNotText, err)
+	}
+	return file, info, err
 }
 
 func (f rootFile) readOnly(mode fs.FileMode) (bool, error) {

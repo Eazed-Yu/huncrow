@@ -7,9 +7,77 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/Licoy/huncrow/internal/workspace"
 )
+
+func TestOversizeSaveConflictAndReadOnly(t *testing.T) {
+	t.Run("ordinary", func(t *testing.T) { testOversizeSave(t, false) })
+	t.Run("workspace", func(t *testing.T) { testOversizeSave(t, true) })
+}
+
+func testOversizeSave(t *testing.T, scoped bool) {
+	file, original, updated := oversizeSaveFixture(t, scoped)
+	metadata := original
+	metadata.Sum = [32]byte{}
+	for _, tc := range []struct {
+		name  string
+		stamp Stamp
+		force bool
+		want  error
+	}{
+		{"disk edit", original, false, ErrConflict},
+		{"forced disk edit", original, true, ErrReadOnly},
+		{"unchanged", updated, false, ErrReadOnly},
+		{"metadata only", metadata, false, ErrReadOnly},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := file.Save("replacement", UTF8, LF, tc.stamp, SaveOptions{Force: tc.force})
+			if !errors.Is(err, tc.want) {
+				t.Errorf("Save = %v, want %v", err, tc.want)
+			}
+			if got, err := file.Stat(); err != nil || got != updated {
+				t.Fatalf("disk stamp after rejected save = (%+v, %v), want %+v", got, err, updated)
+			}
+		})
+	}
+}
+
+func oversizeSaveFixture(t *testing.T, scoped bool) (File, Stamp, Stamp) {
+	t.Helper()
+	path := writeFixture(t, "large.txt", "original")
+	file := File{Path: path}
+	if scoped {
+		ws, err := workspace.Open(filepath.Dir(path), workspace.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		file = File{Path: filepath.Base(path), Workspace: ws}
+	}
+	if err := os.Truncate(path, defaultReadOnlyOver+1); err != nil {
+		t.Fatal(err)
+	}
+	setFixtureTime(t, path, time.Unix(1_700_000_000, 0))
+	original, err := file.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, writeErr := f.WriteAt([]byte("!"), original.Size-1)
+	if err := errors.Join(writeErr, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	setFixtureTime(t, path, original.ModTime)
+	updated, err := file.Stat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file, original, updated
+}
 
 func TestWorkspaceDocumentScope(t *testing.T) {
 	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
