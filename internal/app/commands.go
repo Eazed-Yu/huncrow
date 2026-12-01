@@ -1,12 +1,25 @@
 package app
 
-import "github.com/egoist/mygo/ui/editor"
+import (
+	"strings"
+
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/keymap"
+)
+
+const (
+	actionOnboarding   = "onboarding.show"
+	actionImportVSCode = "import.vscode"
+)
 
 // commands is the workbench's command table: what each action of the
 // keymap does. Actions of features still to come say so.
 func (w *Workbench) commands() map[string]func() {
-	return map[string]func(){
+	cmds := map[string]func(){
 		actionCheckUpdates: w.checkForUpdates,
+		actionOnboarding:   w.openOnboarding,
+		actionImportVSCode: w.openVSCodeImport,
 		"omnibar.files":    func() { w.openOmni("") },
 		"omnibar.commands": func() { w.openOmni(prefixCommands) },
 		"omnibar.symbols":  func() { w.openOmni(prefixSymbols) },
@@ -48,6 +61,15 @@ func (w *Workbench) commands() map[string]func() {
 		"tree.newFolder":   func() { w.startCreate(true) },
 		"tree.collapseAll": w.collapseAll,
 	}
+	for _, action := range keymap.Actions() {
+		name, isEditor := strings.CutPrefix(action, "editor.")
+		if isEditor && cmds[action] == nil {
+			if cmd, ok := editor.CommandNamed(name); ok {
+				cmds[action] = func() { w.runEditor(cmd) }
+			}
+		}
+	}
+	return cmds
 }
 
 // run runs action, as its keys or a control ask.

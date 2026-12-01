@@ -27,15 +27,11 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 
 	var entries []menuEntry
 	if st.OnDefinition != nil {
-		defKey := w.shortcut("editor.definition").Text
-		if defKey == "" {
-			defKey = w.editorShortcut(0, "f12")
-		}
 		entries = append(entries,
 			menuEntry{
 				Icon:     icons.CodeFile,
 				Label:    locales.ActionEditorDefinition(),
-				Shortcut: defKey,
+				Shortcut: w.shortcut("editor.definition").Text,
 				Do:       runCmd(editor.GoToDefinition),
 			},
 			menuEntry{Sep: true},
@@ -76,7 +72,7 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 		entries = append(entries, menuEntry{
 			Icon:     icons.Code,
 			Label:    editorMenuToggleComment(),
-			Shortcut: w.editorShortcut(mod, "/"),
+			Shortcut: w.shortcut("editor.toggleComment").Text,
 			Do:       runCmd(editor.ToggleComment),
 		})
 	}
@@ -87,17 +83,18 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 		Sub: []menuEntry{
 			{
 				Label:    editorMenuSelectNextOccurrence(),
-				Shortcut: w.editorShortcut(mod, "d"),
+				Shortcut: w.shortcut("editor.selectNext").Text,
 				Do:       runCmd(editor.SelectNext),
 			},
 			{
 				Label:    editorMenuSelectAllOccurrences(),
-				Shortcut: w.editorShortcut(keymap.Shift|mod, "l"),
+				Shortcut: w.shortcut("editor.selectAllMatches").Text,
 				Do:       runCmd(editor.SelectAllMatches),
 			},
 			{
-				Label: editorMenuExpandSelection(),
-				Do:    runCmd(editor.SelectLarger),
+				Label:    editorMenuExpandSelection(),
+				Shortcut: w.shortcut("editor.selectLarger").Text,
+				Do:       runCmd(editor.SelectLarger),
 			},
 			{
 				Label:    editorMenuSplitIntoLines(),
@@ -123,7 +120,7 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 				{Label: editorMenuSortLines(), Do: runCmd(editor.SortLines)},
 				{Label: editorMenuReverseLines(), Do: runCmd(editor.ReverseLines)},
 				{Label: editorMenuUniqueLines(), Do: runCmd(editor.UniqueLines)},
-				{Label: editorMenuJoinLines(), Do: runCmd(editor.JoinLines)},
+				{Label: editorMenuJoinLines(), Shortcut: w.shortcut("editor.joinLines").Text, Do: runCmd(editor.JoinLines)},
 				{Label: editorMenuTrimTrailingWhitespace(), Do: runCmd(editor.TrimTrailingWhitespace)},
 			},
 		})
@@ -134,10 +131,10 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 			Icon:  icons.CollapseAll,
 			Label: editorMenuFolding(),
 			Sub: []menuEntry{
-				{Label: editorMenuFold(), Do: runCmd(editor.Fold)},
-				{Label: editorMenuUnfold(), Do: runCmd(editor.Unfold)},
-				{Label: editorMenuFoldAll(), Do: runCmd(editor.FoldAll)},
-				{Label: editorMenuUnfoldAll(), Do: runCmd(editor.UnfoldAll)},
+				{Label: editorMenuFold(), Shortcut: w.shortcut("editor.fold").Text, Do: runCmd(editor.Fold)},
+				{Label: editorMenuUnfold(), Shortcut: w.shortcut("editor.unfold").Text, Do: runCmd(editor.Unfold)},
+				{Label: editorMenuFoldAll(), Shortcut: w.shortcut("editor.foldAll").Text, Do: runCmd(editor.FoldAll)},
+				{Label: editorMenuUnfoldAll(), Shortcut: w.shortcut("editor.unfoldAll").Text, Do: runCmd(editor.UnfoldAll)},
 			},
 		})
 	}

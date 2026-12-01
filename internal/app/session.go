@@ -219,6 +219,7 @@ func (w *Workbench) shutdown() {
 		return
 	}
 	w.shutDown = true
+	w.stopSetup()
 	if err := w.flushDrafts(); err != nil {
 		slog.Error(locales.DraftWriteFailed(err.Error()))
 	}

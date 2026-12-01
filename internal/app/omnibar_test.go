@@ -10,7 +10,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/search"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -22,8 +21,7 @@ func newTestWorkbench(t *testing.T, goos string) *Workbench {
 	t.Cleanup(w.shutdown)
 	if goos != "" && w.goos != goos {
 		w.goos = goos
-		w.keys = keymap.New(goos, keymap.Defaults(goos), nil)
-		w.keyIdx = indexKeys(w.keys, goos)
+		w.rebuildKeymap()
 	}
 	return w
 }

@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
@@ -187,7 +186,7 @@ func TestSessionSnapshotAndEqual(t *testing.T) {
 func TestTermKeyPassToAppAndExited(t *testing.T) {
 	w := New(Options{})
 	w.goos = "darwin"
-	w.keys = keymap.New("darwin", keymap.Defaults("darwin"), nil)
+	w.rebuildKeymap()
 	s := &termSession{id: 1, dir: "/tmp"}
 	w.term.sessions = []*termSession{s}
 	w.term.active = 1

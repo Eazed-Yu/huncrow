@@ -305,8 +305,14 @@ const (
 	DialogWidth  float32 = 420
 	// DialogListMax is the height the list of files in a dialog scrolls
 	// past.
-	DialogListMax float32 = 160
-	WelcomeWidth  float32 = 340
+	DialogListMax              float32 = 160
+	WelcomeWidth               float32 = 340
+	SetupDialogWidth           float32 = 600
+	SetupDialogMaxWidthPercent float32 = 90
+	SetupDialogBodyMax         float32 = 252
+	// OnboardingBodyHeight fits the tallest built-in step and scrolls excess content.
+	OnboardingBodyHeight float32 = 160
+	SetupProgressDot     float32 = 6
 
 	// The omnibar's panel, which opens over its entry: its width, the
 	// height of its input and its rows, and the height its list scrolls

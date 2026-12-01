@@ -142,6 +142,12 @@ func (w *Workbench) watchSettings() {
 // reloadSettings loads settings.json again in the background and applies
 // it, unless a later load overtook it.
 func (w *Workbench) reloadSettings() {
+	if !w.vscode.running {
+		w.reloadSettingsAfter(nil)
+	}
+}
+
+func (w *Workbench) reloadSettingsAfter(after func()) {
 	w.settingsGen++
 	gen := w.settingsGen
 	path := w.settingsPath()
@@ -150,8 +156,11 @@ func (w *Workbench) reloadSettings() {
 		w.update(func() {
 			// A write of the settings changes the file again as it ends,
 			// which loads it again.
-			if gen != w.settingsGen || w.settingsSaving {
+			if gen != w.settingsGen || w.settingsSaving || w.shutDown {
 				return
+			}
+			if after != nil {
+				defer after()
 			}
 			if err != nil {
 				w.toast(locales.SettingsInvalid())
@@ -196,6 +205,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	}
 	if s.Locale != old.Locale {
 		setLocale(s.Locale)
+	}
+	if s.WorkbenchKeymap != old.WorkbenchKeymap {
+		w.rebuildKeymap()
 	}
 	if s.EditorWordWrap != old.EditorWordWrap {
 		w.wrap = s.EditorWordWrap

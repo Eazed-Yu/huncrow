@@ -10169,3 +10169,889 @@ func GitDiscardPartial(error string) string { return In(i18n.Locale()).GitDiscar
 func (msgs Messages) GitDiscardPartial(error string) string {
 	return Catalog.Format(msgs.locale, "gitDiscardPartial", map[string]any{"error": error})
 }
+
+// ActionOnboardingShow says "Welcome Walkthrough"
+// in the language the app shows.
+//
+// Help menu and command palette action that opens the welcome walkthrough.
+func ActionOnboardingShow() string { return In(i18n.Locale()).ActionOnboardingShow() }
+
+// ActionOnboardingShow says "Welcome Walkthrough"
+// in the language of msgs.
+//
+// Help menu and command palette action that opens the welcome walkthrough.
+func (msgs Messages) ActionOnboardingShow() string {
+	return Catalog.Format(msgs.locale, "actionOnboardingShow", nil)
+}
+
+// ActionImportVSCode says "Import from VS Code…"
+// in the language the app shows.
+//
+// Menu, command palette and settings action that opens the VS Code import
+// dialog.
+func ActionImportVSCode() string { return In(i18n.Locale()).ActionImportVSCode() }
+
+// ActionImportVSCode says "Import from VS Code…"
+// in the language of msgs.
+//
+// Menu, command palette and settings action that opens the VS Code import
+// dialog.
+func (msgs Messages) ActionImportVSCode() string {
+	return Catalog.Format(msgs.locale, "actionImportVSCode", nil)
+}
+
+// SettingWorkbenchKeymap says "Shortcut Preset"
+// in the language the app shows.
+//
+// Name of the workbench.keymap setting.
+func SettingWorkbenchKeymap() string { return In(i18n.Locale()).SettingWorkbenchKeymap() }
+
+// SettingWorkbenchKeymap says "Shortcut Preset"
+// in the language of msgs.
+//
+// Name of the workbench.keymap setting.
+func (msgs Messages) SettingWorkbenchKeymap() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchKeymap", nil)
+}
+
+// SettingWorkbenchKeymapHint says "Choose VS Code or JetBrains shortcuts for the workbench and editor."
+// in the language the app shows.
+//
+// Description of the built-in shortcut preset setting.
+func SettingWorkbenchKeymapHint() string { return In(i18n.Locale()).SettingWorkbenchKeymapHint() }
+
+// SettingWorkbenchKeymapHint says "Choose VS Code or JetBrains shortcuts for the workbench and editor."
+// in the language of msgs.
+//
+// Description of the built-in shortcut preset setting.
+func (msgs Messages) SettingWorkbenchKeymapHint() string {
+	return Catalog.Format(msgs.locale, "settingWorkbenchKeymapHint", nil)
+}
+
+// KeymapVSCode says "VS Code"
+// in the language the app shows.
+//
+// Brand name for the Visual Studio Code shortcut preset.
+func KeymapVSCode() string { return In(i18n.Locale()).KeymapVSCode() }
+
+// KeymapVSCode says "VS Code"
+// in the language of msgs.
+//
+// Brand name for the Visual Studio Code shortcut preset.
+func (msgs Messages) KeymapVSCode() string {
+	return Catalog.Format(msgs.locale, "keymapVSCode", nil)
+}
+
+// KeymapJetBrains says "JetBrains"
+// in the language the app shows.
+//
+// Brand name for the JetBrains shortcut preset.
+func KeymapJetBrains() string { return In(i18n.Locale()).KeymapJetBrains() }
+
+// KeymapJetBrains says "JetBrains"
+// in the language of msgs.
+//
+// Brand name for the JetBrains shortcut preset.
+func (msgs Messages) KeymapJetBrains() string {
+	return Catalog.Format(msgs.locale, "keymapJetBrains", nil)
+}
+
+// ActionEditorToggleBlockComment says "Toggle Block Comment"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorToggleBlockComment() string {
+	return In(i18n.Locale()).ActionEditorToggleBlockComment()
+}
+
+// ActionEditorToggleBlockComment says "Toggle Block Comment"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorToggleBlockComment() string {
+	return Catalog.Format(msgs.locale, "actionEditorToggleBlockComment", nil)
+}
+
+// ActionEditorDeleteLine says "Delete Line"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorDeleteLine() string { return In(i18n.Locale()).ActionEditorDeleteLine() }
+
+// ActionEditorDeleteLine says "Delete Line"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorDeleteLine() string {
+	return Catalog.Format(msgs.locale, "actionEditorDeleteLine", nil)
+}
+
+// ActionEditorDuplicateSelection says "Duplicate Selection"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorDuplicateSelection() string {
+	return In(i18n.Locale()).ActionEditorDuplicateSelection()
+}
+
+// ActionEditorDuplicateSelection says "Duplicate Selection"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorDuplicateSelection() string {
+	return Catalog.Format(msgs.locale, "actionEditorDuplicateSelection", nil)
+}
+
+// ActionEditorAddCursorAbove says "Add Cursor Above"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorAddCursorAbove() string { return In(i18n.Locale()).ActionEditorAddCursorAbove() }
+
+// ActionEditorAddCursorAbove says "Add Cursor Above"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorAddCursorAbove() string {
+	return Catalog.Format(msgs.locale, "actionEditorAddCursorAbove", nil)
+}
+
+// ActionEditorAddCursorBelow says "Add Cursor Below"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorAddCursorBelow() string { return In(i18n.Locale()).ActionEditorAddCursorBelow() }
+
+// ActionEditorAddCursorBelow says "Add Cursor Below"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorAddCursorBelow() string {
+	return Catalog.Format(msgs.locale, "actionEditorAddCursorBelow", nil)
+}
+
+// ActionEditorSelectSmaller says "Shrink Selection"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorSelectSmaller() string { return In(i18n.Locale()).ActionEditorSelectSmaller() }
+
+// ActionEditorSelectSmaller says "Shrink Selection"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorSelectSmaller() string {
+	return Catalog.Format(msgs.locale, "actionEditorSelectSmaller", nil)
+}
+
+// ActionEditorSelectLine says "Select Line"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorSelectLine() string { return In(i18n.Locale()).ActionEditorSelectLine() }
+
+// ActionEditorSelectLine says "Select Line"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorSelectLine() string {
+	return Catalog.Format(msgs.locale, "actionEditorSelectLine", nil)
+}
+
+// ActionEditorIndent says "Indent Line"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorIndent() string { return In(i18n.Locale()).ActionEditorIndent() }
+
+// ActionEditorIndent says "Indent Line"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorIndent() string {
+	return Catalog.Format(msgs.locale, "actionEditorIndent", nil)
+}
+
+// ActionEditorOutdent says "Outdent Line"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorOutdent() string { return In(i18n.Locale()).ActionEditorOutdent() }
+
+// ActionEditorOutdent says "Outdent Line"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorOutdent() string {
+	return Catalog.Format(msgs.locale, "actionEditorOutdent", nil)
+}
+
+// ActionEditorNewlineBelow says "Insert Line Below"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorNewlineBelow() string { return In(i18n.Locale()).ActionEditorNewlineBelow() }
+
+// ActionEditorNewlineBelow says "Insert Line Below"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorNewlineBelow() string {
+	return Catalog.Format(msgs.locale, "actionEditorNewlineBelow", nil)
+}
+
+// ActionEditorNewlineAbove says "Insert Line Above"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorNewlineAbove() string { return In(i18n.Locale()).ActionEditorNewlineAbove() }
+
+// ActionEditorNewlineAbove says "Insert Line Above"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorNewlineAbove() string {
+	return Catalog.Format(msgs.locale, "actionEditorNewlineAbove", nil)
+}
+
+// ActionEditorFindNext says "Find Next"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorFindNext() string { return In(i18n.Locale()).ActionEditorFindNext() }
+
+// ActionEditorFindNext says "Find Next"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorFindNext() string {
+	return Catalog.Format(msgs.locale, "actionEditorFindNext", nil)
+}
+
+// ActionEditorFindPrevious says "Find Previous"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorFindPrevious() string { return In(i18n.Locale()).ActionEditorFindPrevious() }
+
+// ActionEditorFindPrevious says "Find Previous"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorFindPrevious() string {
+	return Catalog.Format(msgs.locale, "actionEditorFindPrevious", nil)
+}
+
+// ActionEditorShowHover says "Show Hover Information"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorShowHover() string { return In(i18n.Locale()).ActionEditorShowHover() }
+
+// ActionEditorShowHover says "Show Hover Information"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorShowHover() string {
+	return Catalog.Format(msgs.locale, "actionEditorShowHover", nil)
+}
+
+// ActionEditorMoveToBracket says "Go to Matching Bracket"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorMoveToBracket() string { return In(i18n.Locale()).ActionEditorMoveToBracket() }
+
+// ActionEditorMoveToBracket says "Go to Matching Bracket"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorMoveToBracket() string {
+	return Catalog.Format(msgs.locale, "actionEditorMoveToBracket", nil)
+}
+
+// ActionEditorToggleSoftWrap says "Toggle Soft Wrap"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorToggleSoftWrap() string { return In(i18n.Locale()).ActionEditorToggleSoftWrap() }
+
+// ActionEditorToggleSoftWrap says "Toggle Soft Wrap"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorToggleSoftWrap() string {
+	return Catalog.Format(msgs.locale, "actionEditorToggleSoftWrap", nil)
+}
+
+// GuideImportSection says "Guide and Import"
+// in the language the app shows.
+//
+// Section at the top of Appearance settings for setup and migration.
+func GuideImportSection() string { return In(i18n.Locale()).GuideImportSection() }
+
+// GuideImportSection says "Guide and Import"
+// in the language of msgs.
+//
+// Section at the top of Appearance settings for setup and migration.
+func (msgs Messages) GuideImportSection() string {
+	return Catalog.Format(msgs.locale, "guideImportSection", nil)
+}
+
+// GuideWalkthroughHint says "Review your language, appearance and shortcuts in the welcome walkthrough."
+// in the language the app shows.
+//
+// Description of the walkthrough row in Appearance settings.
+func GuideWalkthroughHint() string { return In(i18n.Locale()).GuideWalkthroughHint() }
+
+// GuideWalkthroughHint says "Review your language, appearance and shortcuts in the welcome walkthrough."
+// in the language of msgs.
+//
+// Description of the walkthrough row in Appearance settings.
+func (msgs Messages) GuideWalkthroughHint() string {
+	return Catalog.Format(msgs.locale, "guideWalkthroughHint", nil)
+}
+
+// GuideWalkthroughButton says "Run Walkthrough Again"
+// in the language the app shows.
+//
+// Button that reopens the welcome walkthrough from Settings.
+func GuideWalkthroughButton() string { return In(i18n.Locale()).GuideWalkthroughButton() }
+
+// GuideWalkthroughButton says "Run Walkthrough Again"
+// in the language of msgs.
+//
+// Button that reopens the welcome walkthrough from Settings.
+func (msgs Messages) GuideWalkthroughButton() string {
+	return Catalog.Format(msgs.locale, "guideWalkthroughButton", nil)
+}
+
+// GuideImportHint says "Bring recent projects, editor settings, shortcuts and a color theme from VS Code."
+// in the language the app shows.
+//
+// Description of the VS Code import dialog and its row in settings.
+func GuideImportHint() string { return In(i18n.Locale()).GuideImportHint() }
+
+// GuideImportHint says "Bring recent projects, editor settings, shortcuts and a color theme from VS Code."
+// in the language of msgs.
+//
+// Description of the VS Code import dialog and its row in settings.
+func (msgs Messages) GuideImportHint() string {
+	return Catalog.Format(msgs.locale, "guideImportHint", nil)
+}
+
+// OnboardingProgress says "{step} / {total}"
+// in the language the app shows.
+//
+// Current and total step numbers in the welcome walkthrough.
+func OnboardingProgress(step int, total int) string {
+	return In(i18n.Locale()).OnboardingProgress(step, total)
+}
+
+// OnboardingProgress says "{step} / {total}"
+// in the language of msgs.
+//
+// Current and total step numbers in the welcome walkthrough.
+func (msgs Messages) OnboardingProgress(step int, total int) string {
+	return Catalog.Format(msgs.locale, "onboardingProgress", map[string]any{"step": step, "total": total})
+}
+
+// OnboardingLanguageTitle says "Choose your language"
+// in the language the app shows.
+//
+// Heading of the walkthrough language step.
+func OnboardingLanguageTitle() string { return In(i18n.Locale()).OnboardingLanguageTitle() }
+
+// OnboardingLanguageTitle says "Choose your language"
+// in the language of msgs.
+//
+// Heading of the walkthrough language step.
+func (msgs Messages) OnboardingLanguageTitle() string {
+	return Catalog.Format(msgs.locale, "onboardingLanguageTitle", nil)
+}
+
+// OnboardingLanguageHint says "Huncrow switches languages as soon as you make a choice."
+// in the language the app shows.
+//
+// Description of the walkthrough language step.
+func OnboardingLanguageHint() string { return In(i18n.Locale()).OnboardingLanguageHint() }
+
+// OnboardingLanguageHint says "Huncrow switches languages as soon as you make a choice."
+// in the language of msgs.
+//
+// Description of the walkthrough language step.
+func (msgs Messages) OnboardingLanguageHint() string {
+	return Catalog.Format(msgs.locale, "onboardingLanguageHint", nil)
+}
+
+// OnboardingAppearanceTitle says "Choose an appearance"
+// in the language the app shows.
+//
+// Heading of the walkthrough appearance step.
+func OnboardingAppearanceTitle() string { return In(i18n.Locale()).OnboardingAppearanceTitle() }
+
+// OnboardingAppearanceTitle says "Choose an appearance"
+// in the language of msgs.
+//
+// Heading of the walkthrough appearance step.
+func (msgs Messages) OnboardingAppearanceTitle() string {
+	return Catalog.Format(msgs.locale, "onboardingAppearanceTitle", nil)
+}
+
+// OnboardingAppearanceHint says "Follow your system appearance or choose a light or dark mode."
+// in the language the app shows.
+//
+// Description of the walkthrough appearance step.
+func OnboardingAppearanceHint() string { return In(i18n.Locale()).OnboardingAppearanceHint() }
+
+// OnboardingAppearanceHint says "Follow your system appearance or choose a light or dark mode."
+// in the language of msgs.
+//
+// Description of the walkthrough appearance step.
+func (msgs Messages) OnboardingAppearanceHint() string {
+	return Catalog.Format(msgs.locale, "onboardingAppearanceHint", nil)
+}
+
+// OnboardingKeymapTitle says "Choose a shortcut preset"
+// in the language the app shows.
+//
+// Heading of the walkthrough shortcut step.
+func OnboardingKeymapTitle() string { return In(i18n.Locale()).OnboardingKeymapTitle() }
+
+// OnboardingKeymapTitle says "Choose a shortcut preset"
+// in the language of msgs.
+//
+// Heading of the walkthrough shortcut step.
+func (msgs Messages) OnboardingKeymapTitle() string {
+	return Catalog.Format(msgs.locale, "onboardingKeymapTitle", nil)
+}
+
+// OnboardingKeymapHint says "Choose the shortcuts that are most familiar to you."
+// in the language the app shows.
+//
+// Description of the walkthrough shortcut step.
+func OnboardingKeymapHint() string { return In(i18n.Locale()).OnboardingKeymapHint() }
+
+// OnboardingKeymapHint says "Choose the shortcuts that are most familiar to you."
+// in the language of msgs.
+//
+// Description of the walkthrough shortcut step.
+func (msgs Messages) OnboardingKeymapHint() string {
+	return Catalog.Format(msgs.locale, "onboardingKeymapHint", nil)
+}
+
+// OnboardingImportHint says "Choose what to bring from a local VS Code installation."
+// in the language the app shows.
+//
+// Description of the final walkthrough step.
+func OnboardingImportHint() string { return In(i18n.Locale()).OnboardingImportHint() }
+
+// OnboardingImportHint says "Choose what to bring from a local VS Code installation."
+// in the language of msgs.
+//
+// Description of the final walkthrough step.
+func (msgs Messages) OnboardingImportHint() string {
+	return Catalog.Format(msgs.locale, "onboardingImportHint", nil)
+}
+
+// OnboardingSkip says "Skip walkthrough"
+// in the language the app shows.
+//
+// Walkthrough button that closes the guide and completes onboarding.
+func OnboardingSkip() string { return In(i18n.Locale()).OnboardingSkip() }
+
+// OnboardingSkip says "Skip walkthrough"
+// in the language of msgs.
+//
+// Walkthrough button that closes the guide and completes onboarding.
+func (msgs Messages) OnboardingSkip() string {
+	return Catalog.Format(msgs.locale, "onboardingSkip", nil)
+}
+
+// OnboardingBack says "Back"
+// in the language the app shows.
+//
+// Walkthrough button that returns to the previous step.
+func OnboardingBack() string { return In(i18n.Locale()).OnboardingBack() }
+
+// OnboardingBack says "Back"
+// in the language of msgs.
+//
+// Walkthrough button that returns to the previous step.
+func (msgs Messages) OnboardingBack() string {
+	return Catalog.Format(msgs.locale, "onboardingBack", nil)
+}
+
+// OnboardingNext says "Next"
+// in the language the app shows.
+//
+// Walkthrough button that advances to the next step.
+func OnboardingNext() string { return In(i18n.Locale()).OnboardingNext() }
+
+// OnboardingNext says "Next"
+// in the language of msgs.
+//
+// Walkthrough button that advances to the next step.
+func (msgs Messages) OnboardingNext() string {
+	return Catalog.Format(msgs.locale, "onboardingNext", nil)
+}
+
+// OnboardingFinish says "Finish"
+// in the language the app shows.
+//
+// Button that dismisses the completed walkthrough or VS Code import.
+func OnboardingFinish() string { return In(i18n.Locale()).OnboardingFinish() }
+
+// OnboardingFinish says "Finish"
+// in the language of msgs.
+//
+// Button that dismisses the completed walkthrough or VS Code import.
+func (msgs Messages) OnboardingFinish() string {
+	return Catalog.Format(msgs.locale, "onboardingFinish", nil)
+}
+
+// OnboardingImportFinish says "Import and Finish"
+// in the language the app shows.
+//
+// Primary button that runs the selected imports on the final walkthrough
+// step.
+func OnboardingImportFinish() string { return In(i18n.Locale()).OnboardingImportFinish() }
+
+// OnboardingImportFinish says "Import and Finish"
+// in the language of msgs.
+//
+// Primary button that runs the selected imports on the final walkthrough
+// step.
+func (msgs Messages) OnboardingImportFinish() string {
+	return Catalog.Format(msgs.locale, "onboardingImportFinish", nil)
+}
+
+// OnboardingSaveFailed says "Could not save walkthrough completion: {error}"
+// in the language the app shows.
+//
+// Toast shown when saving walkthrough completion fails.
+func OnboardingSaveFailed(error string) string { return In(i18n.Locale()).OnboardingSaveFailed(error) }
+
+// OnboardingSaveFailed says "Could not save walkthrough completion: {error}"
+// in the language of msgs.
+//
+// Toast shown when saving walkthrough completion fails.
+func (msgs Messages) OnboardingSaveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "onboardingSaveFailed", map[string]any{"error": error})
+}
+
+// VsCodeImportTitle says "Import from VS Code"
+// in the language the app shows.
+//
+// Title of the standalone VS Code import dialog and final walkthrough step.
+func VsCodeImportTitle() string { return In(i18n.Locale()).VsCodeImportTitle() }
+
+// VsCodeImportTitle says "Import from VS Code"
+// in the language of msgs.
+//
+// Title of the standalone VS Code import dialog and final walkthrough step.
+func (msgs Messages) VsCodeImportTitle() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportTitle", nil)
+}
+
+// VsCodeImportButton says "Import"
+// in the language the app shows.
+//
+// Primary button in the standalone VS Code import dialog before importing.
+func VsCodeImportButton() string { return In(i18n.Locale()).VsCodeImportButton() }
+
+// VsCodeImportButton says "Import"
+// in the language of msgs.
+//
+// Primary button in the standalone VS Code import dialog before importing.
+func (msgs Messages) VsCodeImportButton() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportButton", nil)
+}
+
+// VsCodeImportReading says "Checking local VS Code data…"
+// in the language the app shows.
+//
+// Shown while detecting installations and reading a source preview.
+func VsCodeImportReading() string { return In(i18n.Locale()).VsCodeImportReading() }
+
+// VsCodeImportReading says "Checking local VS Code data…"
+// in the language of msgs.
+//
+// Shown while detecting installations and reading a source preview.
+func (msgs Messages) VsCodeImportReading() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportReading", nil)
+}
+
+// VsCodeImportRunning says "Importing selected data…"
+// in the language the app shows.
+//
+// Shown during import and application of imported data.
+func VsCodeImportRunning() string { return In(i18n.Locale()).VsCodeImportRunning() }
+
+// VsCodeImportRunning says "Importing selected data…"
+// in the language of msgs.
+//
+// Shown during import and application of imported data.
+func (msgs Messages) VsCodeImportRunning() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportRunning", nil)
+}
+
+// VsCodeImportStopping says "Stopping import and applying saved changes…"
+// in the language the app shows.
+//
+// Shown after cancellation while any completed import writes are applied to
+// the workbench.
+func VsCodeImportStopping() string { return In(i18n.Locale()).VsCodeImportStopping() }
+
+// VsCodeImportStopping says "Stopping import and applying saved changes…"
+// in the language of msgs.
+//
+// Shown after cancellation while any completed import writes are applied to
+// the workbench.
+func (msgs Messages) VsCodeImportStopping() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportStopping", nil)
+}
+
+// VsCodeImportNoInstall says "No VS Code installation was detected. Huncrow can import from Visual Studio Code, Visual Studio Code Insiders, and VS…"
+// in the language the app shows.
+//
+// Explanation when none of the supported VS Code distributions are
+// installed.
+func VsCodeImportNoInstall() string { return In(i18n.Locale()).VsCodeImportNoInstall() }
+
+// VsCodeImportNoInstall says "No VS Code installation was detected. Huncrow can import from Visual Studio Code, Visual Studio Code Insiders, and VS…"
+// in the language of msgs.
+//
+// Explanation when none of the supported VS Code distributions are
+// installed.
+func (msgs Messages) VsCodeImportNoInstall() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportNoInstall", nil)
+}
+
+// VsCodeImportReadFailed says "Could not read VS Code data: {error}"
+// in the language the app shows.
+//
+// Error reading the selected local source.
+func VsCodeImportReadFailed(error string) string {
+	return In(i18n.Locale()).VsCodeImportReadFailed(error)
+}
+
+// VsCodeImportReadFailed says "Could not read VS Code data: {error}"
+// in the language of msgs.
+//
+// Error reading the selected local source.
+func (msgs Messages) VsCodeImportReadFailed(error string) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportReadFailed", map[string]any{"error": error})
+}
+
+// VsCodeImportSource says "VS Code Installation"
+// in the language the app shows.
+//
+// Accessible name for the import source dropdown.
+func VsCodeImportSource() string { return In(i18n.Locale()).VsCodeImportSource() }
+
+// VsCodeImportSource says "VS Code Installation"
+// in the language of msgs.
+//
+// Accessible name for the import source dropdown.
+func (msgs Messages) VsCodeImportSource() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportSource", nil)
+}
+
+// VsCodeImportRecentCount says "{count, plural, one {# recent project} other {# recent projects}}"
+// in the language the app shows.
+//
+// Toggle label showing the number of supported recent projects.
+func VsCodeImportRecentCount(count int) string {
+	return In(i18n.Locale()).VsCodeImportRecentCount(count)
+}
+
+// VsCodeImportRecentCount says "{count, plural, one {# recent project} other {# recent projects}}"
+// in the language of msgs.
+//
+// Toggle label showing the number of supported recent projects.
+func (msgs Messages) VsCodeImportRecentCount(count int) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportRecentCount", map[string]any{"count": count})
+}
+
+// VsCodeImportSettingsCount says "{count, plural, one {# editor setting} other {# editor settings}}"
+// in the language the app shows.
+//
+// Toggle label showing the number of supported settings.
+func VsCodeImportSettingsCount(count int) string {
+	return In(i18n.Locale()).VsCodeImportSettingsCount(count)
+}
+
+// VsCodeImportSettingsCount says "{count, plural, one {# editor setting} other {# editor settings}}"
+// in the language of msgs.
+//
+// Toggle label showing the number of supported settings.
+func (msgs Messages) VsCodeImportSettingsCount(count int) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportSettingsCount", map[string]any{"count": count})
+}
+
+// VsCodeImportKeybindingsCount says "{count, plural, one {# keyboard shortcut} other {# keyboard shortcuts}}"
+// in the language the app shows.
+//
+// Toggle label showing the number of supported keybindings.
+func VsCodeImportKeybindingsCount(count int) string {
+	return In(i18n.Locale()).VsCodeImportKeybindingsCount(count)
+}
+
+// VsCodeImportKeybindingsCount says "{count, plural, one {# keyboard shortcut} other {# keyboard shortcuts}}"
+// in the language of msgs.
+//
+// Toggle label showing the number of supported keybindings.
+func (msgs Messages) VsCodeImportKeybindingsCount(count int) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportKeybindingsCount", map[string]any{"count": count})
+}
+
+// VsCodeImportThemeName says "Color theme: {name}"
+// in the language the app shows.
+//
+// Toggle label showing the supported source color theme name.
+func VsCodeImportThemeName(name string) string { return In(i18n.Locale()).VsCodeImportThemeName(name) }
+
+// VsCodeImportThemeName says "Color theme: {name}"
+// in the language of msgs.
+//
+// Toggle label showing the supported source color theme name.
+func (msgs Messages) VsCodeImportThemeName(name string) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportThemeName", map[string]any{"name": name})
+}
+
+// VsCodeImportUnsupportedTheme says "Color theme: {name} (unsupported in Huncrow)"
+// in the language the app shows.
+//
+// Disabled toggle label for a color theme Huncrow cannot import.
+func VsCodeImportUnsupportedTheme(name string) string {
+	return In(i18n.Locale()).VsCodeImportUnsupportedTheme(name)
+}
+
+// VsCodeImportUnsupportedTheme says "Color theme: {name} (unsupported in Huncrow)"
+// in the language of msgs.
+//
+// Disabled toggle label for a color theme Huncrow cannot import.
+func (msgs Messages) VsCodeImportUnsupportedTheme(name string) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportUnsupportedTheme", map[string]any{"name": name})
+}
+
+// VsCodeImportNoTheme says "No color theme found"
+// in the language the app shows.
+//
+// Disabled toggle label when no color theme is configured in the source.
+func VsCodeImportNoTheme() string { return In(i18n.Locale()).VsCodeImportNoTheme() }
+
+// VsCodeImportNoTheme says "No color theme found"
+// in the language of msgs.
+//
+// Disabled toggle label when no color theme is configured in the source.
+func (msgs Messages) VsCodeImportNoTheme() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportNoTheme", nil)
+}
+
+// VsCodeImportRecent says "Recent Projects"
+// in the language the app shows.
+//
+// Part name used in the result for recent projects.
+func VsCodeImportRecent() string { return In(i18n.Locale()).VsCodeImportRecent() }
+
+// VsCodeImportRecent says "Recent Projects"
+// in the language of msgs.
+//
+// Part name used in the result for recent projects.
+func (msgs Messages) VsCodeImportRecent() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportRecent", nil)
+}
+
+// VsCodeImportSettings says "Editor Settings"
+// in the language the app shows.
+//
+// Part name used in the result for imported settings.
+func VsCodeImportSettings() string { return In(i18n.Locale()).VsCodeImportSettings() }
+
+// VsCodeImportSettings says "Editor Settings"
+// in the language of msgs.
+//
+// Part name used in the result for imported settings.
+func (msgs Messages) VsCodeImportSettings() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportSettings", nil)
+}
+
+// VsCodeImportTheme says "Color Theme"
+// in the language the app shows.
+//
+// Part name used in the result for a color theme.
+func VsCodeImportTheme() string { return In(i18n.Locale()).VsCodeImportTheme() }
+
+// VsCodeImportTheme says "Color Theme"
+// in the language of msgs.
+//
+// Part name used in the result for a color theme.
+func (msgs Messages) VsCodeImportTheme() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportTheme", nil)
+}
+
+// VsCodeImportResultTitle says "Import Results"
+// in the language the app shows.
+//
+// Heading for the summary shown after importing.
+func VsCodeImportResultTitle() string { return In(i18n.Locale()).VsCodeImportResultTitle() }
+
+// VsCodeImportResultTitle says "Import Results"
+// in the language of msgs.
+//
+// Heading for the summary shown after importing.
+func (msgs Messages) VsCodeImportResultTitle() string {
+	return Catalog.Format(msgs.locale, "vsCodeImportResultTitle", nil)
+}
+
+// VsCodeImportPartResult says "{part}: {added, plural, one {# imported} other {# imported}}{skipped, plural, =0 {} one {, # skipped} other {, # skip…"
+// in the language the app shows.
+//
+// Summary line naming the selected part and its imported count, with the
+// skipped count when nonzero.
+func VsCodeImportPartResult(part string, added int, skipped int) string {
+	return In(i18n.Locale()).VsCodeImportPartResult(part, added, skipped)
+}
+
+// VsCodeImportPartResult says "{part}: {added, plural, one {# imported} other {# imported}}{skipped, plural, =0 {} one {, # skipped} other {, # skip…"
+// in the language of msgs.
+//
+// Summary line naming the selected part and its imported count, with the
+// skipped count when nonzero.
+func (msgs Messages) VsCodeImportPartResult(part string, added int, skipped int) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportPartResult", map[string]any{"part": part, "added": added, "skipped": skipped})
+}
+
+// VsCodeImportThemeApplied says "Applied color theme {name}"
+// in the language the app shows.
+//
+// Summary line naming the color theme applied through the import.
+func VsCodeImportThemeApplied(name string) string {
+	return In(i18n.Locale()).VsCodeImportThemeApplied(name)
+}
+
+// VsCodeImportThemeApplied says "Applied color theme {name}"
+// in the language of msgs.
+//
+// Summary line naming the color theme applied through the import.
+func (msgs Messages) VsCodeImportThemeApplied(name string) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportThemeApplied", map[string]any{"name": name})
+}
+
+// VsCodeImportPartFailed says "{result} · Import failed ({error})"
+// in the language the app shows.
+//
+// Adds the original error to the affected part's import summary.
+func VsCodeImportPartFailed(result string, error string) string {
+	return In(i18n.Locale()).VsCodeImportPartFailed(result, error)
+}
+
+// VsCodeImportPartFailed says "{result} · Import failed ({error})"
+// in the language of msgs.
+//
+// Adds the original error to the affected part's import summary.
+func (msgs Messages) VsCodeImportPartFailed(result string, error string) string {
+	return Catalog.Format(msgs.locale, "vsCodeImportPartFailed", map[string]any{"result": result, "error": error})
+}

@@ -125,15 +125,18 @@ func (w *Workbench) buildAppMenu() *mygo.Menu {
 }
 
 func (w *Workbench) menuClick(fn func()) func(*mygo.MenuItem, *mygo.Window) {
+	run := func() {
+		if !w.hasSetupDialog() {
+			fn()
+			w.rebuildAppMenu()
+		}
+	}
 	return func(*mygo.MenuItem, *mygo.Window) {
 		if w.win != nil {
-			w.update(func() {
-				fn()
-				w.rebuildAppMenu()
-			})
+			w.update(run)
 			return
 		}
-		fn()
+		run()
 	}
 }
 
@@ -512,6 +515,17 @@ func (w *Workbench) nativeHelpMenuItems() []*mygo.MenuItem {
 	noUserData := w.opts.UserData == ""
 	return []*mygo.MenuItem{
 		{
+			Label:       actionName(actionOnboarding),
+			Accelerator: w.nativeMenuAccel(actionOnboarding),
+			Click:       w.menuClick(w.openOnboarding),
+		},
+		{
+			Label:       actionName(actionImportVSCode),
+			Accelerator: w.nativeMenuAccel(actionImportVSCode),
+			Click:       w.menuClick(w.openVSCodeImport),
+		},
+		mygo.Separator(),
+		{
 			Label: locales.SettingsCatKeys(),
 			Click: w.menuClick(w.openKeyboardShortcuts),
 		},
@@ -722,7 +736,7 @@ func (w *Workbench) appEditMenuEntries() []menuEntry {
 		{Sep: true},
 		{
 			Label:    locales.EditorMenuToggleComment(),
-			Shortcut: w.editorShortcut(mod, "/"),
+			Shortcut: w.shortcut("editor.toggleComment").Text,
 			Disabled: noWrite,
 			Do:       func() { w.runEditor(editor.ToggleComment) },
 		},
@@ -742,19 +756,20 @@ func (w *Workbench) appSelectionMenuEntries() []menuEntry {
 		},
 		{
 			Label:    locales.EditorMenuExpandSelection(),
+			Shortcut: w.shortcut("editor.selectLarger").Text,
 			Disabled: noEd,
 			Do:       func() { w.runEditor(editor.SelectLarger) },
 		},
 		{Sep: true},
 		{
 			Label:    locales.EditorMenuSelectNextOccurrence(),
-			Shortcut: w.editorShortcut(mod, "d"),
+			Shortcut: w.shortcut("editor.selectNext").Text,
 			Disabled: noEd,
 			Do:       func() { w.runEditor(editor.SelectNext) },
 		},
 		{
 			Label:    locales.EditorMenuSelectAllOccurrences(),
-			Shortcut: w.editorShortcut(keymap.Shift|mod, "l"),
+			Shortcut: w.shortcut("editor.selectAllMatches").Text,
 			Disabled: noEd,
 			Do:       func() { w.runEditor(editor.SelectAllMatches) },
 		},
@@ -766,13 +781,13 @@ func (w *Workbench) appSelectionMenuEntries() []menuEntry {
 		{Sep: true},
 		{
 			Label:    menuActionMoveLineUp(),
-			Shortcut: w.editorShortcut(keymap.Alt, "up"),
+			Shortcut: w.shortcut("editor.moveLinesUp").Text,
 			Disabled: noWrite,
 			Do:       func() { w.runEditor(editor.MoveLinesUp) },
 		},
 		{
 			Label:    menuActionMoveLineDown(),
-			Shortcut: w.editorShortcut(keymap.Alt, "down"),
+			Shortcut: w.shortcut("editor.moveLinesDown").Text,
 			Disabled: noWrite,
 			Do:       func() { w.runEditor(editor.MoveLinesDown) },
 		},
@@ -784,7 +799,7 @@ func (w *Workbench) appSelectionMenuEntries() []menuEntry {
 		},
 		{
 			Label:    menuActionDuplicateLineDown(),
-			Shortcut: w.editorShortcut(keymap.Shift|keymap.Alt, "down"),
+			Shortcut: w.shortcut("editor.duplicateLinesDown").Text,
 			Disabled: noWrite,
 			Do:       func() { w.runEditor(editor.DuplicateLinesDown) },
 		},
@@ -956,6 +971,17 @@ func (w *Workbench) appHelpMenuEntries() []menuEntry {
 	noUserData := w.opts.UserData == ""
 	return []menuEntry{
 		{
+			Label:    actionName(actionOnboarding),
+			Shortcut: w.shortcut(actionOnboarding).Text,
+			Do:       w.openOnboarding,
+		},
+		{
+			Label:    actionName(actionImportVSCode),
+			Shortcut: w.shortcut(actionImportVSCode).Text,
+			Do:       w.openVSCodeImport,
+		},
+		{Sep: true},
+		{
 			Label: locales.SettingsCatKeys(),
 			Do:    w.openKeyboardShortcuts,
 		},
@@ -1010,9 +1036,7 @@ func (w *Workbench) toggleColumnSelectionNativeItem() *mygo.MenuItem {
 		Label:   locales.MenuActionColumnSelectionMode(),
 		Type:    mygo.MenuItemCheckbox,
 		Checked: editorSelectionModeIsColumn(w.set.EditorSelectionMode),
-		Click: func(*mygo.MenuItem, *mygo.Window) {
-			w.update(w.toggleColumnSelectionMode)
-		},
+		Click:   w.menuClick(w.toggleColumnSelectionMode),
 	}
 }
 

@@ -3,7 +3,6 @@ package app
 
 import (
 	"context"
-	"path/filepath"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -60,6 +59,8 @@ type Options struct {
 	Watcher    workspace.WatchFunc
 	// Open is a folder to open as the window opens, "" for none.
 	Open string
+	// SkipOnboarding suppresses the automatic first-run walkthrough.
+	SkipOnboarding bool
 	// Updates provides the native update window and its availability state.
 	Updates Updates
 	// LangPacks contains the registered external catalogs and validation problems.
@@ -82,11 +83,14 @@ type Workbench struct {
 	set         settings.Settings
 	keys        *keymap.Keymap
 	keyIdx      keyIndex
+	keymapGen   uint64
 	cmds        map[string]func()
 	pending     keymap.Chord
 	pendingAt   time.Time
 	rootHandle  ui.Handle
 	doubleShift doubleShiftState
+	onboarding  onboardingState
+	vscode      vsCodeImportState
 	// settingsGen orders reloads of settings.json; watchingSettings tells
 	// that its directory is watched.
 	settingsGen      uint64
@@ -279,18 +283,7 @@ func New(o Options) *Workbench {
 	w.mode = modeOf(w.set.Theme)
 	w.initThemes()
 	w.wrap = w.set.EditorWordWrap
-	var user []keymap.Binding
-	if o.UserData != "" {
-		var err error
-		if user, err = keymap.LoadUser(filepath.Join(o.UserData, "keybindings.json")); err != nil {
-			w.toast(locales.KeybindingsInvalid())
-		}
-	}
-	w.keys = keymap.New(w.goos, keymap.Defaults(w.goos), user)
-	if len(w.keys.Warnings()) > 0 {
-		w.toast(locales.KeybindingsInvalid())
-	}
-	w.keyIdx = indexKeys(w.keys, w.goos)
+	w.rebuildKeymap()
 	return w
 }
 
@@ -344,12 +337,14 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	w.watchThemes()
 	w.loadFonts()
 	w.loadStandaloneDrafts(true)
+	w.checkOnboarding()
 }
 
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
 	p := w.applyTheme(c)
 	w.services = c.Services()
+	w.maybeOpenOnboarding()
 	for _, t := range w.toasts {
 		c.AddToast(t)
 	}
@@ -383,6 +378,8 @@ func (w *Workbench) View(c *ui.Context) {
 	w.gitRecoveryView(c, p)
 	w.lspInstallDialogView(c, p)
 	w.contextMenuView(c, p)
+	w.onboardingView(c, p)
+	w.vsCodeImportDialog(c, p)
 	w.syncOpenDocuments()
 	w.syncDrafts()
 	w.syncAutoSave(c)

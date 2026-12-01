@@ -7,7 +7,6 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -15,8 +14,7 @@ import (
 func newMenuTestWorkbench(goos string) *Workbench {
 	w := New(Options{})
 	w.goos = goos
-	w.keys = keymap.New(goos, keymap.Defaults(goos), nil)
-	w.keyIdx = indexKeys(w.keys, goos)
+	w.rebuildKeymap()
 	return w
 }
 

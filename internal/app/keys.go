@@ -9,7 +9,43 @@ import (
 
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
+
+func (w *Workbench) rebuildKeymap() {
+	preset := keymap.Preset(w.set.WorkbenchKeymap)
+	goos, path := w.goos, w.keybindingsPath()
+	w.keymapGen++
+	gen := w.keymapGen
+	load := func() (*keymap.Keymap, bool) {
+		var bindings []keymap.Binding
+		var err error
+		if path != "" {
+			bindings, err = keymap.LoadUser(path)
+		}
+		keys := keymap.New(goos, keymap.PresetDefaults(preset, goos), bindings)
+		return keys, err != nil || len(keys.Warnings()) > 0
+	}
+	apply := func(keys *keymap.Keymap, invalid bool) {
+		if gen != w.keymapGen || w.shutDown {
+			return
+		}
+		w.keys, w.keyIdx = keys, indexKeys(keys, goos)
+		w.pending = nil
+		if invalid {
+			w.toast(locales.KeybindingsInvalid())
+		}
+		w.rebuildAppMenu()
+	}
+	if w.win == nil {
+		apply(load())
+		return
+	}
+	go func() {
+		keys, invalid := load()
+		w.update(func() { apply(keys, invalid) })
+	}()
+}
 
 // Shortcut is the first binding of an action in the keymap, as the views
 // show it: in a tooltip, a menu or a key cap.
@@ -193,7 +229,7 @@ func (w *Workbench) declareKeys(c *ui.Context) {
 	if w.chordExpired() {
 		w.pending = nil
 	}
-	if w.termHasFocus && !w.omni.open {
+	if w.hasModalDialog() || w.termHasFocus && !w.omni.open {
 		return
 	}
 	for _, p := range w.keyIdx.firsts {

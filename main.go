@@ -42,6 +42,8 @@ func main() {
 	if recovery.Enabled {
 		quarantine = recovery.Quarantine
 	}
+	open, openSet := os.LookupEnv("HUNCROW_OPEN")
+	_, skipOnboarding := os.LookupEnv("HUNCROW_SKIP_ONBOARDING")
 	mygo.App.WhenReady(func() {
 		wb := app.New(app.Options{
 			UserData:    dataDir,
@@ -57,7 +59,8 @@ func main() {
 			LangPackErr: langPackErr,
 			// HUNCROW_OPEN opens a folder as the window opens, for
 			// development and automation.
-			Open: os.Getenv("HUNCROW_OPEN"),
+			Open:           open,
+			SkipOnboarding: openSet || skipOnboarding,
 		})
 		devTools := mygo.DevToolsDisabled
 		if os.Getenv("HUNCROW_DEVTOOLS") != "" {

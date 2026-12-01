@@ -25,6 +25,13 @@ const settingsPagePath = "\x00settings"
 
 const keybindingsFile = "keybindings.json"
 
+func (w *Workbench) keybindingsPath() string {
+	if w.opts.UserData == "" {
+		return ""
+	}
+	return filepath.Join(w.opts.UserData, keybindingsFile)
+}
+
 // settingsCategory is a category of the settings page.
 type settingsCategory int
 
@@ -81,6 +88,7 @@ func categoryName(cat settingsCategory) string {
 
 // settingTexts are the names and descriptions of the settings, by key.
 var settingTexts = map[string][2]func() string{
+	"workbench.keymap":              {locales.SettingWorkbenchKeymap, locales.SettingWorkbenchKeymapHint},
 	"workbench.locale":              {locales.SettingWorkbenchLocale, locales.SettingWorkbenchLocaleHint},
 	"workbench.theme":               {locales.SettingWorkbenchTheme, locales.SettingWorkbenchThemeHint},
 	"workbench.colorTheme":          {themeStrSettingColorTheme, themeStrSettingColorThemeHint},
@@ -133,6 +141,10 @@ func settingHint(key string) string {
 // enumLabels name the values of the settings of a few choices.
 func enumLabel(key, value string) string {
 	switch key + "=" + value {
+	case "workbench.keymap=vscode":
+		return locales.KeymapVSCode()
+	case "workbench.keymap=jetbrains":
+		return locales.KeymapJetBrains()
 	case "files.eol=auto":
 		return locales.SettingValueAuto()
 	case "files.eol=lf":
@@ -216,10 +228,10 @@ func (w *Workbench) openSettingsPage() {
 // openKeybindings opens keybindings.json in a tab, writing an empty list
 // there first when it is not there yet.
 func (w *Workbench) openKeybindings() {
-	if w.opts.UserData == "" {
+	path := w.keybindingsPath()
+	if path == "" {
 		return
 	}
-	path := filepath.Join(w.opts.UserData, keybindingsFile)
 	if t := w.tabFor(path); t != nil {
 		w.activate(t.id, true)
 		return
@@ -342,12 +354,19 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 				}
 			}
 		}
-		if len(keys) == 0 && len(actions) == 0 {
+		var guides []guideSetting
+		if cat == catAppearance {
+			guides = w.guideSettings(matches)
+		}
+		if len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue
 		}
 		found = true
 		ui.Text(c, categoryName(cat)).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text).
 			Padding(theme.Space16, 0, theme.Space8, 0)
+		if len(guides) > 0 {
+			guideSettingsSection(c.Key("guide-import"), p, guides)
+		}
 		for _, k := range keys {
 			w.settingItem(c.Key(k.Key), p, k)
 			if k.Key == "workbench.locale" {
@@ -393,6 +412,9 @@ func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyI
 func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
 	s := &w.set
 	switch k.Key {
+	case "workbench.keymap":
+		enumSelect(c.Key("ctl"), p, k, &s.WorkbenchKeymap)
+		return
 	case "workbench.theme":
 		modes := []theme.Mode{theme.ModeSystem, theme.ModeLight, theme.ModeDark}
 		sel := slices.Index(modes, w.mode)
@@ -625,21 +647,27 @@ func buildFontMenuEntries(search *string, current string, families []ui.FontFami
 
 // enumSelect chooses a setting among many values.
 func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *string) {
+	selectControl(c, p, settingName(k.Key), value, k.Enum, func(choice string) string {
+		return enumLabel(k.Key, choice)
+	})
+}
+
+func selectControl(c *ui.Context, p *theme.Palette, label string, value *string, choices []string, display func(string) string) ui.Element {
 	sel := ui.SelectBase(c, value)
 	sel.Trigger.Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).Gap(theme.Space6).
-		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(settingName(k.Key)).
+		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(label).
 		Cursor(ui.CursorPointer)
 	if sel.Trigger.Hovered() {
 		sel.Trigger.Background(p.Hover.Over(p.Elev))
 	}
 	sel.Trigger.Children(func() {
-		ui.Text(c, enumLabel(k.Key, *value)).FontSize(theme.FontUI).TextColor(p.Text).Grow(1).SingleLine()
+		ui.Text(c, display(*value)).FontSize(theme.FontUI).TextColor(p.Text).Grow(1).MinWidth(0).SingleLine()
 		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3)
 	})
 	sel.Popup(func(panel ui.Element) {
 		theme.ShadowPopover.On(panel, p).Width(theme.SettingControl).Margin(theme.Space4, 0, 0, 0).
 			Padding(theme.Space4).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
-		for _, v := range k.Enum {
+		for _, v := range choices {
 			item := sel.Item(v).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Radius(theme.RadiusS).
 				Cursor(ui.CursorPointer)
 			color := p.Text
@@ -649,9 +677,10 @@ func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *stri
 			if v == *value {
 				color = p.AccentText
 			}
-			item.Children(func() { ui.Text(c, enumLabel(k.Key, v)).FontSize(theme.FontUI).TextColor(color) })
+			item.Children(func() { ui.Text(c, display(v)).FontSize(theme.FontUI).TextColor(color) })
 		}
 	})
+	return sel.Trigger
 }
 
 // numberControl is the input of a number setting, between lo and hi.
@@ -707,6 +736,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 
 func stringSetting(s *settings.Settings, key string) *string {
 	switch key {
+	case "workbench.keymap":
+		return &s.WorkbenchKeymap
 	case "editor.fontFamily":
 		return &s.EditorFontFamily
 	case "editor.selectionMode":
@@ -789,7 +820,7 @@ func setNumberSetting(s *settings.Settings, key string, v float64) {
 // another. It only shows them: keybindings.json changes them.
 func (w *Workbench) keybindingsSection(c *ui.Context, p *theme.Palette, actions []string) {
 	defaults := map[string][]string{}
-	for _, b := range keymap.Defaults(w.goos) {
+	for _, b := range keymap.PresetDefaults(keymap.Preset(w.set.WorkbenchKeymap), w.goos) {
 		if chord, err := keymap.Parse(b.Keys, w.goos); err == nil && len(chord) > 0 {
 			defaults[b.Action] = append(defaults[b.Action], keymap.Format(chord, w.goos))
 		}
