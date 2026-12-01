@@ -1,6 +1,7 @@
 package app
 
 import (
+	"log/slog"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -218,6 +219,7 @@ func (w *Workbench) shutdown() {
 		return
 	}
 	w.shutDown = true
+	w.pendingClose().cancelClose()
 	w.stopAutoSaveTimers()
 	if w.stopUpdates != nil {
 		w.stopUpdates()
@@ -229,6 +231,7 @@ func (w *Workbench) shutdown() {
 		_ = w.saver.Close()
 	}
 	w.closeAllSessions()
+	w.closeDrafts()
 	w.closeWorkspace()
 	w.stopLSP()
 	w.lsp.wordIdx.stop()
@@ -337,6 +340,28 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 }
 
+func (w *Workbench) noteWorkspaceOpened(root string) {
+	dir := w.stateDir()
+	if dir == "" {
+		return
+	}
+	w.recentGen++
+	gen := w.recentGen
+	go func() {
+		if err := session.AddRecent(dir, root); err != nil {
+			slog.Error("save recent workspace", "error", err)
+			return
+		}
+		entries := session.Recent(dir)
+		w.update(func() {
+			if gen == w.recentGen {
+				w.recentFolders = entries
+				w.rebuildAppMenu()
+			}
+		})
+	}()
+}
+
 // loadRecent reads the recent folders list in the background. When autoOpen
 // is true and no folder has been opened yet, the most recent existing folder
 // opens automatically.
@@ -355,7 +380,7 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 			}
 			w.recentFolders = entries
 			w.rebuildAppMenu()
-			if autoOpen && w.ws == nil && w.wsGen == 0 && !w.opening && len(entries) > 0 && !entries[0].Missing {
+			if autoOpen && w.ws == nil && w.folderLoad == 0 && !w.opening && len(entries) > 0 && !entries[0].Missing {
 				w.openFolder(entries[0].Path)
 			}
 		})
@@ -419,7 +444,10 @@ func (w *Workbench) closeFolder() {
 }
 
 func (w *Workbench) finishCloseFolder() {
-	w.drafts = nil
+	w.folderLoad++
+	w.openingWorkspace = false
+	w.wsGen++
+	w.closeDrafts()
 	w.closeWorkspace()
 	w.tree.forgetAll()
 	w.nav = navHistory{}

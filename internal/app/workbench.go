@@ -137,6 +137,9 @@ type Workbench struct {
 	projects      projectPicker
 	shutDown      bool
 
+	openingWorkspace bool
+	folderLoad       uint64
+
 	// ws is the folder open, nil for none; wsGen orders the folders
 	// opened, and stops the results of one closed since; wsStop stops its
 	// watch.

@@ -8,7 +8,7 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
@@ -38,89 +38,116 @@ func (w *Workbench) chooseFolder() {
 	}()
 }
 
-// openFolder opens dir as the workspace, in place of the one open. Tabs
-// of another folder close first, asking about their unsaved changes while
-// persisting the outgoing workspace's session beforehand.
+// openFolder prepares the destination before asking to close the old tabs.
 func (w *Workbench) openFolder(dir string) {
-	same := w.ws != nil && fsutil.EqualPath(w.ws.Root(), dir)
-	if w.ws != nil && !same && (len(w.tabs) > 0 || w.draftsNeedClose()) {
-		w.askCloseWithSave(w.tabIDs(), true, func() { w.openFolder(dir) })
+	if w.openingWorkspace || w.shutDown || w.pendingClose() != nil {
 		return
 	}
-	if w.ws != nil && !same {
-		w.flushSession()
-		w.sessionReady = false
+	currentRoot := ""
+	if w.ws != nil {
+		currentRoot = w.ws.Root()
 	}
-	w.closeWorkspace()
-	if !same {
-		w.drafts = nil
-		w.tree.forgetAll()
-		w.nav = navHistory{}
-		w.recent = nil
-		w.git.msg = ""
-		w.search.query = ""
-	}
-	w.wsGen++
-	gen := w.wsGen
+	w.folderLoad++
+	load := w.folderLoad
+	w.openingWorkspace = true
 	stateDir := w.stateDir()
 	fallback := w.fallbackEncoding()
 	o := workspace.Options{
 		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Quarantine: w.opts.Quarantine, Watcher: w.opts.Watcher,
 	}
 	go func() {
-		ws, err := workspace.Open(dir, o)
-		var st session.State
-		var id gitx.WorkspaceIdentity
-		var trusted bool
-		var trustErr error
-		var stErr, draftErr error
-		var snapshot session.DraftSnapshot
-		var recovered []recoveredDraft
-		var recent []session.RecentEntry
-		if err == nil {
-			id, trusted, trustErr = session.LoadWorkspaceTrust(stateDir, ws.Root())
-		}
-		if err == nil && stateDir != "" {
-			if !same {
-				st, stErr = session.LoadWorkspace(stateDir, ws)
-				snapshot, draftErr = session.LoadDrafts(stateDir, ws.Root())
-				if draftErr == nil {
-					recovered = inspectWorkspaceDrafts(snapshot, fallback, ws)
-				}
-			}
-			_ = session.AddRecent(stateDir, ws.Root())
-			recent = session.Recent(stateDir)
-		}
-		w.update(func() {
-			if gen != w.wsGen {
-				if ws != nil {
-					ws.Close()
-				}
-				return
-			}
-			if err != nil {
-				w.toast(locales.OpenFolderFailed(err.Error()))
-				return
-			}
-			if stateDir != "" {
-				w.recentFolders = recent
-			}
-			if stErr != nil {
-				w.logf(outputApp, true, locales.OutputSessionRestoreFailed(stErr.Error()))
-			}
-			if trusted && !w.revokedTrust[id.Workspace.Path] {
-				w.allowWorkspace(id)
-			}
-			if trustErr != nil {
-				w.logf(outputApp, true, locales.WorkspaceTrustFailed(trustErr.Error()))
-			}
-			w.setWorkspace(ws, gen, st, same)
-			if !same && stateDir != "" {
-				w.installDrafts(stateDir, ws.Root(), snapshot.Sequence, recovered, draftErr)
-			}
-			w.rebuildAppMenu()
-		})
+		folder, err := loadFolder(dir, currentRoot, stateDir, fallback, o)
+		w.update(func() { w.finishFolderLoad(load, folder, err) })
 	}()
+}
+
+type loadedFolder struct {
+	ws       *workspace.Workspace
+	same     bool
+	drafts   workspaceDrafts
+	state    session.State
+	stateErr error
+	trust    gitx.WorkspaceIdentity
+	trusted  bool
+	trustErr error
+}
+
+func loadFolder(dir, currentRoot, stateDir string, fallback document.Encoding, o workspace.Options) (loadedFolder, error) {
+	ws, err := workspace.Open(dir, o)
+	if err != nil {
+		return loadedFolder{}, err
+	}
+	folder := loadedFolder{ws: ws, same: ws.Root() == currentRoot}
+	folder.trust, folder.trusted, folder.trustErr = session.LoadWorkspaceTrust(stateDir, ws.Root())
+	if !folder.same && stateDir != "" {
+		folder.drafts = openWorkspaceDrafts(stateDir, ws, fallback)
+		if folder.drafts.err == nil {
+			folder.state, folder.stateErr = session.LoadWorkspace(stateDir, ws)
+		}
+	}
+	return folder, nil
+}
+
+func (f loadedFolder) close() {
+	if f.ws != nil {
+		f.ws.Close()
+	}
+	closeDraftOwner(f.drafts.owner)
+}
+
+func (w *Workbench) finishFolderLoad(load uint64, folder loadedFolder, err error) {
+	if load != w.folderLoad || w.shutDown {
+		folder.close()
+		return
+	}
+	w.openingWorkspace = false
+	if err != nil {
+		w.toast(locales.OpenFolderFailed(err.Error()))
+		return
+	}
+	if msg := w.draftOpenError(folder.ws.Root(), folder.drafts); msg != "" {
+		folder.close()
+		w.logf(outputApp, true, msg)
+		w.toast(msg)
+		return
+	}
+	if w.pendingClose() != nil {
+		folder.close()
+		return
+	}
+	if w.ws != nil && !folder.same {
+		w.requestClose(&closeRequest{saveSession: true, then: func() { w.activateFolder(folder) }, cancel: folder.close})
+		return
+	}
+	w.activateFolder(folder)
+}
+
+func (w *Workbench) activateFolder(folder loadedFolder) {
+	w.wsGen++
+	w.closeWorkspace()
+	if !folder.same {
+		w.closeDrafts()
+		w.tree.forgetAll()
+		w.nav = navHistory{}
+		w.recent = nil
+		w.git.msg = ""
+		w.search.query = ""
+	}
+	if folder.stateErr != nil {
+		w.logf(outputApp, true, locales.OutputSessionRestoreFailed(folder.stateErr.Error()))
+	}
+	if folder.trusted && !w.revokedTrust[folder.trust.Workspace.Path] {
+		w.allowWorkspace(folder.trust)
+	}
+	if folder.trustErr != nil {
+		w.logf(outputApp, true, locales.WorkspaceTrustFailed(folder.trustErr.Error()))
+	}
+	w.setWorkspace(folder.ws, w.wsGen, folder.state, folder.same)
+	if folder.drafts.owner != nil {
+		w.installDrafts(folder.drafts)
+	}
+	w.rebuildAppMenu()
+	w.noteWorkspaceOpened(folder.ws.Root())
 }
 
 // setWorkspace makes ws the workspace: restores its session state, lists its

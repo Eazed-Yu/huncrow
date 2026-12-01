@@ -9,7 +9,6 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
-	"github.com/Licoy/huncrow/locales"
 )
 
 type recoveredDraft struct {
@@ -17,10 +16,6 @@ type recoveredDraft struct {
 	doc   *document.Doc
 	state document.State
 	err   error
-}
-
-func inspectDrafts(snapshot session.DraftSnapshot, fallback document.Encoding) []recoveredDraft {
-	return inspectWorkspaceDrafts(snapshot, fallback, nil)
 }
 
 func inspectWorkspaceDrafts(snapshot session.DraftSnapshot, fallback document.Encoding, ws *workspace.Workspace) []recoveredDraft {
@@ -55,25 +50,11 @@ func inspectWorkspaceDrafts(snapshot session.DraftSnapshot, fallback document.En
 	return records
 }
 
-func (w *Workbench) installDrafts(dir, root string, sequence uint64, records []recoveredDraft, err error) {
-	if err != nil {
-		msg := locales.DraftRestoreFailed(err.Error())
-		w.logf(outputApp, true, msg)
-		w.toast(msg)
-		return
-	}
-	for _, record := range records {
-		if tab := w.tabForPath(record.draft.Path); tab != nil && tab.needsClosePrompt() {
-			msg := locales.DraftOpenConflict(tab.name())
-			w.logf(outputApp, true, msg)
-			w.toast(msg)
-			return
-		}
-	}
-	s := &draftState{dir: dir, root: root, committed: sequence, latest: session.DraftSnapshot{Sequence: sequence}}
+func (w *Workbench) installDrafts(drafts workspaceDrafts) {
+	s := &draftState{owner: drafts.owner, committed: drafts.snapshot.Sequence, latest: drafts.snapshot}
 	w.drafts = s
-	restored := make(map[string]bool, len(records))
-	for _, record := range records {
+	restored := make(map[string]bool, len(drafts.records))
+	for _, record := range drafts.records {
 		w.installDraft(record)
 		restored[record.draft.Path] = true
 	}

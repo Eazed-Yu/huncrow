@@ -13,7 +13,7 @@ import (
 
 // draftState belongs to one workspace and is owned by the UI thread.
 type draftState struct {
-	dir, root                  string
+	owner                      *session.DraftOwner
 	committed, failed, writing uint64
 	views                      []draftView
 	latest                     session.DraftSnapshot
@@ -27,10 +27,8 @@ type draftView struct {
 }
 
 type draftClose struct {
-	ids         []int
-	before      []reloadSnapshot
-	saveSession bool
-	then        func()
+	*closeRequest
+	before []reloadSnapshot
 }
 
 func (w *Workbench) draftViews(exclude []int) []draftView {
@@ -84,7 +82,7 @@ func (w *Workbench) syncDrafts() {
 		s.closing = nil
 		s.capture(w.draftViews(nil))
 		w.writeDrafts(s)
-		w.askCloseWithSave(close.ids, close.saveSession, close.then)
+		w.requestClose(close.closeRequest)
 		return
 	}
 	var exclude []int
@@ -94,7 +92,7 @@ func (w *Workbench) syncDrafts() {
 	s.capture(w.draftViews(exclude))
 	if s.committed == s.latest.Sequence && s.writing == 0 && close != nil {
 		s.closing = nil
-		w.finalizeClose(close.ids, close.saveSession, close.then)
+		w.finalizeClose(close.closeRequest)
 		return
 	}
 	w.writeDrafts(s)
@@ -107,7 +105,7 @@ func (w *Workbench) writeDrafts(s *draftState) {
 	}
 	s.writing = snapshot.Sequence
 	go func() {
-		err := session.SaveDrafts(s.dir, s.root, snapshot)
+		err := s.owner.Save(snapshot)
 		w.update(func() { w.draftsWritten(s, snapshot.Sequence, err) })
 	}()
 }
@@ -122,6 +120,9 @@ func (w *Workbench) draftsWritten(s *draftState, sequence uint64, err error) {
 		msg := locales.DraftWriteFailed(err.Error())
 		w.logf(outputApp, true, msg)
 		w.toast(msg)
+		if s.closing != nil {
+			s.closing.cancelClose()
+		}
 		s.closing = nil
 	} else {
 		s.committed = sequence
@@ -129,14 +130,14 @@ func (w *Workbench) draftsWritten(s *draftState, sequence uint64, err error) {
 	w.syncDrafts()
 }
 
-func (w *Workbench) closeAfterDrafts(ids []int, saveSession bool, then func()) {
-	before := make([]reloadSnapshot, len(ids))
-	for i, id := range ids {
+func (w *Workbench) closeAfterDrafts(req *closeRequest) {
+	before := make([]reloadSnapshot, len(req.ids))
+	for i, id := range req.ids {
 		if tab := w.tab(id); tab != nil {
 			before[i] = snapshotReload(tab)
 		}
 	}
-	w.drafts.closing = &draftClose{ids: slices.Clone(ids), before: before, saveSession: saveSession, then: then}
+	w.drafts.closing = &draftClose{closeRequest: req, before: before}
 	// Retrying an explicit close may retry the same snapshot after a write error.
 	w.drafts.failed = 0
 	w.syncDrafts()

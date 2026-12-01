@@ -94,6 +94,22 @@ func (msgs Messages) DraftOpenConflict(name string) string {
 	return Catalog.Format(msgs.locale, "draftOpenConflict", map[string]any{"name": name})
 }
 
+// WorkspaceDraftsInUse says "This workspace is open in another Huncrow window: {path}. Close it there to open it here."
+// in the language the app shows.
+//
+// Shown when another Huncrow instance holds the workspace's draft
+// ownership.
+func WorkspaceDraftsInUse(path string) string { return In(i18n.Locale()).WorkspaceDraftsInUse(path) }
+
+// WorkspaceDraftsInUse says "This workspace is open in another Huncrow window: {path}. Close it there to open it here."
+// in the language of msgs.
+//
+// Shown when another Huncrow instance holds the workspace's draft
+// ownership.
+func (msgs Messages) WorkspaceDraftsInUse(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceDraftsInUse", map[string]any{"path": path})
+}
+
 // SaveAsCopyStillOpen says "Saved a copy at {name}. The original tab is still open."
 // in the language the app shows.
 //

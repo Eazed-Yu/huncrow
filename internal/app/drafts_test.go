@@ -1,16 +1,100 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
+func TestDraftOwnerBlocksWorkspaceActivation(t *testing.T) {
+	dir := t.TempDir()
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner, err := session.ClaimDrafts(dir, ws.Root())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { closeDraftOwner(owner) })
+	old, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { old.Close() })
+	tab := makeEditorTab(1, filepath.Join(old.Root(), "file"), "original")
+	tab.st.Buffer.Set("edit")
+	w := setupSplitWorkbench(tab)
+	w.ws, w.wsGen, w.sessionReady = old, 3, true
+	w.openingWorkspace = true
+	folder, err := loadFolder(ws.Root(), old.Root(), dir, "", workspace.Options{})
+	if err != nil || !errors.Is(folder.drafts.err, session.ErrDraftsInUse) {
+		t.Fatalf("destination was not rejected by the draft lock: %+v, %v", folder.drafts, err)
+	}
+	w.finishFolderLoad(w.folderLoad, folder, err)
+	if w.ws != old || w.wsGen != 3 || !w.sessionReady || w.openingWorkspace ||
+		!w.hasTab(tab) || tab.st.Buffer.String() != "edit" || w.pendingClose() != nil || len(w.toasts) != 1 {
+		t.Fatal("a locked destination must leave the current workspace and edits active")
+	}
+}
+
+func TestFolderLoadScopesRecoveryAndReleasesStaleOwner(t *testing.T) {
+	dir := t.TempDir()
+	root, outside := t.TempDir(), filepath.Join(t.TempDir(), "outside")
+	if err := os.WriteFile(outside, []byte("private"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := workspace.Open(root, workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root = ws.Root()
+	link := filepath.Join(root, "link")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := session.Save(dir, session.State{Root: root, Tabs: []session.Tab{{Path: link}}}); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := session.DraftSnapshot{Sequence: 1, Drafts: []session.Draft{{Path: link, Text: "kept draft"}}}
+	if err := session.SaveDrafts(dir, root, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	folder, err := loadFolder(root, "", dir, "", workspace.Options{})
+	if err != nil || folder.drafts.err != nil || folder.stateErr != nil {
+		t.Fatalf("preflight errors: %v, %v, %v", err, folder.drafts.err, folder.stateErr)
+	}
+	t.Cleanup(folder.close)
+	records := folder.drafts.records
+	if len(folder.state.Tabs) != 0 || len(records) != 1 || records[0].doc != nil ||
+		!errors.Is(records[0].err, workspace.ErrOutsideWorkspace) || records[0].draft.Text != "kept draft" {
+		t.Fatalf("scoped layout and draft recovery: tabs=%+v drafts=%+v", folder.state.Tabs, records)
+	}
+	w := setupSplitWorkbench()
+	w.folderLoad, w.openingWorkspace = 2, true
+	w.finishFolderLoad(1, folder, nil)
+	if w.ws != nil || !w.openingWorkspace {
+		t.Fatal("a stale result must leave the newer load in progress")
+	}
+	owner, err := session.ClaimDrafts(dir, root)
+	if err != nil {
+		t.Fatalf("stale load did not release the destination draft lock: %v", err)
+	}
+	t.Cleanup(func() { closeDraftOwner(owner) })
+}
+
 func TestDraftRecoveryWithoutLayoutKeepsMissingAndChangedFiles(t *testing.T) {
-	dir, root := t.TempDir(), t.TempDir()
+	dir := t.TempDir()
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := ws.Root()
 	missing := filepath.Join(root, "missing")
 	changed := filepath.Join(root, "changed")
 	if err := os.WriteFile(changed, []byte("original"), 0o644); err != nil {
@@ -30,12 +114,14 @@ func TestDraftRecoveryWithoutLayoutKeepsMissingAndChangedFiles(t *testing.T) {
 	if err := session.SaveDrafts(dir, root, session.DraftSnapshot{Sequence: 7, Drafts: items}); err != nil {
 		t.Fatal(err)
 	}
-	snapshot, err := session.LoadDrafts(dir, root)
-	if err != nil {
-		t.Fatal(err)
+	drafts := openWorkspaceDrafts(dir, ws, "")
+	if drafts.err != nil {
+		t.Fatal(drafts.err)
 	}
+	t.Cleanup(func() { closeDraftOwner(drafts.owner) })
 	w := setupSplitWorkbench()
-	w.installDrafts(dir, root, snapshot.Sequence, inspectDrafts(snapshot, ""), nil)
+	w.ws = ws
+	w.installDrafts(drafts)
 	a, b := w.tabForPath(missing), w.tabForPath(changed)
 	if a == nil || !a.deleted || !a.dirty() || a.st.Buffer.String() != "" {
 		t.Fatal("the empty deleted draft must be restored as recoverable content")
@@ -57,7 +143,7 @@ func TestDraftSnapshotsFollowRenamesAndSaveBaseline(t *testing.T) {
 	buffer := tab.st.Buffer
 	buffer.Set("draft")
 
-	s := &draftState{dir: dir, root: root}
+	s := &draftState{}
 	s.capture(w.draftViews(nil))
 	if len(s.latest.Drafts) != 1 || s.latest.Drafts[0].Path != old {
 		t.Fatal("split buffer must be captured once")
@@ -91,10 +177,15 @@ func TestDiscardClosesOnlyAfterDraftClearCommits(t *testing.T) {
 	tab := makeEditorTab(1, filepath.Join(root, "discard"), "disk")
 	tab.st.Buffer.Set("unsaved")
 	w := setupSplitWorkbench(tab)
-	s := &draftState{dir: dir, root: root}
+	owner, err := session.ClaimDrafts(dir, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { closeDraftOwner(owner) })
+	s := &draftState{owner: owner}
 	w.drafts = s
 	s.capture(w.draftViews(nil))
-	if err := session.SaveDrafts(dir, root, s.latest); err != nil {
+	if err := owner.Save(s.latest); err != nil {
 		t.Fatal(err)
 	}
 	s.committed, s.writing = s.latest.Sequence, s.latest.Sequence
@@ -105,7 +196,7 @@ func TestDiscardClosesOnlyAfterDraftClearCommits(t *testing.T) {
 		t.Fatal("discard must wait for the higher empty snapshot")
 	}
 	s.writing = s.latest.Sequence
-	if err := session.SaveDrafts(dir, root, s.latest); err != nil {
+	if err := owner.Save(s.latest); err != nil {
 		t.Fatal(err)
 	}
 	w.draftsWritten(s, s.latest.Sequence, nil)

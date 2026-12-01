@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/Licoy/huncrow/internal/document"
@@ -46,10 +45,6 @@ type draftFile struct {
 	DraftSnapshot
 }
 
-// ponytail: serialize writes across roots in this process. Each workspace has a
-// single snapshot owner across processes, including when allocating sequences.
-var draftWrites sync.Mutex
-
 // LoadDrafts loads a workspace's last committed snapshot without opening any
 // of its original files. An uninitialized workspace has sequence zero.
 func LoadDrafts(dir, root string) (DraftSnapshot, error) {
@@ -60,20 +55,21 @@ func LoadDrafts(dir, root string) (DraftSnapshot, error) {
 	return readDrafts(path, filepath.Clean(root))
 }
 
-// SaveDrafts atomically replaces a workspace's draft snapshot. A higher
-// sequence is required, including for an empty snapshot that clears all drafts.
-// If writing fails, the prior snapshot and sequence are preserved.
-func SaveDrafts(dir, root string, snapshot DraftSnapshot) error {
-	path, err := draftFilePath(dir, root)
+// SaveDrafts is a one-off write. A live editor holds a DraftOwner from before
+// loading drafts until it has stopped allocating and writing snapshots.
+func SaveDrafts(dir, root string, snapshot DraftSnapshot) (err error) {
+	owner, err := ClaimDrafts(dir, root)
 	if err != nil {
 		return err
 	}
+	defer func() { err = errors.Join(err, owner.Close()) }()
+	return owner.Save(snapshot)
+}
+
+func saveDrafts(path, root string, snapshot DraftSnapshot) error {
 	if err := validateDrafts(snapshot.Drafts); err != nil {
 		return err
 	}
-	root = filepath.Clean(root)
-	draftWrites.Lock()
-	defer draftWrites.Unlock()
 	current, err := readDrafts(path, root)
 	if err != nil {
 		return err

@@ -1,7 +1,11 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 func TestSaveAndCloseRechecksAllRequestedTabs(t *testing.T) {
@@ -39,11 +43,23 @@ func TestCloseCleanTabWaitsForInFlightSave(t *testing.T) {
 }
 
 func TestDeletedPreviewIsRetainedAndPromptsOnClose(t *testing.T) {
-	tab := makeEditorTab(1, "deleted", "last copy")
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ws.Close() })
+	deleted := filepath.Join(ws.Root(), "deleted")
+	another := filepath.Join(ws.Root(), "another")
+	if err := os.WriteFile(another, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tab := makeEditorTab(1, deleted, "last copy")
+	tab.scope = ws
 	tab.preview, tab.deleted = true, true
 	w := setupSplitWorkbench(tab)
-	w.openFile("another", true)
-	if tab.path != "deleted" || len(w.tabs) != 2 {
+	w.ws = ws
+	w.openFile(another, true)
+	if tab.path != deleted || len(w.tabs) != 2 {
 		t.Fatal("opening another file recycled the deleted preview")
 	}
 	if ids := tabCloseSavedIDs(w.tabs); len(ids) != 1 || ids[0] == tab.id {

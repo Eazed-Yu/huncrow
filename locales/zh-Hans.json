@@ -3,6 +3,7 @@
   "draftRestoreFailed": "无法恢复编辑草稿：{error}",
   "draftWriteFailed": "无法写入编辑草稿：{error}",
   "draftOpenConflict": "请先关闭已编辑的标签 {name}，再重新打开工作区以恢复已存储的草稿。",
+  "workspaceDraftsInUse": "工作区 {path} 已在另一个 Huncrow 窗口中打开，请先在那里关闭工作区。",
   "saveAsCopyStillOpen": "已保存副本 {name}，原标签仍保持打开。",
   "actionFileSaveAs": "另存为…",
   "saveAsCopyName": "{name} 副本",

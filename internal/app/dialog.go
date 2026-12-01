@@ -18,7 +18,14 @@ type closeRequest struct {
 	ids, dirty  []int
 	saveSession bool
 	then        func()
+	cancel      func()
 	open        bool
+}
+
+func (req *closeRequest) cancelClose() {
+	if req != nil && req.cancel != nil {
+		req.cancel()
+	}
 }
 
 // askClose closes the tabs of ids and runs then, asking first when some
@@ -71,29 +78,44 @@ func (w *Workbench) dirtyTabsForClose(ids []int) []int {
 // true, the workspace session is flushed before tabs are dropped (used when
 // switching folders or closing the window).
 func (w *Workbench) askCloseWithSave(ids []int, saveSession bool, then func()) {
-	if w.confirm != nil || w.closing != nil || (w.drafts != nil && w.drafts.closing != nil) {
+	w.requestClose(&closeRequest{ids: ids, saveSession: saveSession, then: then})
+}
+
+func (w *Workbench) pendingClose() *closeRequest {
+	if w.confirm != nil {
+		return w.confirm
+	}
+	if w.drafts != nil && w.drafts.closing != nil {
+		return w.drafts.closing.closeRequest
+	}
+	return w.closing
+}
+
+func (w *Workbench) requestClose(req *closeRequest) {
+	if w.pendingClose() != nil {
+		req.cancelClose()
 		return
 	}
-	w.closing = &closeRequest{ids: ids, saveSession: saveSession, then: then}
+	w.closing = req
 	w.continueClose()
 }
 
-func (w *Workbench) finishClose(ids []int, saveSession bool, then func()) {
+func (w *Workbench) finishClose(req *closeRequest) {
 	if w.drafts != nil {
-		w.closeAfterDrafts(ids, saveSession, then)
+		w.closeAfterDrafts(req)
 		return
 	}
-	w.finalizeClose(ids, saveSession, then)
+	w.finalizeClose(req)
 }
 
-func (w *Workbench) finalizeClose(ids []int, saveSession bool, then func()) {
-	if saveSession {
+func (w *Workbench) finalizeClose(req *closeRequest) {
+	if req.saveSession {
 		w.flushSession()
 		w.sessionReady = false
 	}
-	w.dropTabs(ids)
-	if then != nil {
-		then()
+	w.dropTabs(req.ids)
+	if req.then != nil {
+		req.then()
 	}
 }
 
@@ -128,7 +150,7 @@ func (w *Workbench) continueClose() {
 		w.confirm = req
 		return
 	}
-	w.finishClose(req.ids, req.saveSession, req.then)
+	w.finishClose(req)
 }
 
 func (w *Workbench) closeBlockedByIO(ids []int) bool {
@@ -151,14 +173,14 @@ func (w *Workbench) discardClose(req *closeRequest) {
 		for _, id := range w.dirtyTabsForClose(ids) {
 			if !slices.Contains(req.dirty, id) {
 				w.confirm = nil
-				w.askCloseWithSave(ids, true, req.then)
+				w.requestClose(req)
 				return
 			}
 		}
 		req.ids = ids
 	}
 	w.confirm = nil
-	w.finishClose(req.ids, req.saveSession, req.then)
+	w.finishClose(req)
 }
 
 // abortClose gives up the request waiting for t's save, which failed.
@@ -167,6 +189,7 @@ func (w *Workbench) abortClose(t *docTab) {
 		for _, peer := range append(w.peerTabs(t), t) {
 			if slices.Contains(req.ids, peer.id) {
 				w.closing = nil
+				req.cancelClose()
 				return
 			}
 		}
@@ -229,7 +252,10 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 				})
 				ui.Spacer(c)
 				textButton(c.Key("confirm-cancel"), p, locales.ActionCancel(), buttonNormal).AutoFocus().
-					OnClick(func() { w.confirm = nil })
+					OnClick(func() {
+						w.confirm = nil
+						req.cancelClose()
+					})
 				save := locales.ActionSave()
 				if len(names) > 1 {
 					save = locales.ActionSaveAll()
@@ -241,6 +267,7 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 	})
 	if !req.open && w.confirm == req {
 		w.confirm = nil
+		req.cancelClose()
 	}
 }
 
