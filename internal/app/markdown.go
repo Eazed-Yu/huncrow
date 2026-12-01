@@ -2,6 +2,7 @@ package app
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"path/filepath"
 	"strconv"
@@ -104,7 +105,7 @@ func (w *Workbench) markdownOptions(p *theme.Palette, t *docTab) *mygomd.Options
 		t.mdOpts = &mygomd.Options{}
 		t.mdDir, t.mdImageRoot = dir, w.ws
 		if w.ws != nil && w.wsCtx != nil {
-			images := mdpkg.NewPreviewImages(w.wsCtx, w.ws, t.path)
+			images := mdpkg.NewPreviewImages(w.wsCtx, w.ws, t.path, markdownSVGParser(p))
 			t.mdOpts.LoadImage = func(source string) (ui.ImageSource, error) {
 				var bitmap ui.ImageSource
 				err := images.Load(source, func(img image.Image) { bitmap = ui.NewBitmap(img) })
@@ -122,6 +123,23 @@ func (w *Workbench) markdownOptions(p *theme.Palette, t *docTab) *mygomd.Options
 		w.applyMarkdownTask(tab, line, checked)
 	}
 	return opts
+}
+
+func markdownSVGParser(p *theme.Palette) func([]byte) (mdpkg.SVGPreview, error) {
+	dark, text := p.Dark, p.Text.SRGB()
+	current := color.NRGBA{R: text.R, G: text.G, B: text.B, A: text.A}
+	return func(data []byte) (mdpkg.SVGPreview, error) {
+		svg, err := ui.ParseSVG(data)
+		if err != nil {
+			return mdpkg.SVGPreview{}, err
+		}
+		svg = svg.WithDark(dark)
+		w, h := svg.Size()
+		return mdpkg.SVGPreview{
+			Width: w, Height: h,
+			Rasterize: func(w, h int) image.Image { return svg.Image(w, h, current) },
+		}, nil
+	}
 }
 
 // handleMarkdownLink classifies and dispatches clicks on Markdown preview links
