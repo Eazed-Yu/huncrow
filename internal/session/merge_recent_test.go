@@ -54,7 +54,7 @@ func TestMergeRecentCountsOnlyRetainedNewPaths(t *testing.T) {
 	dir, parent := t.TempDir(), t.TempDir()
 	base := time.Unix(1_700_000_000, 0).UTC()
 	var existing []RecentEntry
-	for i := range recentLimit {
+	for i := range RecentLimit {
 		existing = append(existing, RecentEntry{
 			Path: filepath.Join(parent, fmt.Sprintf("root-%d", i)), Opened: base.Add(time.Duration(i) * time.Second),
 		})
@@ -68,11 +68,11 @@ func TestMergeRecentCountsOnlyRetainedNewPaths(t *testing.T) {
 		t.Fatalf("MergeRecent() = %d, %v, want 1, nil", count, err)
 	}
 	recent := Recent(dir)
-	if len(recent) != recentLimit || recent[0].Path != newest.Path {
-		t.Fatalf("Recent() = %+v, want %d entries beginning with %q", recent, recentLimit, newest.Path)
+	if len(recent) != RecentLimit || recent[0].Path != newest.Path {
+		t.Fatalf("Recent() = %+v, want %d entries beginning with %q", recent, RecentLimit, newest.Path)
 	}
 	for i, entry := range recent[1:] {
-		if want := existing[recentLimit-1-i]; entry.Path != want.Path || !entry.Opened.Equal(want.Opened) {
+		if want := existing[RecentLimit-1-i]; entry.Path != want.Path || !entry.Opened.Equal(want.Opened) {
 			t.Errorf("Recent()[%d] = %+v, want %+v", i+1, entry, want)
 		}
 	}

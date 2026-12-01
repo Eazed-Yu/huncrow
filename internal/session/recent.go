@@ -14,7 +14,8 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
-const recentLimit = 20
+// RecentLimit is the maximum number of workspaces kept in the recent list.
+const RecentLimit = 20
 
 // ponytail: serialize updates within this process. Multiple processes sharing
 // a directory would need an interprocess lock around read-modify-write.
@@ -55,14 +56,14 @@ func AddRecent(dir, root string) error {
 	}
 	entries = withoutRecent(entries, path)
 	entries = append([]RecentEntry{{Path: path, Opened: time.Now().UTC()}}, entries...)
-	if len(entries) > recentLimit {
-		entries = entries[:recentLimit]
+	if len(entries) > RecentLimit {
+		entries = entries[:RecentLimit]
 	}
 	return writeJSON(recentFilePath(dir), entries)
 }
 
-// MergeRecent keeps the newest opening for each path and returns the number of
-// new paths retained in the recent list.
+// MergeRecent keeps the newest opening for each path, up to [RecentLimit]
+// entries, and returns the number of new paths retained in the recent list.
 func MergeRecent(dir string, entries []RecentEntry) (int, error) {
 	recentMu.Lock()
 	defer recentMu.Unlock()
@@ -85,7 +86,7 @@ func MergeRecent(dir string, entries []RecentEntry) (int, error) {
 	slices.SortStableFunc(candidates, func(a, b RecentEntry) int {
 		return b.Opened.Compare(a.Opened)
 	})
-	merged := make([]RecentEntry, 0, min(len(candidates), recentLimit))
+	merged := make([]RecentEntry, 0, min(len(candidates), RecentLimit))
 	added := 0
 	for _, entry := range candidates {
 		if containsRecent(merged, entry.Path) {
@@ -95,7 +96,7 @@ func MergeRecent(dir string, entries []RecentEntry) (int, error) {
 		if !containsRecent(original, entry.Path) {
 			added++
 		}
-		if len(merged) == recentLimit {
+		if len(merged) == RecentLimit {
 			break
 		}
 	}

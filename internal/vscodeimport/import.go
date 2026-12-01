@@ -44,8 +44,8 @@ type PartError struct {
 // Result describes the completed import operations. Callers own its slices
 // and must synchronize shared mutations.
 type Result struct {
-	RecentAdded     int
-	RecentSkipped   int
+	RecentAdded     int // New folders retained after the merge.
+	RecentSkipped   int // Unsupported workspace records and unavailable folders.
 	SettingsKeys    []string
 	BindingsAdded   int
 	BindingsSkipped int

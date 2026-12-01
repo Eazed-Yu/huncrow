@@ -1,4 +1,6 @@
 // Package vscodeimport reads supported data from local VS Code installations.
+// It reads recent folders from default-profile workspace storage and merges
+// them by last-open time.
 package vscodeimport
 
 import (
@@ -74,7 +76,7 @@ type Source struct {
 
 // Preview describes the supported data in a snapshot. The caller owns Problems.
 type Preview struct {
-	Recent         int
+	Recent         int // Importable recent folders, up to [session.RecentLimit].
 	Settings       int
 	Keybindings    int
 	ThemeLabel     string
@@ -85,7 +87,7 @@ type Preview struct {
 // Preview returns a copy of the summary, including an independent Problems slice.
 func (s *Source) Preview() Preview {
 	return Preview{
-		Recent:         len(s.recent),
+		Recent:         min(len(s.recent), session.RecentLimit),
 		Settings:       s.settingsCount,
 		Keybindings:    s.bindingsCount,
 		ThemeLabel:     s.themeLabel,
