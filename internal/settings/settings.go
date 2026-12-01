@@ -27,6 +27,7 @@ type Settings struct {
 	ColorTheme             string
 	ColorCustomizations    map[string]string
 	WorkbenchTabsWrap      bool
+	WorkbenchKeymap        string
 	EditorFontSize         float32
 	EditorFontFamily       string
 	EditorTabSize          int
@@ -63,6 +64,7 @@ func Defaults() Settings {
 		Theme:                  ThemeSystem,
 		ColorTheme:             "huncrow",
 		ColorCustomizations:    map[string]string{},
+		WorkbenchKeymap:        "vscode",
 		EditorFontSize:         13,
 		EditorTabSize:          4,
 		EditorInsertSpaces:     true,

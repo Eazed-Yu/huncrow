@@ -12,7 +12,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	keys := Keys()
 	want := []string{
 		`workbench.locale=""`, `workbench.theme="system"`, `workbench.colorTheme="huncrow"`,
-		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`,
+		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`, `workbench.keymap="vscode"`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
 		`editor.detectIndentation=true`, `editor.wordWrap=false`,
 		`editor.lineNumbers=true`, `editor.selectionMode="line"`, `editor.wordWrapColumn=0`,
@@ -25,6 +25,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	}
 	enums := map[string][]string{
 		"workbench.theme":         {"system", "light", "dark"},
+		"workbench.keymap":        {"vscode", "jetbrains"},
 		"editor.selectionMode":    {"line", "column"},
 		"editor.renderWhitespace": {"selection", "none", "all", "trailing", "boundary"},
 		"editor.cursorShape":      {"bar", "block", "underline"},
@@ -52,6 +53,9 @@ func TestDefaultsAndKeys(t *testing.T) {
 	}
 	if settings.WorkbenchTabsWrap {
 		t.Fatal("Defaults enabled tabs wrap")
+	}
+	if settings.WorkbenchKeymap != "vscode" {
+		t.Fatalf("default workbench keymap = %q, want vscode", settings.WorkbenchKeymap)
 	}
 	settings.FilesExclude[0] = "mutated"
 	settings.SearchExclude[0] = "mutated"
@@ -159,6 +163,36 @@ func TestLoadWorkbenchTabsWrap(t *testing.T) {
 				}
 			} else if len(warnings) != 1 || warnings[0].Key != "workbench.tabsWrap" || warnings[0].Line != test.warningLine || warnings[0].Msg == "" {
 				t.Fatalf("Load warnings = %v, want workbench.tabsWrap on line %d", warnings, test.warningLine)
+			}
+		})
+	}
+}
+
+func TestLoadWorkbenchKeymap(t *testing.T) {
+	tests := []struct {
+		value       string
+		want        string
+		wantWarning bool
+	}{
+		{`"jetbrains"`, "jetbrains", false},
+		{`"vscode"`, "vscode", false},
+		{`"unknown"`, "vscode", true},
+		{`123`, "vscode", true},
+		{`null`, "vscode", true},
+	}
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			const source = "{\n  \"workbench.keymap\": \"jetbrains\",\n  \"workbench.keymap\": "
+			got, warnings, err := Load(writeSettings(t, source+test.value+"\n}\n"))
+			if err != nil || got.WorkbenchKeymap != test.want {
+				t.Fatalf("Load WorkbenchKeymap = %q, error = %v, want %q", got.WorkbenchKeymap, err, test.want)
+			}
+			if test.wantWarning {
+				if len(warnings) != 1 || warnings[0].Key != "workbench.keymap" || warnings[0].Line != 3 || warnings[0].Msg == "" {
+					t.Fatalf("Load warnings = %v, want workbench.keymap on line 3", warnings)
+				}
+			} else if len(warnings) != 0 {
+				t.Fatalf("Load warnings = %v, want none", warnings)
 			}
 		})
 	}

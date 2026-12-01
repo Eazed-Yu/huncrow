@@ -77,6 +77,28 @@ func TestSaveWorkbenchTabsWrapRoundTrip(t *testing.T) {
 	assertLoadedSettings(t, path, settings, nil)
 }
 
+func TestSaveWorkbenchKeymapRoundTrip(t *testing.T) {
+	const source = `// Workbench settings
+{
+  "workbench.tabsWrap": true // keep tabs
+}
+`
+	path := writeSettings(t, source)
+	settings := Defaults()
+	settings.WorkbenchTabsWrap = true
+	settings.WorkbenchKeymap = "jetbrains"
+	saveAndCheck(t, path, settings, `// Workbench settings
+{
+  "workbench.tabsWrap": true, // keep tabs
+  "workbench.keymap": "jetbrains"
+}
+`)
+	assertLoadedSettings(t, path, settings, nil)
+	settings.WorkbenchKeymap = "vscode"
+	saveAndCheck(t, path, settings, source)
+	assertLoadedSettings(t, path, settings, nil)
+}
+
 func TestSavePreservesCommentsAndUnknownKeys(t *testing.T) {
 	path := writeSettings(t, `/* file note */
 {
@@ -267,6 +289,7 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		"editor.fontSize":         func(s *Settings) { s.EditorFontSize = float32(math.NaN()) },
 		"workbench.theme":         func(s *Settings) { s.Theme = "pink" },
 		"workbench.colorTheme":    func(s *Settings) { s.ColorTheme = " \t" },
+		"workbench.keymap":        func(s *Settings) { s.WorkbenchKeymap = "unknown" },
 		"editor.selectionMode":    func(s *Settings) { s.EditorSelectionMode = "block" },
 		"editor.wordWrapColumn":   func(s *Settings) { s.EditorWordWrapColumn = 20 },
 		"editor.renderWhitespace": func(s *Settings) { s.EditorRenderWhitespace = "invalid" },

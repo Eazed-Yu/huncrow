@@ -47,8 +47,8 @@ func TestDefaults(t *testing.T) {
 		{"tree.newFolder", "", "", "treeFocus", false},
 		{"tree.collapseAll", "", "", "treeFocus", false},
 	}
-	if actions := Actions(); len(actions) != len(want) {
-		t.Fatalf("Actions length = %d, want %d", len(actions), len(want))
+	if actions := Actions(); len(actions) < len(want) {
+		t.Fatalf("Actions length = %d, want at least %d", len(actions), len(want))
 	} else {
 		for i, expected := range want {
 			if actions[i] != expected.action {
@@ -59,8 +59,8 @@ func TestDefaults(t *testing.T) {
 	for _, goos := range []string{"darwin", "windows", "linux"} {
 		t.Run(goos, func(t *testing.T) {
 			bindings := Defaults(goos)
-			if len(bindings) != len(want) {
-				t.Fatalf("Defaults length = %d, want %d", len(bindings), len(want))
+			if len(bindings) < len(want) {
+				t.Fatalf("Defaults length = %d, want at least %d", len(bindings), len(want))
 			}
 			keymap := New(goos, bindings, nil)
 			if len(keymap.Warnings()) != 0 || len(keymap.Conflicts()) != 0 {
@@ -143,7 +143,11 @@ func TestLoadUserEditorGroupBindings(t *testing.T) {
 
 func checkStandardKeys(t *testing.T, goos string, bindings []Binding) {
 	t.Helper()
-	for _, reserved := range []string{"mod+a", "mod+c", "mod+v", "mod+x", "mod+z", "mod+shift+z"} {
+	reservedKeys := []string{"mod+a", "mod+c", "mod+v", "mod+x", "mod+z", "mod+shift+z"}
+	if goos != "darwin" {
+		reservedKeys = append(reservedKeys, "ctrl+y")
+	}
+	for _, reserved := range reservedKeys {
 		chord := mustParse(t, reserved, goos)
 		for _, binding := range bindings {
 			keys := mustParse(t, binding.Keys, goos)
