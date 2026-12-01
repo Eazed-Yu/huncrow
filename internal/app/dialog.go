@@ -50,7 +50,7 @@ func (w *Workbench) dirtyTabsForClose(ids []int) []int {
 	var dirty []int
 	for _, id := range ids {
 		t := w.tab(id)
-		if t == nil || !t.dirty() {
+		if t == nil || !t.needsClosePrompt() {
 			continue
 		}
 		if t.st != nil && t.st.Buffer != nil {
@@ -155,9 +155,11 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 		return
 	}
 	var names []string
+	canSave := true
 	for _, id := range req.dirty {
 		if t := w.tab(id); t != nil {
 			names = append(names, t.name())
+			canSave = canSave && t.kind == kindText && t.st != nil && !t.st.ReadOnly
 		}
 	}
 	ui.DialogBase(c.Key("confirm-close"), &req.open, func(backdrop, panel ui.Element) {
@@ -194,7 +196,8 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 				if len(names) > 1 {
 					save = locales.ActionSaveAll()
 				}
-				textButton(c.Key("confirm-save"), p, save, buttonPrimary).OnClick(func() { w.saveAndClose(req) })
+				setButtonDisabled(textButton(c.Key("confirm-save"), p, save, buttonPrimary), !canSave).
+					OnClick(func() { w.saveAndClose(req) })
 			})
 		})
 	})

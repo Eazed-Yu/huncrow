@@ -143,6 +143,8 @@ type docTab struct {
 
 func (t *docTab) dirty() bool { return (t.st != nil && t.st.Buffer.Modified()) || t.metaDirty }
 
+func (t *docTab) needsClosePrompt() bool { return t.dirty() || t.deleted }
+
 func (t *docTab) name() string {
 	switch t.kind {
 	case kindSettings:
@@ -277,7 +279,7 @@ func (w *Workbench) openFileInGroup(path string, preview bool, gi int) {
 	canSharePeer := peer != nil && ((peer.kind == kindText && peer.st != nil && peer.st.Buffer != nil) || peer.kind == kindImage)
 	if preview {
 		for _, t := range w.tabs {
-			if t.group == gi && t.preview && !t.dirty() && !t.saving {
+			if t.group == gi && t.preview && !t.needsClosePrompt() && w.savingTab(t) == nil {
 				if w.hasSurvivingPeer(t, map[int]bool{t.id: true}) {
 					w.cancelTabRequests(t)
 					t.lspOpen = false
@@ -717,11 +719,11 @@ func tabCloseRightIDs(tabs []*docTab, targetID int) []int {
 	return ids
 }
 
-// tabCloseSavedIDs returns the IDs of all tabs without unsaved modifications.
+// tabCloseSavedIDs returns tabs whose contents do not need close confirmation.
 func tabCloseSavedIDs(tabs []*docTab) []int {
 	var ids []int
 	for _, t := range tabs {
-		if !t.dirty() {
+		if !t.needsClosePrompt() {
 			ids = append(ids, t.id)
 		}
 	}

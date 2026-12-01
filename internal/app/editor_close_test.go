@@ -37,3 +37,20 @@ func TestCloseCleanTabWaitsForInFlightSave(t *testing.T) {
 		t.Fatal("close did not finish after save")
 	}
 }
+
+func TestDeletedPreviewIsRetainedAndPromptsOnClose(t *testing.T) {
+	tab := makeEditorTab(1, "deleted", "last copy")
+	tab.preview, tab.deleted = true, true
+	w := setupSplitWorkbench(tab)
+	w.openFile("another", true)
+	if tab.path != "deleted" || len(w.tabs) != 2 {
+		t.Fatal("opening another file recycled the deleted preview")
+	}
+	if ids := tabCloseSavedIDs(w.tabs); len(ids) != 1 || ids[0] == tab.id {
+		t.Fatal("deleted tab was classified as saved")
+	}
+	w.closeTabs([]int{tab.id})
+	if w.confirm == nil || !w.hasTab(tab) {
+		t.Fatal("closing the deleted preview discarded the last copy")
+	}
+}
