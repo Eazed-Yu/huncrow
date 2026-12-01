@@ -1026,6 +1026,9 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		b.Tooltip(w.relPath(t.path))
 	}
 	b.Selected(on).Background(ui.Transparent)
+	if on {
+		b.BorderColor(p.Line)
+	}
 	switch {
 	case t.deleted && t.dirty():
 		b.Description(locales.TabUnsavedDeleted())
@@ -1035,7 +1038,9 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		b.Description(locales.TabUnsaved())
 	}
 	hovered := group.Hovered() || b.Hovered()
-	showClose := hovered || group.FocusWithin()
+	// The close button always shows; an unsaved tab shows its dot instead
+	// until it is hovered or focused.
+	showClose := hovered || group.FocusWithin() || !t.dirty()
 	if hovered {
 		b.Background(p.Hover)
 	}
@@ -1065,12 +1070,8 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		}
 		slot := ui.Row(c).Size(theme.TabCloseSize, theme.TabCloseSize).Shrink(0).Center().PassThrough()
 		if !showClose {
-			color := p.Text3
-			if t.dirty() {
-				color = p.Accent
-			}
 			slot.Children(func() {
-				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(color)
+				ui.Box(c).Size(theme.DotSize, theme.DotSize).Radius(theme.RadiusFull).Background(p.Accent)
 			})
 		}
 	})
