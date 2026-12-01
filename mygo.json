@@ -1,6 +1,6 @@
 {
   "name": "Huncrow",
-  "identifier": "dev.huncrow.app",
+  "identifier": "com.huncrow.app",
   "version": "0.0.1",
   "icon": "resources/icon.png",
   "out": "build",
