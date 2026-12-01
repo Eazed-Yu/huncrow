@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -15,7 +16,7 @@ func (r *Repo) SetTrasher(trasher Trasher) {
 	r.trasher = trasher
 }
 
-// SetBackupDir sets the directory in which Discard stores tracked-file backups.
+// SetBackupDir sets the private persistent directory for tracked-file backups.
 func (r *Repo) SetBackupDir(dir string) {
 	r.settingsMu.Lock()
 	defer r.settingsMu.Unlock()
@@ -23,7 +24,7 @@ func (r *Repo) SetBackupDir(dir string) {
 }
 
 // Discard restores tracked working-tree files from HEAD and trashes untracked
-// files. Its result can undo tracked changes already attempted even on error.
+// files. The tracked changes already attempted can be recovered even on error.
 func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 	if len(paths) == 0 {
 		return Undo{}, nil
@@ -47,11 +48,14 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 		if err == nil {
 			err = r.applyDiscard(ctx, root, targets, backups, trasher, state)
 		}
-		if len(state.backups) == 0 && len(state.trashed) == 0 {
-			return errors.Join(err, state.cleanup())
+		if len(state.backups) == 0 {
+			err = errors.Join(err, state.cleanup())
+			if len(state.trashed) == 0 {
+				return err
+			}
 		}
 		undo = Undo{state: state}
-		return err
+		return state.recoveryError(err)
 	})
 	return undo, err
 }
@@ -61,21 +65,11 @@ func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discar
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		current, err := r.discardFile(root, target.name)
-		if err != nil {
+		if err := r.verifyDiscardFile(root, target.name, target.info); err != nil {
 			return err
 		}
-		if !sameDiscardFile(target.info, current) {
-			return fmt.Errorf("gitx: discard path %q changed after preflight", target.name)
-		}
 		if target.tracked {
-			backup := backups[target.name]
-			_, err := r.run(ctx, "--literal-pathspecs", "restore", "--worktree", "--source=HEAD", "--", target.name)
-			if err == nil && backup.missing {
-				backup.created, err = r.discardFile(root, target.name)
-			}
-			undo.backups = append(undo.backups, backup)
-			if err != nil {
+			if err := r.discardTracked(ctx, root, target, backups[target.name], undo); err != nil {
 				return err
 			}
 			continue
@@ -84,6 +78,35 @@ func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discar
 			return fmt.Errorf("gitx: trash %q: %w", target.name, err)
 		}
 		undo.trashed = append(undo.trashed, target.name)
+	}
+	return nil
+}
+
+func (r *Repo) discardTracked(ctx context.Context, root *os.Root, target discardTarget, backup discardBackup, undo *discardUndo) error {
+	next := append(undo.backups, backup)
+	if err := undo.saveManifest(next); err != nil {
+		return err
+	}
+	undo.backups = next
+	if err := r.verifyDiscardFile(root, target.name, target.info); err != nil {
+		return err
+	}
+	if _, err := r.run(ctx, "--literal-pathspecs", "restore", "--worktree", "--source=HEAD", "--", target.name); err != nil {
+		return err
+	}
+	info, err := r.discardFile(root, target.name)
+	if err != nil {
+		return err
+	}
+	after, err := fingerprintDiscardFile(root, target.name, info, io.Discard)
+	if err != nil {
+		return err
+	}
+	last := &undo.backups[len(undo.backups)-1]
+	last.After = &after
+	if err := undo.saveManifest(undo.backups); err != nil {
+		last.After = nil
+		return err
 	}
 	return nil
 }
