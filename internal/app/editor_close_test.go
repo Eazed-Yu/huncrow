@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
@@ -50,15 +51,41 @@ func TestDeletedPreviewIsRetainedAndPromptsOnClose(t *testing.T) {
 	t.Cleanup(func() { ws.Close() })
 	deleted := filepath.Join(ws.Root(), "deleted")
 	another := filepath.Join(ws.Root(), "another")
-	if err := os.WriteFile(another, nil, 0o600); err != nil {
+	const lastCopy = "last copy"
+	if err := os.WriteFile(deleted, []byte(lastCopy), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tab := makeEditorTab(1, deleted, "last copy")
-	tab.scope = ws
-	tab.preview, tab.deleted = true, true
-	w := setupSplitWorkbench(tab)
+	if err := os.WriteFile(another, []byte("another file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w := New(Options{})
 	w.ws = ws
-	w.openFile(another, true)
+	openPreview := func(path string) *docTab {
+		t.Helper()
+		tab := w.openFile(path, true)
+		if tab == nil || tab.scope != ws || !tab.preview {
+			t.Fatalf("%q did not open as a workspace preview", path)
+		}
+		// Deliver the load result directly because there is no native window in this test.
+		before := snapshotReload(tab)
+		doc, err := before.file.Load(document.LoadOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.finishReload(tab, before, doc, nil, false, nil, false)
+		return tab
+	}
+	tab := openPreview(deleted)
+	if err := os.Remove(deleted); err != nil {
+		t.Fatal(err)
+	}
+	before := snapshotReload(tab)
+	doc, err := before.file.Load(document.LoadOptions{})
+	w.finishReload(tab, before, doc, err, false, nil, true)
+	if !tab.deleted || tab.dirty() {
+		t.Fatalf("expected a clean deleted preview, got deleted=%t dirty=%t, reload error=%v", tab.deleted, tab.dirty(), err)
+	}
+	openPreview(another)
 	if tab.path != deleted || len(w.tabs) != 2 {
 		t.Fatal("opening another file recycled the deleted preview")
 	}
@@ -68,6 +95,9 @@ func TestDeletedPreviewIsRetainedAndPromptsOnClose(t *testing.T) {
 	w.closeTabs([]int{tab.id})
 	if w.confirm == nil || !w.hasTab(tab) {
 		t.Fatal("closing the deleted preview discarded the last copy")
+	}
+	if tab.st == nil || tab.st.Buffer.String() != lastCopy {
+		t.Fatal("the deleted preview lost the file contents")
 	}
 }
 
