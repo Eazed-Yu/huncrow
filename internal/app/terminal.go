@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/termsvc"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -32,10 +34,8 @@ type termSession struct {
 	// until it sets one; name the user's, "" until they rename it.
 	shell, title, name string
 	// dir is the folder the shell started in.
-	dir string
-	// waiting tells that the session waits for the login shell's
-	// environment before it starts.
-	waiting bool
+	dir      string
+	autoRoot string // Set only for a session restored automatically.
 	// exited tells that the program ended, with code; closed that the
 	// session closed.
 	exited, closed bool
@@ -149,6 +149,10 @@ func (w *Workbench) processEnv() []string {
 // newTerminal starts a session in dir, the default folder when "", and
 // shows it with the focus.
 func (w *Workbench) newTerminal(dir string) *termSession {
+	return w.newTerminalSession(dir, false)
+}
+
+func (w *Workbench) newTerminalSession(dir string, automatic bool) *termSession {
 	if dir == "" {
 		dir = w.termDir()
 	}
@@ -158,25 +162,13 @@ func (w *Workbench) newTerminal(dir string) *termSession {
 	t.sessions = append(t.sessions, s)
 	t.active, t.focus = s.id, true
 	w.bottomOpen, w.section = true, sectionTerminal
-	if w.gitReady {
-		w.startTerminal(s)
-	} else {
-		// The shell starts in the login shell's environment, which
-		// detectGit resolves.
-		s.waiting = true
+	var check func() error
+	if automatic {
+		s.autoRoot = dir
+		check = w.trustGuard()
 	}
+	w.startTerminal(s, check)
 	return s
-}
-
-// startWaitingTerminals starts the sessions waiting for the login shell's
-// environment, once detectGit has it.
-func (w *Workbench) startWaitingTerminals() {
-	for _, s := range w.term.sessions {
-		if s.waiting {
-			s.waiting = false
-			w.startTerminal(s)
-		}
-	}
 }
 
 // termFont is the terminal's font as the settings size it.
@@ -190,13 +182,11 @@ func (w *Workbench) termFont() terminal.Font {
 
 // startTerminal starts s's shell in the background: the shell of the
 // settings, in the login shell's environment.
-func (w *Workbench) startTerminal(s *termSession) {
+func (w *Workbench) startTerminal(s *termSession, check func() error) {
 	setting, dir, version, goos := w.set.TerminalShell, s.dir, mygo.App.Version(), w.goos
 	inherited := w.processEnv()
 	base := w.gitEnv.env
-	if len(base) == 0 {
-		base = inherited
-	}
+
 	initTheme := w.terminalTheme(w.currentPalette())
 	o := terminal.Options{
 		Dir:              dir,
@@ -212,6 +202,23 @@ func (w *Workbench) startTerminal(s *termSession) {
 		OnKey:            func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
 	}
 	go func() {
+		if len(base) == 0 {
+			base, _ = shellenv.Resolve(context.Background(), shellEnvTimeout)
+			if len(base) == 0 {
+				base = inherited
+			}
+		}
+		if check != nil {
+			if err := check(); err != nil {
+				w.update(func() {
+					if !s.closed {
+						w.dropSession(s)
+						w.logf(outputApp, true, locales.TerminalStartFailed(err.Error()))
+					}
+				})
+				return
+			}
+		}
 		shell := termsvc.Default(setting, base)
 		o.Command = append([]string{shell.Path}, shell.Args...)
 		o.Env = blankInherited(termsvc.SessionEnv(base, dir, version), inherited, goos)

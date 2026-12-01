@@ -27,6 +27,7 @@ type Manager struct {
 	forceStop   context.CancelFunc
 	workers     sync.WaitGroup
 	shutdownErr error
+	startGuard  func() error
 
 	diagFn   func(string, int, []Diagnostic)
 	statusFn func([]ServerStatus)
@@ -75,6 +76,13 @@ func NewManager(root string, env []string, specs []ServerSpec) *Manager {
 	m.event = sync.NewCond(&m.mu)
 	go m.dispatch()
 	return m
+}
+
+// SetStartGuard supplies a check before starting or restarting any server.
+func (m *Manager) SetStartGuard(check func() error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.startGuard = check
 }
 
 // OnStatus replaces the callback for future status changes. Callbacks execute

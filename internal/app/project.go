@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -69,10 +70,16 @@ func (w *Workbench) openFolder(dir string) {
 	go func() {
 		ws, err := workspace.Open(dir, o)
 		var st session.State
+		var id gitx.WorkspaceIdentity
+		var trusted bool
+		var trustErr error
 		var stErr, draftErr error
 		var snapshot session.DraftSnapshot
 		var recovered []recoveredDraft
 		var recent []session.RecentEntry
+		if err == nil {
+			id, trusted, trustErr = session.LoadWorkspaceTrust(stateDir, ws.Root())
+		}
 		if err == nil && stateDir != "" {
 			if !same {
 				st, stErr = session.Load(stateDir, ws.Root())
@@ -101,6 +108,12 @@ func (w *Workbench) openFolder(dir string) {
 			if stErr != nil {
 				w.logf(outputApp, true, locales.OutputSessionRestoreFailed(stErr.Error()))
 			}
+			if trusted && !w.revokedTrust[id.Workspace.Path] {
+				w.allowWorkspace(id)
+			}
+			if trustErr != nil {
+				w.logf(outputApp, true, locales.WorkspaceTrustFailed(trustErr.Error()))
+			}
 			w.setWorkspace(ws, gen, st, same)
 			if !same && stateDir != "" {
 				w.installDrafts(stateDir, ws.Root(), snapshot.Sequence, recovered, draftErr)
@@ -123,8 +136,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	w.sessionReady = true
 	w.lastSession = w.sessionState()
 	w.startIndex()
-	w.openRepo()
-	w.startLSP()
+	w.detectGit()
 	if ws.Root() != "" {
 		w.listDir(ws.Root())
 		for dir := range w.tree.state.Open.All() {
@@ -151,6 +163,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 
 // closeWorkspace stops the workspace open, if any.
 func (w *Workbench) closeWorkspace() {
+	w.stopWorkspaceTrust()
 	w.stopLSP()
 	w.stopIndex()
 	w.dropResults()

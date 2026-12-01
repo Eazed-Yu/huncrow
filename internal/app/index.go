@@ -30,18 +30,24 @@ type gitEnv struct {
 // environment, at the path the settings give or else on its PATH. The
 // folder's file index and its repository wait for it.
 func (w *Workbench) detectGit() {
+	if w.trust.ctx == nil {
+		return
+	}
+	ctx, check := w.trust.ctx, w.trustGuard()
 	w.gitGen++
 	gen := w.gitGen
 	w.gitReady = false
 	path := w.set.GitPath
 	fallbackEnv := w.processEnv
 	go func() {
-		env, err := shellenv.Resolve(context.Background(), shellEnvTimeout)
+		env, err := shellenv.Resolve(ctx, shellEnvTimeout)
 		if err != nil || len(env) == 0 {
 			env = fallbackEnv()
 		}
 		g := gitEnv{env: env}
-		g.bin, g.err = gitx.Detect(env, path)
+		if g.err = check(); g.err == nil {
+			g.bin, g.err = gitx.DetectContext(ctx, env, path)
+		}
 		if g.err == nil {
 			g.path = g.bin.Path
 		}
@@ -54,8 +60,10 @@ func (w *Workbench) detectGit() {
 				w.startIndex()
 				w.openRepo()
 				w.startLSP()
+				if w.search.query != "" {
+					w.runSearch()
+				}
 			}
-			w.startWaitingTerminals()
 		})
 	}()
 }
@@ -79,15 +87,15 @@ type fileIndex struct {
 // index of the one before, once Git is found.
 func (w *Workbench) startIndex() {
 	w.stopIndex()
-	if w.ws == nil || !w.gitReady {
+	if w.ws == nil {
 		return
 	}
 	w.indexGen++
+	git, env, trust := w.searchGit()
 	ix := search.NewIndex(w.ws.Root(), search.IndexOptions{
 		Exclude:        slices.Concat(w.set.FilesExclude, w.set.SearchExclude),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
-		Git:            w.gitEnv.path,
-		Env:            w.gitEnv.env,
+		Git:            git, Env: env, GitTrust: trust, WorkspaceOnly: true,
 	})
 	ix.SetRecent(w.recent)
 	ctx, stop := context.WithCancel(context.Background())

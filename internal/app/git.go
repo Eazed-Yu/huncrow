@@ -311,7 +311,7 @@ func (w *Workbench) openRepo() {
 	w.closeRepo()
 	g := &w.git
 	g.failure, g.failMsg = gitOK, ""
-	if w.ws == nil || !w.gitReady {
+	if w.ws == nil || w.trust.ctx == nil || !w.gitReady {
 		return
 	}
 	if err := w.gitEnv.err; err != nil {
@@ -323,9 +323,10 @@ func (w *Workbench) openRepo() {
 	}
 	g.opening = true
 	gen, bin, root := g.gen, w.gitEnv.bin, w.ws.Root()
+	ctx, id := w.trust.ctx, w.trust.id
 	trasher, cache := w.opts.Trasher, w.opts.CacheDir
 	go func() {
-		repo, err := bin.Open(root)
+		repo, err := bin.OpenTrusted(ctx, id)
 		real, sub := "", "."
 		if err == nil {
 			if trasher != nil {
@@ -364,7 +365,7 @@ func (w *Workbench) openRepo() {
 func (w *Workbench) setRepo(repo *gitx.Repo) {
 	g := &w.git
 	g.repo = repo
-	g.ctx, g.cancel = context.WithCancel(context.Background())
+	g.ctx, g.cancel = context.WithCancel(w.trust.ctx)
 	gen := g.gen
 	g.sched = gitx.NewScheduler(func(ctx context.Context) {
 		res := w.git.read(ctx, repo)
@@ -1277,14 +1278,15 @@ func (w *Workbench) cancelRemote() {
 // initRepo makes the folder open a Git repository.
 func (w *Workbench) initRepo() {
 	g := &w.git
-	if w.ws == nil || g.busy || w.gitEnv.err != nil {
+	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || g.busy || w.gitEnv.err != nil {
 		return
 	}
 	g.busy = true
 	w.logf(outputGit, false, locales.OutputGitCommand("init"))
-	bin, root, gen := w.gitEnv.bin, w.ws.Root(), g.gen
+	bin, gen := w.gitEnv.bin, g.gen
+	ctx, id := w.trust.ctx, w.trust.id
 	go func() {
-		err := bin.Init(root)
+		next, err := bin.InitTrusted(ctx, id)
 		w.update(func() {
 			if gen != w.git.gen {
 				return
@@ -1294,7 +1296,7 @@ func (w *Workbench) initRepo() {
 				w.gitFailed(err, "init")
 				return
 			}
-			w.openRepo()
+			w.saveWorkspaceTrust(next)
 		})
 	}()
 }

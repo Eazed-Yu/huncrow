@@ -84,6 +84,17 @@ func (m *Manager) supervise(s *server, run *serverRun) {
 	}
 	root := serverRoot(m.root, s.path, s.spec.RootMarkers)
 	for attempt := 0; run.ctx.Err() == nil; attempt++ {
+		m.mu.Lock()
+		check := m.startGuard
+		m.mu.Unlock()
+		if check != nil {
+			if err := check(); err != nil {
+				m.mu.Lock()
+				m.setStatus(s, Crashed, "", err)
+				m.mu.Unlock()
+				return
+			}
+		}
 		crashErr, shutdownErr := m.serve(s, run, executable, root)
 		if shutdownErr != nil {
 			m.mu.Lock()

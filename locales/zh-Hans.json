@@ -674,5 +674,17 @@
   "themeCustomSuffix": "自定义",
   "outputGitDiscard": "正在丢弃 {files} 的更改",
   "statusDiagnosticCounts": "{errors}，{warnings}",
-  "problemSeverityMessage": "{severity}：{message}"
+  "problemSeverityMessage": "{severity}：{message}",
+  "workspaceTrustRestricted": "受限模式",
+  "workspaceTrustTrusted": "已信任工作区",
+  "workspaceTrustTitle": "信任工作区",
+  "workspaceTrustGitHint": "仍可编辑和搜索文件。信任工作区后可启用 Git 和语言服务器。",
+  "workspaceTrustHint": "Git 和语言服务器可以运行程序并读取项目配置。请在确认信任以下位置后继续。",
+  "workspaceTrustFolder": "工作区：{path}",
+  "workspaceTrustWorktree": "Git 工作树：{path}",
+  "workspaceTrustMetadata": "Git 元数据：{path}",
+  "workspaceTrustSharedMetadata": "共享 Git 元数据：{path}",
+  "workspaceTrustRevoke": "撤销工作区信任",
+  "workspaceTrustRevokeHint": "工作区将回到受限模式，并停止 Git、语言服务器和自动恢复的终端。",
+  "workspaceTrustFailed": "工作区信任：{error}"
 }

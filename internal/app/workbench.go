@@ -141,10 +141,12 @@ type Workbench struct {
 	// ws is the folder open, nil for none; wsGen orders the folders
 	// opened, and stops the results of one closed since; wsStop stops its
 	// watch.
-	ws      *workspace.Workspace
-	wsGen   uint64
-	wsStop  context.CancelFunc
-	opening bool
+	ws           *workspace.Workspace
+	wsGen        uint64
+	wsStop       context.CancelFunc
+	trust        workspaceTrust
+	revokedTrust map[string]bool
+	opening      bool
 	// degraded tells that the watch fell back to the folders open in the
 	// tree, which the user has heard.
 	degraded bool
@@ -330,7 +332,6 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	w.watchSettings()
 	w.loadUserThemes()
 	w.watchThemes()
-	w.detectGit()
 	w.loadFonts()
 	if w.opts.Open != "" {
 		w.openFolder(w.opts.Open)

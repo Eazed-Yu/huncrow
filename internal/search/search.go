@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/gitx"
 )
 
 const (
@@ -29,6 +30,8 @@ type Query struct {
 	MaxResults                      int   // Zero uses 20,000 matches.
 	MaxFileSize                     int64 // Zero uses 20 MiB.
 	Git                             string
+	GitTrust                        *gitx.WorkspaceIdentity
+	WorkspaceOnly                   bool // Read ignore rules only inside the workspace.
 	Env                             []string
 	// Overlay maps absolute paths to LF-normalized editor text. Run uses it only
 	// for files admitted by traversal and filters. Overlay contents are always
@@ -121,7 +124,7 @@ func searchConfig(q Query) (searchOptions, error) {
 	}
 	return searchOptions{
 		matcher: m, include: include, filter: len(q.Include) > 0,
-		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, env: q.Env},
+		list: listOptions{exclude: exclude, useIgnoreFiles: q.UseIgnoreFiles, git: q.Git, trust: q.GitTrust, workspaceOnly: q.WorkspaceOnly, env: q.Env},
 		load: load, limit: limit, overlay: newOverlayIndex(q.Overlay),
 	}, nil
 }

@@ -3475,5 +3475,78 @@
       "severity": { "type": "String" },
       "message": { "type": "String" }
     }
+  },
+  "workspaceTrustRestricted": "Restricted mode",
+  "@workspaceTrustRestricted": {
+    "description": "Status label for a restricted workspace."
+  },
+  "workspaceTrustTrusted": "Trusted workspace",
+  "@workspaceTrustTrusted": {
+    "description": "Status label for an explicitly trusted workspace."
+  },
+  "workspaceTrustTitle": "Trust Workspace",
+  "@workspaceTrustTitle": {
+    "description": "Action and dialog title to grant workspace trust."
+  },
+  "workspaceTrustGitHint": "Editing and file search are available. Trust this workspace to enable Git and language servers.",
+  "@workspaceTrustGitHint": {
+    "description": "Git panel message in a restricted workspace."
+  },
+  "workspaceTrustHint": "Git and language servers can run programs and read project configuration. Continue only if you trust the following locations.",
+  "@workspaceTrustHint": {
+    "description": "Explanation of the execution permissions granted by workspace trust."
+  },
+  "workspaceTrustFolder": "Workspace: {path}",
+  "@workspaceTrustFolder": {
+    "description": "Actual workspace directory in the trust confirmation.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceTrustWorktree": "Git worktree: {path}",
+  "@workspaceTrustWorktree": {
+    "description": "Actual Git worktree directory in the trust confirmation.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceTrustMetadata": "Git metadata: {path}",
+  "@workspaceTrustMetadata": {
+    "description": "Per-worktree Git metadata directory in the trust confirmation.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceTrustSharedMetadata": "Shared Git metadata: {path}",
+  "@workspaceTrustSharedMetadata": {
+    "description": "Common Git metadata directory in the trust confirmation.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceTrustRevoke": "Revoke Workspace Trust",
+  "@workspaceTrustRevoke": {
+    "description": "Action and title to revoke workspace trust."
+  },
+  "workspaceTrustRevokeHint": "This workspace will return to restricted mode. Git, language servers, and automatically restored terminals will stop.",
+  "@workspaceTrustRevokeHint": {
+    "description": "Explanation of the result of revoking workspace trust."
+  },
+  "workspaceTrustFailed": "Workspace trust: {error}",
+  "@workspaceTrustFailed": {
+    "description": "Error opening or changing the private workspace trust record.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

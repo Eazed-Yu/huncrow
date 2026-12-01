@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/Licoy/huncrow/internal/gitx"
 )
 
 const defaultMaxFiles = 200_000
@@ -18,6 +20,8 @@ type IndexOptions struct {
 	Exclude        []string
 	UseIgnoreFiles bool
 	Git            string
+	GitTrust       *gitx.WorkspaceIdentity
+	WorkspaceOnly  bool // Read ignore rules only inside the workspace.
 	Env            []string
 	MaxFiles       int // Zero uses 200,000 files.
 }
@@ -58,7 +62,7 @@ func NewIndex(root string, o IndexOptions) *Index {
 	}
 	return &Index{
 		root: absolute, max: maxFiles, initErr: errors.Join(rootErr, globErr, limitErr),
-		list:  listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, env: slices.Clone(o.Env)},
+		list:  listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, trust: o.GitTrust, workspaceOnly: o.WorkspaceOnly, env: slices.Clone(o.Env)},
 		files: make(map[string]int), dirty: true,
 	}
 }

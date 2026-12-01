@@ -36,6 +36,7 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 			})
 		diag.OnClick(func() { w.bottomOpen, w.section = true, sectionProblems })
 		w.statusLSPItem(c, p)
+		w.statusTrust(c, p)
 		if len(w.pending) > 0 && !w.chordExpired() {
 			statusItem(c.Key("status-chord"), p, "", func() {
 				ui.Text(c, locales.StatusChordPending(keymap.Format(w.pending, w.goos))).TextColor(p.Text)

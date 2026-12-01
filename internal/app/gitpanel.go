@@ -76,6 +76,12 @@ func (w *Workbench) gitView(c *ui.Context, p *theme.Palette) {
 	case w.ws == nil:
 		emptyState(c, p, icons.Git, locales.GitEmptyTitle(), locales.GitEmptyHint())
 		return
+	case w.trust.ctx == nil:
+		gitNotice(c, p, icons.Warning, locales.WorkspaceTrustRestricted(), locales.WorkspaceTrustGitHint(), func() {
+			textButton(c.Key("trust-workspace"), p, locales.WorkspaceTrustTitle(), buttonPrimary).
+				Cursor(ui.CursorPointer).OnClick(w.manageWorkspaceTrust)
+		})
+		return
 	case g.failure == gitMissing:
 		gitNotice(c, p, icons.Git, locales.GitMissingTitle(), locales.GitMissingHint(), func() {
 			w.gitSetupButtons(c, p)

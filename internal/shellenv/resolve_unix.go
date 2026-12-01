@@ -42,6 +42,10 @@ func resolve(ctx context.Context) ([]string, error) {
 
 func runShell(ctx context.Context, shell, command string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, shell, "-l", "-i", "-c", command)
+	cmd.Dir = "/"
+	if home, err := os.UserHomeDir(); err == nil {
+		cmd.Dir = home
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// Own cancellation so it also covers descendants after the shell exits.
 	cmd.Cancel = nil

@@ -325,8 +325,8 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.splitOpen = st.Split
 	w.reconcileGroups()
 
-	if w.bottomOpen && w.section == sectionTerminal && len(w.term.sessions) == 0 {
-		w.newTerminal(root)
+	if w.bottomOpen && w.section == sectionTerminal && len(w.term.sessions) == 0 && w.trust.ctx != nil {
+		w.newTerminalSession(root, true)
 		w.term.focus = false
 	}
 }

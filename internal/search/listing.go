@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/shellenv"
 )
 
@@ -18,6 +19,8 @@ type listOptions struct {
 	exclude        globs
 	useIgnoreFiles bool
 	git            string
+	trust          *gitx.WorkspaceIdentity
+	workspaceOnly  bool
 	env            []string
 }
 
@@ -25,7 +28,20 @@ func listFiles(ctx context.Context, root string, o listOptions, visit func(rel s
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if o.git != "" {
+	if o.git != "" && o.trust != nil {
+		if o.trust.Workspace.Path != root {
+			return gitx.ErrWorkspaceChanged
+		}
+		if o.trust.Worktree.Path != "" {
+			output, err := (gitx.Git{Path: o.git, Env: o.env}).ListWorkspaceFiles(ctx, *o.trust)
+			if err == nil {
+				return visitGitPaths(ctx, root, string(output), o, visit)
+			}
+			if errors.Is(err, gitx.ErrWorkspaceChanged) || ctx.Err() != nil {
+				return err
+			}
+		}
+	} else if o.git != "" && !o.workspaceOnly {
 		repo, err := findGitRoot(root)
 		if err != nil {
 			return err
@@ -162,7 +178,11 @@ func openFileListing(ctx context.Context, root string, o listOptions, gitOnly bo
 	}
 	listing := fileListing{ctx: ctx, files: files, exclude: o.exclude, visit: visit}
 	if o.useIgnoreFiles {
-		listing.ignore, err = newIgnoreMatcher(root, gitOnly)
+		if o.workspaceOnly || o.trust != nil {
+			listing.ignore, err = workspaceIgnoreMatcher(root, gitOnly)
+		} else {
+			listing.ignore, err = newIgnoreMatcher(root, gitOnly)
+		}
 		if err != nil {
 			return fileListing{}, errors.Join(err, files.Close())
 		}

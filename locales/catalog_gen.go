@@ -9701,3 +9701,177 @@ func ProblemSeverityMessage(severity string, message string) string {
 func (msgs Messages) ProblemSeverityMessage(severity string, message string) string {
 	return Catalog.Format(msgs.locale, "problemSeverityMessage", map[string]any{"severity": severity, "message": message})
 }
+
+// WorkspaceTrustRestricted says "Restricted mode"
+// in the language the app shows.
+//
+// Status label for a restricted workspace.
+func WorkspaceTrustRestricted() string { return In(i18n.Locale()).WorkspaceTrustRestricted() }
+
+// WorkspaceTrustRestricted says "Restricted mode"
+// in the language of msgs.
+//
+// Status label for a restricted workspace.
+func (msgs Messages) WorkspaceTrustRestricted() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRestricted", nil)
+}
+
+// WorkspaceTrustTrusted says "Trusted workspace"
+// in the language the app shows.
+//
+// Status label for an explicitly trusted workspace.
+func WorkspaceTrustTrusted() string { return In(i18n.Locale()).WorkspaceTrustTrusted() }
+
+// WorkspaceTrustTrusted says "Trusted workspace"
+// in the language of msgs.
+//
+// Status label for an explicitly trusted workspace.
+func (msgs Messages) WorkspaceTrustTrusted() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustTrusted", nil)
+}
+
+// WorkspaceTrustTitle says "Trust Workspace"
+// in the language the app shows.
+//
+// Action and dialog title to grant workspace trust.
+func WorkspaceTrustTitle() string { return In(i18n.Locale()).WorkspaceTrustTitle() }
+
+// WorkspaceTrustTitle says "Trust Workspace"
+// in the language of msgs.
+//
+// Action and dialog title to grant workspace trust.
+func (msgs Messages) WorkspaceTrustTitle() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustTitle", nil)
+}
+
+// WorkspaceTrustGitHint says "Editing and file search are available. Trust this workspace to enable Git and language servers."
+// in the language the app shows.
+//
+// Git panel message in a restricted workspace.
+func WorkspaceTrustGitHint() string { return In(i18n.Locale()).WorkspaceTrustGitHint() }
+
+// WorkspaceTrustGitHint says "Editing and file search are available. Trust this workspace to enable Git and language servers."
+// in the language of msgs.
+//
+// Git panel message in a restricted workspace.
+func (msgs Messages) WorkspaceTrustGitHint() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustGitHint", nil)
+}
+
+// WorkspaceTrustHint says "Git and language servers can run programs and read project configuration. Continue only if you trust the following lo…"
+// in the language the app shows.
+//
+// Explanation of the execution permissions granted by workspace trust.
+func WorkspaceTrustHint() string { return In(i18n.Locale()).WorkspaceTrustHint() }
+
+// WorkspaceTrustHint says "Git and language servers can run programs and read project configuration. Continue only if you trust the following lo…"
+// in the language of msgs.
+//
+// Explanation of the execution permissions granted by workspace trust.
+func (msgs Messages) WorkspaceTrustHint() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustHint", nil)
+}
+
+// WorkspaceTrustFolder says "Workspace: {path}"
+// in the language the app shows.
+//
+// Actual workspace directory in the trust confirmation.
+func WorkspaceTrustFolder(path string) string { return In(i18n.Locale()).WorkspaceTrustFolder(path) }
+
+// WorkspaceTrustFolder says "Workspace: {path}"
+// in the language of msgs.
+//
+// Actual workspace directory in the trust confirmation.
+func (msgs Messages) WorkspaceTrustFolder(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFolder", map[string]any{"path": path})
+}
+
+// WorkspaceTrustWorktree says "Git worktree: {path}"
+// in the language the app shows.
+//
+// Actual Git worktree directory in the trust confirmation.
+func WorkspaceTrustWorktree(path string) string {
+	return In(i18n.Locale()).WorkspaceTrustWorktree(path)
+}
+
+// WorkspaceTrustWorktree says "Git worktree: {path}"
+// in the language of msgs.
+//
+// Actual Git worktree directory in the trust confirmation.
+func (msgs Messages) WorkspaceTrustWorktree(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustWorktree", map[string]any{"path": path})
+}
+
+// WorkspaceTrustMetadata says "Git metadata: {path}"
+// in the language the app shows.
+//
+// Per-worktree Git metadata directory in the trust confirmation.
+func WorkspaceTrustMetadata(path string) string {
+	return In(i18n.Locale()).WorkspaceTrustMetadata(path)
+}
+
+// WorkspaceTrustMetadata says "Git metadata: {path}"
+// in the language of msgs.
+//
+// Per-worktree Git metadata directory in the trust confirmation.
+func (msgs Messages) WorkspaceTrustMetadata(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustMetadata", map[string]any{"path": path})
+}
+
+// WorkspaceTrustSharedMetadata says "Shared Git metadata: {path}"
+// in the language the app shows.
+//
+// Common Git metadata directory in the trust confirmation.
+func WorkspaceTrustSharedMetadata(path string) string {
+	return In(i18n.Locale()).WorkspaceTrustSharedMetadata(path)
+}
+
+// WorkspaceTrustSharedMetadata says "Shared Git metadata: {path}"
+// in the language of msgs.
+//
+// Common Git metadata directory in the trust confirmation.
+func (msgs Messages) WorkspaceTrustSharedMetadata(path string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustSharedMetadata", map[string]any{"path": path})
+}
+
+// WorkspaceTrustRevoke says "Revoke Workspace Trust"
+// in the language the app shows.
+//
+// Action and title to revoke workspace trust.
+func WorkspaceTrustRevoke() string { return In(i18n.Locale()).WorkspaceTrustRevoke() }
+
+// WorkspaceTrustRevoke says "Revoke Workspace Trust"
+// in the language of msgs.
+//
+// Action and title to revoke workspace trust.
+func (msgs Messages) WorkspaceTrustRevoke() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRevoke", nil)
+}
+
+// WorkspaceTrustRevokeHint says "This workspace will return to restricted mode. Git, language servers, and automatically restored terminals will stop."
+// in the language the app shows.
+//
+// Explanation of the result of revoking workspace trust.
+func WorkspaceTrustRevokeHint() string { return In(i18n.Locale()).WorkspaceTrustRevokeHint() }
+
+// WorkspaceTrustRevokeHint says "This workspace will return to restricted mode. Git, language servers, and automatically restored terminals will stop."
+// in the language of msgs.
+//
+// Explanation of the result of revoking workspace trust.
+func (msgs Messages) WorkspaceTrustRevokeHint() string {
+	return Catalog.Format(msgs.locale, "workspaceTrustRevokeHint", nil)
+}
+
+// WorkspaceTrustFailed says "Workspace trust: {error}"
+// in the language the app shows.
+//
+// Error opening or changing the private workspace trust record.
+func WorkspaceTrustFailed(error string) string { return In(i18n.Locale()).WorkspaceTrustFailed(error) }
+
+// WorkspaceTrustFailed says "Workspace trust: {error}"
+// in the language of msgs.
+//
+// Error opening or changing the private workspace trust record.
+func (msgs Messages) WorkspaceTrustFailed(error string) string {
+	return Catalog.Format(msgs.locale, "workspaceTrustFailed", map[string]any{"error": error})
+}

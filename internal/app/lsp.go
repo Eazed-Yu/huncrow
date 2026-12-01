@@ -326,7 +326,7 @@ func lspEligible(t *docTab) bool {
 // loaded text tabs.
 func (w *Workbench) startLSP() {
 	w.stopLSP()
-	if w.ws == nil || !w.gitReady || !w.set.LSPEnabled {
+	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || !w.set.LSPEnabled {
 		return
 	}
 	env := w.gitEnv.env
@@ -334,6 +334,7 @@ func (w *Workbench) startLSP() {
 		env = w.processEnv()
 	}
 	mgr := lsp.NewManager(w.ws.Root(), env, lspSpecs(w.set.LSPServers))
+	mgr.SetStartGuard(w.trustGuard())
 	w.lsp.gen++
 	gen := w.lsp.gen
 	w.lsp.mgr = mgr

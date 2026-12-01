@@ -40,6 +40,11 @@ type Git struct {
 
 // Detect finds Git and checks that it meets the minimum supported version.
 func Detect(env []string, path string) (Git, error) {
+	return DetectContext(context.Background(), env, path)
+}
+
+// DetectContext finds Git and checks its version within ctx.
+func DetectContext(ctx context.Context, env []string, path string) (Git, error) {
 	var err error
 	if path == "" {
 		path, err = shellenv.LookPath(env, "git")
@@ -50,7 +55,7 @@ func Detect(env []string, path string) (Git, error) {
 		return Git{}, err
 	}
 	git := Git{Path: path, Env: slices.Clone(env)}
-	out, err := git.run(context.Background(), "", commandOptions{}, "--version")
+	out, err := git.run(ctx, "", commandOptions{}, "--version")
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, exec.ErrNotFound) {
 		return Git{}, fmt.Errorf("%w: %w", ErrGitMissing, err)
 	}
@@ -93,6 +98,7 @@ type Repo struct {
 	root      string
 	gitDir    string
 	commonDir string
+	trust     *WorkspaceIdentity
 
 	settingsMu sync.RWMutex
 	trasher    Trasher
@@ -200,6 +206,9 @@ func (r *Repo) run(ctx context.Context, args ...string) ([]byte, error) {
 }
 
 func (r *Repo) runWith(ctx context.Context, opts commandOptions, args ...string) ([]byte, error) {
+	if r.trust != nil {
+		return r.git.runTrusted(ctx, *r.trust, r.root, opts, args...)
+	}
 	return r.git.run(ctx, r.root, opts, args...)
 }
 
