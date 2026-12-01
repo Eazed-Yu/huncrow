@@ -54,3 +54,19 @@ func TestDeletedPreviewIsRetainedAndPromptsOnClose(t *testing.T) {
 		t.Fatal("closing the deleted preview discarded the last copy")
 	}
 }
+
+func TestWindowCloseRechecksTabsOpenedWhileWaiting(t *testing.T) {
+	a := makeEditorTab(1, "a", "original")
+	w := setupSplitWorkbench(a)
+	closed := false
+	a.saving = true
+	w.askCloseWithSave(w.tabIDs(), true, func() { closed = true })
+	b := makeEditorTab(2, "b", "disk")
+	b.st.Buffer.Set("new edits")
+	w.tabs = append(w.tabs, b)
+	a.saving = false
+	w.continueClose()
+	if closed || w.confirm == nil || len(w.confirm.dirty) != 1 || w.confirm.dirty[0] != b.id {
+		t.Fatal("window close must ask about newly opened dirty tabs")
+	}
+}

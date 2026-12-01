@@ -108,6 +108,9 @@ func (w *Workbench) continueClose() {
 	if req == nil {
 		return
 	}
+	if req.saveSession {
+		req.ids = w.tabIDs()
+	}
 	if w.closeBlockedByIO(req.ids) {
 		return
 	}
@@ -132,6 +135,22 @@ func (w *Workbench) closeBlockedByIO(ids []int) bool {
 func (w *Workbench) canCloseImmediately() bool {
 	ids := w.tabIDs()
 	return len(w.dirtyTabsForClose(ids)) == 0 && !w.closeBlockedByIO(ids)
+}
+
+func (w *Workbench) discardClose(req *closeRequest) {
+	if req.saveSession {
+		ids := w.tabIDs()
+		for _, id := range w.dirtyTabsForClose(ids) {
+			if !slices.Contains(req.dirty, id) {
+				w.confirm = nil
+				w.askCloseWithSave(ids, true, req.then)
+				return
+			}
+		}
+		req.ids = ids
+	}
+	w.confirm = nil
+	w.finishClose(req.ids, req.saveSession, req.then)
 }
 
 // abortClose gives up the request waiting for t's save, which failed.
@@ -198,8 +217,7 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 			}
 			ui.Row(c).Gap(theme.Space8).Margin(theme.Space12, 0, 0, 0).Children(func() {
 				textButton(c.Key("confirm-discard"), p, locales.ActionDontSave(), buttonDanger).OnClick(func() {
-					w.confirm = nil
-					w.finishClose(req.ids, req.saveSession, req.then)
+					w.discardClose(req)
 				})
 				ui.Spacer(c)
 				textButton(c.Key("confirm-cancel"), p, locales.ActionCancel(), buttonNormal).AutoFocus().
