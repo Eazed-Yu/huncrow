@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/plugins/updater"
@@ -19,6 +20,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/recovery"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -57,7 +59,11 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
-	a := app.NewApp(launchOptions())
+	version, err := appVersion()
+	if err != nil {
+		log.Fatal(err)
+	}
+	a := app.NewApp(launchOptions(version))
 	mygo.App.OnSecondInstance(func(args []string, wd string) {
 		req, err := cli.Parse(args, wd)
 		if err != nil {
@@ -79,7 +85,7 @@ func cliExit(err error) int {
 		fmt.Print(cli.Usage("huncrow"))
 		return 0
 	case errors.Is(err, cli.ErrVersion):
-		version, err := cliVersion()
+		version, err := appVersion()
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -96,7 +102,7 @@ func cliExit(err error) int {
 	}
 }
 
-func cliVersion() (string, error) {
+func appVersion() (string, error) {
 	if version := mygo.App.Version(); version != "" {
 		return version, nil
 	}
@@ -108,7 +114,7 @@ func cliVersion() (string, error) {
 	return mygo.App.Version(), nil
 }
 
-func launchOptions() app.Options {
+func launchOptions(version string) app.Options {
 	dataDir := userData()
 	var langPackDir string
 	if dataDir != "" {
@@ -118,7 +124,6 @@ func launchOptions() app.Options {
 	if langPackErr != nil {
 		log.Printf("language packs: %v", langPackErr)
 	}
-	mygo.Use(native.New(updater.Options{}))
 	var quarantine recovery.QuarantineFunc
 	if recovery.Enabled {
 		quarantine = recovery.Quarantine
@@ -137,7 +142,8 @@ func launchOptions() app.Options {
 		Trasher:        trasher{},
 		Quarantine:     quarantine,
 		Watcher:        watchFiles,
-		Updates:        appUpdates{},
+		AppVersion:     version,
+		Updates:        configureUpdates(dataDir),
 		LangPacks:      packs,
 		LangPackDir:    langPackDir,
 		LangPackErr:    langPackErr,
@@ -159,12 +165,37 @@ func loadLanguagePacks(dir string) (langpack.Result, error) {
 	return result, nil
 }
 
-type appUpdates struct{}
+func configureUpdates(dataDir string) appUpdates {
+	s := settings.Defaults()
+	if dataDir != "" {
+		var err error
+		s, _, err = settings.Load(app.SettingsPath(dataDir))
+		if err != nil {
+			log.Printf("load update settings: %v", err)
+		}
+	}
+	mygo.Use(native.New(updater.Options{Interval: s.UpdateInterval()}))
+	// Use registers the updater synchronously. Override its saved switch
+	// before App.Run lets the ready callback start automatic scheduling.
+	updater.SetAutomaticChecks(s.UpdateAutoCheck)
+	return appUpdates{enabled: mygo.Updater.Enabled()}
+}
 
-func (appUpdates) Enabled() bool             { return mygo.Updater.Enabled() }
+type appUpdates struct{ enabled bool }
+
+func (u appUpdates) Enabled() bool           { return u.enabled }
 func (appUpdates) Check()                    { updater.CheckForUpdates() }
 func (appUpdates) Available() string         { return updater.AvailableVersion() }
+func (appUpdates) LastCheck() time.Time      { return updater.LastCheck() }
 func (appUpdates) OnChange(fn func()) func() { return updater.OnChange(fn) }
+
+func (appUpdates) SetAutomaticChecks(on bool) {
+	// Each workbench can receive the same settings change. The plugin's
+	// setter writes and reschedules even when its state is already current.
+	if updater.AutomaticChecks() != on {
+		updater.SetAutomaticChecks(on)
+	}
+}
 
 // userData is the application data directory, with the automation
 // override applied to both the workbench and its plugins.

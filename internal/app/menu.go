@@ -15,6 +15,7 @@ import (
 
 const (
 	huncrowRepoURL          = "https://github.com/Licoy/huncrow"
+	huncrowIssuesURL        = huncrowRepoURL + "/issues"
 	titleBarMenuIDPrefix    = "titlebar-menu-"
 	titleBarHamburgerMenuID = "titlebar-menu-all"
 )

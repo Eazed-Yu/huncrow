@@ -17,7 +17,10 @@ import (
 
 const settingsFile = "settings.json"
 
-func (w *Workbench) settingsPath() string { return filepath.Join(w.opts.UserData, settingsFile) }
+// SettingsPath returns the path of the settings file in the user data directory.
+func SettingsPath(userData string) string { return filepath.Join(userData, settingsFile) }
+
+func (w *Workbench) settingsPath() string { return SettingsPath(w.opts.UserData) }
 
 // modeOf returns the appearance a theme setting asks for.
 func modeOf(t settings.Theme) theme.Mode {
@@ -185,7 +188,7 @@ func (w *Workbench) applySettings(s settings.Settings) {
 
 // settingsChanged follows the settings changing from old to s: the
 // appearance, the language, the editors' options, which the editors read
-// as they build, Git, and the files the tree, the index and search hide,
+// as they build, Git, automatic updates, and the files the tree, the index and search hide,
 // which open the folder again.
 func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	themeDirty := false
@@ -230,6 +233,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	}
 	if s.GitPath != old.GitPath {
 		w.detectGit()
+	}
+	if s.UpdateAutoCheck != old.UpdateAutoCheck && w.opts.Updates != nil {
+		w.opts.Updates.SetAutomaticChecks(s.UpdateAutoCheck)
 	}
 	if w.ws == nil {
 		return

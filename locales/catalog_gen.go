@@ -3508,6 +3508,34 @@ func (msgs Messages) SettingsCatKeys() string {
 	return Catalog.Format(msgs.locale, "settingsCatKeys", nil)
 }
 
+// SettingsCatUpdate says "Updates"
+// in the language the app shows.
+//
+// The settings category for software updates.
+func SettingsCatUpdate() string { return In(i18n.Locale()).SettingsCatUpdate() }
+
+// SettingsCatUpdate says "Updates"
+// in the language of msgs.
+//
+// The settings category for software updates.
+func (msgs Messages) SettingsCatUpdate() string {
+	return Catalog.Format(msgs.locale, "settingsCatUpdate", nil)
+}
+
+// SettingsCatAbout says "About"
+// in the language the app shows.
+//
+// The settings category with application information and links.
+func SettingsCatAbout() string { return In(i18n.Locale()).SettingsCatAbout() }
+
+// SettingsCatAbout says "About"
+// in the language of msgs.
+//
+// The settings category with application information and links.
+func (msgs Messages) SettingsCatAbout() string {
+	return Catalog.Format(msgs.locale, "settingsCatAbout", nil)
+}
+
 // SettingsKeysHint says "Shortcuts change in keybindings.json, which applies on the next launch."
 // in the language the app shows.
 //
@@ -9176,22 +9204,270 @@ func (msgs Messages) MenuActionColumnSelectionMode() string {
 	return Catalog.Format(msgs.locale, "menuActionColumnSelectionMode", nil)
 }
 
-// UpdateVersionAvailable says "Check for Updates… Version {version} is available"
+// UpdateVersionAvailable says "Version {version} is available"
 // in the language the app shows.
 //
-// Tooltip and accessible name for the update button when a new version is
-// available.
+// Update availability in Settings and the accessible label on the title bar
+// update button.
 func UpdateVersionAvailable(version string) string {
 	return In(i18n.Locale()).UpdateVersionAvailable(version)
 }
 
-// UpdateVersionAvailable says "Check for Updates… Version {version} is available"
+// UpdateVersionAvailable says "Version {version} is available"
 // in the language of msgs.
 //
-// Tooltip and accessible name for the update button when a new version is
-// available.
+// Update availability in Settings and the accessible label on the title bar
+// update button.
 func (msgs Messages) UpdateVersionAvailable(version string) string {
 	return Catalog.Format(msgs.locale, "updateVersionAvailable", map[string]any{"version": version})
+}
+
+// SettingsUpdateCurrentVersion says "Current version {version}"
+// in the language the app shows.
+//
+// The currently running app version in Updates settings.
+func SettingsUpdateCurrentVersion(version string) string {
+	return In(i18n.Locale()).SettingsUpdateCurrentVersion(version)
+}
+
+// SettingsUpdateCurrentVersion says "Current version {version}"
+// in the language of msgs.
+//
+// The currently running app version in Updates settings.
+func (msgs Messages) SettingsUpdateCurrentVersion(version string) string {
+	return Catalog.Format(msgs.locale, "settingsUpdateCurrentVersion", map[string]any{"version": version})
+}
+
+// SettingsUpdateLastCheck says "Last checked: {time}"
+// in the language the app shows.
+//
+// The time of the last successful update check, already formatted for
+// display.
+func SettingsUpdateLastCheck(time_ string) string {
+	return In(i18n.Locale()).SettingsUpdateLastCheck(time_)
+}
+
+// SettingsUpdateLastCheck says "Last checked: {time}"
+// in the language of msgs.
+//
+// The time of the last successful update check, already formatted for
+// display.
+func (msgs Messages) SettingsUpdateLastCheck(time_ string) string {
+	return Catalog.Format(msgs.locale, "settingsUpdateLastCheck", map[string]any{"time": time_})
+}
+
+// SettingsUpdateNotChecked says "Not checked yet"
+// in the language the app shows.
+//
+// Shown when no update check has succeeded yet.
+func SettingsUpdateNotChecked() string { return In(i18n.Locale()).SettingsUpdateNotChecked() }
+
+// SettingsUpdateNotChecked says "Not checked yet"
+// in the language of msgs.
+//
+// Shown when no update check has succeeded yet.
+func (msgs Messages) SettingsUpdateNotChecked() string {
+	return Catalog.Format(msgs.locale, "settingsUpdateNotChecked", nil)
+}
+
+// SettingsUpdateCheckNow says "Check for Updates"
+// in the language the app shows.
+//
+// Button that starts a manual check for updates in Settings.
+func SettingsUpdateCheckNow() string { return In(i18n.Locale()).SettingsUpdateCheckNow() }
+
+// SettingsUpdateCheckNow says "Check for Updates"
+// in the language of msgs.
+//
+// Button that starts a manual check for updates in Settings.
+func (msgs Messages) SettingsUpdateCheckNow() string {
+	return Catalog.Format(msgs.locale, "settingsUpdateCheckNow", nil)
+}
+
+// SettingsUpdateUnsupported says "This build does not support automatic updates (development build or package manager installation)."
+// in the language the app shows.
+//
+// Explains why the current build does not support automatic updates.
+func SettingsUpdateUnsupported() string { return In(i18n.Locale()).SettingsUpdateUnsupported() }
+
+// SettingsUpdateUnsupported says "This build does not support automatic updates (development build or package manager installation)."
+// in the language of msgs.
+//
+// Explains why the current build does not support automatic updates.
+func (msgs Messages) SettingsUpdateUnsupported() string {
+	return Catalog.Format(msgs.locale, "settingsUpdateUnsupported", nil)
+}
+
+// SettingUpdateAutoCheck says "Automatically Check for Updates"
+// in the language the app shows.
+//
+// Name of the update.autoCheck setting.
+func SettingUpdateAutoCheck() string { return In(i18n.Locale()).SettingUpdateAutoCheck() }
+
+// SettingUpdateAutoCheck says "Automatically Check for Updates"
+// in the language of msgs.
+//
+// Name of the update.autoCheck setting.
+func (msgs Messages) SettingUpdateAutoCheck() string {
+	return Catalog.Format(msgs.locale, "settingUpdateAutoCheck", nil)
+}
+
+// SettingUpdateAutoCheckHint says "Periodically check for new versions in the background. You can still check manually when this is off."
+// in the language the app shows.
+//
+// Explanation of the automatic update check switch.
+func SettingUpdateAutoCheckHint() string { return In(i18n.Locale()).SettingUpdateAutoCheckHint() }
+
+// SettingUpdateAutoCheckHint says "Periodically check for new versions in the background. You can still check manually when this is off."
+// in the language of msgs.
+//
+// Explanation of the automatic update check switch.
+func (msgs Messages) SettingUpdateAutoCheckHint() string {
+	return Catalog.Format(msgs.locale, "settingUpdateAutoCheckHint", nil)
+}
+
+// SettingUpdateCheckInterval says "Check Interval"
+// in the language the app shows.
+//
+// Name of the update.checkInterval setting.
+func SettingUpdateCheckInterval() string { return In(i18n.Locale()).SettingUpdateCheckInterval() }
+
+// SettingUpdateCheckInterval says "Check Interval"
+// in the language of msgs.
+//
+// Name of the update.checkInterval setting.
+func (msgs Messages) SettingUpdateCheckInterval() string {
+	return Catalog.Format(msgs.locale, "settingUpdateCheckInterval", nil)
+}
+
+// SettingUpdateCheckIntervalHint says "How often to automatically check for updates. Changes take effect the next time the app starts."
+// in the language the app shows.
+//
+// Explanation of the check interval and when it takes effect.
+func SettingUpdateCheckIntervalHint() string {
+	return In(i18n.Locale()).SettingUpdateCheckIntervalHint()
+}
+
+// SettingUpdateCheckIntervalHint says "How often to automatically check for updates. Changes take effect the next time the app starts."
+// in the language of msgs.
+//
+// Explanation of the check interval and when it takes effect.
+func (msgs Messages) SettingUpdateCheckIntervalHint() string {
+	return Catalog.Format(msgs.locale, "settingUpdateCheckIntervalHint", nil)
+}
+
+// SettingUpdateEveryHour says "Every hour"
+// in the language the app shows.
+//
+// Option to check for updates once an hour.
+func SettingUpdateEveryHour() string { return In(i18n.Locale()).SettingUpdateEveryHour() }
+
+// SettingUpdateEveryHour says "Every hour"
+// in the language of msgs.
+//
+// Option to check for updates once an hour.
+func (msgs Messages) SettingUpdateEveryHour() string {
+	return Catalog.Format(msgs.locale, "settingUpdateEveryHour", nil)
+}
+
+// SettingUpdateEvery6Hours says "Every 6 hours"
+// in the language the app shows.
+//
+// Option to check for updates every six hours.
+func SettingUpdateEvery6Hours() string { return In(i18n.Locale()).SettingUpdateEvery6Hours() }
+
+// SettingUpdateEvery6Hours says "Every 6 hours"
+// in the language of msgs.
+//
+// Option to check for updates every six hours.
+func (msgs Messages) SettingUpdateEvery6Hours() string {
+	return Catalog.Format(msgs.locale, "settingUpdateEvery6Hours", nil)
+}
+
+// SettingUpdateEvery12Hours says "Every 12 hours"
+// in the language the app shows.
+//
+// Option to check for updates every twelve hours.
+func SettingUpdateEvery12Hours() string { return In(i18n.Locale()).SettingUpdateEvery12Hours() }
+
+// SettingUpdateEvery12Hours says "Every 12 hours"
+// in the language of msgs.
+//
+// Option to check for updates every twelve hours.
+func (msgs Messages) SettingUpdateEvery12Hours() string {
+	return Catalog.Format(msgs.locale, "settingUpdateEvery12Hours", nil)
+}
+
+// SettingUpdateEveryDay says "Every day"
+// in the language the app shows.
+//
+// Option to check for updates once a day.
+func SettingUpdateEveryDay() string { return In(i18n.Locale()).SettingUpdateEveryDay() }
+
+// SettingUpdateEveryDay says "Every day"
+// in the language of msgs.
+//
+// Option to check for updates once a day.
+func (msgs Messages) SettingUpdateEveryDay() string {
+	return Catalog.Format(msgs.locale, "settingUpdateEveryDay", nil)
+}
+
+// SettingUpdateEveryWeek says "Every week"
+// in the language the app shows.
+//
+// Option to check for updates once a week.
+func SettingUpdateEveryWeek() string { return In(i18n.Locale()).SettingUpdateEveryWeek() }
+
+// SettingUpdateEveryWeek says "Every week"
+// in the language of msgs.
+//
+// Option to check for updates once a week.
+func (msgs Messages) SettingUpdateEveryWeek() string {
+	return Catalog.Format(msgs.locale, "settingUpdateEveryWeek", nil)
+}
+
+// SettingsAboutVersion says "Version {version}"
+// in the language the app shows.
+//
+// The running app version in About settings.
+func SettingsAboutVersion(version string) string {
+	return In(i18n.Locale()).SettingsAboutVersion(version)
+}
+
+// SettingsAboutVersion says "Version {version}"
+// in the language of msgs.
+//
+// The running app version in About settings.
+func (msgs Messages) SettingsAboutVersion(version string) string {
+	return Catalog.Format(msgs.locale, "settingsAboutVersion", map[string]any{"version": version})
+}
+
+// SettingsAboutDescription says "A fast, lightweight native code editor"
+// in the language the app shows.
+//
+// Short description of Huncrow in About settings.
+func SettingsAboutDescription() string { return In(i18n.Locale()).SettingsAboutDescription() }
+
+// SettingsAboutDescription says "A fast, lightweight native code editor"
+// in the language of msgs.
+//
+// Short description of Huncrow in About settings.
+func (msgs Messages) SettingsAboutDescription() string {
+	return Catalog.Format(msgs.locale, "settingsAboutDescription", nil)
+}
+
+// SettingsReportIssue says "Report an Issue"
+// in the language the app shows.
+//
+// Link to report an issue on GitHub in About settings.
+func SettingsReportIssue() string { return In(i18n.Locale()).SettingsReportIssue() }
+
+// SettingsReportIssue says "Report an Issue"
+// in the language of msgs.
+//
+// Link to report an issue on GitHub in About settings.
+func (msgs Messages) SettingsReportIssue() string {
+	return Catalog.Format(msgs.locale, "settingsReportIssue", nil)
 }
 
 // SettingEditorSelectionMode says "Selection Mode"

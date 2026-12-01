@@ -299,7 +299,7 @@ func (w *Workbench) vsCodeInstallSelect(c *ui.Context, p *theme.Palette, focus b
 	for i, install := range v.installs {
 		names[i] = install.Name
 	}
-	trigger := selectControl(c.Key("install"), p, locales.VsCodeImportSource(), &v.selected, names, func(name string) string { return name })
+	trigger := selectControl(c.Key("install"), p, locales.VsCodeImportSource(), &v.selected, names, func(name string) string { return name }, false)
 	trigger.OnChange(w.readVSCodeInstall)
 	if focus {
 		trigger.Focus()

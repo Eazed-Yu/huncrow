@@ -1,7 +1,9 @@
 package app
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -9,15 +11,23 @@ import (
 )
 
 type fakeUpdates struct {
-	enabled bool
-	version string
-	checks  int
-	change  func()
+	enabled   bool
+	version   string
+	checks    int
+	autoCheck []bool
+	lastCheck time.Time
+	change    func()
 }
 
 func (u *fakeUpdates) Enabled() bool     { return u.enabled }
 func (u *fakeUpdates) Check()            { u.checks++ }
 func (u *fakeUpdates) Available() string { return u.version }
+func (u *fakeUpdates) LastCheck() time.Time {
+	return u.lastCheck
+}
+func (u *fakeUpdates) SetAutomaticChecks(on bool) {
+	u.autoCheck = append(u.autoCheck, on)
+}
 func (u *fakeUpdates) OnChange(fn func()) func() {
 	u.change = fn
 	return func() { u.change = nil }
@@ -91,5 +101,30 @@ func TestNilUpdates(t *testing.T) {
 	w.run(actionCheckUpdates)
 	if b := w.updateButton(); !b.Disabled || b.Dot {
 		t.Errorf("update button without updater: disabled=%t dot=%t", b.Disabled, b.Dot)
+	}
+}
+
+func TestSettingsSyncAutomaticUpdates(t *testing.T) {
+	u := &fakeUpdates{}
+	w := New(Options{Updates: u})
+	t.Cleanup(w.shutdown)
+
+	w.set.UpdateCheckInterval = "1h"
+	w.commitSettings()
+	w.set.EditorLineNumbers = !w.set.EditorLineNumbers
+	w.commitSettings()
+	if len(u.autoCheck) != 0 {
+		t.Fatalf("unrelated settings toggled automatic updates: %v", u.autoCheck)
+	}
+
+	w.set.UpdateAutoCheck = false
+	w.commitSettings()
+	// Reapplying the saved settings has no effect.
+	w.applySettings(w.set)
+	reloaded := w.set
+	reloaded.UpdateAutoCheck = true
+	w.applySettings(reloaded)
+	if want := []bool{false, true}; !slices.Equal(u.autoCheck, want) {
+		t.Fatalf("SetAutomaticChecks calls = %v, want %v", u.autoCheck, want)
 	}
 }

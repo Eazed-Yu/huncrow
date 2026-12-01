@@ -1,6 +1,8 @@
 package app
 
 import (
+	"time"
+
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -11,6 +13,8 @@ type Updates interface {
 	Enabled() bool
 	Check()
 	Available() string
+	SetAutomaticChecks(on bool)
+	LastCheck() time.Time
 	OnChange(func()) func()
 }
 

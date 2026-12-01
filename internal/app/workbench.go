@@ -63,6 +63,8 @@ type Options struct {
 	// SkipOnboarding suppresses the automatic first-run walkthrough.
 	SkipOnboarding bool
 	DevTools       mygo.DevTools
+	// AppVersion is the running application's version.
+	AppVersion string
 	// Updates provides the native update window and its availability state.
 	Updates Updates
 	// LangPacks contains the registered external catalogs and validation problems.

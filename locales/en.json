@@ -1188,6 +1188,14 @@
   "@settingsCatKeys": {
     "description": "A category of the settings page."
   },
+  "settingsCatUpdate": "Updates",
+  "@settingsCatUpdate": {
+    "description": "The settings category for software updates."
+  },
+  "settingsCatAbout": "About",
+  "@settingsCatAbout": {
+    "description": "The settings category with application information and links."
+  },
   "settingsKeysHint": "Shortcuts change in keybindings.json, which applies on the next launch.",
   "@settingsKeysHint": {
     "description": "The note above the list of shortcuts in the settings page."
@@ -3276,12 +3284,89 @@
   "@menuActionColumnSelectionMode": {
     "description": "Selection menu checkbox toggling rectangular column selection mode."
   },
-  "updateVersionAvailable": "Check for Updates… Version {version} is available",
+  "updateVersionAvailable": "Version {version} is available",
   "@updateVersionAvailable": {
-    "description": "Tooltip and accessible name for the update button when a new version is available.",
+    "description": "Update availability in Settings and the accessible label on the title bar update button.",
     "placeholders": {
       "version": { "type": "String" }
     }
+  },
+  "settingsUpdateCurrentVersion": "Current version {version}",
+  "@settingsUpdateCurrentVersion": {
+    "description": "The currently running app version in Updates settings.",
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "settingsUpdateLastCheck": "Last checked: {time}",
+  "@settingsUpdateLastCheck": {
+    "description": "The time of the last successful update check, already formatted for display.",
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "settingsUpdateNotChecked": "Not checked yet",
+  "@settingsUpdateNotChecked": {
+    "description": "Shown when no update check has succeeded yet."
+  },
+  "settingsUpdateCheckNow": "Check for Updates",
+  "@settingsUpdateCheckNow": {
+    "description": "Button that starts a manual check for updates in Settings."
+  },
+  "settingsUpdateUnsupported": "This build does not support automatic updates (development build or package manager installation).",
+  "@settingsUpdateUnsupported": {
+    "description": "Explains why the current build does not support automatic updates."
+  },
+  "settingUpdateAutoCheck": "Automatically Check for Updates",
+  "@settingUpdateAutoCheck": {
+    "description": "Name of the update.autoCheck setting."
+  },
+  "settingUpdateAutoCheckHint": "Periodically check for new versions in the background. You can still check manually when this is off.",
+  "@settingUpdateAutoCheckHint": {
+    "description": "Explanation of the automatic update check switch."
+  },
+  "settingUpdateCheckInterval": "Check Interval",
+  "@settingUpdateCheckInterval": {
+    "description": "Name of the update.checkInterval setting."
+  },
+  "settingUpdateCheckIntervalHint": "How often to automatically check for updates. Changes take effect the next time the app starts.",
+  "@settingUpdateCheckIntervalHint": {
+    "description": "Explanation of the check interval and when it takes effect."
+  },
+  "settingUpdateEveryHour": "Every hour",
+  "@settingUpdateEveryHour": {
+    "description": "Option to check for updates once an hour."
+  },
+  "settingUpdateEvery6Hours": "Every 6 hours",
+  "@settingUpdateEvery6Hours": {
+    "description": "Option to check for updates every six hours."
+  },
+  "settingUpdateEvery12Hours": "Every 12 hours",
+  "@settingUpdateEvery12Hours": {
+    "description": "Option to check for updates every twelve hours."
+  },
+  "settingUpdateEveryDay": "Every day",
+  "@settingUpdateEveryDay": {
+    "description": "Option to check for updates once a day."
+  },
+  "settingUpdateEveryWeek": "Every week",
+  "@settingUpdateEveryWeek": {
+    "description": "Option to check for updates once a week."
+  },
+  "settingsAboutVersion": "Version {version}",
+  "@settingsAboutVersion": {
+    "description": "The running app version in About settings.",
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "settingsAboutDescription": "A fast, lightweight native code editor",
+  "@settingsAboutDescription": {
+    "description": "Short description of Huncrow in About settings."
+  },
+  "settingsReportIssue": "Report an Issue",
+  "@settingsReportIssue": {
+    "description": "Link to report an issue on GitHub in About settings."
   },
   "settingEditorSelectionMode": "Selection Mode",
   "@settingEditorSelectionMode": {

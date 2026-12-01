@@ -23,7 +23,7 @@ var files embed.FS
 //go:embed logo.png
 var logoPNG []byte
 
-// Logo is the app icon, for the welcome page and its tab.
+// Logo is the app icon, for the welcome and About pages.
 var Logo = func() ui.ImageSource {
 	src, err := ui.DecodeImage(logoPNG)
 	if err != nil {
@@ -97,6 +97,9 @@ var (
 	Indent      = load("list-indent-increase")
 	Newline     = load("corner-down-left")
 	Save        = load("save")
+
+	Bug          = load("bug")
+	ExternalLink = load("external-link")
 )
 
 // Status and placeholders.

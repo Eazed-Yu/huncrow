@@ -44,6 +44,8 @@ const (
 	catTerminal
 	catLSP
 	catKeys
+	catUpdate
+	catAbout
 	catCount
 )
 
@@ -62,6 +64,8 @@ func categoryOf(key string) settingsCategory {
 		return catTerminal
 	case "lsp":
 		return catLSP
+	case "update":
+		return catUpdate
 	}
 	return catAppearance
 }
@@ -82,6 +86,10 @@ func categoryName(cat settingsCategory) string {
 		return locales.SettingsCatLSP()
 	case catKeys:
 		return locales.SettingsCatKeys()
+	case catUpdate:
+		return locales.SettingsCatUpdate()
+	case catAbout:
+		return locales.SettingsCatAbout()
 	}
 	return locales.SettingsCatAppearance()
 }
@@ -122,6 +130,8 @@ var settingTexts = map[string][2]func() string{
 	"terminal.fontSize":             {locales.SettingTerminalFontSize, locales.SettingTerminalFontSizeHint},
 	"lsp.servers":                   {locales.SettingLspServers, locales.SettingLspServersHint},
 	"lsp.enabled":                   {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
+	"update.autoCheck":              {locales.SettingUpdateAutoCheck, locales.SettingUpdateAutoCheckHint},
+	"update.checkInterval":          {locales.SettingUpdateCheckInterval, locales.SettingUpdateCheckIntervalHint},
 }
 
 func settingName(key string) string {
@@ -177,6 +187,16 @@ func enumLabel(key, value string) string {
 		return locales.SettingEditorCursorBlock()
 	case "editor.cursorShape=underline":
 		return locales.SettingEditorCursorUnderline()
+	case "update.checkInterval=1h":
+		return locales.SettingUpdateEveryHour()
+	case "update.checkInterval=6h":
+		return locales.SettingUpdateEvery6Hours()
+	case "update.checkInterval=12h":
+		return locales.SettingUpdateEvery12Hours()
+	case "update.checkInterval=24h":
+		return locales.SettingUpdateEveryDay()
+	case "update.checkInterval=168h":
+		return locales.SettingUpdateEveryWeek()
 	}
 	if key == "files.encoding" {
 		return encodingName(encodingOf(value))
@@ -358,12 +378,20 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		if cat == catAppearance {
 			guides = w.guideSettings(matches)
 		}
-		if len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
+		about := cat == catAbout && matches(categoryName(cat), locales.AppName(), locales.SettingsAboutVersion(w.opts.AppVersion),
+			locales.SettingsAboutDescription(), menuActionGitHubRepo(), locales.SettingsReportIssue())
+		if !about && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue
 		}
 		found = true
 		ui.Text(c, categoryName(cat)).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text).
 			Padding(theme.Space16, 0, theme.Space8, 0)
+		if cat == catUpdate && filter == "" {
+			w.updateSettingsStatus(c.Key("update-status"), p)
+		}
+		if about {
+			w.aboutSettings(c.Key("about"), p)
+		}
 		if len(guides) > 0 {
 			guideSettingsSection(c.Key("guide-import"), p, guides)
 		}
@@ -413,7 +441,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	s := &w.set
 	switch k.Key {
 	case "workbench.keymap":
-		enumSelect(c.Key("ctl"), p, k, &s.WorkbenchKeymap)
+		enumSelect(c.Key("ctl"), p, k, &s.WorkbenchKeymap, false)
 		return
 	case "workbench.theme":
 		modes := []theme.Mode{theme.ModeSystem, theme.ModeLight, theme.ModeDark}
@@ -484,7 +512,8 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 			return
 		}
 		if len(k.Enum) > 0 {
-			enumSelect(c.Key("ctl"), p, k, str)
+			disabled := k.Key == "update.checkInterval" && !s.UpdateAutoCheck
+			enumSelect(c.Key("ctl"), p, k, str, disabled)
 			return
 		}
 		ui.TextInput(c.Key("ctl"), str).Width(theme.SettingControl).Placeholder(defaultText(k)).
@@ -646,18 +675,20 @@ func buildFontMenuEntries(search *string, current string, families []ui.FontFami
 }
 
 // enumSelect chooses a setting among many values.
-func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *string) {
+func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *string, disabled bool) {
 	selectControl(c, p, settingName(k.Key), value, k.Enum, func(choice string) string {
 		return enumLabel(k.Key, choice)
-	})
+	}, disabled)
 }
 
-func selectControl(c *ui.Context, p *theme.Palette, label string, value *string, choices []string, display func(string) string) ui.Element {
+func selectControl(c *ui.Context, p *theme.Palette, label string, value *string, choices []string, display func(string) string, disabled bool) ui.Element {
 	sel := ui.SelectBase(c, value)
 	sel.Trigger.Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).Gap(theme.Space6).
-		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(label).
-		Cursor(ui.CursorPointer)
-	if sel.Trigger.Hovered() {
+		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(label)
+	setButtonDisabled(sel.Trigger, disabled)
+	if disabled {
+		sel.SetOpen(false)
+	} else if sel.Trigger.Hovered() {
 		sel.Trigger.Background(p.Hover.Over(p.Elev))
 	}
 	sel.Trigger.Children(func() {
@@ -730,6 +761,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.GitAutoFetch
 	case "lsp.enabled":
 		return &s.LSPEnabled
+	case "update.autoCheck":
+		return &s.UpdateAutoCheck
 	}
 	return nil
 }
@@ -756,6 +789,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.GitPath
 	case "terminal.shell":
 		return &s.TerminalShell
+	case "update.checkInterval":
+		return &s.UpdateCheckInterval
 	}
 	return nil
 }
