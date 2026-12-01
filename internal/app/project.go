@@ -88,6 +88,13 @@ func loadFolder(dir, currentRoot, stateDir string, fallback document.Encoding, o
 	return folder, nil
 }
 
+// firstOpenUntrusted reports whether folder opens for the first time (it has
+// no saved session yet) and is not trusted.
+func firstOpenUntrusted(f loadedFolder) bool {
+	return !f.same && !f.trusted && f.trustErr == nil && f.stateErr == nil && f.drafts.err == nil &&
+		!hasSavedSession(f.state)
+}
+
 func (f loadedFolder) close() {
 	if f.ws != nil {
 		f.ws.Close()
@@ -145,6 +152,13 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 	w.setWorkspace(folder.ws, w.wsGen, folder.state, folder.same)
 	if folder.drafts.owner != nil {
 		w.installDrafts(folder.drafts, false)
+	}
+	if firstOpenUntrusted(folder) && w.trust.ctx == nil && !w.revokedTrust[folder.trust.Workspace.Path] &&
+		w.ask == nil && w.saver != nil {
+		w.askWorkspaceTrust(folder.trust)
+		// Saving the session now marks the folder as seen, so the next open
+		// does not ask again however the question is answered.
+		w.saver.Update(w.lastSession)
 	}
 	w.rebuildAppMenu()
 	w.noteWorkspaceOpened(folder.ws.Root())

@@ -97,14 +97,21 @@ func (w *Workbench) manageWorkspaceTrust() {
 				w.reportTrustError(err)
 				return
 			}
-			w.ask = &askRequest{title: locales.WorkspaceTrustTitle(), body: trustDescription(id),
-				confirm: locales.WorkspaceTrustTitle(), open: true, do: func() {
-					if ws == w.ws && !w.trust.changing {
-						w.saveWorkspaceTrust(id)
-					}
-				}}
+			w.askWorkspaceTrust(id)
 		})
 	}()
+}
+
+// askWorkspaceTrust asks whether to trust the open workspace of id; Cancel
+// has the focus and keeps it restricted.
+func (w *Workbench) askWorkspaceTrust(id gitx.WorkspaceIdentity) {
+	ws := w.ws
+	w.ask = &askRequest{title: locales.WorkspaceTrustTitle(), body: trustDescription(id),
+		confirm: locales.WorkspaceTrustTitle(), open: true, do: func() {
+			if ws == w.ws && !w.trust.changing {
+				w.saveWorkspaceTrust(id)
+			}
+		}}
 }
 
 func trustDescription(id gitx.WorkspaceIdentity) string {
