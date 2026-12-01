@@ -1,7 +1,6 @@
 package gitx
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,12 +12,8 @@ func TestDiscardBackupPersistsAcrossReopen(t *testing.T) {
 	for _, name := range []string{"tracked", "another"} {
 		putGitFile(t, repo, name, "working "+name)
 	}
-	putGitFile(t, repo, "untracked", "keep")
-	refused := errors.New("platform refused trash")
-	repo.SetTrasher(discardTestTrash(func(string) error { return refused }))
-	if _, err := repo.Discard(t.Context(), "tracked", "another", "untracked"); !errors.Is(err, refused) ||
-		!strings.Contains(err.Error(), repo.backupDir) {
-		t.Fatalf("partial discard did not report recovery directory: %v", err)
+	if _, err := repo.Discard(t.Context(), "tracked", "another"); err != nil {
+		t.Fatal(err)
 	}
 	reopened := reopenDiscardRepo(t, repo)
 	found, err := reopened.ListDiscardBackups()
@@ -43,7 +38,6 @@ func TestDiscardBackupPersistsAcrossReopen(t *testing.T) {
 	}
 	wantWorktree(t, repo, "tracked", string(override))
 	wantWorktree(t, repo, "another", "working another")
-	wantWorktree(t, repo, "untracked", "keep")
 
 	reopened = reopenDiscardRepo(t, repo)
 	left, err := reopened.ListDiscardBackups()

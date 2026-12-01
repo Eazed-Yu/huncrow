@@ -12,9 +12,10 @@ import (
 	"path"
 	"path/filepath"
 	"strconv"
-	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"github.com/Licoy/huncrow/internal/recovery"
 )
 
 // Undo holds the backups from Discard. Copies share the same restoration state.
@@ -23,11 +24,12 @@ type Undo struct {
 }
 
 type discardUndo struct {
-	repo    *Repo
-	mu      sync.Mutex
-	dir     string
-	backups []discardBackup
-	trashed []string
+	repo        *Repo
+	mu          sync.Mutex
+	dir         string
+	backups     []discardBackup
+	trashed     []string
+	quarantined []recovery.Item
 }
 
 type discardBackup struct {
@@ -95,36 +97,7 @@ func backingFile(root *os.Root, target discardTarget, dir, file string) (_ disca
 	return backup, err
 }
 
-// Empty reports whether there are any tracked backups left to restore.
-// Untracked files can be recovered by the user from the platform trash.
-func (u Undo) Empty() bool {
-	if u.state == nil {
-		return true
-	}
-	u.state.mu.Lock()
-	defer u.state.mu.Unlock()
-	return len(u.state.backups) == 0
-}
-
-// Restore writes back tracked backups and reports files moved to the system trash.
-// If restoring a tracked file fails, another call retries the remaining entries.
-func (u Undo) Restore() error {
-	if u.state == nil {
-		return nil
-	}
-	state := u.state
-	return state.repo.write(context.Background(), state.restore)
-}
-
-func (u *discardUndo) restore() (err error) {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-
-	if len(u.trashed) > 0 {
-		defer func() {
-			err = errors.Join(err, fmt.Errorf("gitx: recover these files from the platform trash: %s", strings.Join(u.trashed, ", ")))
-		}()
-	}
+func (u *discardUndo) restoreTracked() (err error) {
 	if u.dir == "" {
 		return nil
 	}
@@ -146,7 +119,6 @@ func (u *discardUndo) restore() (err error) {
 	if len(u.backups) == 0 {
 		return u.cleanup()
 	}
-	defer func() { err = u.recoveryError(err) }()
 	root, err := os.OpenRoot(u.repo.root)
 	if err != nil {
 		return err

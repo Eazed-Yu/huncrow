@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/recovery"
 )
 
 type discardTarget struct {
@@ -226,7 +227,7 @@ func (m discardModes) verifyTarget(target *discardTarget, head bool, trasher Tra
 	if target.info == nil {
 		return fmt.Errorf("gitx: discard path %q: %w", target.name, fs.ErrNotExist)
 	}
-	if trasher == nil {
+	if !recovery.Enabled && trasher == nil {
 		return fmt.Errorf("gitx: no trash implementation configured for %q", target.name)
 	}
 	return nil

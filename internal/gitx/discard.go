@@ -7,9 +7,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
+
+	"github.com/Licoy/huncrow/internal/recovery"
 )
 
-// SetTrasher sets how untracked files are moved to the platform trash.
+// SetTrasher sets the platform trash outside Windows recovery.
 func (r *Repo) SetTrasher(trasher Trasher) {
 	r.settingsMu.Lock()
 	defer r.settingsMu.Unlock()
@@ -50,7 +53,7 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 		}
 		if len(state.backups) == 0 {
 			err = errors.Join(err, state.cleanup())
-			if len(state.trashed) == 0 {
+			if len(state.trashed) == 0 && len(state.quarantined) == 0 {
 				return err
 			}
 		}
@@ -74,11 +77,29 @@ func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discar
 			}
 			continue
 		}
-		if err := trasher.Trash(filepath.Join(r.root, filepath.FromSlash(target.name))); err != nil {
+		if err := undo.trashUntracked(root, target, trasher); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (u *discardUndo) trashUntracked(root *os.Root, target discardTarget, trasher Trasher) error {
+	name := filepath.FromSlash(target.name)
+	if recovery.Enabled {
+		item, err := recovery.Quarantine(root, name, target.info)
+		if item.ID != "" {
+			u.quarantined = append(u.quarantined, item)
+		}
+		if err != nil {
 			return fmt.Errorf("gitx: trash %q: %w", target.name, err)
 		}
-		undo.trashed = append(undo.trashed, target.name)
+		return nil
 	}
+	if err := trasher.Trash(filepath.Join(root.Name(), name)); err != nil {
+		return fmt.Errorf("gitx: trash %q: %w", target.name, err)
+	}
+	u.trashed = append(u.trashed, target.name)
 	return nil
 }
 
@@ -109,4 +130,44 @@ func (r *Repo) discardTracked(ctx context.Context, root *os.Root, target discard
 		return err
 	}
 	return nil
+}
+
+// Empty reports whether there are any tracked or Windows recovery backups left.
+func (u Undo) Empty() bool {
+	if u.state == nil {
+		return true
+	}
+	u.state.mu.Lock()
+	defer u.state.mu.Unlock()
+	return len(u.state.backups) == 0 && len(u.state.quarantined) == 0
+}
+
+// Restore writes back tracked backups and Windows recovery items. It reports
+// files moved to the platform trash and retries remaining entries on another call.
+func (u Undo) Restore() error {
+	if u.state == nil {
+		return nil
+	}
+	state := u.state
+	return state.repo.write(context.Background(), state.restore)
+}
+
+func (u *discardUndo) restore() error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+
+	err := u.restoreTracked()
+	for i := 0; i < len(u.quarantined); {
+		restoreErr := recovery.Restore(u.repo.root, u.quarantined[i].ID)
+		if restoreErr != nil {
+			err = errors.Join(err, restoreErr)
+			i++
+			continue
+		}
+		u.quarantined = append(u.quarantined[:i], u.quarantined[i+1:]...)
+	}
+	if len(u.trashed) > 0 {
+		err = errors.Join(err, fmt.Errorf("gitx: recover these files from the platform trash: %s", strings.Join(u.trashed, ", ")))
+	}
+	return u.recoveryError(err)
 }

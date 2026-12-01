@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -161,6 +162,9 @@ func (r *recordingTrasher) Trash(path string) error {
 }
 
 func TestWorkspaceTrashBatch(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("platform trash is replaced with Windows recovery")
+	}
 	failure := errors.New("platform trash failed")
 	trasher := &recordingTrasher{err: failure}
 	w := fileWorkspace(t, workspace.Options{Trasher: trasher})

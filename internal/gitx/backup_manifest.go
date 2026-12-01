@@ -147,7 +147,11 @@ func (u *discardUndo) saveManifest(backups []discardBackup) error {
 
 func (u *discardUndo) recoveryError(err error) error {
 	if err != nil && u.dir != "" && len(u.backups) > 0 {
-		return fmt.Errorf("%w (git discard backup: %s)", err, u.dir)
+		err = fmt.Errorf("gitx: tracked backup available at %s\n%w", u.dir, err)
+	}
+	if err != nil && len(u.quarantined) > 0 {
+		dir := filepath.Dir(filepath.Dir(u.quarantined[0].Payload))
+		err = fmt.Errorf("gitx: Windows recovery available at %s\n%w", dir, err)
 	}
 	return err
 }

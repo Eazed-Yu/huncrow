@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/recovery"
 )
 
 var (
@@ -254,37 +255,52 @@ func (w *Workspace) CreateDir(path string) error {
 	return existingError(files.Mkdir(rel, 0o777))
 }
 
-// Trash sends each valid path to the configured trasher.
+// Trash moves each valid path to Windows recovery or the configured trasher.
 func (w *Workspace) Trash(paths []string) error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
 	var errs []error
+	var recoveryDir string
 	for _, path := range paths {
-		if err := w.trashOne(path); err != nil {
+		item, err := w.trashOne(path)
+		if item.ID != "" {
+			recoveryDir = filepath.Dir(filepath.Dir(item.Payload))
+		}
+		if err != nil {
 			errs = append(errs, fmt.Errorf("trash %q: %w", path, err))
 		}
+	}
+	if len(errs) > 0 && recoveryDir != "" {
+		errs = append(errs, fmt.Errorf("workspace: moved entries are recoverable in %s", recoveryDir))
 	}
 	return errors.Join(errs...)
 }
 
-func (w *Workspace) trashOne(path string) error {
+func (w *Workspace) trashOne(path string) (_ recovery.Item, err error) {
 	rel, err := w.checkedRelative(path)
 	if err != nil {
-		return err
+		return recovery.Item{}, err
 	}
-	if w.trasher == nil {
-		return errors.New("workspace: trash is unavailable")
+	if !recovery.Enabled && w.trasher == nil {
+		return recovery.Item{}, errors.New("workspace: trash is unavailable")
 	}
 	files, err := w.openRoot()
 	if err != nil {
-		return err
+		return recovery.Item{}, err
 	}
-	_, statErr := files.Lstat(rel)
+	info, statErr := files.Lstat(rel)
+	if recovery.Enabled {
+		defer func() { err = errors.Join(err, files.Close()) }()
+		if statErr != nil {
+			return recovery.Item{}, statErr
+		}
+		return recovery.Quarantine(files, rel, info)
+	}
 	if err := errors.Join(statErr, files.Close()); err != nil {
-		return err
+		return recovery.Item{}, err
 	}
-	return w.trasher.Trash(filepath.Join(w.root, rel))
+	return recovery.Item{}, w.trasher.Trash(filepath.Join(w.root, rel))
 }
 
 func existingError(err error) error {
