@@ -54,6 +54,14 @@ func checkedParent(root *os.Root, name string) (*os.File, error) {
 }
 
 func openEntry(parent *os.File, name string) (*os.File, error) {
+	file, err := openRelative(parent, name, windows.DELETE|windows.FILE_READ_ATTRIBUTES, 0)
+	if err != nil {
+		return nil, &os.PathError{Op: "open for recovery move", Path: name, Err: err}
+	}
+	return file, nil
+}
+
+func openRelative(parent *os.File, name string, access, options uint32) (*os.File, error) {
 	ntName, err := windows.NewNTUnicodeString(name)
 	if err != nil {
 		return nil, err
@@ -65,12 +73,13 @@ func openEntry(parent *os.File, name string) (*os.File, error) {
 	}
 	attributes.Length = uint32(unsafe.Sizeof(attributes))
 	var handle windows.Handle
-	err = windows.NtCreateFile(&handle, windows.DELETE|windows.FILE_READ_ATTRIBUTES|windows.SYNCHRONIZE,
+	err = windows.NtCreateFile(&handle, access|windows.SYNCHRONIZE,
 		&attributes, &windows.IO_STATUS_BLOCK{}, nil, 0,
 		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE, windows.FILE_OPEN,
-		windows.FILE_OPEN_REPARSE_POINT|windows.FILE_OPEN_FOR_BACKUP_INTENT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0)
+		options|windows.FILE_OPEN_REPARSE_POINT|windows.FILE_OPEN_FOR_BACKUP_INTENT|windows.FILE_SYNCHRONOUS_IO_NONALERT, 0, 0)
+	runtime.KeepAlive(parent)
 	if err != nil {
-		return nil, &os.PathError{Op: "open for recovery move", Path: name, Err: windowsErr(err)}
+		return nil, windowsErr(err)
 	}
 	return os.NewFile(uintptr(handle), name), nil
 }
@@ -103,17 +112,34 @@ func moveNoReplace(source, destination *os.File, name string) error {
 	if err != nil {
 		return err
 	}
-	info := renameInformation{RootDirectory: windows.Handle(destination.Fd())}
+	var info renameInformation
 	if len(text) > len(info.FileName) {
 		return errors.New("recovery: rename destination is too long")
 	}
+	target, err := openRenameDirectory(destination, source)
+	if err != nil {
+		return &os.PathError{Op: "open recovery move destination", Path: destination.Name(), Err: err}
+	}
+	info.RootDirectory = windows.Handle(target.Fd())
 	copy(info.FileName[:], text)
 	info.FileNameLength = uint32((len(text) - 1) * 2)
 	err = windows.NtSetInformationFile(windows.Handle(source.Fd()), &windows.IO_STATUS_BLOCK{},
 		(*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info)), windows.FileRenameInformation)
 	runtime.KeepAlive(source)
-	runtime.KeepAlive(destination)
-	return windowsErr(err)
+	return errors.Join(windowsErr(err), target.Close())
+}
+
+func openRenameDirectory(destination, source *os.File) (*os.File, error) {
+	var data windows.ByHandleFileInformation
+	if err := windows.GetFileInformationByHandle(windows.Handle(source.Fd()), &data); err != nil {
+		return nil, err
+	}
+	access := uint32(windows.FILE_WRITE_DATA) // FILE_ADD_FILE for directories.
+	if data.FileAttributes&windows.FILE_ATTRIBUTE_DIRECTORY != 0 {
+		access = windows.FILE_APPEND_DATA // FILE_ADD_SUBDIRECTORY.
+	}
+	// An empty relative name opens the already checked directory itself.
+	return openRelative(destination, "", access, windows.FILE_DIRECTORY_FILE)
 }
 
 func windowsErr(err error) error {
