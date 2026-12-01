@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -334,6 +335,7 @@ func TestThemeCreateCustomAutoDefaultName(t *testing.T) {
 	if got := w.suggestCustomThemeName(); got != "Dracula Custom" {
 		t.Fatalf("suggestCustomThemeName(dracula) = %q; want %q", got, "Dracula Custom")
 	}
+	waitSettingsFile(t, filepath.Join(dir, "settings.json"), "workbench.colorTheme")
 }
 
 func TestThemeCreateCustomInlineFlow(t *testing.T) {
@@ -405,6 +407,28 @@ func TestThemeCreateCustomInlineFlow(t *testing.T) {
 	}
 	if _, err := os.Stat(created.FilePath); err != nil {
 		t.Fatalf("created theme file %q missing: %v", created.FilePath, err)
+	}
+	// Activating the theme saves settings.json in the background; wait for
+	// it so the TempDir cleanup does not race the write (Windows refuses to
+	// remove a directory a file is being renamed into).
+	waitSettingsFile(t, filepath.Join(dir, "settings.json"), "workbench.colorTheme")
+}
+
+// waitSettingsFile waits until the settings file at path mentions want:
+// the background save that follows a theme change has written it. Without a
+// window later saves queue behind it, so the first one is all there is.
+func waitSettingsFile(t *testing.T, path, want string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		data, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(data), want) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("settings.json never mentioned %q: %v %q", want, err, data)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

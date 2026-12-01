@@ -95,7 +95,10 @@ func Load(dir string, src fs.FS, source string, builtin []string) (Result, error
 	}
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
-		return Result{}, nil
+		// Windows reports a file in place of the folder as missing too.
+		if _, statErr := os.Stat(dir); errors.Is(statErr, fs.ErrNotExist) {
+			return Result{}, nil
+		}
 	}
 	var result Result
 	if err != nil {
