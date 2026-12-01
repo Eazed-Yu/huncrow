@@ -7,6 +7,12 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
+)
+
+const (
+	colorThemeKey          = "workbench.colorTheme"
+	colorCustomizationsKey = "workbench.colorCustomizations"
 )
 
 type settingField struct {
@@ -20,6 +26,8 @@ type settingField struct {
 var fields = [...]settingField{
 	field("workbench.locale", func(s *Settings) *string { return &s.Locale }, validateLocale),
 	enumField("workbench.theme", func(s *Settings) *Theme { return &s.Theme }, string(ThemeSystem), string(ThemeLight), string(ThemeDark)),
+	field(colorThemeKey, func(s *Settings) *string { return &s.ColorTheme }, validateColorTheme),
+	field(colorCustomizationsKey, func(s *Settings) *map[string]string { return &s.ColorCustomizations }, nil),
 	field("workbench.tabsWrap", func(s *Settings) *bool { return &s.WorkbenchTabsWrap }, nil),
 	field("editor.fontSize", func(s *Settings) *float32 { return &s.EditorFontSize }, validateFontSize),
 	field("editor.fontFamily", func(s *Settings) *string { return &s.EditorFontFamily }, nil),
@@ -110,6 +118,10 @@ func normalizeCollections(value any) any {
 		if value == nil {
 			return []string{}
 		}
+	case map[string]string:
+		if value == nil {
+			return map[string]string{}
+		}
 	case map[string][]string:
 		if value == nil {
 			return map[string][]string{}
@@ -128,6 +140,13 @@ func normalizeCollections(value any) any {
 		}
 	}
 	return value
+}
+
+func validateColorTheme(value string, _ []byte) error {
+	if strings.TrimSpace(value) == "" {
+		return errors.New("expected a non-blank color theme")
+	}
+	return nil
 }
 
 func intRange(minimum, maximum int) func(int, []byte) error {

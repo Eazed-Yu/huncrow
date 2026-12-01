@@ -11,7 +11,8 @@ import (
 func TestDefaultsAndKeys(t *testing.T) {
 	keys := Keys()
 	want := []string{
-		`workbench.locale=""`, `workbench.theme="system"`, `workbench.tabsWrap=false`,
+		`workbench.locale=""`, `workbench.theme="system"`, `workbench.colorTheme="huncrow"`,
+		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
 		`editor.detectIndentation=true`, `editor.wordWrap=false`,
 		`editor.lineNumbers=true`, `files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
@@ -41,13 +42,17 @@ func TestDefaultsAndKeys(t *testing.T) {
 		t.Fatal("Keys returned a shared enum")
 	}
 	settings := Defaults()
+	if settings.ColorTheme != "huncrow" || settings.ColorCustomizations == nil || len(settings.ColorCustomizations) != 0 {
+		t.Fatalf("unexpected color theme defaults: %q, %v", settings.ColorTheme, settings.ColorCustomizations)
+	}
 	if settings.WorkbenchTabsWrap {
 		t.Fatal("Defaults enabled tabs wrap")
 	}
 	settings.FilesExclude[0] = "mutated"
 	settings.SearchExclude[0] = "mutated"
 	settings.LSPServers["go"] = []string{"gopls"}
-	if defaults := Defaults(); defaults.FilesExclude[0] != ".git" || defaults.SearchExclude[0] != "**/node_modules" || len(defaults.LSPServers) != 0 {
+	settings.ColorCustomizations["editor.background"] = "#123456"
+	if defaults := Defaults(); defaults.FilesExclude[0] != ".git" || defaults.SearchExclude[0] != "**/node_modules" || len(defaults.LSPServers) != 0 || len(defaults.ColorCustomizations) != 0 {
 		t.Fatalf("Defaults returned shared data: %+v", defaults)
 	}
 }
@@ -59,6 +64,12 @@ func TestLoadJSONC(t *testing.T) {
      comment */
   "workbench.locale": "zh-Hant-TW",
   "workbench.theme": "dark", // inline
+  "workbench.colorTheme": "user:my-theme",
+  "workbench.colorCustomizations": {
+    // Do not interpret comment delimiters in strings.
+    "editor.background": "#123456", /* color note */
+    "custom.color": "literal null // /* */",
+  },
   "editor.fontFamily": "https://example.test/\"/*mono*/",
   "editor.fontSize": 14.5,
   "files.exclude": ["**/out", "literal null",],
@@ -72,6 +83,9 @@ func TestLoadJSONC(t *testing.T) {
 	want := Defaults()
 	want.Locale = "zh-Hant-TW"
 	want.Theme = "dark"
+	want.ColorTheme = "user:my-theme"
+	want.ColorCustomizations["editor.background"] = "#123456"
+	want.ColorCustomizations["custom.color"] = "literal null // /* */"
 	want.EditorFontFamily = `https://example.test/"/*mono*/`
 	want.EditorFontSize = 14.5
 	want.FilesExclude = []string{"**/out", "literal null"}
@@ -81,8 +95,38 @@ func TestLoadJSONC(t *testing.T) {
 	}
 	got.FilesExclude[0] = "changed"
 	got.LSPServers["go"][0] = "changed"
+	got.ColorCustomizations["editor.background"] = "changed"
 	if again, _, _ := Load(path); !reflect.DeepEqual(again, want) {
 		t.Fatalf("Load returned shared data: %+v", again)
+	}
+}
+
+func TestLoadInvalidColorThemeSettings(t *testing.T) {
+	const theme = "workbench.colorTheme"
+	const customizations = "workbench.colorCustomizations"
+	for _, test := range []struct {
+		key, valid, invalid string
+	}{
+		{theme, `"user:my-theme"`, `""`},
+		{theme, `"user:my-theme"`, `" \t\u2003"`},
+		{theme, `"user:my-theme"`, `123`},
+		{theme, `"user:my-theme"`, `null`},
+		{customizations, `{"editor.background":"#123456"}`, `null`},
+		{customizations, `{"editor.background":"#123456"}`, `"#abcdef"`},
+		{customizations, `{"editor.background":"#123456"}`, `[]`},
+		{customizations, `{"editor.background":"#123456"}`, `{"editor.background":"#abcdef","bad":23}`},
+		{customizations, `{"editor.background":"#123456"}`, `{"editor.background":"#abcdef","bad":null}`},
+	} {
+		t.Run(test.key+"/"+test.invalid, func(t *testing.T) {
+			source := "{\n  \"" + test.key + "\": " + test.valid + ",\n  \"" + test.key + "\": " + test.invalid + "\n}\n"
+			got, warnings, err := Load(writeSettings(t, source))
+			if err != nil || !reflect.DeepEqual(got, Defaults()) {
+				t.Fatalf("Load = %+v, error = %v, want defaults", got, err)
+			}
+			if len(warnings) != 1 || warnings[0].Key != test.key || warnings[0].Line != 3 || warnings[0].Msg == "" {
+				t.Fatalf("Load warnings = %v, want %s on line 3", warnings, test.key)
+			}
+		})
 	}
 }
 

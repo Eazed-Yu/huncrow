@@ -28,7 +28,7 @@ func Save(path string, settings Settings) error {
 	if err == nil {
 		file, warning := parseDocument(source)
 		if warning == nil {
-			if edited, ok := editDocument(source, file, values); ok {
+			if edited, ok := file.editDocument(values); ok {
 				if bytes.Equal(edited, source) {
 					return nil
 				}
@@ -101,16 +101,22 @@ type textEdit struct {
 	text       []byte
 }
 
-func editDocument(source []byte, file document, values map[string]json.RawMessage) ([]byte, bool) {
+func (file document) editDocument(values map[string]json.RawMessage) ([]byte, bool) {
 	var edits []textEdit
 	var lastRemaining *property
 	seen := make(map[string]bool, len(values))
+	defaults := Defaults()
+	keepDefaults := file.hasColorSettings(values)
 	for i := range file.properties {
 		property := &file.properties[i]
 		field, known := fieldsByKey[property.key]
 		value := values[property.key]
+		if known && value == nil && keepDefaults && !isColorSetting(property.key) && equivalentValue(property.value, field, defaultJSON(field, &defaults)) {
+			lastRemaining = property
+			continue
+		}
 		if known {
-			edit, ok := editProperty(file, *property, field, value)
+			edit, ok := file.editProperty(*property, field, value)
 			if !ok {
 				return nil, false
 			}
@@ -122,17 +128,17 @@ func editDocument(source []byte, file document, values map[string]json.RawMessag
 		seen[property.key] = true
 	}
 	additions := newProperties(values, seen)
-	hadTrailing := len(file.properties) > 0 && file.properties[len(file.properties)-1].comma >= 0
+	hadTrailing := file.hasTrailingComma()
 	if lastRemaining != nil {
 		edits = append(edits, editComma(*lastRemaining, len(additions) > 0 || hadTrailing)...)
 	}
 	if len(additions) > 0 {
-		edits = append(edits, insertProperties(source, file.close, additions, hadTrailing))
+		edits = append(edits, insertProperties(file.source, file.close, additions, hadTrailing))
 	}
 	if len(edits) == 0 {
-		return source, true
+		return file.source, true
 	}
-	edited, ok := applyEdits(source, edits)
+	edited, ok := applyEdits(file.source, edits)
 	if !ok {
 		return nil, false
 	}
@@ -140,9 +146,12 @@ func editDocument(source []byte, file document, values map[string]json.RawMessag
 	return edited, warning == nil
 }
 
-func editProperty(file document, property property, field settingField, value json.RawMessage) ([]textEdit, bool) {
+func (file document) editProperty(property property, field settingField, value json.RawMessage) ([]textEdit, bool) {
 	if value != nil && equivalentValue(property.value, field, value) {
 		return nil, true
+	}
+	if isColorSetting(property.key) {
+		return file.editColorSetting(property, value)
 	}
 	if bytes.IndexAny(file.masked[property.start:property.end], lineBreaks) >= 0 {
 		return nil, false
@@ -172,8 +181,8 @@ func removeProperty(file document, property property) ([]textEdit, bool) {
 	if nextLine := bytes.IndexAny(masked[property.end:], lineBreaks); nextLine >= 0 {
 		end = afterLineBreak(masked, property.end+nextLine)
 	}
-	for _, comment := range file.multilineComments {
-		if start < comment.end && end > comment.start {
+	for _, comment := range file.comments {
+		if start < comment.end && end > comment.start && bytes.ContainsAny(masked[comment.start:comment.end], lineBreaks) {
 			return nil, false
 		}
 	}
@@ -189,6 +198,10 @@ func removeProperty(file document, property property) ([]textEdit, bool) {
 		edits = append(edits, textEdit{start: property.comma, end: property.comma + 1})
 	}
 	return edits, true
+}
+
+func (file document) hasTrailingComma() bool {
+	return len(file.properties) > 0 && file.properties[len(file.properties)-1].comma >= 0
 }
 
 func editComma(property property, wanted bool) []textEdit {

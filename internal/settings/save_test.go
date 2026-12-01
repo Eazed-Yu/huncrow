@@ -263,9 +263,10 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 	const source = "{\n  // note\n  \"workbench.theme\": \"dark\"\n}\n"
 	path := writeSettings(t, source)
 	tests := map[string]func(*Settings){
-		"editor.tabSize":  func(s *Settings) { s.EditorTabSize = 30 },
-		"editor.fontSize": func(s *Settings) { s.EditorFontSize = float32(math.NaN()) },
-		"workbench.theme": func(s *Settings) { s.Theme = "pink" },
+		"editor.tabSize":       func(s *Settings) { s.EditorTabSize = 30 },
+		"editor.fontSize":      func(s *Settings) { s.EditorFontSize = float32(math.NaN()) },
+		"workbench.theme":      func(s *Settings) { s.Theme = "pink" },
+		"workbench.colorTheme": func(s *Settings) { s.ColorTheme = " \t" },
 	}
 	for key, change := range tests {
 		t.Run(key, func(t *testing.T) {

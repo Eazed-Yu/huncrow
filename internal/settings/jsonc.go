@@ -17,10 +17,11 @@ type property struct {
 }
 
 type document struct {
-	properties        []property
-	masked            []byte
-	multilineComments []commentSpan
-	close             int
+	source     []byte
+	properties []property
+	masked     []byte
+	comments   []commentSpan
+	close      int
 }
 
 type commentSpan struct{ start, end int }
@@ -75,7 +76,7 @@ func readProperties(file document, clean []byte, open int) (document, *Warning) 
 
 // Masking preserves the byte offsets and line numbers of the original file.
 func maskComments(source []byte) (document, *Warning) {
-	file := document{masked: bytes.Clone(source)}
+	file := document{source: source, masked: bytes.Clone(source)}
 	for at := 0; at < len(source); {
 		start := at
 		switch {
@@ -93,13 +94,11 @@ func maskComments(source []byte) (document, *Warning) {
 				return document{}, &Warning{Line: sourceLine(source, start), Msg: "unterminated block comment"}
 			}
 			at += end + 4
-			if bytes.ContainsAny(source[start:at], lineBreaks) {
-				file.multilineComments = append(file.multilineComments, commentSpan{start, at})
-			}
 		default:
 			at++
 			continue
 		}
+		file.comments = append(file.comments, commentSpan{start, at})
 		for index := start; index < at; index++ {
 			if file.masked[index] != '\n' && file.masked[index] != '\r' {
 				file.masked[index] = ' '

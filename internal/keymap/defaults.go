@@ -33,6 +33,8 @@ var actionDefaults = [...]struct {
 	{"editor.find", "mod+f", "ctrl+f", "", false},
 	{"editor.replace", "alt+mod+f", "ctrl+h", "", false},
 	{"editor.split", `mod+\`, `ctrl+\`, "", false},
+	{"editor.moveToOtherGroup", "", "", "", false},
+	{"editor.focusOtherGroup", "", "", "", false},
 	{"nav.back", "ctrl+-", "alt+left", "", false},
 	{"nav.forward", "ctrl+shift+-", "alt+right", "", false},
 	{"editor.suggest", "ctrl+space", "ctrl+space", "", false},

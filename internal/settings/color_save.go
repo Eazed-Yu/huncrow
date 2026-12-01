@@ -1,0 +1,154 @@
+package settings
+
+import (
+	"bytes"
+	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
+)
+
+func isColorSetting(key string) bool {
+	return key == colorThemeKey || key == colorCustomizationsKey
+}
+
+func (file document) hasColorSettings(values map[string]json.RawMessage) bool {
+	return values[colorThemeKey] != nil || values[colorCustomizationsKey] != nil || slices.ContainsFunc(file.properties, func(property property) bool {
+		return isColorSetting(property.key)
+	})
+}
+
+func (file document) editColorSetting(property property, value json.RawMessage) ([]textEdit, bool) {
+	if value == nil {
+		return file.removeColorProperty(property), true
+	}
+	if property.key == colorCustomizationsKey && property.value[0] == '{' {
+		edited, ok := editColorObject(file.source[property.valueStart:property.end], value)
+		return []textEdit{{property.valueStart, property.end, edited}}, ok
+	}
+	return []textEdit{file.keepComments(textEdit{property.valueStart, property.end, value})}, true
+}
+
+func editColorObject(source, value []byte) ([]byte, bool) {
+	file, warning := parseDocument(source)
+	if warning != nil {
+		return nil, false
+	}
+	var colors map[string]string
+	if err := json.Unmarshal(value, &colors); err != nil {
+		return nil, false
+	}
+	var edits []textEdit
+	var lastRemaining *property
+	seen := make(map[string]bool, len(colors))
+	for i := range file.properties {
+		property := &file.properties[i]
+		color, wanted := colors[property.key]
+		if !wanted {
+			edits = append(edits, file.removeColorProperty(*property)...)
+			continue
+		}
+		lastRemaining = property
+		seen[property.key] = true
+		var previous *string
+		if json.Unmarshal(property.value, &previous) == nil && previous != nil && *previous == color {
+			continue
+		}
+		encoded, _ := json.Marshal(color) // Strings always marshal successfully.
+		edits = append(edits, file.keepComments(textEdit{property.valueStart, property.end, encoded}))
+	}
+	var additions []string
+	for _, key := range slices.Sorted(maps.Keys(colors)) {
+		if !seen[key] {
+			encodedKey, _ := json.Marshal(key)
+			encodedColor, _ := json.Marshal(colors[key])
+			additions = append(additions, string(encodedKey)+": "+string(encodedColor))
+		}
+	}
+	if lastRemaining != nil {
+		edits = append(edits, editComma(*lastRemaining, len(additions) > 0 || file.hasTrailingComma())...)
+	}
+	if len(additions) > 0 {
+		edits = append(edits, file.insertColorProperties(additions))
+	}
+	return applyEdits(source, edits)
+}
+
+func (file document) insertColorProperties(additions []string) textEdit {
+	source := file.source
+	trailing := file.hasTrailingComma()
+	if !bytes.ContainsAny(source, lineBreaks) {
+		pos := len(bytes.TrimRight(source[:file.close], " \t"))
+		content := strings.Join(additions, ", ")
+		if pos > 1 {
+			content = " " + content
+		}
+		if trailing {
+			content += ","
+		}
+		return textEdit{pos, pos, []byte(content)}
+	}
+	indent := "  "
+	if closingIndent, ok := lineIndent(source, file.close); ok {
+		indent = closingIndent + indent
+	}
+	for _, property := range file.properties {
+		if propertyIndent, ok := lineIndent(source, property.start); ok {
+			indent = propertyIndent
+			break
+		}
+	}
+	for i, addition := range additions {
+		additions[i] = indent + addition
+	}
+	return insertProperties(source, file.close, additions, trailing)
+}
+
+func lineIndent(source []byte, offset int) (string, bool) {
+	prefix := source[lineStart(source, offset):offset]
+	return string(prefix), skipSpace(prefix, 0) == len(prefix)
+}
+
+func (file document) removeColorProperty(property property) []textEdit {
+	if edits, ok := removeProperty(file, property); ok && !file.hasComment(edits[0]) {
+		return edits
+	}
+	edit := file.keepComments(textEdit{start: property.start, end: property.end})
+	return append([]textEdit{edit}, editComma(property, false)...)
+}
+
+func (file document) hasComment(edit textEdit) bool {
+	for _, comment := range file.comments {
+		if edit.start < comment.end && edit.end > comment.start {
+			return true
+		}
+	}
+	return false
+}
+
+// keepComments detaches comments from a replaced value and keeps adjacent whitespace.
+func (file document) keepComments(edit textEdit) textEdit {
+	source := file.source
+	var comments []byte
+	previousEnd := edit.start
+	for _, comment := range file.comments {
+		if comment.start < edit.start || comment.end > edit.end {
+			continue
+		}
+		gap := source[previousEnd:comment.start]
+		if previousEnd != edit.start {
+			space := skipSpace(gap, 0)
+			comments = append(comments, gap[:space]...)
+			gap = gap[space:]
+		}
+		comments = append(comments, gap[len(bytes.TrimRight(gap, " \t\r\n")):]...)
+		comments = append(comments, source[comment.start:comment.end]...)
+		previousEnd = comment.end
+	}
+	if previousEnd != edit.start {
+		gap := source[previousEnd:edit.end]
+		comments = append(comments, gap[:skipSpace(gap, 0)]...)
+		edit.text = append(bytes.Clone(edit.text), comments...)
+	}
+	return edit
+}

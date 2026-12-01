@@ -1,6 +1,8 @@
 package keymap
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -29,6 +31,8 @@ func TestDefaults(t *testing.T) {
 		{"editor.find", "mod+f", "ctrl+f", "", false},
 		{"editor.replace", "alt+mod+f", "ctrl+h", "", false},
 		{"editor.split", `mod+\`, `ctrl+\`, "", false},
+		{"editor.moveToOtherGroup", "", "", "", false},
+		{"editor.focusOtherGroup", "", "", "", false},
 		{"nav.back", "ctrl+-", "alt+left", "", false},
 		{"nav.forward", "ctrl+shift+-", "alt+right", "", false},
 		{"editor.suggest", "ctrl+space", "ctrl+space", "", false},
@@ -99,6 +103,40 @@ func TestDefaults(t *testing.T) {
 			}
 			checkStandardKeys(t, goos, active)
 		})
+	}
+}
+
+func TestLoadUserEditorGroupBindings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "keybindings.json")
+	data := `[
+		{"key":"mod+alt+1","command":"editor.moveToOtherGroup"},
+		{"key":"mod+alt+2","command":"editor.focusOtherGroup"}
+	]`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := LoadUser(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keymap := New("linux", Defaults("linux"), bindings)
+	if warnings, conflicts := keymap.Warnings(), keymap.Conflicts(); len(warnings) != 0 || len(conflicts) != 0 {
+		t.Fatalf("unexpected warnings=%v, conflicts=%v", warnings, conflicts)
+	}
+	for _, want := range []Binding{
+		{Action: "editor.moveToOtherGroup", Keys: "mod+alt+1"},
+		{Action: "editor.focusOtherGroup", Keys: "mod+alt+2"},
+	} {
+		chord := mustParse(t, want.Keys, "linux")
+		if got := keymap.KeysFor(want.Action); len(got) != 1 || !slices.Equal(got[0], chord) {
+			t.Errorf("KeysFor(%q) = %v, want [%v]", want.Action, got, chord)
+		}
+		if action, pending := keymap.Resolve(chord, nil); action != want.Action || pending {
+			t.Errorf("Resolve(%q) = (%q, %v), want (%q, false)", want.Keys, action, pending, want.Action)
+		}
+		if keymap.PassToApp(chord) {
+			t.Errorf("PassToApp(%q) = true, want false", want.Keys)
+		}
 	}
 }
 
