@@ -395,17 +395,10 @@ func themeStrImportFileTitle() string        { return locales.ThemeImportFileTit
 func themeStrImportFilterName() string       { return locales.ThemeImportFilterName() }
 func themeStrCreateCustomButton() string     { return locales.ThemeCreateCustomButton() }
 
-// TODO(i18n)
-func themeStrCustomNameLabel() string { return "Custom theme name" }
-
-// TODO(i18n)
-func themeStrCustomNamePlaceholder() string { return "Theme name (e.g. Huncrow Custom)" }
-
-// TODO(i18n)
-func themeStrCreateConfirmButton() string { return "Create" }
-
-// TODO(i18n)
-func themeStrCreatingButton() string         { return "Creating..." }
+func themeStrCustomNameLabel() string        { return locales.ThemeCustomNameLabel() }
+func themeStrCustomNamePlaceholder() string  { return locales.ThemeCustomNamePlaceholder() }
+func themeStrCreateConfirmButton() string    { return locales.ThemeCreateConfirmButton() }
+func themeStrCreatingButton() string         { return locales.ThemeCreatingButton() }
 func themeStrOpenFolderButton() string       { return locales.ThemeOpenFolderButton() }
 func themeStrCustomizationsTip() string      { return locales.ThemeCustomizationsTip() }
 func themeStrImportEmptyInput() string       { return locales.ThemeImportEmptyInput() }

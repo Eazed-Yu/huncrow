@@ -566,8 +566,11 @@ func (w *Workbench) createCustomTheme() {
 		return
 	}
 	name := strings.TrimSpace(w.themes.customName)
-	if name == "" {
+	autoName := name == ""
+	var autoPrefix string
+	if autoName {
 		name = w.suggestCustomThemeName()
+		autoPrefix = customThemeNamePrefix(name)
 		w.themes.customName = name
 	}
 	baseID := w.activeThemeID()
@@ -576,7 +579,11 @@ func (w *Workbench) createCustomTheme() {
 	w.themes.loadGen++
 	gen := w.themes.loadGen
 	go func() {
-		created, err := colortheme.CreateCustomTheme(dir, name, baseID)
+		targetName := name
+		if autoName {
+			targetName = colortheme.NextCustomThemeName(dir, autoPrefix)
+		}
+		created, err := colortheme.CreateCustomTheme(dir, targetName, baseID)
 		var user []colortheme.Theme
 		if err == nil {
 			user, _ = colortheme.LoadDir(dir)

@@ -39,6 +39,7 @@ type nativeMenuSnapshot struct {
 	bottomMax    bool
 	wrap         bool
 	tabsWrap     bool
+	columnSel    bool
 	splitOpen    bool
 	canMoveGroup bool
 	canBack      bool
@@ -62,6 +63,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		bottomMax:    w.bottomMax,
 		wrap:         w.wrap,
 		tabsWrap:     w.set.WorkbenchTabsWrap,
+		columnSel:    editorSelectionModeIsColumn(w.set.EditorSelectionMode),
 		splitOpen:    w.splitOpen,
 		canMoveGroup: w.canMoveActiveToOtherGroup(),
 		canBack:      w.nav.CanBack(),
@@ -960,17 +962,36 @@ func (w *Workbench) appHelpMenuEntries() []menuEntry {
 	}
 }
 
-// toggleColumnSelectionMenuEntry is a placeholder hook for B9-1
-// (editor.selectionMode). Once B9-1 merges, return the checked menu entry
-// and true to surface Column Selection Mode in the Selection menu.
+func (w *Workbench) toggleColumnSelectionMode() {
+	if editorSelectionModeIsColumn(w.set.EditorSelectionMode) {
+		w.set.EditorSelectionMode = "line"
+	} else {
+		w.set.EditorSelectionMode = "column"
+	}
+	w.commitSettings()
+}
+
+// toggleColumnSelectionMenuEntry returns the Selection menu checkbox entry for
+// toggling between line and rectangular column selection mode.
 func (w *Workbench) toggleColumnSelectionMenuEntry() (menuEntry, bool) {
-	return menuEntry{}, false
+	return menuEntry{
+		Label:   locales.MenuActionColumnSelectionMode(),
+		Checked: editorSelectionModeIsColumn(w.set.EditorSelectionMode),
+		Do:      w.toggleColumnSelectionMode,
+	}, true
 }
 
 // toggleColumnSelectionNativeItem is the macOS native menu counterpart of
-// toggleColumnSelectionMenuEntry for B9-1 (editor.selectionMode).
+// toggleColumnSelectionMenuEntry.
 func (w *Workbench) toggleColumnSelectionNativeItem() *mygo.MenuItem {
-	return nil
+	return &mygo.MenuItem{
+		Label:   locales.MenuActionColumnSelectionMode(),
+		Type:    mygo.MenuItemCheckbox,
+		Checked: editorSelectionModeIsColumn(w.set.EditorSelectionMode),
+		Click: func(*mygo.MenuItem, *mygo.Window) {
+			w.update(w.toggleColumnSelectionMode)
+		},
+	}
 }
 
 // Menu and title bar action helpers.
@@ -1150,22 +1171,22 @@ func menuKeyName(k ui.Key) string {
 	return strings.ToUpper(code)
 }
 
-// TODO(i18n): migrate new menu bar and title bar strings into locales/*.json.
-func menuBarLabel() string                { return "Application Menu" }
-func menuLabelEdit() string               { return "Edit" }
-func menuLabelGo() string                 { return "Go" }
-func menuLabelHelp() string               { return "Help" }
-func menuActionSettingsEllipsis() string  { return "Settings…" }
-func menuActionCheckUpdates() string      { return "Check for Updates…" }
-func menuActionGitHub() string            { return "GitHub" }
-func menuActionGitHubRepo() string        { return "GitHub Repository" }
-func menuActionRedo() string              { return "Redo" }
-func menuActionMoveLineUp() string        { return "Move Line Up" }
-func menuActionMoveLineDown() string      { return "Move Line Down" }
-func menuActionDuplicateLineUp() string   { return "Duplicate Line Up" }
-func menuActionDuplicateLineDown() string { return "Duplicate Line Down" }
-func menuActionCommandPalette() string    { return "Command Palette…" }
-func menuActionSourceControl() string     { return "Source Control" }
-func menuActionToggleFullScreen() string  { return "Toggle Full Screen" }
-func menuActionClearTerminal() string     { return "Clear Terminal" }
-func menuToastUpdatesComingSoon() string  { return "Updates coming soon" }
+// Localized menu bar and title bar label accessors.
+func menuBarLabel() string                { return locales.MenuBarLabel() }
+func menuLabelEdit() string               { return locales.MenuLabelEdit() }
+func menuLabelGo() string                 { return locales.MenuLabelGo() }
+func menuLabelHelp() string               { return locales.MenuLabelHelp() }
+func menuActionSettingsEllipsis() string  { return locales.MenuActionSettingsEllipsis() }
+func menuActionCheckUpdates() string      { return locales.MenuActionCheckUpdates() }
+func menuActionGitHub() string            { return locales.MenuActionGitHub() }
+func menuActionGitHubRepo() string        { return locales.MenuActionGitHubRepo() }
+func menuActionRedo() string              { return locales.MenuActionRedo() }
+func menuActionMoveLineUp() string        { return locales.MenuActionMoveLineUp() }
+func menuActionMoveLineDown() string      { return locales.MenuActionMoveLineDown() }
+func menuActionDuplicateLineUp() string   { return locales.MenuActionDuplicateLineUp() }
+func menuActionDuplicateLineDown() string { return locales.MenuActionDuplicateLineDown() }
+func menuActionCommandPalette() string    { return locales.MenuActionCommandPalette() }
+func menuActionSourceControl() string     { return locales.MenuActionSourceControl() }
+func menuActionToggleFullScreen() string  { return locales.MenuActionToggleFullScreen() }
+func menuActionClearTerminal() string     { return locales.MenuActionClearTerminal() }
+func menuToastUpdatesComingSoon() string  { return locales.MenuToastUpdatesComingSoon() }

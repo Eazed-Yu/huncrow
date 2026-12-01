@@ -93,6 +93,12 @@ var settingTexts = map[string][2]func() string{
 	"editor.detectIndentation":      {locales.SettingEditorDetectIndentation, locales.SettingEditorDetectIndentationHint},
 	"editor.wordWrap":               {locales.SettingEditorWordWrap, locales.SettingEditorWordWrapHint},
 	"editor.lineNumbers":            {locales.SettingEditorLineNumbers, locales.SettingEditorLineNumbersHint},
+	"editor.selectionMode":          {locales.SettingEditorSelectionMode, locales.SettingEditorSelectionModeHint},
+	"editor.wordWrapColumn":         {locales.SettingEditorWordWrapColumn, locales.SettingEditorWordWrapColumnHint},
+	"editor.renderWhitespace":       {locales.SettingEditorRenderWhitespace, locales.SettingEditorRenderWhitespaceHint},
+	"editor.cursorShape":            {locales.SettingEditorCursorShape, locales.SettingEditorCursorShapeHint},
+	"editor.indentGuides":           {locales.SettingEditorIndentGuides, locales.SettingEditorIndentGuidesHint},
+	"editor.scrollPastEnd":          {locales.SettingEditorScrollPastEnd, locales.SettingEditorScrollPastEndHint},
 	"files.encoding":                {locales.SettingFilesEncoding, locales.SettingFilesEncodingHint},
 	"files.eol":                     {locales.SettingFilesEol, locales.SettingFilesEolHint},
 	"files.trimTrailingWhitespace":  {locales.SettingFilesTrimTrailingWhitespace, locales.SettingFilesTrimTrailingWhitespaceHint},
@@ -139,6 +145,26 @@ func enumLabel(key, value string) string {
 		return locales.SettingValueAfterDelay()
 	case "files.autoSave=onFocusChange":
 		return locales.SettingValueOnFocusChange()
+	case "editor.selectionMode=line":
+		return locales.SettingEditorSelectionLine()
+	case "editor.selectionMode=column":
+		return locales.SettingEditorSelectionColumn()
+	case "editor.renderWhitespace=selection":
+		return locales.SettingEditorWhitespaceSelection()
+	case "editor.renderWhitespace=none":
+		return locales.SettingEditorWhitespaceNone()
+	case "editor.renderWhitespace=all":
+		return locales.SettingEditorWhitespaceAll()
+	case "editor.renderWhitespace=trailing":
+		return locales.SettingEditorWhitespaceTrailing()
+	case "editor.renderWhitespace=boundary":
+		return locales.SettingEditorWhitespaceBoundary()
+	case "editor.cursorShape=bar":
+		return locales.SettingEditorCursorBar()
+	case "editor.cursorShape=block":
+		return locales.SettingEditorCursorBlock()
+	case "editor.cursorShape=underline":
+		return locales.SettingEditorCursorUnderline()
 	}
 	if key == "files.encoding" {
 		return encodingName(encodingOf(value))
@@ -387,6 +413,37 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	case "editor.fontFamily":
 		w.fontFamilySelect(c.Key("ctl"), p, k)
 		return
+	case "editor.wordWrap":
+		sel := 0
+		if s.EditorWordWrap {
+			sel = 1
+		}
+		Pills(c.Key("ctl"), settingName(k.Key), &sel, []Pill{
+			{Text: locales.SettingEditorWordWrapOff()},
+			{Text: locales.SettingEditorWordWrapOn()},
+		})
+		s.EditorWordWrap = sel == 1
+		return
+	case "editor.wordWrapColumn":
+		sel := 0
+		if s.EditorWordWrapColumn > 0 {
+			sel = 1
+		}
+		ui.Row(c.Key("ctl")).Wrap().Justify(ui.End).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
+			Pills(c.Key("mode"), settingName(k.Key), &sel, []Pill{
+				{Text: locales.SettingEditorWordWrapViewport()},
+				{Text: locales.SettingEditorWordWrapAtColumn()},
+			})
+			if sel == 0 {
+				s.EditorWordWrapColumn = 0
+			} else {
+				if s.EditorWordWrapColumn < 40 || s.EditorWordWrapColumn > 240 {
+					s.EditorWordWrapColumn = 80
+				}
+				w.numberControl(c.Key("col"), k, 40, 240, 4)
+			}
+		})
+		return
 	}
 	if b := boolSetting(s, k.Key); b != nil {
 		ui.Switch(c.Key("ctl"), b).Label(settingName(k.Key))
@@ -627,6 +684,10 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.EditorWordWrap
 	case "editor.lineNumbers":
 		return &s.EditorLineNumbers
+	case "editor.indentGuides":
+		return &s.EditorIndentGuides
+	case "editor.scrollPastEnd":
+		return &s.EditorScrollPastEnd
 	case "files.trimTrailingWhitespace":
 		return &s.FilesTrimTrailing
 	case "files.insertFinalNewline":
@@ -645,6 +706,12 @@ func stringSetting(s *settings.Settings, key string) *string {
 	switch key {
 	case "editor.fontFamily":
 		return &s.EditorFontFamily
+	case "editor.selectionMode":
+		return &s.EditorSelectionMode
+	case "editor.renderWhitespace":
+		return &s.EditorRenderWhitespace
+	case "editor.cursorShape":
+		return &s.EditorCursorShape
 	case "files.encoding":
 		return &s.FilesEncoding
 	case "files.eol":
@@ -691,6 +758,8 @@ func numberSetting(s *settings.Settings, key string) float64 {
 		return float64(s.TerminalFontSize)
 	case "editor.tabSize":
 		return float64(s.EditorTabSize)
+	case "editor.wordWrapColumn":
+		return float64(s.EditorWordWrapColumn)
 	case "files.autoSaveDelay":
 		return float64(s.FilesAutoSaveDelay)
 	}
@@ -705,6 +774,8 @@ func setNumberSetting(s *settings.Settings, key string, v float64) {
 		s.TerminalFontSize = float32(v)
 	case "editor.tabSize":
 		s.EditorTabSize = int(v)
+	case "editor.wordWrapColumn":
+		s.EditorWordWrapColumn = int(v)
 	case "files.autoSaveDelay":
 		s.FilesAutoSaveDelay = int(v)
 	}

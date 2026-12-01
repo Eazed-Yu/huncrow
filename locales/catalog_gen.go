@@ -7957,3 +7957,711 @@ func ThemeDeleted(name string) string { return In(i18n.Locale()).ThemeDeleted(na
 func (msgs Messages) ThemeDeleted(name string) string {
 	return Catalog.Format(msgs.locale, "themeDeleted", map[string]any{"name": name})
 }
+
+// ThemeCustomNameLabel says "Custom theme name"
+// in the language the app shows.
+//
+// Accessible label for the custom theme name input field.
+func ThemeCustomNameLabel() string { return In(i18n.Locale()).ThemeCustomNameLabel() }
+
+// ThemeCustomNameLabel says "Custom theme name"
+// in the language of msgs.
+//
+// Accessible label for the custom theme name input field.
+func (msgs Messages) ThemeCustomNameLabel() string {
+	return Catalog.Format(msgs.locale, "themeCustomNameLabel", nil)
+}
+
+// ThemeCustomNamePlaceholder says "Theme name (e.g. Huncrow Custom)"
+// in the language the app shows.
+//
+// Placeholder text for the custom theme name input field.
+func ThemeCustomNamePlaceholder() string { return In(i18n.Locale()).ThemeCustomNamePlaceholder() }
+
+// ThemeCustomNamePlaceholder says "Theme name (e.g. Huncrow Custom)"
+// in the language of msgs.
+//
+// Placeholder text for the custom theme name input field.
+func (msgs Messages) ThemeCustomNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "themeCustomNamePlaceholder", nil)
+}
+
+// ThemeCreateConfirmButton says "Create"
+// in the language the app shows.
+//
+// Primary confirm button label to create a new custom theme.
+func ThemeCreateConfirmButton() string { return In(i18n.Locale()).ThemeCreateConfirmButton() }
+
+// ThemeCreateConfirmButton says "Create"
+// in the language of msgs.
+//
+// Primary confirm button label to create a new custom theme.
+func (msgs Messages) ThemeCreateConfirmButton() string {
+	return Catalog.Format(msgs.locale, "themeCreateConfirmButton", nil)
+}
+
+// ThemeCreatingButton says "Creating…"
+// in the language the app shows.
+//
+// Button label shown while creating a new custom theme.
+func ThemeCreatingButton() string { return In(i18n.Locale()).ThemeCreatingButton() }
+
+// ThemeCreatingButton says "Creating…"
+// in the language of msgs.
+//
+// Button label shown while creating a new custom theme.
+func (msgs Messages) ThemeCreatingButton() string {
+	return Catalog.Format(msgs.locale, "themeCreatingButton", nil)
+}
+
+// MenuBarLabel says "Application Menu"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the title bar application menu button on
+// Windows and Linux.
+func MenuBarLabel() string { return In(i18n.Locale()).MenuBarLabel() }
+
+// MenuBarLabel says "Application Menu"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the title bar application menu button on
+// Windows and Linux.
+func (msgs Messages) MenuBarLabel() string {
+	return Catalog.Format(msgs.locale, "menuBarLabel", nil)
+}
+
+// MenuLabelEdit says "Edit"
+// in the language the app shows.
+//
+// Top-level Edit menu label in the application menu bar.
+func MenuLabelEdit() string { return In(i18n.Locale()).MenuLabelEdit() }
+
+// MenuLabelEdit says "Edit"
+// in the language of msgs.
+//
+// Top-level Edit menu label in the application menu bar.
+func (msgs Messages) MenuLabelEdit() string {
+	return Catalog.Format(msgs.locale, "menuLabelEdit", nil)
+}
+
+// MenuLabelGo says "Go"
+// in the language the app shows.
+//
+// Top-level Go navigation menu label in the application menu bar.
+func MenuLabelGo() string { return In(i18n.Locale()).MenuLabelGo() }
+
+// MenuLabelGo says "Go"
+// in the language of msgs.
+//
+// Top-level Go navigation menu label in the application menu bar.
+func (msgs Messages) MenuLabelGo() string {
+	return Catalog.Format(msgs.locale, "menuLabelGo", nil)
+}
+
+// MenuLabelHelp says "Help"
+// in the language the app shows.
+//
+// Top-level Help menu label in the application menu bar.
+func MenuLabelHelp() string { return In(i18n.Locale()).MenuLabelHelp() }
+
+// MenuLabelHelp says "Help"
+// in the language of msgs.
+//
+// Top-level Help menu label in the application menu bar.
+func (msgs Messages) MenuLabelHelp() string {
+	return Catalog.Format(msgs.locale, "menuLabelHelp", nil)
+}
+
+// MenuActionSettingsEllipsis says "Settings…"
+// in the language the app shows.
+//
+// Menu item opening the Settings page.
+func MenuActionSettingsEllipsis() string { return In(i18n.Locale()).MenuActionSettingsEllipsis() }
+
+// MenuActionSettingsEllipsis says "Settings…"
+// in the language of msgs.
+//
+// Menu item opening the Settings page.
+func (msgs Messages) MenuActionSettingsEllipsis() string {
+	return Catalog.Format(msgs.locale, "menuActionSettingsEllipsis", nil)
+}
+
+// MenuActionCheckUpdates says "Check for Updates…"
+// in the language the app shows.
+//
+// Menu item and title bar button checking for application updates.
+func MenuActionCheckUpdates() string { return In(i18n.Locale()).MenuActionCheckUpdates() }
+
+// MenuActionCheckUpdates says "Check for Updates…"
+// in the language of msgs.
+//
+// Menu item and title bar button checking for application updates.
+func (msgs Messages) MenuActionCheckUpdates() string {
+	return Catalog.Format(msgs.locale, "menuActionCheckUpdates", nil)
+}
+
+// MenuActionGitHub says "GitHub"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the GitHub icon button in the title bar.
+func MenuActionGitHub() string { return In(i18n.Locale()).MenuActionGitHub() }
+
+// MenuActionGitHub says "GitHub"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the GitHub icon button in the title bar.
+func (msgs Messages) MenuActionGitHub() string {
+	return Catalog.Format(msgs.locale, "menuActionGitHub", nil)
+}
+
+// MenuActionGitHubRepo says "GitHub Repository"
+// in the language the app shows.
+//
+// Help menu item opening the Huncrow GitHub repository.
+func MenuActionGitHubRepo() string { return In(i18n.Locale()).MenuActionGitHubRepo() }
+
+// MenuActionGitHubRepo says "GitHub Repository"
+// in the language of msgs.
+//
+// Help menu item opening the Huncrow GitHub repository.
+func (msgs Messages) MenuActionGitHubRepo() string {
+	return Catalog.Format(msgs.locale, "menuActionGitHubRepo", nil)
+}
+
+// MenuActionRedo says "Redo"
+// in the language the app shows.
+//
+// Edit menu item redoing the last undone edit.
+func MenuActionRedo() string { return In(i18n.Locale()).MenuActionRedo() }
+
+// MenuActionRedo says "Redo"
+// in the language of msgs.
+//
+// Edit menu item redoing the last undone edit.
+func (msgs Messages) MenuActionRedo() string {
+	return Catalog.Format(msgs.locale, "menuActionRedo", nil)
+}
+
+// MenuActionMoveLineUp says "Move Line Up"
+// in the language the app shows.
+//
+// Selection menu item moving the selected lines up by one line.
+func MenuActionMoveLineUp() string { return In(i18n.Locale()).MenuActionMoveLineUp() }
+
+// MenuActionMoveLineUp says "Move Line Up"
+// in the language of msgs.
+//
+// Selection menu item moving the selected lines up by one line.
+func (msgs Messages) MenuActionMoveLineUp() string {
+	return Catalog.Format(msgs.locale, "menuActionMoveLineUp", nil)
+}
+
+// MenuActionMoveLineDown says "Move Line Down"
+// in the language the app shows.
+//
+// Selection menu item moving the selected lines down by one line.
+func MenuActionMoveLineDown() string { return In(i18n.Locale()).MenuActionMoveLineDown() }
+
+// MenuActionMoveLineDown says "Move Line Down"
+// in the language of msgs.
+//
+// Selection menu item moving the selected lines down by one line.
+func (msgs Messages) MenuActionMoveLineDown() string {
+	return Catalog.Format(msgs.locale, "menuActionMoveLineDown", nil)
+}
+
+// MenuActionDuplicateLineUp says "Duplicate Line Up"
+// in the language the app shows.
+//
+// Selection menu item duplicating the selected lines above.
+func MenuActionDuplicateLineUp() string { return In(i18n.Locale()).MenuActionDuplicateLineUp() }
+
+// MenuActionDuplicateLineUp says "Duplicate Line Up"
+// in the language of msgs.
+//
+// Selection menu item duplicating the selected lines above.
+func (msgs Messages) MenuActionDuplicateLineUp() string {
+	return Catalog.Format(msgs.locale, "menuActionDuplicateLineUp", nil)
+}
+
+// MenuActionDuplicateLineDown says "Duplicate Line Down"
+// in the language the app shows.
+//
+// Selection menu item duplicating the selected lines below.
+func MenuActionDuplicateLineDown() string { return In(i18n.Locale()).MenuActionDuplicateLineDown() }
+
+// MenuActionDuplicateLineDown says "Duplicate Line Down"
+// in the language of msgs.
+//
+// Selection menu item duplicating the selected lines below.
+func (msgs Messages) MenuActionDuplicateLineDown() string {
+	return Catalog.Format(msgs.locale, "menuActionDuplicateLineDown", nil)
+}
+
+// MenuActionCommandPalette says "Command Palette…"
+// in the language the app shows.
+//
+// View menu item opening the command palette.
+func MenuActionCommandPalette() string { return In(i18n.Locale()).MenuActionCommandPalette() }
+
+// MenuActionCommandPalette says "Command Palette…"
+// in the language of msgs.
+//
+// View menu item opening the command palette.
+func (msgs Messages) MenuActionCommandPalette() string {
+	return Catalog.Format(msgs.locale, "menuActionCommandPalette", nil)
+}
+
+// MenuActionSourceControl says "Source Control"
+// in the language the app shows.
+//
+// View menu item switching to the Source Control (Git) view.
+func MenuActionSourceControl() string { return In(i18n.Locale()).MenuActionSourceControl() }
+
+// MenuActionSourceControl says "Source Control"
+// in the language of msgs.
+//
+// View menu item switching to the Source Control (Git) view.
+func (msgs Messages) MenuActionSourceControl() string {
+	return Catalog.Format(msgs.locale, "menuActionSourceControl", nil)
+}
+
+// MenuActionToggleFullScreen says "Toggle Full Screen"
+// in the language the app shows.
+//
+// View menu item toggling window full-screen mode.
+func MenuActionToggleFullScreen() string { return In(i18n.Locale()).MenuActionToggleFullScreen() }
+
+// MenuActionToggleFullScreen says "Toggle Full Screen"
+// in the language of msgs.
+//
+// View menu item toggling window full-screen mode.
+func (msgs Messages) MenuActionToggleFullScreen() string {
+	return Catalog.Format(msgs.locale, "menuActionToggleFullScreen", nil)
+}
+
+// MenuActionClearTerminal says "Clear Terminal"
+// in the language the app shows.
+//
+// Terminal menu item clearing the active terminal screen.
+func MenuActionClearTerminal() string { return In(i18n.Locale()).MenuActionClearTerminal() }
+
+// MenuActionClearTerminal says "Clear Terminal"
+// in the language of msgs.
+//
+// Terminal menu item clearing the active terminal screen.
+func (msgs Messages) MenuActionClearTerminal() string {
+	return Catalog.Format(msgs.locale, "menuActionClearTerminal", nil)
+}
+
+// MenuActionColumnSelectionMode says "Column Selection Mode"
+// in the language the app shows.
+//
+// Selection menu checkbox toggling rectangular column selection mode.
+func MenuActionColumnSelectionMode() string { return In(i18n.Locale()).MenuActionColumnSelectionMode() }
+
+// MenuActionColumnSelectionMode says "Column Selection Mode"
+// in the language of msgs.
+//
+// Selection menu checkbox toggling rectangular column selection mode.
+func (msgs Messages) MenuActionColumnSelectionMode() string {
+	return Catalog.Format(msgs.locale, "menuActionColumnSelectionMode", nil)
+}
+
+// MenuToastUpdatesComingSoon says "Updates coming soon"
+// in the language the app shows.
+//
+// Placeholder toast shown when checking for updates.
+func MenuToastUpdatesComingSoon() string { return In(i18n.Locale()).MenuToastUpdatesComingSoon() }
+
+// MenuToastUpdatesComingSoon says "Updates coming soon"
+// in the language of msgs.
+//
+// Placeholder toast shown when checking for updates.
+func (msgs Messages) MenuToastUpdatesComingSoon() string {
+	return Catalog.Format(msgs.locale, "menuToastUpdatesComingSoon", nil)
+}
+
+// SettingEditorSelectionMode says "Selection Mode"
+// in the language the app shows.
+//
+// Name of the editor.selectionMode setting.
+func SettingEditorSelectionMode() string { return In(i18n.Locale()).SettingEditorSelectionMode() }
+
+// SettingEditorSelectionMode says "Selection Mode"
+// in the language of msgs.
+//
+// Name of the editor.selectionMode setting.
+func (msgs Messages) SettingEditorSelectionMode() string {
+	return Catalog.Format(msgs.locale, "settingEditorSelectionMode", nil)
+}
+
+// SettingEditorSelectionModeHint says "Choose line selection (default) or rectangular column selection when dragging or using Shift+Arrows."
+// in the language the app shows.
+//
+// Description of the editor.selectionMode setting.
+func SettingEditorSelectionModeHint() string {
+	return In(i18n.Locale()).SettingEditorSelectionModeHint()
+}
+
+// SettingEditorSelectionModeHint says "Choose line selection (default) or rectangular column selection when dragging or using Shift+Arrows."
+// in the language of msgs.
+//
+// Description of the editor.selectionMode setting.
+func (msgs Messages) SettingEditorSelectionModeHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorSelectionModeHint", nil)
+}
+
+// SettingEditorSelectionLine says "Line"
+// in the language the app shows.
+//
+// Option label for standard line selection mode.
+func SettingEditorSelectionLine() string { return In(i18n.Locale()).SettingEditorSelectionLine() }
+
+// SettingEditorSelectionLine says "Line"
+// in the language of msgs.
+//
+// Option label for standard line selection mode.
+func (msgs Messages) SettingEditorSelectionLine() string {
+	return Catalog.Format(msgs.locale, "settingEditorSelectionLine", nil)
+}
+
+// SettingEditorSelectionColumn says "Column"
+// in the language the app shows.
+//
+// Option label for rectangular column selection mode.
+func SettingEditorSelectionColumn() string { return In(i18n.Locale()).SettingEditorSelectionColumn() }
+
+// SettingEditorSelectionColumn says "Column"
+// in the language of msgs.
+//
+// Option label for rectangular column selection mode.
+func (msgs Messages) SettingEditorSelectionColumn() string {
+	return Catalog.Format(msgs.locale, "settingEditorSelectionColumn", nil)
+}
+
+// SettingEditorWordWrapOff says "Horizontal Scroll"
+// in the language the app shows.
+//
+// Option label for editor.wordWrap disabled (scrolls horizontally on X
+// axis).
+func SettingEditorWordWrapOff() string { return In(i18n.Locale()).SettingEditorWordWrapOff() }
+
+// SettingEditorWordWrapOff says "Horizontal Scroll"
+// in the language of msgs.
+//
+// Option label for editor.wordWrap disabled (scrolls horizontally on X
+// axis).
+func (msgs Messages) SettingEditorWordWrapOff() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrapOff", nil)
+}
+
+// SettingEditorWordWrapOn says "Wrap in Viewport"
+// in the language the app shows.
+//
+// Option label for editor.wordWrap enabled (wraps long lines inside
+// viewport).
+func SettingEditorWordWrapOn() string { return In(i18n.Locale()).SettingEditorWordWrapOn() }
+
+// SettingEditorWordWrapOn says "Wrap in Viewport"
+// in the language of msgs.
+//
+// Option label for editor.wordWrap enabled (wraps long lines inside
+// viewport).
+func (msgs Messages) SettingEditorWordWrapOn() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrapOn", nil)
+}
+
+// SettingEditorWordWrapColumn says "Word Wrap Column"
+// in the language the app shows.
+//
+// Name of the editor.wordWrapColumn setting.
+func SettingEditorWordWrapColumn() string { return In(i18n.Locale()).SettingEditorWordWrapColumn() }
+
+// SettingEditorWordWrapColumn says "Word Wrap Column"
+// in the language of msgs.
+//
+// Name of the editor.wordWrapColumn setting.
+func (msgs Messages) SettingEditorWordWrapColumn() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrapColumn", nil)
+}
+
+// SettingEditorWordWrapColumnHint says "Column width used when word wrap is enabled. Use Viewport (0) to wrap at the editor edge, or choose 40–240 columns."
+// in the language the app shows.
+//
+// Description of the editor.wordWrapColumn setting.
+func SettingEditorWordWrapColumnHint() string {
+	return In(i18n.Locale()).SettingEditorWordWrapColumnHint()
+}
+
+// SettingEditorWordWrapColumnHint says "Column width used when word wrap is enabled. Use Viewport (0) to wrap at the editor edge, or choose 40–240 columns."
+// in the language of msgs.
+//
+// Description of the editor.wordWrapColumn setting.
+func (msgs Messages) SettingEditorWordWrapColumnHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrapColumnHint", nil)
+}
+
+// SettingEditorWordWrapViewport says "Viewport Width"
+// in the language the app shows.
+//
+// Option label for wrapping at the editor viewport edge (wordWrapColumn =
+// 0).
+func SettingEditorWordWrapViewport() string { return In(i18n.Locale()).SettingEditorWordWrapViewport() }
+
+// SettingEditorWordWrapViewport says "Viewport Width"
+// in the language of msgs.
+//
+// Option label for wrapping at the editor viewport edge (wordWrapColumn =
+// 0).
+func (msgs Messages) SettingEditorWordWrapViewport() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrapViewport", nil)
+}
+
+// SettingEditorWordWrapAtColumn says "Fixed Column"
+// in the language the app shows.
+//
+// Option label for wrapping at a fixed column width (40–240).
+func SettingEditorWordWrapAtColumn() string { return In(i18n.Locale()).SettingEditorWordWrapAtColumn() }
+
+// SettingEditorWordWrapAtColumn says "Fixed Column"
+// in the language of msgs.
+//
+// Option label for wrapping at a fixed column width (40–240).
+func (msgs Messages) SettingEditorWordWrapAtColumn() string {
+	return Catalog.Format(msgs.locale, "settingEditorWordWrapAtColumn", nil)
+}
+
+// SettingEditorRenderWhitespace says "Render Whitespace"
+// in the language the app shows.
+//
+// Name of the editor.renderWhitespace setting.
+func SettingEditorRenderWhitespace() string { return In(i18n.Locale()).SettingEditorRenderWhitespace() }
+
+// SettingEditorRenderWhitespace says "Render Whitespace"
+// in the language of msgs.
+//
+// Name of the editor.renderWhitespace setting.
+func (msgs Messages) SettingEditorRenderWhitespace() string {
+	return Catalog.Format(msgs.locale, "settingEditorRenderWhitespace", nil)
+}
+
+// SettingEditorRenderWhitespaceHint says "Control when spaces and tabs are rendered as visible dots and arrows."
+// in the language the app shows.
+//
+// Description of the editor.renderWhitespace setting.
+func SettingEditorRenderWhitespaceHint() string {
+	return In(i18n.Locale()).SettingEditorRenderWhitespaceHint()
+}
+
+// SettingEditorRenderWhitespaceHint says "Control when spaces and tabs are rendered as visible dots and arrows."
+// in the language of msgs.
+//
+// Description of the editor.renderWhitespace setting.
+func (msgs Messages) SettingEditorRenderWhitespaceHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorRenderWhitespaceHint", nil)
+}
+
+// SettingEditorWhitespaceSelection says "Selection"
+// in the language the app shows.
+//
+// Option label showing whitespace inside selected text only.
+func SettingEditorWhitespaceSelection() string {
+	return In(i18n.Locale()).SettingEditorWhitespaceSelection()
+}
+
+// SettingEditorWhitespaceSelection says "Selection"
+// in the language of msgs.
+//
+// Option label showing whitespace inside selected text only.
+func (msgs Messages) SettingEditorWhitespaceSelection() string {
+	return Catalog.Format(msgs.locale, "settingEditorWhitespaceSelection", nil)
+}
+
+// SettingEditorWhitespaceNone says "None"
+// in the language the app shows.
+//
+// Option label hiding whitespace markers.
+func SettingEditorWhitespaceNone() string { return In(i18n.Locale()).SettingEditorWhitespaceNone() }
+
+// SettingEditorWhitespaceNone says "None"
+// in the language of msgs.
+//
+// Option label hiding whitespace markers.
+func (msgs Messages) SettingEditorWhitespaceNone() string {
+	return Catalog.Format(msgs.locale, "settingEditorWhitespaceNone", nil)
+}
+
+// SettingEditorWhitespaceAll says "All"
+// in the language the app shows.
+//
+// Option label showing all whitespace characters.
+func SettingEditorWhitespaceAll() string { return In(i18n.Locale()).SettingEditorWhitespaceAll() }
+
+// SettingEditorWhitespaceAll says "All"
+// in the language of msgs.
+//
+// Option label showing all whitespace characters.
+func (msgs Messages) SettingEditorWhitespaceAll() string {
+	return Catalog.Format(msgs.locale, "settingEditorWhitespaceAll", nil)
+}
+
+// SettingEditorWhitespaceTrailing says "Trailing"
+// in the language the app shows.
+//
+// Option label showing trailing whitespace characters only.
+func SettingEditorWhitespaceTrailing() string {
+	return In(i18n.Locale()).SettingEditorWhitespaceTrailing()
+}
+
+// SettingEditorWhitespaceTrailing says "Trailing"
+// in the language of msgs.
+//
+// Option label showing trailing whitespace characters only.
+func (msgs Messages) SettingEditorWhitespaceTrailing() string {
+	return Catalog.Format(msgs.locale, "settingEditorWhitespaceTrailing", nil)
+}
+
+// SettingEditorWhitespaceBoundary says "Boundary"
+// in the language the app shows.
+//
+// Option label showing whitespace except single spaces between words.
+func SettingEditorWhitespaceBoundary() string {
+	return In(i18n.Locale()).SettingEditorWhitespaceBoundary()
+}
+
+// SettingEditorWhitespaceBoundary says "Boundary"
+// in the language of msgs.
+//
+// Option label showing whitespace except single spaces between words.
+func (msgs Messages) SettingEditorWhitespaceBoundary() string {
+	return Catalog.Format(msgs.locale, "settingEditorWhitespaceBoundary", nil)
+}
+
+// SettingEditorCursorShape says "Cursor Shape"
+// in the language the app shows.
+//
+// Name of the editor.cursorShape setting.
+func SettingEditorCursorShape() string { return In(i18n.Locale()).SettingEditorCursorShape() }
+
+// SettingEditorCursorShape says "Cursor Shape"
+// in the language of msgs.
+//
+// Name of the editor.cursorShape setting.
+func (msgs Messages) SettingEditorCursorShape() string {
+	return Catalog.Format(msgs.locale, "settingEditorCursorShape", nil)
+}
+
+// SettingEditorCursorShapeHint says "The visual shape of the text caret in the editor."
+// in the language the app shows.
+//
+// Description of the editor.cursorShape setting.
+func SettingEditorCursorShapeHint() string { return In(i18n.Locale()).SettingEditorCursorShapeHint() }
+
+// SettingEditorCursorShapeHint says "The visual shape of the text caret in the editor."
+// in the language of msgs.
+//
+// Description of the editor.cursorShape setting.
+func (msgs Messages) SettingEditorCursorShapeHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorCursorShapeHint", nil)
+}
+
+// SettingEditorCursorBar says "Bar"
+// in the language the app shows.
+//
+// Option label for vertical bar cursor shape.
+func SettingEditorCursorBar() string { return In(i18n.Locale()).SettingEditorCursorBar() }
+
+// SettingEditorCursorBar says "Bar"
+// in the language of msgs.
+//
+// Option label for vertical bar cursor shape.
+func (msgs Messages) SettingEditorCursorBar() string {
+	return Catalog.Format(msgs.locale, "settingEditorCursorBar", nil)
+}
+
+// SettingEditorCursorBlock says "Block"
+// in the language the app shows.
+//
+// Option label for solid block cursor shape.
+func SettingEditorCursorBlock() string { return In(i18n.Locale()).SettingEditorCursorBlock() }
+
+// SettingEditorCursorBlock says "Block"
+// in the language of msgs.
+//
+// Option label for solid block cursor shape.
+func (msgs Messages) SettingEditorCursorBlock() string {
+	return Catalog.Format(msgs.locale, "settingEditorCursorBlock", nil)
+}
+
+// SettingEditorCursorUnderline says "Underline"
+// in the language the app shows.
+//
+// Option label for underline cursor shape.
+func SettingEditorCursorUnderline() string { return In(i18n.Locale()).SettingEditorCursorUnderline() }
+
+// SettingEditorCursorUnderline says "Underline"
+// in the language of msgs.
+//
+// Option label for underline cursor shape.
+func (msgs Messages) SettingEditorCursorUnderline() string {
+	return Catalog.Format(msgs.locale, "settingEditorCursorUnderline", nil)
+}
+
+// SettingEditorIndentGuides says "Indent Guides"
+// in the language the app shows.
+//
+// Name of the editor.indentGuides setting.
+func SettingEditorIndentGuides() string { return In(i18n.Locale()).SettingEditorIndentGuides() }
+
+// SettingEditorIndentGuides says "Indent Guides"
+// in the language of msgs.
+//
+// Name of the editor.indentGuides setting.
+func (msgs Messages) SettingEditorIndentGuides() string {
+	return Catalog.Format(msgs.locale, "settingEditorIndentGuides", nil)
+}
+
+// SettingEditorIndentGuidesHint says "Show vertical guide lines marking indentation levels."
+// in the language the app shows.
+//
+// Description of the editor.indentGuides setting.
+func SettingEditorIndentGuidesHint() string { return In(i18n.Locale()).SettingEditorIndentGuidesHint() }
+
+// SettingEditorIndentGuidesHint says "Show vertical guide lines marking indentation levels."
+// in the language of msgs.
+//
+// Description of the editor.indentGuides setting.
+func (msgs Messages) SettingEditorIndentGuidesHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorIndentGuidesHint", nil)
+}
+
+// SettingEditorScrollPastEnd says "Scroll Beyond Last Line"
+// in the language the app shows.
+//
+// Name of the editor.scrollPastEnd setting.
+func SettingEditorScrollPastEnd() string { return In(i18n.Locale()).SettingEditorScrollPastEnd() }
+
+// SettingEditorScrollPastEnd says "Scroll Beyond Last Line"
+// in the language of msgs.
+//
+// Name of the editor.scrollPastEnd setting.
+func (msgs Messages) SettingEditorScrollPastEnd() string {
+	return Catalog.Format(msgs.locale, "settingEditorScrollPastEnd", nil)
+}
+
+// SettingEditorScrollPastEndHint says "Allow scrolling past the last line of the file."
+// in the language the app shows.
+//
+// Description of the editor.scrollPastEnd setting.
+func SettingEditorScrollPastEndHint() string {
+	return In(i18n.Locale()).SettingEditorScrollPastEndHint()
+}
+
+// SettingEditorScrollPastEndHint says "Allow scrolling past the last line of the file."
+// in the language of msgs.
+//
+// Description of the editor.scrollPastEnd setting.
+func (msgs Messages) SettingEditorScrollPastEndHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorScrollPastEndHint", nil)
+}

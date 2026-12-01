@@ -2945,5 +2945,201 @@
         "example": "My Theme"
       }
     }
+  },
+  "themeCustomNameLabel": "Custom theme name",
+  "@themeCustomNameLabel": {
+    "description": "Accessible label for the custom theme name input field."
+  },
+  "themeCustomNamePlaceholder": "Theme name (e.g. Huncrow Custom)",
+  "@themeCustomNamePlaceholder": {
+    "description": "Placeholder text for the custom theme name input field."
+  },
+  "themeCreateConfirmButton": "Create",
+  "@themeCreateConfirmButton": {
+    "description": "Primary confirm button label to create a new custom theme."
+  },
+  "themeCreatingButton": "Creating…",
+  "@themeCreatingButton": {
+    "description": "Button label shown while creating a new custom theme."
+  },
+  "menuBarLabel": "Application Menu",
+  "@menuBarLabel": {
+    "description": "Tooltip and accessible label for the title bar application menu button on Windows and Linux."
+  },
+  "menuLabelEdit": "Edit",
+  "@menuLabelEdit": {
+    "description": "Top-level Edit menu label in the application menu bar."
+  },
+  "menuLabelGo": "Go",
+  "@menuLabelGo": {
+    "description": "Top-level Go navigation menu label in the application menu bar."
+  },
+  "menuLabelHelp": "Help",
+  "@menuLabelHelp": {
+    "description": "Top-level Help menu label in the application menu bar."
+  },
+  "menuActionSettingsEllipsis": "Settings…",
+  "@menuActionSettingsEllipsis": {
+    "description": "Menu item opening the Settings page."
+  },
+  "menuActionCheckUpdates": "Check for Updates…",
+  "@menuActionCheckUpdates": {
+    "description": "Menu item and title bar button checking for application updates."
+  },
+  "menuActionGitHub": "GitHub",
+  "@menuActionGitHub": {
+    "description": "Tooltip and accessible label for the GitHub icon button in the title bar."
+  },
+  "menuActionGitHubRepo": "GitHub Repository",
+  "@menuActionGitHubRepo": {
+    "description": "Help menu item opening the Huncrow GitHub repository."
+  },
+  "menuActionRedo": "Redo",
+  "@menuActionRedo": {
+    "description": "Edit menu item redoing the last undone edit."
+  },
+  "menuActionMoveLineUp": "Move Line Up",
+  "@menuActionMoveLineUp": {
+    "description": "Selection menu item moving the selected lines up by one line."
+  },
+  "menuActionMoveLineDown": "Move Line Down",
+  "@menuActionMoveLineDown": {
+    "description": "Selection menu item moving the selected lines down by one line."
+  },
+  "menuActionDuplicateLineUp": "Duplicate Line Up",
+  "@menuActionDuplicateLineUp": {
+    "description": "Selection menu item duplicating the selected lines above."
+  },
+  "menuActionDuplicateLineDown": "Duplicate Line Down",
+  "@menuActionDuplicateLineDown": {
+    "description": "Selection menu item duplicating the selected lines below."
+  },
+  "menuActionCommandPalette": "Command Palette…",
+  "@menuActionCommandPalette": {
+    "description": "View menu item opening the command palette."
+  },
+  "menuActionSourceControl": "Source Control",
+  "@menuActionSourceControl": {
+    "description": "View menu item switching to the Source Control (Git) view."
+  },
+  "menuActionToggleFullScreen": "Toggle Full Screen",
+  "@menuActionToggleFullScreen": {
+    "description": "View menu item toggling window full-screen mode."
+  },
+  "menuActionClearTerminal": "Clear Terminal",
+  "@menuActionClearTerminal": {
+    "description": "Terminal menu item clearing the active terminal screen."
+  },
+  "menuActionColumnSelectionMode": "Column Selection Mode",
+  "@menuActionColumnSelectionMode": {
+    "description": "Selection menu checkbox toggling rectangular column selection mode."
+  },
+  "menuToastUpdatesComingSoon": "Updates coming soon",
+  "@menuToastUpdatesComingSoon": {
+    "description": "Placeholder toast shown when checking for updates."
+  },
+  "settingEditorSelectionMode": "Selection Mode",
+  "@settingEditorSelectionMode": {
+    "description": "Name of the editor.selectionMode setting."
+  },
+  "settingEditorSelectionModeHint": "Choose line selection (default) or rectangular column selection when dragging or using Shift+Arrows.",
+  "@settingEditorSelectionModeHint": {
+    "description": "Description of the editor.selectionMode setting."
+  },
+  "settingEditorSelectionLine": "Line",
+  "@settingEditorSelectionLine": {
+    "description": "Option label for standard line selection mode."
+  },
+  "settingEditorSelectionColumn": "Column",
+  "@settingEditorSelectionColumn": {
+    "description": "Option label for rectangular column selection mode."
+  },
+  "settingEditorWordWrapOff": "Horizontal Scroll",
+  "@settingEditorWordWrapOff": {
+    "description": "Option label for editor.wordWrap disabled (scrolls horizontally on X axis)."
+  },
+  "settingEditorWordWrapOn": "Wrap in Viewport",
+  "@settingEditorWordWrapOn": {
+    "description": "Option label for editor.wordWrap enabled (wraps long lines inside viewport)."
+  },
+  "settingEditorWordWrapColumn": "Word Wrap Column",
+  "@settingEditorWordWrapColumn": {
+    "description": "Name of the editor.wordWrapColumn setting."
+  },
+  "settingEditorWordWrapColumnHint": "Column width used when word wrap is enabled. Use Viewport (0) to wrap at the editor edge, or choose 40–240 columns.",
+  "@settingEditorWordWrapColumnHint": {
+    "description": "Description of the editor.wordWrapColumn setting."
+  },
+  "settingEditorWordWrapViewport": "Viewport Width",
+  "@settingEditorWordWrapViewport": {
+    "description": "Option label for wrapping at the editor viewport edge (wordWrapColumn = 0)."
+  },
+  "settingEditorWordWrapAtColumn": "Fixed Column",
+  "@settingEditorWordWrapAtColumn": {
+    "description": "Option label for wrapping at a fixed column width (40–240)."
+  },
+  "settingEditorRenderWhitespace": "Render Whitespace",
+  "@settingEditorRenderWhitespace": {
+    "description": "Name of the editor.renderWhitespace setting."
+  },
+  "settingEditorRenderWhitespaceHint": "Control when spaces and tabs are rendered as visible dots and arrows.",
+  "@settingEditorRenderWhitespaceHint": {
+    "description": "Description of the editor.renderWhitespace setting."
+  },
+  "settingEditorWhitespaceSelection": "Selection",
+  "@settingEditorWhitespaceSelection": {
+    "description": "Option label showing whitespace inside selected text only."
+  },
+  "settingEditorWhitespaceNone": "None",
+  "@settingEditorWhitespaceNone": {
+    "description": "Option label hiding whitespace markers."
+  },
+  "settingEditorWhitespaceAll": "All",
+  "@settingEditorWhitespaceAll": {
+    "description": "Option label showing all whitespace characters."
+  },
+  "settingEditorWhitespaceTrailing": "Trailing",
+  "@settingEditorWhitespaceTrailing": {
+    "description": "Option label showing trailing whitespace characters only."
+  },
+  "settingEditorWhitespaceBoundary": "Boundary",
+  "@settingEditorWhitespaceBoundary": {
+    "description": "Option label showing whitespace except single spaces between words."
+  },
+  "settingEditorCursorShape": "Cursor Shape",
+  "@settingEditorCursorShape": {
+    "description": "Name of the editor.cursorShape setting."
+  },
+  "settingEditorCursorShapeHint": "The visual shape of the text caret in the editor.",
+  "@settingEditorCursorShapeHint": {
+    "description": "Description of the editor.cursorShape setting."
+  },
+  "settingEditorCursorBar": "Bar",
+  "@settingEditorCursorBar": {
+    "description": "Option label for vertical bar cursor shape."
+  },
+  "settingEditorCursorBlock": "Block",
+  "@settingEditorCursorBlock": {
+    "description": "Option label for solid block cursor shape."
+  },
+  "settingEditorCursorUnderline": "Underline",
+  "@settingEditorCursorUnderline": {
+    "description": "Option label for underline cursor shape."
+  },
+  "settingEditorIndentGuides": "Indent Guides",
+  "@settingEditorIndentGuides": {
+    "description": "Name of the editor.indentGuides setting."
+  },
+  "settingEditorIndentGuidesHint": "Show vertical guide lines marking indentation levels.",
+  "@settingEditorIndentGuidesHint": {
+    "description": "Description of the editor.indentGuides setting."
+  },
+  "settingEditorScrollPastEnd": "Scroll Beyond Last Line",
+  "@settingEditorScrollPastEnd": {
+    "description": "Name of the editor.scrollPastEnd setting."
+  },
+  "settingEditorScrollPastEndHint": "Allow scrolling past the last line of the file.",
+  "@settingEditorScrollPastEndHint": {
+    "description": "Description of the editor.scrollPastEnd setting."
   }
 }
