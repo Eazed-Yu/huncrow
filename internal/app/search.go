@@ -335,7 +335,7 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 					chevron = icons.ChevronDown
 				}
 				IconButton{Icon: chevron, Label: locales.SearchToggleReplace(), On: false}.
-					Build(c.Key("search-toggle-replace")).OnClick(func() { s.showReplace = !s.showReplace })
+					Build(c.Key("search-toggle-replace")).Cursor(ui.CursorPointer).OnClick(func() { s.showReplace = !s.showReplace })
 				in := ui.TextInputBase(c.Key("search-query"), &s.query).Bind(&s.queryIn).Grow(1).MinWidth(0).
 					FontSize(theme.FontUI).TextColor(p.Text).Placeholder(locales.SearchPlaceholder()).
 					PlaceholderColor(p.Text3).Label(locales.SearchPlaceholder())
@@ -360,9 +360,13 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 			ui.TextInputBase(c.Key("search-replace"), &s.replace).Grow(1).MinWidth(0).
 				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(locales.SearchReplacePlaceholder()).
 				PlaceholderColor(p.Text3).Label(locales.SearchReplacePlaceholder())
-			IconButton{Icon: icons.ReplaceAll, Label: locales.SearchReplaceAll(),
-				Disabled: len(s.files) == 0 || s.replacing || s.running}.
-				Build(c.Key("search-replace-all")).OnClick(func() { w.replaceResults(nil) })
+			replaceAllDisabled := len(s.files) == 0 || s.replacing || s.running
+			replaceAllBtn := IconButton{Icon: icons.ReplaceAll, Label: locales.SearchReplaceAll(),
+				Disabled: replaceAllDisabled}.Build(c.Key("search-replace-all"))
+			if !replaceAllDisabled {
+				replaceAllBtn.Cursor(ui.CursorPointer)
+			}
+			replaceAllBtn.OnClick(func() { w.replaceResults(nil) })
 		})
 	})
 }
@@ -371,7 +375,7 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 // Aa: on, it has an accent border over the selection's fill.
 func searchToggle(c *ui.Context, p *theme.Palette, text, label string, on *bool) {
 	b := ui.ToggleBase(c, on).Size(theme.SearchToggleW, theme.SearchToggleH).Center().Radius(theme.RadiusS).
-		Border(theme.Hairline, ui.Transparent).Label(label).Tooltip(label)
+		Border(theme.Hairline, ui.Transparent).Cursor(ui.CursorPointer).Label(label).Tooltip(label)
 	color := p.Text2
 	switch {
 	case *on:
@@ -418,7 +422,7 @@ func (w *Workbench) searchFilters(c *ui.Context, p *theme.Palette) {
 // filter is empty, in the accent while it filters.
 func filterChip(c *ui.Context, p *theme.Palette, icon *ui.SVG, label string, active bool, open *bool) {
 	b := ui.ButtonBase(c).Height(theme.ChipHeight).Padding(0, theme.Space8).Gap(theme.Space3).Radius(theme.RadiusM).
-		Border(theme.Hairline, p.Line).BorderStyle(ui.BorderDashed).Label(label).Expanded(*open)
+		Border(theme.Hairline, p.Line).BorderStyle(ui.BorderDashed).Cursor(ui.CursorPointer).Label(label).Expanded(*open)
 	color := p.Text2
 	if active {
 		b.BorderStyle(ui.BorderSolid).BorderColor(p.Accent)
@@ -499,7 +503,8 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 	c := row.Context
 	s := &w.search
 	r := ui.Row(c).Height(theme.SearchFileRow).Padding(0, theme.Space6, 0, theme.Space4).Gap(theme.Space6).
-		Radius(theme.RadiusM).Background(p.Base).FontSize(theme.FontUI).TextColor(p.Text).Label(f.name)
+		Radius(theme.RadiusM).Background(p.Base).FontSize(theme.FontUI).TextColor(p.Text).
+		Cursor(ui.CursorPointer).Label(f.name)
 	if row.Hovered() {
 		r.Background(p.Hover.Over(p.Base))
 	}
@@ -514,9 +519,15 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 		ui.Text(c, f.dir).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
 		if s.showReplace && row.Hovered() {
-			IconButton{Icon: icons.ReplaceInFile, Label: locales.SearchReplaceInFile(),
-				Disabled: s.replacing || s.running}.Build(c.Key("replace-file")).
-				OnClick(func() { w.replaceResults(f) })
+			replaceDisabled := s.replacing || s.running
+			rb := IconButton{Icon: icons.ReplaceInFile, Label: locales.SearchReplaceInFile(),
+				Disabled: replaceDisabled}.Build(c.Key("replace-file"))
+			if replaceDisabled {
+				rb.Cursor(ui.CursorDefault)
+			} else {
+				rb.Cursor(ui.CursorPointer)
+			}
+			rb.OnClick(func() { w.replaceResults(f) })
 		}
 		ui.Row(c).MinWidth(theme.CountHeight).Height(theme.CountHeight).Padding(0, theme.Space5).Justify(ui.Center).
 			Radius(theme.RadiusFull).Background(p.Hover).Children(func() {
@@ -538,7 +549,7 @@ func (w *Workbench) searchHitRow(row ui.ListRow, p *theme.Palette, f *searchFile
 	s := &w.search
 	m := f.res.Matches[i]
 	r := ui.Row(c).Height(theme.SearchHitRow).Padding(0, theme.Space8, 0, 0).Radius(theme.RadiusM).
-		Font(theme.CodeFont).FontSize(theme.FontHit).TextColor(p.Text2).Label(m.Preview)
+		Font(theme.CodeFont).FontSize(theme.FontHit).TextColor(p.Text2).Cursor(ui.CursorPointer).Label(m.Preview)
 	if row.Hovered() {
 		r.Background(p.Hover)
 	}

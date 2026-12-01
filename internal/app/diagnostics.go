@@ -498,7 +498,7 @@ func (w *Workbench) problemFileRow(c *ui.Context, p *theme.Palette, r problemRow
 	}
 
 	b := ui.ButtonBase(c).Justify(ui.Start).Height(theme.ProblemFileRow).Padding(0, theme.Space8).Gap(theme.Space6).
-		Radius(theme.RadiusS).AlignItems(ui.Center).Label(r.rel)
+		Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(r.rel)
 	if hovered || b.Hovered() {
 		b.Background(p.Hover)
 	}
@@ -532,7 +532,7 @@ func (w *Workbench) problemItemRow(c *ui.Context, p *theme.Palette, e problemEnt
 	loc := fmt.Sprintf("%d:%d", e.line+1, max(1, e.col1))
 
 	b := ui.ButtonBase(c).Justify(ui.Start).Height(theme.ProblemItemRow).Padding(0, theme.Space8, 0, theme.Space24).
-		Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Label(sevLabel + ": " + msg)
+		Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).Label(sevLabel + ": " + msg)
 	if hovered || b.Hovered() {
 		b.Background(p.Hover)
 	}

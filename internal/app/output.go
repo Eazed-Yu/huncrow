@@ -97,7 +97,7 @@ func (w *Workbench) outputControls(c *ui.Context, p *theme.Palette) {
 	o := &w.output
 	b := ui.ButtonBase(c.Key("output-channel")).Height(theme.PillHeight).MinWidth(theme.OutputChannelWidth).
 		Padding(0, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusS).
-		Background(p.Elev).Border(theme.Hairline, p.Line).Label(locales.OutputChannel()).
+		Background(p.Elev).Border(theme.Hairline, p.Line).Cursor(ui.CursorPointer).Label(locales.OutputChannel()).
 		Tooltip(locales.OutputChannel())
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover.Over(p.Elev))
@@ -129,10 +129,15 @@ func (w *Workbench) outputControls(c *ui.Context, p *theme.Palette) {
 		return entries
 	})
 
-	IconButton{
+	clearDisabled := len(o.lines(o.channel)) == 0
+	clearBtn := IconButton{
 		Icon: icons.Clear, Label: locales.ActionClearOutput(),
-		Disabled: len(o.lines(o.channel)) == 0,
-	}.Build(c.Key("output-clear")).OnClick(w.clearOutput)
+		Disabled: clearDisabled,
+	}.Build(c.Key("output-clear"))
+	if !clearDisabled {
+		clearBtn.Cursor(ui.CursorPointer)
+	}
+	clearBtn.OnClick(w.clearOutput)
 }
 
 // outputView renders the entries of the active output channel.

@@ -90,7 +90,9 @@ func (w *Workbench) gitView(c *ui.Context, p *theme.Palette) {
 		gitNotice(c, p, icons.Repo, locales.GitNotRepoTitle(), locales.GitNotRepoHint(), func() {
 			b := textButton(c.Key("git-init"), p, locales.GitInit(), buttonPrimary)
 			if g.busy {
-				b.Disabled(true)
+				b.Disabled(true).Cursor(ui.CursorDefault)
+			} else {
+				b.Cursor(ui.CursorPointer)
 			}
 			b.OnClick(w.initRepo)
 		})
@@ -135,8 +137,8 @@ func gitNotice(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint string
 // gitSetupButtons are the buttons of the Git view while Git is missing:
 // its download page, and its path in the settings.
 func (w *Workbench) gitSetupButtons(c *ui.Context, p *theme.Palette) {
-	textButton(c.Key("git-download"), p, locales.GitDownload(), buttonPrimary).OnClick(w.openGitDownload)
-	textButton(c.Key("git-set-path"), p, locales.GitSetPath(), buttonNormal).OnClick(w.openGitPathSetting)
+	textButton(c.Key("git-download"), p, locales.GitDownload(), buttonPrimary).Cursor(ui.CursorPointer).OnClick(w.openGitDownload)
+	textButton(c.Key("git-set-path"), p, locales.GitSetPath(), buttonNormal).Cursor(ui.CursorPointer).OnClick(w.openGitPathSetting)
 }
 
 // branchCard is the branch, how far it is from its upstream, and the
@@ -178,7 +180,7 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 			ui.Text(c, progress).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1).
 				Role(ui.RoleStatus)
 			IconButton{Icon: icons.Close, Label: locales.GitCancelRemote()}.Build(c.Key("git-cancel")).
-				OnClick(w.cancelRemote)
+				Cursor(ui.CursorPointer).OnClick(w.cancelRemote)
 			return
 		}
 		if st.Detached {
@@ -197,8 +199,11 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 			Radius(theme.RadiusS).Border(theme.Hairline, p.Line).Background(p.Base).Shrink(0).Label(label)
 		if g.busy {
 			b.Disabled(true)
-		} else if b.Hovered() || b.Pressed() {
-			b.Background(p.Hover.Over(p.Base))
+		} else {
+			b.Cursor(ui.CursorPointer)
+			if b.Hovered() || b.Pressed() {
+				b.Background(p.Hover.Over(p.Base))
+			}
 		}
 		b.Children(func() {
 			ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(p.Text2)
@@ -237,11 +242,13 @@ func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 func linkButton(c *ui.Context, p *theme.Palette, label string, disabled bool) ui.Element {
 	b := ui.ButtonBase(c).Radius(theme.RadiusXS).Padding(0, theme.Space2).Label(label).Disabled(disabled)
 	color := p.AccentText
-	switch {
-	case disabled:
+	if disabled {
 		color = p.Text3
-	case b.Hovered() || b.Pressed():
-		b.Background(p.Hover)
+	} else {
+		b.Cursor(ui.CursorPointer)
+		if b.Hovered() || b.Pressed() {
+			b.Background(p.Hover)
+		}
 	}
 	b.Children(func() {
 		ui.Text(c, label).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).TextColor(color).SingleLine()
@@ -385,7 +392,7 @@ func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string,
 func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title string, count int, collapsed *bool, conflict bool) {
 	b := ui.ButtonBase(c).Height(theme.GitGroupHeight).Shrink(0).
 		Padding(0, theme.Space10, 0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).
-		Role(ui.RoleHeading).Label(title).Expanded(!*collapsed)
+		Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Expanded(!*collapsed)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
 	}
@@ -434,7 +441,7 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, f gitx.FileStat
 		dir = ""
 	}
 	e := ui.Row(c).Height(theme.GitRowHeight).Padding(0, theme.Space6, 0, theme.Space10).Gap(theme.Space6).
-		Radius(theme.RadiusS).FontSize(theme.FontUI).TextColor(p.Text).Label(name)
+		Radius(theme.RadiusS).FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer).Label(name)
 	hovered := row.Hovered()
 	if hovered {
 		e.Background(p.Hover)
@@ -452,11 +459,17 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, f gitx.FileStat
 		if hovered {
 			if mark.kind != markDeleted {
 				IconButton{Icon: icons.OpenFile, Label: locales.GitOpenFile()}.Build(c.Key("open")).
-					OnClick(func() { w.openFile(abs, false) })
+					Cursor(ui.CursorPointer).OnClick(func() { w.openFile(abs, false) })
 			}
 			if !f.Conflict {
-				IconButton{Icon: icons.Discard, Label: locales.GitDiscard(), Danger: true, Disabled: g.busy}.
-					Build(c.Key("discard")).OnClick(func() { w.askDiscard([]string{f.Path}) })
+				db := IconButton{Icon: icons.Discard, Label: locales.GitDiscard(), Danger: true, Disabled: g.busy}.
+					Build(c.Key("discard"))
+				if g.busy {
+					db.Cursor(ui.CursorDefault)
+				} else {
+					db.Cursor(ui.CursorPointer)
+				}
+				db.OnClick(func() { w.askDiscard([]string{f.Path}) })
 			}
 		}
 		ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(markColor(p, mark.kind)).
@@ -479,6 +492,11 @@ func (w *Workbench) stageBox(c *ui.Context, p *theme.Palette, f gitx.FileStatus,
 	b := ui.CheckboxStateBase(c.Key("stage"), &state).Size(theme.CheckSize, theme.CheckSize).Shrink(0).Center().
 		Radius(theme.RadiusCheck).Border(theme.CheckBorder, p.Text3).Label(locales.GitStageFile(name)).
 		Tooltip(locales.GitStageFile(name)).Disabled(pending)
+	if pending {
+		b.Cursor(ui.CursorDefault)
+	} else {
+		b.Cursor(ui.CursorPointer)
+	}
 	if state != ui.CheckOff {
 		b.Background(p.Accent).BorderColor(p.Accent)
 	}
@@ -529,6 +547,11 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 			w.commitButton(c, p)
 			moreBtn := IconButton{Icon: icons.ChevronDown, Label: locales.GitCommitOptions(), Framed: true, Disabled: g.busy}.
 				Build(c.Key("commit-more"))
+			if g.busy {
+				moreBtn.Cursor(ui.CursorDefault)
+			} else {
+				moreBtn.Cursor(ui.CursorPointer)
+			}
 			w.popupMenu(c, p, moreBtn, popupMenuOptions{
 				ID:           "commit-more",
 				At:           ui.AnchorTopEnd,
@@ -557,12 +580,14 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 	b := ui.ButtonBase(c.Key("commit")).Height(theme.CommitButtonH).Grow(1).MinWidth(0).Justify(ui.Center).
 		Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Accent).Label(label).Disabled(disabled)
 	color := p.OnAccent
-	switch {
-	case disabled:
+	if disabled {
 		b.Background(p.Hover)
 		color = p.Text3
-	case b.Hovered() || b.Pressed():
-		b.Background(p.Hover.Over(p.Accent))
+	} else {
+		b.Cursor(ui.CursorPointer)
+		if b.Hovered() || b.Pressed() {
+			b.Background(p.Hover.Over(p.Accent))
+		}
 	}
 	if s := w.shortcut("git.commit"); !s.IsZero() {
 		b.Tooltip(locales.TooltipWithShortcut(label, s.Text))

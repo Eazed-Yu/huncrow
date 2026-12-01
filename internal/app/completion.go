@@ -627,7 +627,7 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 						kind = meta.kind
 					}
 					row := m.Item(i).Row().Justify(ui.Start).Height(theme.CompletionRowHeight).Padding(0, theme.Space7).
-						Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center)
+						Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 					switch {
 					case i == selected:
 						row.Background(p.Select)

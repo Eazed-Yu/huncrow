@@ -478,6 +478,8 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 			Label(name).Tooltip(tip)
 		if e.Missing {
 			btn.Description(locales.RecentMissing())
+		} else {
+			btn.Cursor(ui.CursorPointer)
 		}
 		iconColor := p.Text3
 		nameColor := p.Text
@@ -521,7 +523,7 @@ func (w *Workbench) recentProjectRow(c *ui.Context, p *theme.Palette, e session.
 		})
 		if hovered || e.Missing {
 			IconButton{Icon: icons.Close, Label: locales.ActionRemoveRecent()}.
-				Build(c.Key("remove")).OnClick(func() { w.removeRecent(e.Path) })
+				Build(c.Key("remove")).Cursor(ui.CursorPointer).OnClick(func() { w.removeRecent(e.Path) })
 		}
 	})
 }
@@ -586,7 +588,7 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 
 func (w *Workbench) projectActionRow(c *ui.Context, p *theme.Palette, icon *ui.SVG, label, keys string, do func()) {
 	b := ui.ButtonBase(c).Height(theme.RecentRowHeight).Padding(0, theme.Space10).Gap(theme.Space8).
-		Radius(theme.RadiusM).Justify(ui.Start).Label(label)
+		Radius(theme.RadiusM).Justify(ui.Start).Cursor(ui.CursorPointer).Label(label)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
 	}

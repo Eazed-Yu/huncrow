@@ -591,6 +591,9 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 			Padding(0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
 			FontSize(theme.FontUI).TextColor(p.Text).FocusRing(false).KeepFocus().
 			Disabled(it.disabled).Label(it.title)
+		if !it.disabled {
+			b.Cursor(ui.CursorPointer)
+		}
 		switch {
 		case idx == o.sel && !it.disabled:
 			b.Background(p.Select)

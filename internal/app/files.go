@@ -235,7 +235,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 				TextColor(p.Text2).TextAlign(ui.Center)
 			ui.Text(c, locales.FilesEmptyHint()).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center)
 			textButton(c.Key("files-open-folder"), p, locales.ActionOpenFolder(), buttonPrimary).
-				Margin(theme.Space8, 0, 0, 0).OnClick(w.chooseFolder)
+				Cursor(ui.CursorPointer).Margin(theme.Space8, 0, 0, 0).OnClick(w.chooseFolder)
 		})
 		return
 	}
@@ -286,7 +286,7 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 	row := ui.ButtonBase(c.Key("tree-root")).Height(theme.TreeRowHeight).Shrink(0).
 		Margin(0, theme.Space6, theme.Space2, theme.Space6).
 		Padding(0, theme.Space8, 0, theme.Space8).Gap(theme.Space6).
-		Radius(theme.RadiusS).Justify(ui.Start).
+		Radius(theme.RadiusS).Justify(ui.Start).Cursor(ui.CursorPointer).
 		Label(name).Tooltip(locales.TreeRootSelect()).Selected(selected)
 	color := p.Text2
 	switch {
@@ -318,14 +318,14 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 // and the chevron of a folder.
 func treePrefix(c *ui.Context, p *theme.Palette, r ui.OutlineRow) {
 	indent := theme.TreeInset + float32(r.Depth)*theme.TreeIndent
-	ui.Row(c).Height(theme.TreeRowHeight).Shrink(0).
+	ui.Row(c).Height(theme.TreeRowHeight).Shrink(0).Cursor(ui.CursorPointer).
 		HandleInput(func(ui.InputEvent) bool { return false }).Children(func() {
 		for i := range r.Depth {
 			ui.Box(c).Absolute().Left(theme.TreeInset + float32(i)*theme.TreeIndent + theme.TreeGuideX).
 				Top(0).Bottom(0).Width(theme.Hairline).Background(p.Guide).PassThrough()
 		}
 		ui.Box(c).Width(indent).Shrink(0)
-		a := r.Arrow().Size(theme.TreeChevron, theme.TreeRowHeight).Center()
+		a := r.Arrow().Size(theme.TreeChevron, theme.TreeRowHeight).Center().Cursor(ui.CursorPointer)
 		if r.Branch {
 			a.Children(func() {
 				icon := icons.ChevronRight
@@ -363,6 +363,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		})
 		return
 	}
+	row.Cursor(ui.CursorPointer)
 	row.Children(func() {
 		ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 		name := ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1)

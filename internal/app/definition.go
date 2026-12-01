@@ -254,7 +254,7 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 				name := filepath.Base(it.loc.Path)
 
 				b := ui.ButtonBase(rc).Justify(ui.Start).Height(theme.DefPickerRowHeight).Padding(0, theme.Space8).
-					Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).
+					Gap(theme.Space8).Radius(theme.RadiusS).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 					Label(fmt.Sprintf("%s:%d", rel, it.line)).Selected(i == dp.sel)
 				switch {
 				case i == dp.sel:

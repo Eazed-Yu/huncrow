@@ -445,7 +445,7 @@ func (w *Workbench) termCapsules(c *ui.Context, p *theme.Palette) {
 		}
 	})
 	IconButton{Icon: icons.Add, Label: locales.ActionTerminalNew(), Keys: w.shortcut("terminal.new")}.
-		Build(c.Key("term-new")).OnClick(func() { w.newTerminal("") })
+		Build(c.Key("term-new")).Cursor(ui.CursorPointer).OnClick(func() { w.newTerminal("") })
 }
 
 // termCapsule is session s's capsule: its name, grayed with its exit code
@@ -464,7 +464,7 @@ func (w *Workbench) termCapsule(c *ui.Context, p *theme.Palette, s *termSession)
 	}
 	b := ui.ButtonBase(c).Height(theme.PillHeight).MinWidth(0).Shrink(1).MaxWidth(theme.TermCapsuleMax).
 		Padding(0, theme.Space8).Gap(theme.Space5).Radius(theme.RadiusS).Border(theme.Hairline, ui.Transparent).
-		Role(ui.RoleTab).Label(label).Tooltip(tip)
+		Cursor(ui.CursorPointer).Role(ui.RoleTab).Label(label).Tooltip(tip)
 	if on {
 		theme.ShadowTab.On(b.Selected(true).Background(p.Elev).BorderColor(p.Line), p)
 	} else if b.Hovered() {

@@ -302,7 +302,7 @@ func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchIt
 			icon = icons.Remote
 		}
 		r := ui.Row(c).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
-			FontSize(theme.FontUI).TextColor(p.Text)
+			FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer)
 		switch {
 		case row.Index == b.sel:
 			r.Background(p.Select)
