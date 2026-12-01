@@ -38,6 +38,43 @@ func ImportFile(srcPath, themesDir string) ([]Theme, error) {
 	return storeThemes(themesDir, themes)
 }
 
+// NextCustomThemeName returns a unique, human-friendly custom theme name for
+// themesDir based on baseName (e.g. "Huncrow Custom", "Huncrow Custom 2", ...).
+// If baseName is blank, it defaults to "Custom Theme". It inspects existing
+// files in themesDir (ignoring missing directories) so the generated filename
+// will not collide with an existing theme file.
+// The suggestion reflects the directory at the time of the check. If the
+// directory is inaccessible, it returns the current candidate.
+func NextCustomThemeName(themesDir, baseName string) string {
+	stem := strings.TrimSpace(baseName)
+	ending := " Custom"
+	if stem == "" {
+		stem, ending = "Custom Theme", ""
+	} else {
+		stem = strings.TrimSuffix(stem, ending)
+	}
+	name := stem + ending
+	if themesDir == "" {
+		return name
+	}
+
+	themeFilesMu.RLock()
+	defer themeFilesMu.RUnlock()
+	for suffix := 2; ; suffix++ {
+		if _, err := os.Lstat(filepath.Join(themesDir, safeThemeSlug(name)+".json")); err != nil {
+			return name
+		}
+		number := fmt.Sprintf(" %d", suffix)
+		// Leave space in the slug for the suffix so the number survives truncation.
+		_, end := themeSlugPrefix(stem, maxThemeSlugBytes-len(ending)-len(number))
+		prefix := stem[:end]
+		if end < len(stem) {
+			prefix = strings.TrimRightFunc(prefix, unicode.IsSpace)
+		}
+		name = prefix + ending + number
+	}
+}
+
 // CreateCustomTheme writes a new editable copy of the selected base theme.
 // An unknown base ID selects Huncrow.
 func CreateCustomTheme(themesDir, name, baseID string) (Theme, error) {
@@ -171,10 +208,11 @@ func themeIDSlug(id string) string {
 	return safeThemeSlug(id)
 }
 
-func safeThemeSlug(name string) string {
+// themeSlugPrefix also returns the first byte of name omitted by the limit.
+func themeSlugPrefix(name string, limit int) (string, int) {
 	var slug strings.Builder
 	separator := false
-	for _, char := range name {
+	for i, char := range name {
 		if !unicode.IsLetter(char) && !unicode.IsDigit(char) {
 			separator = slug.Len() > 0
 			continue
@@ -184,8 +222,8 @@ func safeThemeSlug(name string) string {
 		if separator {
 			size++
 		}
-		if slug.Len()+size > maxThemeSlugBytes {
-			break
+		if slug.Len()+size > limit {
+			return slug.String(), i
 		}
 		if separator {
 			slug.WriteByte('-')
@@ -193,7 +231,11 @@ func safeThemeSlug(name string) string {
 		}
 		slug.WriteRune(char)
 	}
-	value := slug.String()
+	return slug.String(), len(name)
+}
+
+func safeThemeSlug(name string) string {
+	value, _ := themeSlugPrefix(name, maxThemeSlugBytes)
 	switch value {
 	case "":
 		return "theme"

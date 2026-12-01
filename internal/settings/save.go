@@ -153,7 +153,11 @@ func (file document) editProperty(property property, field settingField, value j
 	if isColorSetting(property.key) {
 		return file.editColorSetting(property, value)
 	}
-	if bytes.IndexAny(file.masked[property.start:property.end], lineBreaks) >= 0 {
+	start := property.start
+	if value != nil {
+		start = property.valueStart
+	}
+	if bytes.ContainsAny(file.masked[start:property.end], lineBreaks) {
 		return nil, false
 	}
 	if value != nil {

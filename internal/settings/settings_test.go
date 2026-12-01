@@ -15,17 +15,22 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`workbench.colorCustomizations={}`, `workbench.tabsWrap=false`,
 		`editor.fontSize=13`, `editor.fontFamily=""`, `editor.tabSize=4`, `editor.insertSpaces=true`,
 		`editor.detectIndentation=true`, `editor.wordWrap=false`,
-		`editor.lineNumbers=true`, `files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
+		`editor.lineNumbers=true`, `editor.selectionMode="line"`, `editor.wordWrapColumn=0`,
+		`editor.renderWhitespace="selection"`, `editor.cursorShape="bar"`, `editor.indentGuides=true`, `editor.scrollPastEnd=true`,
+		`files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `terminal.shell=""`,
 		`terminal.fontSize=13`, `lsp.servers={}`, `lsp.enabled=true`,
 	}
 	enums := map[string][]string{
-		"workbench.theme": {"system", "light", "dark"},
-		"files.encoding":  {"utf-8", "utf-8-bom", "utf-16le", "utf-16be", "gbk", "gb18030", "big5", "shift_jis", "latin1"},
-		"files.eol":       {"auto", "lf", "crlf"},
-		"files.autoSave":  {"off", "afterDelay", "onFocusChange"},
+		"workbench.theme":         {"system", "light", "dark"},
+		"editor.selectionMode":    {"line", "column"},
+		"editor.renderWhitespace": {"selection", "none", "all", "trailing", "boundary"},
+		"editor.cursorShape":      {"bar", "block", "underline"},
+		"files.encoding":          {"utf-8", "utf-8-bom", "utf-16le", "utf-16be", "gbk", "gb18030", "big5", "shift_jis", "latin1"},
+		"files.eol":               {"auto", "lf", "crlf"},
+		"files.autoSave":          {"off", "afterDelay", "onFocusChange"},
 	}
 	var got []string
 	for _, key := range keys {

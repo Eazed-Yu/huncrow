@@ -36,6 +36,12 @@ var fields = [...]settingField{
 	field("editor.detectIndentation", func(s *Settings) *bool { return &s.EditorDetectIndent }, nil),
 	field("editor.wordWrap", func(s *Settings) *bool { return &s.EditorWordWrap }, nil),
 	field("editor.lineNumbers", func(s *Settings) *bool { return &s.EditorLineNumbers }, nil),
+	enumField("editor.selectionMode", func(s *Settings) *string { return &s.EditorSelectionMode }, "line", "column"),
+	field("editor.wordWrapColumn", func(s *Settings) *int { return &s.EditorWordWrapColumn }, validateWordWrapColumn),
+	enumField("editor.renderWhitespace", func(s *Settings) *string { return &s.EditorRenderWhitespace }, "selection", "none", "all", "trailing", "boundary"),
+	enumField("editor.cursorShape", func(s *Settings) *string { return &s.EditorCursorShape }, "bar", "block", "underline"),
+	field("editor.indentGuides", func(s *Settings) *bool { return &s.EditorIndentGuides }, nil),
+	field("editor.scrollPastEnd", func(s *Settings) *bool { return &s.EditorScrollPastEnd }, nil),
 	enumField("files.encoding", func(s *Settings) *string { return &s.FilesEncoding }, "utf-8", "utf-8-bom", "utf-16le", "utf-16be", "gbk", "gb18030", "big5", "shift_jis", "latin1"),
 	enumField("files.eol", func(s *Settings) *string { return &s.FilesEOL }, "auto", "lf", "crlf"),
 	field("files.trimTrailingWhitespace", func(s *Settings) *bool { return &s.FilesTrimTrailing }, nil),
@@ -156,6 +162,13 @@ func intRange(minimum, maximum int) func(int, []byte) error {
 		}
 		return nil
 	}
+}
+
+func validateWordWrapColumn(value int, _ []byte) error {
+	if value != 0 && (value < 40 || value > 240) {
+		return errors.New("expected 0 or a value between 40 and 240")
+	}
+	return nil
 }
 
 func validateFontSize(_ float32, raw []byte) error {
