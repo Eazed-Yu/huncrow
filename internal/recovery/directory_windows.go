@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -28,12 +29,8 @@ func openStore(create bool) (*os.Root, error) {
 	if len(volume) != 2 || volume[1] != ':' {
 		return nil, errors.New("recovery: the storage path is not on a local drive")
 	}
-	drive, err := windows.UTF16PtrFromString(volume + `\`)
-	if err != nil {
+	if err := checkFixedDrive(volume + `\`); err != nil {
 		return nil, err
-	}
-	if windows.GetDriveType(drive) != windows.DRIVE_FIXED {
-		return nil, errors.New("recovery: the storage path is not on a fixed drive")
 	}
 	return openPrivateStore(filepath.Join(base, storeName), create)
 }
@@ -44,7 +41,7 @@ func openPrivateStore(path string, create bool) (_ *os.Root, err error) {
 		return nil, err
 	}
 	sid := user.User.Sid
-	nativePath, err := windows.UTF16PtrFromString(`\\?\` + path)
+	nativePath, err := windows.UTF16PtrFromString(`\\?\` + strings.TrimPrefix(path, `\\?\`))
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +67,31 @@ func openPrivateStore(path string, create bool) (_ *os.Root, err error) {
 	if err := checkStoreOwner(handle, sid); err != nil {
 		return nil, fmt.Errorf("recovery: %s: %w", path, err)
 	}
-	return os.OpenRoot(path)
+	store, err := os.OpenRoot(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyStoreIdentity(store, identity(&info)); err != nil {
+		return nil, errors.Join(err, store.Close())
+	}
+	return store, nil
+}
+
+func verifyStoreIdentity(store *os.Root, expected fileIdentity) error {
+	actual, err := storeIdentity(store)
+	if err == nil && actual != expected {
+		return errors.New("recovery: storage directory has been replaced")
+	}
+	return err
+}
+
+func storeIdentity(store *os.Root) (_ fileIdentity, err error) {
+	dir, err := store.Open(".")
+	if err != nil {
+		return fileIdentity{}, err
+	}
+	defer func() { err = errors.Join(err, dir.Close()) }()
+	return identify(dir)
 }
 
 func createPrivateStore(path *uint16, sid *windows.SID) error {
@@ -116,6 +137,7 @@ func checkStoreACL(info *windows.SECURITY_DESCRIPTOR, sid *windows.SID) error {
 	if dacl == nil || dacl.AceCount == 0 {
 		return errors.New("recovery store has no private access list")
 	}
+	inherits := false
 	for i := uint16(0); i < dacl.AceCount; i++ {
 		var ace *windows.ACCESS_ALLOWED_ACE
 		if err := windows.GetAce(dacl, uint32(i), &ace); err != nil {
@@ -128,6 +150,13 @@ func checkStoreACL(info *windows.SECURITY_DESCRIPTOR, sid *windows.SID) error {
 		if !account.Equals(sid) && !account.IsWellKnown(windows.WinLocalSystemSid) {
 			return errors.New("recovery store grants access outside the current account and system")
 		}
+		const childAccess = windows.OBJECT_INHERIT_ACE | windows.CONTAINER_INHERIT_ACE | windows.NO_PROPAGATE_INHERIT_ACE
+		if account.Equals(sid) && ace.Header.AceFlags&childAccess == windows.OBJECT_INHERIT_ACE|windows.CONTAINER_INHERIT_ACE {
+			inherits = true
+		}
+	}
+	if !inherits {
+		return errors.New("recovery store does not pass private permissions to its entries")
 	}
 	return nil
 }

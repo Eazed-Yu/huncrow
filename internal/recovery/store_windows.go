@@ -2,15 +2,12 @@ package recovery
 
 import (
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"golang.org/x/sys/windows"
 )
 
 const (
@@ -18,26 +15,9 @@ const (
 	payloadName = "payload"
 )
 
-type record struct {
-	Version int
-	Root    string
-	Name    string
-	Parent  fileIdentity
-	Source  fileIdentity
-}
-
 func quarantine(root *os.Root, name string, expected fs.FileInfo) (_ Item, err error) {
 	if !validName(name) || expected == nil {
 		return Item{}, fmt.Errorf("recovery: invalid source %q", name)
-	}
-	store, err := openStore(true)
-	if err != nil {
-		return Item{}, err
-	}
-	defer func() { err = errors.Join(err, store.Close()) }()
-	sourcePath := filepath.Join(root.Name(), name)
-	if within(sourcePath, store.Name()) || within(store.Name(), sourcePath) {
-		return Item{}, errors.New("recovery: cannot move into or out of the recovery store")
 	}
 	parent, err := checkedParent(root, name)
 	if err != nil {
@@ -60,49 +40,106 @@ func quarantine(root *os.Root, name string, expected fs.FileInfo) (_ Item, err e
 	if err != nil {
 		return Item{}, err
 	}
+	if sourceID.Volume != parentID.Volume {
+		return Item{}, errors.New("recovery: source and parent are on different volumes")
+	}
+	path, err := sourcePath(parent, filepath.Base(name))
+	if err != nil {
+		return Item{}, err
+	}
 	r := record{Version: 1, Root: filepath.Clean(root.Name()), Name: name, Parent: parentID, Source: sourceID}
-	return moveToStore(store, source, r)
+	return r.quarantineEntry(root, source, path)
 }
 
-func moveToStore(store *os.Root, source *os.File, r record) (_ Item, err error) {
-	id := rand.Text()
-	if err := store.Mkdir(id, 0o700); err != nil {
+func (r record) quarantineEntry(workspace *os.Root, source *os.File, path string) (_ Item, err error) {
+	index, err := openStore(true)
+	if err != nil {
 		return Item{}, err
+	}
+	defer func() { err = errors.Join(err, index.Close()) }()
+	indexPath, err := rootVolumePath(index)
+	if err != nil {
+		return Item{}, err
+	}
+	if overlaps(path, indexPath) {
+		return Item{}, errors.New("recovery: cannot move into or out of the recovery store")
+	}
+	if strings.EqualFold(filepath.VolumeName(path), filepath.VolumeName(indexPath)) {
+		return r.moveToStore(index, index, source)
+	}
+	store, err := externalStore(workspace, path)
+	if err != nil {
+		return Item{}, err
+	}
+	defer func() { err = errors.Join(err, store.Close()) }()
+	storeID, err := storeIdentity(store)
+	if err != nil {
+		return Item{}, err
+	}
+	if storeID.Volume != r.Source.Volume {
+		return Item{}, errors.New("recovery: storage volume changed before the move")
+	}
+	r.Version = 2
+	r.Location = &volumeLocation{GUID: pathVolumeGUID(path), Store: storeID}
+	return r.moveToStore(index, store, source)
+}
+
+func (r record) moveToStore(index, store *os.Root, source *os.File) (item Item, err error) {
+	id := rand.Text()
+	manifest, err := createItemDir(index, id)
+	if err != nil {
+		return Item{}, err
+	}
+	defer func() {
+		if item.ID != "" {
+			err = errors.Join(err, manifest.Close())
+		} else {
+			err = errors.Join(err, removeRecord(manifest), manifest.Close(), index.Remove(id))
+		}
+	}()
+	entry := manifest
+	if store != index {
+		entry, err = createItemDir(store, id)
+		if err != nil {
+			return Item{}, err
+		}
+		defer func() {
+			err = errors.Join(err, entry.Close())
+			if item.ID == "" {
+				err = errors.Join(err, store.Remove(id))
+			}
+		}()
+	}
+	// Publish and flush the manifest before making the payload reachable.
+	if err := writeRecord(manifest, r); err != nil {
+		return Item{}, err
+	}
+	return movePayload(source, entry, r.item(store.Name(), id))
+}
+
+func createItemDir(store *os.Root, id string) (*os.Root, error) {
+	if err := store.Mkdir(id, 0o700); err != nil {
+		return nil, err
 	}
 	entry, err := store.OpenRoot(id)
 	if err != nil {
-		return Item{}, errors.Join(err, store.Remove(id))
+		return nil, errors.Join(err, store.Remove(id))
 	}
-	keep := false
-	defer func() {
-		if !keep {
-			err = errors.Join(err, removeRecord(entry))
-		}
-		err = errors.Join(err, entry.Close())
-		if !keep {
-			err = errors.Join(err, store.Remove(id))
-		}
-	}()
-	if err := writeRecord(entry, r); err != nil {
-		return Item{}, err
-	}
+	return entry, nil
+}
+
+func movePayload(source *os.File, entry *os.Root, item Item) (_ Item, err error) {
 	target, err := entry.Open(".")
 	if err != nil {
 		return Item{}, err
 	}
 	defer func() { err = errors.Join(err, target.Close()) }()
-	item := r.item(store.Name(), id)
 	if err := moveNoReplace(source, target, payloadName); err != nil {
 		if _, statErr := entry.Lstat(payloadName); !errors.Is(statErr, fs.ErrNotExist) {
-			keep = true
 			return item, item.recoveryError(errors.Join(err, statErr))
-		}
-		if errors.Is(err, windows.ERROR_NOT_SAME_DEVICE) {
-			return Item{}, fmt.Errorf("recovery: cannot move across volumes, original retained: %w", err)
 		}
 		return Item{}, fmt.Errorf("recovery: original retained: %w", err)
 	}
-	keep = true
 	return item, nil
 }
 
@@ -127,34 +164,64 @@ func list(root string) (_ []Item, err error) {
 		if !child.IsDir() || !validID(child.Name()) {
 			continue
 		}
-		r, readErr := readRecord(store, child.Name())
-		if errors.Is(readErr, fs.ErrNotExist) {
-			continue
-		}
+		item, readErr := listedItem(store, filepath.Clean(root), child.Name())
 		if readErr != nil {
 			err = errors.Join(err, fmt.Errorf("recovery: %s: %w", filepath.Join(store.Name(), child.Name()), readErr))
-		} else if r.Root == filepath.Clean(root) {
-			items = append(items, r.item(store.Name(), child.Name()))
+		} else if item.ID != "" {
+			items = append(items, item)
 		}
 	}
 	return items, err
+}
+
+func listedItem(index *os.Root, root, id string) (_ Item, err error) {
+	r, err := readRecord(index, id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Item{}, nil
+	}
+	if err != nil || r.Root != root {
+		return Item{}, err
+	}
+	store, err := r.payloadStore(index)
+	if err != nil {
+		return Item{}, err
+	}
+	if store != index {
+		defer func() { err = errors.Join(err, store.Close()) }()
+	}
+	if err := checkPayload(store, id); errors.Is(err, fs.ErrNotExist) {
+		return Item{}, nil
+	} else if err != nil {
+		return Item{}, err
+	}
+	return r.item(store.Name(), id), nil
 }
 
 func restore(root, id string) (err error) {
 	if !filepath.IsAbs(root) || !validID(id) {
 		return errors.New("recovery: invalid workspace root or item ID")
 	}
-	store, err := openStore(false)
+	index, err := openStore(false)
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, store.Close()) }()
-	r, err := readRecord(store, id)
+	defer func() { err = errors.Join(err, index.Close()) }()
+	r, err := readRecord(index, id)
 	if err != nil {
-		return fmt.Errorf("%w (recovery directory: %s)", err, filepath.Join(store.Name(), id))
+		return fmt.Errorf("%w (recovery directory: %s)", err, filepath.Join(index.Name(), id))
 	}
 	if r.Root != filepath.Clean(root) {
 		return errors.New("recovery: item belongs to a different workspace")
+	}
+	store, err := r.payloadStore(index)
+	if err != nil {
+		return err
+	}
+	if store != index {
+		defer func() { err = errors.Join(err, store.Close()) }()
+	}
+	if err := checkPayload(store, id); err != nil {
+		return err
 	}
 	entry, err := store.OpenRoot(id)
 	if err != nil {
@@ -164,8 +231,11 @@ func restore(root, id string) (err error) {
 	if moveErr != nil {
 		return r.item(store.Name(), id).recoveryError(errors.Join(moveErr, entry.Close()))
 	}
-	err = errors.Join(removeRecord(entry), entry.Close())
-	return errors.Join(err, store.Remove(id))
+	err = entry.Close()
+	if store != index {
+		err = errors.Join(err, store.Remove(id))
+	}
+	return errors.Join(err, index.Remove(filepath.Join(id, recordName)), index.Remove(id))
 }
 
 func restoreItem(entry *os.Root, r record) (err error) {
@@ -206,62 +276,6 @@ func verifyIdentity(file *os.File, expected fileIdentity) error {
 	return err
 }
 
-func writeRecord(root *os.Root, record record) (err error) {
-	file, err := root.OpenFile(recordName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	if err := json.NewEncoder(file).Encode(record); err != nil {
-		return err
-	}
-	return file.Sync()
-}
-
-func readRecord(store *os.Root, id string) (record, error) {
-	dir, err := store.Lstat(id)
-	if err != nil {
-		return record{}, err
-	}
-	if !dir.IsDir() {
-		return record{}, errors.New("recovery: invalid item directory")
-	}
-	if _, err := store.Lstat(filepath.Join(id, payloadName)); err != nil {
-		return record{}, err
-	}
-	name := filepath.Join(id, recordName)
-	info, err := store.Lstat(name)
-	if errors.Is(err, fs.ErrNotExist) {
-		return record{}, errors.New("recovery: payload is present but its manifest is missing")
-	}
-	if err != nil {
-		return record{}, err
-	}
-	if !info.Mode().IsRegular() {
-		return record{}, errors.New("recovery: item manifest is not a regular file")
-	}
-	data, err := store.ReadFile(name)
-	if err != nil {
-		return record{}, err
-	}
-	var r record
-	if err := json.Unmarshal(data, &r); err != nil {
-		return record{}, err
-	}
-	if r.Version != 1 || !filepath.IsAbs(r.Root) || !validName(r.Name) {
-		return record{}, errors.New("recovery: invalid manifest")
-	}
-	return r, nil
-}
-
-func removeRecord(root *os.Root) error {
-	err := root.Remove(recordName)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return err
-}
-
 func (r record) item(store, id string) Item {
 	return Item{ID: id, Path: filepath.Join(r.Root, r.Name), Payload: filepath.Join(store, id, payloadName)}
 }
@@ -276,9 +290,4 @@ func validName(path string) bool {
 
 func validID(id string) bool {
 	return len(id) >= 26 && len(id) <= 128 && strings.Trim(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") == ""
-}
-
-func within(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	return err == nil && filepath.IsLocal(rel)
 }

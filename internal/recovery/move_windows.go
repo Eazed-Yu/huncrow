@@ -20,10 +20,14 @@ type fileIdentity struct {
 func identify(file *os.File) (fileIdentity, error) {
 	var data windows.ByHandleFileInformation
 	err := windows.GetFileInformationByHandle(windows.Handle(file.Fd()), &data)
+	return identity(&data), err
+}
+
+func identity(data *windows.ByHandleFileInformation) fileIdentity {
 	return fileIdentity{
 		Volume: data.VolumeSerialNumber,
 		Index:  uint64(data.FileIndexHigh)<<32 | uint64(data.FileIndexLow),
-	}, err
+	}
 }
 
 func checkedParent(root *os.Root, name string) (*os.File, error) {
