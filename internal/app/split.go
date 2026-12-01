@@ -251,7 +251,7 @@ func (w *Workbench) peerTabs(t *docTab) []*docTab {
 			continue
 		}
 		sameBuf := t.st != nil && t.st.Buffer != nil && o.st != nil && o.st.Buffer == t.st.Buffer
-		samePath := t.path != "" && o.path == t.path
+		samePath := t.path != "" && o.path == t.path && o.external == t.external
 		if sameBuf || samePath {
 			peers = append(peers, o)
 		}
@@ -266,7 +266,7 @@ func (w *Workbench) textPeerTab(t *docTab) *docTab {
 		return nil
 	}
 	for _, o := range w.tabs {
-		if o != t && o.path == t.path && o.kind == kindText && o.st != nil && o.st.Buffer != nil {
+		if o != t && o.path == t.path && o.external == t.external && o.kind == kindText && o.st != nil && o.st.Buffer != nil {
 			return o
 		}
 	}
@@ -283,7 +283,7 @@ func (w *Workbench) hasSurvivingPeer(t *docTab, closing map[int]bool) bool {
 		if o == t || closing[o.id] {
 			continue
 		}
-		if o.path == t.path && o.kind == kindText && o.st != nil {
+		if o.path == t.path && o.external == t.external && o.kind == kindText && o.st != nil {
 			return true
 		}
 	}
@@ -303,7 +303,7 @@ func (dst *docTab) copyFileState(src *docTab) {
 // populatePeerTab copies the document into a separate editor view with its own
 // caret, selection and scroll position.
 func (w *Workbench) populatePeerTab(dst, src *docTab) {
-	dst.path = src.path
+	dst.path, dst.scope, dst.external = src.path, src.scope, src.external
 	dst.copyFileState(src)
 	dst.indentOverride = src.indentOverride
 	dst.langOverride = src.langOverride

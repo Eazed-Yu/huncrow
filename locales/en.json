@@ -3548,5 +3548,22 @@
         "type": "String"
       }
     }
+  },
+  "workspacePathOutside": "This link points outside the workspace. Use Open File to choose the document explicitly.",
+  "@workspacePathOutside": {
+    "description": "Message for a link that leads outside the open workspace."
+  },
+  "openDocumentTitle": "Open File…",
+  "@openDocumentTitle": {
+    "description": "Native file dialog title and File menu item."
+  },
+  "openDocumentFailed": "Could not open the file picker: {error}",
+  "@openDocumentFailed": {
+    "description": "Error from the native file picker.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

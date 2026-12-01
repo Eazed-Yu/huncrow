@@ -62,12 +62,8 @@ func newIgnoreMatcher(root string, gitOnly bool) (*ignoreMatcher, error) {
 	return m, nil
 }
 
-func workspaceIgnoreMatcher(root string, gitOnly bool) (*ignoreMatcher, error) {
-	files, err := os.OpenRoot(root)
-	if err != nil {
-		return nil, err
-	}
-	return &ignoreMatcher{files: files, gitOnly: gitOnly, dirs: make(map[string]ignoreDirectory)}, nil
+func workspaceIgnoreMatcher(files *os.Root, gitOnly bool) *ignoreMatcher {
+	return &ignoreMatcher{files: files, gitOnly: gitOnly, dirs: make(map[string]ignoreDirectory)}
 }
 
 func (m *ignoreMatcher) close() error {

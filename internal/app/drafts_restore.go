@@ -3,10 +3,12 @@ package app
 import (
 	"errors"
 	"io/fs"
+	"path/filepath"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -18,10 +20,18 @@ type recoveredDraft struct {
 }
 
 func inspectDrafts(snapshot session.DraftSnapshot, fallback document.Encoding) []recoveredDraft {
+	return inspectWorkspaceDrafts(snapshot, fallback, nil)
+}
+
+func inspectWorkspaceDrafts(snapshot session.DraftSnapshot, fallback document.Encoding, ws *workspace.Workspace) []recoveredDraft {
 	records := make([]recoveredDraft, 0, len(snapshot.Drafts))
 	for _, draft := range snapshot.Drafts {
 		record := recoveredDraft{draft: draft}
-		doc, err := document.Load(draft.Path, document.LoadOptions{
+		file := document.File{Path: draft.Path}
+		if !draft.External {
+			file.Workspace = ws
+		}
+		doc, err := file.Load(document.LoadOptions{
 			Encoding: draft.SavedEncoding, Fallback: fallback,
 		})
 		switch {
@@ -31,7 +41,11 @@ func inspectDrafts(snapshot session.DraftSnapshot, fallback document.Encoding) [
 			record.state, record.err = document.Modified, err
 		default:
 			record.doc = &document.Doc{Stamp: doc.Stamp, Indent: doc.Indent, ReadOnly: doc.ReadOnly, Lossy: doc.Lossy}
-			if draft.Stamp == (document.Stamp{}) || doc.Stamp.Size != draft.Stamp.Size ||
+			target := draft.Stamp.WorkspaceTarget
+			if target == "" && file.Workspace != nil {
+				target, _ = filepath.Rel(file.Workspace.Root(), draft.Path)
+			}
+			if draft.Stamp == (document.Stamp{}) || doc.Stamp.WorkspaceTarget != target || doc.Stamp.Size != draft.Stamp.Size ||
 				doc.Stamp.Sum != draft.Stamp.Sum || doc.Kind != document.Text {
 				record.state = document.Modified
 			}
@@ -74,12 +88,15 @@ func (w *Workbench) installDraft(record recoveredDraft) {
 	d := record.draft
 	var views []*docTab
 	for _, t := range w.tabs {
-		if t.path != "" && fsutil.EqualPath(t.path, d.Path) {
+		if t.path != "" && t.external == d.External && fsutil.EqualPath(t.path, d.Path) {
 			views = append(views, t)
 		}
 	}
 	if len(views) == 0 {
-		t := &docTab{id: w.nextID, group: w.activeGroup, path: d.Path}
+		t := &docTab{id: w.nextID, group: w.activeGroup, path: d.Path, external: d.External}
+		if !d.External {
+			t.scope = w.ws
+		}
 		w.nextID++
 		w.tabs = append(w.tabs, t)
 		views = append(views, t)

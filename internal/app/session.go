@@ -97,9 +97,10 @@ func (w *Workbench) sessionState() session.State {
 			g = 0
 		}
 		stTab := session.Tab{
-			Path:   t.path,
-			Pinned: !t.preview,
-			Group:  g,
+			Path:     t.path,
+			External: t.external,
+			Pinned:   !t.preview,
+			Group:    g,
 		}
 		switch {
 		case t.st != nil:
@@ -288,8 +289,9 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 
 	type groupPath struct {
-		group int
-		path  string
+		group    int
+		path     string
+		external bool
 	}
 	seen := make(map[groupPath]bool, len(st.Tabs))
 	for i, stTab := range st.Tabs {
@@ -300,7 +302,7 @@ func (w *Workbench) restoreSession(st session.State) {
 		if !st.Split {
 			g = 0
 		}
-		key := groupPath{group: g, path: stTab.Path}
+		key := groupPath{group: g, path: stTab.Path, external: stTab.External}
 		if stTab.Path == "" || seen[key] {
 			continue
 		}
@@ -310,10 +312,14 @@ func (w *Workbench) restoreSession(st session.State) {
 			id:        w.nextID,
 			group:     g,
 			path:      stTab.Path,
+			external:  stTab.External,
 			preview:   !stTab.Pinned,
 			goTo:      &pos,
 			goScroll:  stTab.Scroll,
 			hasScroll: stTab.Scroll > 0,
+		}
+		if !t.external {
+			t.scope = w.ws
 		}
 		w.nextID++
 		w.tabs = append(w.tabs, t)

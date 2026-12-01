@@ -686,5 +686,8 @@
   "workspaceTrustSharedMetadata": "共用 Git 中繼資料：{path}",
   "workspaceTrustRevoke": "撤銷工作區信任",
   "workspaceTrustRevokeHint": "工作區將回到受限模式，並停止 Git、語言伺服器和自動恢復的終端機。",
-  "workspaceTrustFailed": "工作區信任：{error}"
+  "workspaceTrustFailed": "工作區信任：{error}",
+  "workspacePathOutside": "連結指向工作區之外。請使用「開啟檔案」自行選擇文件。",
+  "openDocumentTitle": "開啟檔案…",
+  "openDocumentFailed": "無法開啟檔案選擇器：{error}"
 }

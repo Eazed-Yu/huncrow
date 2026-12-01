@@ -89,11 +89,16 @@ var (
 
 // Load reads a regular file, identifies its kind and decodes text when present.
 func Load(path string, o LoadOptions) (*Doc, error) {
+	return loadFile(path, o, func(limit int64) ([]byte, fs.FileInfo, error) { return readDocument(path, limit) },
+		func(mode fs.FileMode) (bool, error) { return readOnlyFile(path, mode) })
+}
+
+func loadFile(path string, o LoadOptions, read func(int64) ([]byte, fs.FileInfo, error), readOnlyCheck func(fs.FileMode) (bool, error)) (*Doc, error) {
 	o, err := normalizeLoadOptions(o)
 	if err != nil {
 		return nil, err
 	}
-	data, info, err := readDocument(path, o.MaxSize)
+	data, info, err := read(o.MaxSize)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +111,7 @@ func Load(path string, o LoadOptions) (*Doc, error) {
 	stamp.Sum = sha256.Sum256(data)
 	readOnly := size > o.ReadOnlyOver
 	if !readOnly {
-		readOnly, err = readOnlyFile(path, info.Mode())
+		readOnly, err = readOnlyCheck(info.Mode())
 		if err != nil {
 			return nil, err
 		}
@@ -200,6 +205,13 @@ func readDocument(path string, limit int64) (_ []byte, _ fs.FileInfo, err error)
 	if !info.Mode().IsRegular() {
 		return nil, nil, &fs.PathError{Op: "open", Path: path, Err: ErrNotText}
 	}
+	if info.Size() > limit {
+		return nil, info, nil
+	}
+	return readLimited(file, info, limit)
+}
+
+func readLimited(file *os.File, info fs.FileInfo, limit int64) ([]byte, fs.FileInfo, error) {
 	if info.Size() > limit {
 		return nil, info, nil
 	}

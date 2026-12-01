@@ -142,7 +142,7 @@ func TestSaveSymlinkResolutionErrors(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "link.txt")
 		target := filepath.Join("missing", "target.txt")
 		makeFixtureLink(t, target, path)
-		if _, err := Save(path, "new", UTF8, LF, Stamp{}, SaveOptions{Force: true}); !errors.Is(err, fs.ErrNotExist) {
+		if _, err := Save(path, "new", UTF8, LF, Stamp{Size: 1}, SaveOptions{Force: true}); !errors.Is(err, fs.ErrNotExist) {
 			t.Fatalf("forced Save with missing parent = %v", err)
 		}
 		assertFixtureLink(t, path, target)
@@ -150,7 +150,7 @@ func TestSaveSymlinkResolutionErrors(t *testing.T) {
 	t.Run("loop", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "loop.txt")
 		makeFixtureLink(t, "loop.txt", path)
-		if _, err := Save(path, "new", UTF8, LF, Stamp{}, SaveOptions{Force: true}); !errors.Is(err, syscall.ELOOP) {
+		if _, err := Save(path, "new", UTF8, LF, Stamp{Size: 1}, SaveOptions{Force: true}); !errors.Is(err, syscall.ELOOP) {
 			t.Fatalf("forced Save with loop = %v", err)
 		}
 		assertFixtureLink(t, path, "loop.txt")

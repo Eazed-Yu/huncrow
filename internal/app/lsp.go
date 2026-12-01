@@ -335,6 +335,7 @@ func (w *Workbench) startLSP() {
 	}
 	mgr := lsp.NewManager(w.ws.Root(), env, lspSpecs(w.set.LSPServers))
 	mgr.SetStartGuard(w.trustGuard())
+	mgr.SetWorkspaceFiles(w.ws)
 	w.lsp.gen++
 	gen := w.lsp.gen
 	w.lsp.mgr = mgr
@@ -455,7 +456,7 @@ func (w *Workbench) lspOpenTab(t *docTab) {
 		t.wordsReady, t.wordsVer = true, ver
 		w.lsp.wordIdx.update(t.path, text)
 	}
-	if w.lsp.mgr == nil || t.lspOpen {
+	if w.lsp.mgr == nil || t.lspOpen || t.external {
 		return
 	}
 	lang := lsp.LanguageForPath(t.path)

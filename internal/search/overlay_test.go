@@ -81,7 +81,7 @@ func TestRunOverlaySizeAndKinds(t *testing.T) {
 		}
 		delete(previews, result.Path)
 		stamp, err := document.Stat(result.Path)
-		if err != nil || !sameStamp(stamp, result.Stamp) {
+		if err != nil || result.Stamp.WorkspaceTarget != filepath.Base(result.Path) || !sameStamp(result.Stamp, stamp) {
 			t.Fatalf("%q result stamp = %+v, disk stamp = %+v, error = %v", result.Path, result.Stamp, stamp, err)
 		}
 	}

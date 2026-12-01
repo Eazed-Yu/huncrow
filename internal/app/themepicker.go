@@ -135,7 +135,7 @@ func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.The
 						Size:  Small,
 					}.Build(c.Key("edit"))
 					editBtn.OnClick(func() {
-						w.openFile(tCopy.FilePath, false)
+						w.openExternalFile(tCopy.FilePath, false)
 					})
 					delBtn := IconButton{
 						Icon:   icons.Delete,

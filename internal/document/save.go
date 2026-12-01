@@ -17,25 +17,22 @@ type SaveOptions struct {
 	TrimTrailingSpace bool
 	FinalNewline      bool
 	Force             bool
+	Recreate          bool     // Publish only if the previous target is still absent.
 	SourceEncoding    Encoding // Encoding used to read the existing buffer, if known.
 }
 
+const privateSaveMode = 0o600
+
+func (o SaveOptions) createsFile(expect Stamp) bool {
+	return o.Recreate || expect == (Stamp{})
+}
+
 // Save writes encoded text atomically. A zero expected stamp requests a new
-// file unless Force is set. Existing-file commits serialize by the resolved
+// file. Existing-file commits serialize by the resolved
 // parent directory across cooperating processes. Other writers can still
 // change the path or contents between the final check and replacement.
 func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions) (Stamp, error) {
-	if expect.lossy {
-		return Stamp{}, ErrLossy
-	}
-	if eol != LF && eol != CRLF {
-		return Stamp{}, fmt.Errorf("document: unsupported end of line %q", eol)
-	}
-	text = PrepareText(text, o)
-	if eol == CRLF {
-		text = strings.ReplaceAll(text, "\n", "\r\n")
-	}
-	data, err := encodeText(text, enc)
+	data, err := prepareSaveBytes(text, enc, eol, expect, o)
 	if err != nil {
 		return Stamp{}, err
 	}
@@ -43,7 +40,7 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 }
 
 func saveEncoded(path string, data []byte, enc Encoding, expect Stamp, o SaveOptions) (_ Stamp, err error) {
-	create := !o.Force && expect == (Stamp{})
+	create := o.createsFile(expect)
 	destination, err := resolveSavePath(path, create)
 	if err != nil {
 		return Stamp{}, err
@@ -62,7 +59,7 @@ func saveEncoded(path string, data []byte, enc Encoding, expect Stamp, o SaveOpt
 		defer func() { err = errors.Join(err, unlock()) }()
 	}
 	info, err := fsutil.WriteFileAtomicChecked(destination, data, fsutil.AtomicWriteOptions{
-		Perm: 0o600, NoReplace: create,
+		Perm: privateSaveMode, NoReplace: create,
 		BeforeCommit: func() error {
 			current, err := resolveSavePath(path, create)
 			if errors.Is(err, fs.ErrNotExist) {
@@ -83,13 +80,31 @@ func saveEncoded(path string, data []byte, enc Encoding, expect Stamp, o SaveOpt
 			return checkSave(destination, expect, enc, o)
 		},
 	})
-	if errors.Is(err, fsutil.ErrDestinationChanged) || errors.Is(err, fs.ErrExist) {
-		return Stamp{}, errors.Join(ErrConflict, err)
-	}
 	if err != nil {
-		return Stamp{}, err
+		return Stamp{}, saveCommitError(err)
 	}
 	return Stamp{Size: int64(len(data)), ModTime: info.ModTime(), Sum: sha256.Sum256(data)}, nil
+}
+
+func saveCommitError(err error) error {
+	if errors.Is(err, fsutil.ErrDestinationChanged) || errors.Is(err, fs.ErrExist) {
+		return errors.Join(ErrConflict, err)
+	}
+	return err
+}
+
+func prepareSaveBytes(text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions) ([]byte, error) {
+	if expect.lossy {
+		return nil, ErrLossy
+	}
+	if eol != LF && eol != CRLF {
+		return nil, fmt.Errorf("document: unsupported end of line %q", eol)
+	}
+	text = PrepareText(text, o)
+	if eol == CRLF {
+		text = strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	return encodeText(text, enc)
 }
 
 func checkSaveDirectory(parent *os.File) error {
@@ -133,6 +148,21 @@ func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) er
 	if err != nil {
 		return err
 	}
+	if err := checkSaveContents(raw, info, expect, enc, o); err != nil {
+		return err
+	}
+	info, err = regularFileInfo(destination)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	readOnly, err := readOnlyFile(destination, info.Mode())
+	return checkWriteAccess(destination, readOnly, err)
+}
+
+func checkSaveContents(raw []byte, info fs.FileInfo, expect Stamp, enc Encoding, o SaveOptions) error {
 	if info.Size() > defaultReadOnlyOver || int64(len(raw)) > defaultReadOnlyOver {
 		return ErrReadOnly
 	}
@@ -146,14 +176,10 @@ func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) er
 	if lossy {
 		return ErrLossy
 	}
-	info, err = regularFileInfo(destination)
-	if errors.Is(err, fs.ErrNotExist) {
-		return ErrConflict
-	}
-	if err != nil {
-		return err
-	}
-	readOnly, err := readOnlyFile(destination, info.Mode())
+	return nil
+}
+
+func checkWriteAccess(destination string, readOnly bool, err error) error {
 	if err != nil {
 		return err
 	}

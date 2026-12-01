@@ -93,6 +93,7 @@ func (w *Workbench) startIndex() {
 	w.indexGen++
 	git, env, trust := w.searchGit()
 	ix := search.NewIndex(w.ws.Root(), search.IndexOptions{
+		Workspace:      w.ws,
 		Exclude:        slices.Concat(w.set.FilesExclude, w.set.SearchExclude),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
 		Git:            git, Env: env, GitTrust: trust, WorkspaceOnly: true,

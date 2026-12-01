@@ -205,6 +205,10 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Click:       w.menuClick(func() { w.run("file.new") }),
 		},
 		{
+			Label: locales.OpenDocumentTitle(),
+			Click: w.menuClick(w.chooseDocument),
+		},
+		{
 			Label:       locales.ActionOpenFolderEllipsis(),
 			Accelerator: w.nativeMenuAccel("folder.open"),
 			Click:       w.menuClick(w.chooseFolder),
@@ -604,6 +608,10 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Shortcut: w.shortcut("file.new").Text,
 			Disabled: w.ws == nil,
 			Do:       func() { w.run("file.new") },
+		},
+		{
+			Label: locales.OpenDocumentTitle(),
+			Do:    w.chooseDocument,
 		},
 		{
 			Label:    locales.ActionOpenFolderEllipsis(),

@@ -15,6 +15,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -64,12 +65,13 @@ func (w *Workbench) goToDefinition(t *docTab, offset int) {
 	mgr := w.lsp.mgr
 	path := t.path
 	loadOpts := document.LoadOptions{Fallback: w.fallbackEncoding()}
+	ws := w.ws
 
 	// Capture snapshots of open buffers so preview extraction uses unsaved
 	// text without touching UI state from the background goroutine.
 	openTexts := make(map[string]string, len(w.tabs))
 	for _, tab := range w.tabs {
-		if lspEligible(tab) {
+		if lspEligible(tab) && !tab.external {
 			openTexts[filepath.Clean(tab.path)] = tab.st.Buffer.String()
 		}
 	}
@@ -84,7 +86,7 @@ func (w *Workbench) goToDefinition(t *docTab, offset int) {
 
 		var targets []defTarget
 		if err == nil && len(locs) > 1 {
-			targets = buildDefTargets(locs, openTexts, loadOpts)
+			targets = buildDefTargets(locs, openTexts, loadOpts, ws)
 		}
 
 		w.update(func() {
@@ -128,7 +130,7 @@ func dedupLocations(locs []lsp.Location) []lsp.Location {
 	return out
 }
 
-func buildDefTargets(locs []lsp.Location, openTexts map[string]string, opts document.LoadOptions) []defTarget {
+func buildDefTargets(locs []lsp.Location, openTexts map[string]string, opts document.LoadOptions, ws *workspace.Workspace) []defTarget {
 	cache := make(map[string]string, len(locs))
 	textFor := func(p string) string {
 		clean := filepath.Clean(p)
@@ -138,7 +140,7 @@ func buildDefTargets(locs []lsp.Location, openTexts map[string]string, opts docu
 		if s, ok := cache[clean]; ok {
 			return s
 		}
-		doc, err := document.Load(p, opts)
+		doc, err := (document.File{Path: p, Workspace: ws}).Load(opts)
 		if err != nil || doc == nil || doc.Kind != document.Text {
 			cache[clean] = ""
 			return ""
@@ -185,9 +187,7 @@ func (w *Workbench) jumpToLocation(loc lsp.Location) {
 	}
 	w.lsp.defPicker.open = false
 	w.nav.Visit(w.place())
-	w.openFile(loc.Path, false)
-
-	t := w.tabForPath(loc.Path)
+	t := w.openFile(loc.Path, false)
 	if t == nil {
 		return
 	}

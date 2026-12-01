@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 const defaultMaxFiles = 200_000
@@ -17,6 +18,7 @@ const defaultMaxFiles = 200_000
 var errIndexFull = errors.New("search: file index is full")
 
 type IndexOptions struct {
+	Workspace      *workspace.Workspace
 	Exclude        []string
 	UseIgnoreFiles bool
 	Git            string
@@ -62,7 +64,7 @@ func NewIndex(root string, o IndexOptions) *Index {
 	}
 	return &Index{
 		root: absolute, max: maxFiles, initErr: errors.Join(rootErr, globErr, limitErr),
-		list:  listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, trust: o.GitTrust, workspaceOnly: o.WorkspaceOnly, env: slices.Clone(o.Env)},
+		list:  listOptions{exclude: exclude, useIgnoreFiles: o.UseIgnoreFiles, git: o.Git, trust: o.GitTrust, workspaceOnly: o.WorkspaceOnly, workspace: o.Workspace, env: slices.Clone(o.Env)},
 		files: make(map[string]int), dirty: true,
 	}
 }
@@ -77,12 +79,15 @@ func (ix *Index) Refresh(ctx context.Context) error {
 	if ix.initErr != nil {
 		return ix.initErr
 	}
-	root, err := resolveRoot(ix.root)
+	ws, err := searchWorkspace(ix.root, ix.list.workspace)
 	if err != nil {
 		return err
 	}
+	root := ws.Root()
+	opts := ix.list
+	opts.workspace = ws
 	files := make(map[string]int)
-	err = listFiles(ctx, root, ix.list, func(rel string) error {
+	err = listFiles(ctx, root, opts, func(rel string) error {
 		return addIndexedFile(files, rel, ix.max)
 	})
 	truncated := errors.Is(err, errIndexFull)

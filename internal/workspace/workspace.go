@@ -36,6 +36,7 @@ type Entry struct {
 	Path      string
 	IsDir     bool
 	IsSymlink bool
+	Outside   bool // The symlink resolves outside the workspace.
 	Size      int64
 	ModTime   time.Time
 }
@@ -132,19 +133,12 @@ func (w *Workspace) List(dir string) ([]Entry, error) {
 	w.mu.RLock()
 	defer w.mu.RUnlock()
 
-	entryPath, target, err := w.checkedPaths(dir)
+	entryRel, err := w.fileRelative(dir)
 	if err != nil {
 		return nil, err
 	}
-	entryRel, err := filepath.Rel(w.root, entryPath)
-	if err != nil {
-		return nil, err
-	}
-	targetRel, err := filepath.Rel(w.root, target)
-	if err != nil {
-		return nil, err
-	}
-	files, err := w.openRoot()
+	entryRel = filepath.Clean(entryRel)
+	files, targetRel, err := w.FileRoot(dir)
 	if err != nil {
 		return nil, err
 	}
@@ -193,10 +187,18 @@ func (w *Workspace) listEntry(files *os.Root, entryRel, targetRel, name string) 
 		Size: info.Size(), ModTime: info.ModTime(),
 	}
 	if entry.IsSymlink {
-		target, err := os.Stat(filepath.Join(w.root, rel))
+		target, err := w.resolveFile(files, rel)
+		if err == nil {
+			var targetInfo fs.FileInfo
+			targetInfo, err = files.Stat(target)
+			if err == nil {
+				entry.IsDir = targetInfo.IsDir()
+			}
+		}
 		switch {
 		case err == nil:
-			entry.IsDir = target.IsDir()
+		case errors.Is(err, ErrOutsideWorkspace):
+			entry.Outside = true
 		case !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR):
 			return Entry{}, err
 		}

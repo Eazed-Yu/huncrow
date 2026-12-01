@@ -618,7 +618,7 @@ func (w *Workbench) createCustomTheme() {
 			w.setColorTheme(created.ID)
 			w.toast(themeStrCreated(created.Name))
 			if created.FilePath != "" {
-				w.openFile(created.FilePath, false)
+				w.openExternalFile(created.FilePath, false)
 			}
 		})
 	}()

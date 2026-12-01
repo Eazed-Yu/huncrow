@@ -186,8 +186,12 @@ func (w *Workbench) loadDiff(t *docTab) {
 	gen := w.gen
 	d.gen = gen
 	var buf *editor.Buffer
+	diskFile := document.File{Path: d.file, Workspace: w.ws}
 	if ft := w.tabFor(d.file); ft != nil && ft.kind == kindText && ft.st != nil {
 		buf = ft.st.Buffer
+		if d.mode == diffDisk {
+			diskFile = ft.documentFile()
+		}
 	}
 	repo := w.git.repo
 	rel, inRepo := w.git.relPath(d.file)
@@ -226,7 +230,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 			return blobAt(rev, rel)
 		}
 		disk := func() string {
-			doc, err := document.Load(file, document.LoadOptions{Fallback: fallback})
+			doc, err := diskFile.Load(document.LoadOptions{Fallback: fallback})
 			switch {
 			case errors.Is(err, fs.ErrNotExist):
 				return ""

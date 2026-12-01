@@ -14,6 +14,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 const (
@@ -23,6 +24,7 @@ const (
 )
 
 type Query struct {
+	Workspace                       *workspace.Workspace // Optional open workspace identity.
 	Pattern                         string
 	Regex, CaseSensitive, WholeWord bool
 	Include, Exclude                []string
@@ -62,13 +64,14 @@ type Summary struct {
 }
 
 type searchOptions struct {
-	matcher lineMatcher
-	include globs
-	filter  bool
-	list    listOptions
-	load    document.LoadOptions
-	limit   int
-	overlay overlayIndex
+	matcher   lineMatcher
+	include   globs
+	filter    bool
+	list      listOptions
+	load      document.LoadOptions
+	limit     int
+	overlay   overlayIndex
+	workspace *workspace.Workspace
 }
 
 // Run emits each matching file serially and stops at the match limit or cancellation.
@@ -81,13 +84,21 @@ func Run(ctx context.Context, root string, q Query, emit func(FileResult)) (Summ
 	if err != nil {
 		return Summary{}, err
 	}
-	root, err = resolveRoot(root)
+	o.workspace, err = searchWorkspace(root, q.Workspace)
 	if err != nil {
 		return Summary{}, err
 	}
-	summary, err := runSearch(ctx, root, o, emit)
+	o.list.workspace = o.workspace
+	summary, err := runSearch(ctx, o.workspace.Root(), o, emit)
 	summary.Duration = time.Since(start)
 	return summary, err
+}
+
+func searchWorkspace(root string, ws *workspace.Workspace) (*workspace.Workspace, error) {
+	if ws != nil {
+		return ws, nil
+	}
+	return workspace.Open(root, workspace.Options{})
 }
 
 func resolveRoot(root string) (string, error) {
@@ -255,18 +266,25 @@ func searchFile(ctx context.Context, path string, o searchOptions) (FileResult, 
 }
 
 func (o searchOptions) fileText(path string) (string, FileResult, error) {
+	file := document.File{Path: path, Workspace: o.workspace}
 	if text, ok := o.overlay.text(path); ok {
 		if int64(len(text)) > o.load.MaxSize {
 			return "", FileResult{}, nil
 		}
-		stamp, err := document.Stat(path)
+		stamp, err := file.Stat()
 		if missingEntry(err) {
 			return text, FileResult{Path: path}, nil
 		}
-		return text, FileResult{Path: path, Stamp: stamp}, err
+		if errors.Is(err, workspace.ErrOutsideWorkspace) {
+			return "", FileResult{}, nil
+		}
+		if err != nil {
+			return "", FileResult{}, err
+		}
+		return text, FileResult{Path: path, Stamp: stamp}, nil
 	}
-	doc, err := document.Load(path, o.load)
-	if missingEntry(err) || errors.Is(err, document.ErrNotText) {
+	doc, err := file.Load(o.load)
+	if missingEntry(err) || errors.Is(err, document.ErrNotText) || errors.Is(err, workspace.ErrOutsideWorkspace) {
 		return "", FileResult{}, nil // The entry can disappear or change during enumeration.
 	}
 	if err != nil {

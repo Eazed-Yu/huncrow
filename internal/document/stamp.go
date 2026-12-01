@@ -12,10 +12,11 @@ import (
 // Stamp describes the file on disk. Sum is the SHA-256 of its original bytes,
 // or zero if Load returned TooLarge without reading the file.
 type Stamp struct {
-	Size    int64
-	ModTime time.Time
-	Sum     [32]byte
-	lossy   bool // The buffer associated with this stamp lost source characters.
+	Size            int64
+	ModTime         time.Time
+	Sum             [32]byte
+	WorkspaceTarget string // Resolved relative workspace target for a scoped file.
+	lossy           bool   // The buffer associated with this stamp lost source characters.
 }
 
 type State uint8

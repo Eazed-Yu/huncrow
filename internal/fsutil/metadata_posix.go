@@ -20,7 +20,10 @@ func createAtomicStage(dir string, _ atomicOriginal) (*os.File, func() error, er
 	if err != nil {
 		return nil, nil, err
 	}
-	cleanup := func() error { return removeAtomicStage(file.Name()) }
+	return prepareAtomicStage(file, func() error { return removeAtomicStage(file.Name()) })
+}
+
+func prepareAtomicStage(file *os.File, cleanup func() error) (*os.File, func() error, error) {
 	if err := clearStageACL(file); err != nil {
 		return nil, nil, errors.Join(err, file.Close(), cleanup())
 	}

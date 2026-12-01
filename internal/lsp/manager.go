@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 // Manager owns language servers and their open documents. Its methods are safe
@@ -19,15 +21,16 @@ type Manager struct {
 	env     []string
 	servers []*server
 
-	mu          sync.Mutex
-	docs        map[string]*document
-	closing     bool
-	stopped     chan struct{}
-	force       context.Context
-	forceStop   context.CancelFunc
-	workers     sync.WaitGroup
-	shutdownErr error
-	startGuard  func() error
+	mu             sync.Mutex
+	docs           map[string]*document
+	closing        bool
+	stopped        chan struct{}
+	force          context.Context
+	forceStop      context.CancelFunc
+	workers        sync.WaitGroup
+	shutdownErr    error
+	startGuard     func() error
+	workspaceFiles *workspace.Workspace
 
 	diagFn   func(string, int, []Diagnostic)
 	statusFn func([]ServerStatus)
@@ -83,6 +86,13 @@ func (m *Manager) SetStartGuard(check func() error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.startGuard = check
+}
+
+// SetWorkspaceFiles confines filesystem reads of navigation targets.
+func (m *Manager) SetWorkspaceFiles(ws *workspace.Workspace) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.workspaceFiles = ws
 }
 
 // OnStatus replaces the callback for future status changes. Callbacks execute

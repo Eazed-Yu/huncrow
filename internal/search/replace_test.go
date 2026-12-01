@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -27,6 +28,11 @@ func TestReplaceRegexKeepsEncodingAndEOL(t *testing.T) {
 	if _, err := document.Save(path, " cat-猫 cat-狗\n", document.UTF16LE, document.CRLF, document.Stamp{}, document.SaveOptions{}); err != nil {
 		t.Fatal(err)
 	}
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(path, 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
 	other := writeSearchFixture(t, root, "untouched.txt", "cat-猫")
 	q := Query{Pattern: `(cat)-(?P<animal>\pL)`, Regex: true, WholeWord: true, Include: []string{"target.txt"}, MaxResults: 1}
 	result, summary := collectSearch(t, root, q)
@@ -43,6 +49,15 @@ func TestReplaceRegexKeepsEncodingAndEOL(t *testing.T) {
 	}
 	if doc.Encoding != document.UTF16LE || doc.EOL != document.CRLF || doc.Text != " cat/猫/$\n cat/狗/$\n\n" {
 		t.Fatalf("updated document = %+v", doc)
+	}
+	if runtime.GOOS != "windows" {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mode := info.Mode().Perm(); mode != 0o640 {
+			t.Fatalf("replacement permissions = %o, want 640", mode)
+		}
 	}
 	if contents := readSearchFixture(t, other); contents != "cat-猫" {
 		t.Fatalf("untargeted file = %q", contents)

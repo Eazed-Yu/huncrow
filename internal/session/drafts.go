@@ -23,6 +23,7 @@ var ErrStaleDrafts = errors.New("session: stale draft snapshot")
 
 // Draft is a dirty buffer, including the last known version of its original file.
 type Draft struct {
+	External      bool              `json:"external,omitempty"`
 	Path          string            `json:"path"`
 	Text          string            `json:"text"`
 	Encoding      document.Encoding `json:"encoding"`

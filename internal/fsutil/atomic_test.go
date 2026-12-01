@@ -155,12 +155,46 @@ func assertEntries(t *testing.T, dir string, count int) {
 	}
 }
 
+func testWriteAtomic(t *testing.T, path string, data []byte, mode fs.FileMode, rooted bool) {
+	t.Helper()
+	if !rooted {
+		if err := WriteFileAtomic(path, data, mode); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	dir, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	if _, err := WriteRootAtomic(dir, filepath.Base(path), data, AtomicWriteOptions{Perm: mode}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestWriteFileAtomicCheckedCommit(t *testing.T) {
+	t.Run("ordinary", func(t *testing.T) { testAtomicCheckedCommit(t, false) })
+	t.Run("rooted", func(t *testing.T) { testAtomicCheckedCommit(t, true) })
+}
+
+func testAtomicCheckedCommit(t *testing.T, rooted bool) {
 	for _, create := range []bool{false, true} {
 		dir := t.TempDir()
 		path := filepath.Join(dir, "data")
 		conflict := errors.New("original file changed")
-		_, err := WriteFileAtomicChecked(path, []byte("pending"), AtomicWriteOptions{
+		write := WriteFileAtomicChecked
+		if rooted {
+			root, err := os.OpenRoot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer root.Close()
+			write = func(path string, data []byte, opts AtomicWriteOptions) (fs.FileInfo, error) {
+				return WriteRootAtomic(root, filepath.Base(path), data, opts)
+			}
+		}
+		_, err := write(path, []byte("pending"), AtomicWriteOptions{
 			Perm: 0o600, NoReplace: create,
 			BeforeCommit: func() error {
 				assertEntries(t, dir, 1)

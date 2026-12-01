@@ -372,6 +372,14 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		})
 		return
 	}
+	if e.Outside {
+		row.Tooltip(locales.WorkspacePathOutside()).Cursor(ui.CursorDefault)
+		row.Children(func() {
+			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning)
+			ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1)
+		})
+		return
+	}
 	row.Cursor(ui.CursorPointer)
 	row.Children(func() {
 		ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
@@ -616,6 +624,8 @@ func (w *Workbench) openSelected() {
 	path := w.selectedPath()
 	switch {
 	case path == "":
+	case w.tree.info[path].Outside:
+		w.toast(locales.WorkspacePathOutside())
 	case w.isDir(path):
 		if w.tree.state.Open.Has(path) {
 			w.tree.state.Open.Remove(path)
@@ -956,6 +966,12 @@ func (w *Workbench) dropOn(paths treeDrag, dir string, copying bool) {
 func (w *Workbench) moved(old, new string) {
 	for _, t := range w.tabs {
 		if p, ok := movedPath(t.path, old, new); ok {
+			if t.scope != nil && t.stamp.WorkspaceTarget != "" {
+				base := t.scope.Root()
+				if target, ok := movedPath(filepath.Join(base, t.stamp.WorkspaceTarget), old, new); ok {
+					t.stamp.WorkspaceTarget, _ = filepath.Rel(base, target)
+				}
+			}
 			t.path = p
 			t.pathGen++
 			if t.kind == kindLoading {

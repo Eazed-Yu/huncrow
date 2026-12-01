@@ -12,6 +12,11 @@ import (
 )
 
 func TestWriteFileAtomicPreservesACLAndXattr(t *testing.T) {
+	t.Run("ordinary", func(t *testing.T) { testPreservesACLAndXattr(t, false) })
+	t.Run("rooted", func(t *testing.T) { testPreservesACLAndXattr(t, true) })
+}
+
+func testPreservesACLAndXattr(t *testing.T, rooted bool) {
 	path := filepath.Join(t.TempDir(), "data")
 	if err := os.WriteFile(path, []byte("old"), 0o640); err != nil {
 		t.Fatal(err)
@@ -39,9 +44,7 @@ func TestWriteFileAtomicPreservesACLAndXattr(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := WriteFileAtomic(path, []byte("new content"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testWriteAtomic(t, path, []byte("new content"), 0o644, rooted)
 	assertFile(t, path, "new content", 0o640)
 	for name, want := range map[string][]byte{"system.posix_acl_access": acl, "user.huncrow": []byte("test metadata")} {
 		got := make([]byte, 128)

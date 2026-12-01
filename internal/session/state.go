@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 const stateVersion = 1
@@ -24,12 +25,13 @@ var ErrCorrupt = errors.New("session: state file is corrupt")
 
 // Tab describes an open editor. Mutation must be confined to one goroutine.
 type Tab struct {
-	Path   string  `json:"path"`   // Absolute file path.
-	Pinned bool    `json:"pinned"` // False for a preview tab.
-	Group  int     `json:"group"`  // Editor group 0 or 1.
-	Line   int     `json:"line"`   // Zero-based cursor line.
-	Col    int     `json:"col"`    // Zero-based cursor column.
-	Scroll float32 `json:"scroll"`
+	External bool    `json:"external,omitempty"`
+	Path     string  `json:"path"`   // Absolute file path.
+	Pinned   bool    `json:"pinned"` // False for a preview tab.
+	Group    int     `json:"group"`  // Editor group 0 or 1.
+	Line     int     `json:"line"`   // Zero-based cursor line.
+	Col      int     `json:"col"`    // Zero-based cursor column.
+	Scroll   float32 `json:"scroll"`
 }
 
 // State holds a workspace snapshot. Mutation must be confined to one goroutine.
@@ -53,6 +55,26 @@ type State struct {
 // Load reads a workspace snapshot, dropping tabs whose files have disappeared.
 // Missing and corrupt snapshots return an empty state for root.
 func Load(dir, root string) (State, error) {
+	return loadState(dir, root, func(t Tab) bool { return pathMissing(t.Path) })
+}
+
+// LoadWorkspace checks restored paths only within the original workspace scope.
+func LoadWorkspace(dir string, ws *workspace.Workspace) (State, error) {
+	return loadState(dir, ws.Root(), func(t Tab) bool {
+		if t.External {
+			return pathMissing(t.Path)
+		}
+		files, name, err := ws.FileRoot(t.Path)
+		if err != nil {
+			return true
+		}
+		defer files.Close()
+		info, err := files.Stat(name)
+		return err != nil || !info.Mode().IsRegular()
+	})
+}
+
+func loadState(dir, root string, missing func(Tab) bool) (State, error) {
 	empty := State{Root: root, Version: stateVersion, Active: [2]int{-1, -1}}
 	path, err := stateFilePath(dir, root, runtime.GOOS)
 	if err != nil {
@@ -73,7 +95,7 @@ func Load(dir, root string) (State, error) {
 	if loaded == nil {
 		return empty, fmt.Errorf("%w: %s: expected a JSON object", ErrCorrupt, path)
 	}
-	state.dropMissingTabs()
+	state.dropMissingTabs(missing)
 	state.deduplicateExpanded()
 	return state, nil
 }
@@ -108,11 +130,11 @@ func stateFilePath(dir, root, goos string) (string, error) {
 	return filepath.Join(dir, "workspaces", hex.EncodeToString(sum[:8])+".json"), nil
 }
 
-func (s *State) dropMissingTabs() {
+func (s *State) dropMissingTabs(missing func(Tab) bool) {
 	tabs := s.Tabs[:0]
 	active := [2]int{-1, -1}
 	for i, tab := range s.Tabs {
-		if pathMissing(tab.Path) {
+		if missing(tab) {
 			continue
 		}
 		group := tab.Group

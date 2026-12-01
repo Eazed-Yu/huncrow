@@ -13,6 +13,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/shellenv"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 type listOptions struct {
@@ -21,6 +22,7 @@ type listOptions struct {
 	git            string
 	trust          *gitx.WorkspaceIdentity
 	workspaceOnly  bool
+	workspace      *workspace.Workspace
 	env            []string
 }
 
@@ -171,15 +173,27 @@ type fileListing struct {
 	visit   func(string) error
 }
 
+func listingRoot(root string, ws *workspace.Workspace) (*os.Root, error) {
+	if ws == nil {
+		return os.OpenRoot(root)
+	}
+	files, _, err := ws.FileRoot(".")
+	return files, err
+}
+
 func openFileListing(ctx context.Context, root string, o listOptions, gitOnly bool, visit func(string) error) (fileListing, error) {
-	files, err := os.OpenRoot(root)
+	files, err := listingRoot(root, o.workspace)
 	if err != nil {
 		return fileListing{}, err
 	}
 	listing := fileListing{ctx: ctx, files: files, exclude: o.exclude, visit: visit}
 	if o.useIgnoreFiles {
 		if o.workspaceOnly || o.trust != nil {
-			listing.ignore, err = workspaceIgnoreMatcher(root, gitOnly)
+			var ignoreFiles *os.Root
+			ignoreFiles, err = files.OpenRoot(".")
+			if err == nil {
+				listing.ignore = workspaceIgnoreMatcher(ignoreFiles, gitOnly)
+			}
 		} else {
 			listing.ignore, err = newIgnoreMatcher(root, gitOnly)
 		}

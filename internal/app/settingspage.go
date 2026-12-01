@@ -235,7 +235,7 @@ func (w *Workbench) openKeybindings() {
 				return
 			}
 			w.watchSettings()
-			w.openFile(path, false)
+			w.openExternalFile(path, false)
 		})
 	}()
 }

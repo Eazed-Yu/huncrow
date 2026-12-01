@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -69,6 +70,7 @@ func (w *Workbench) load(t *docTab, keep bool) {
 
 type reloadSnapshot struct {
 	path                       string
+	file                       document.File
 	st                         *editor.State
 	stamp                      document.Stamp
 	loadGen, checkGen, pathGen uint64
@@ -78,7 +80,7 @@ type reloadSnapshot struct {
 
 func snapshotReload(t *docTab) reloadSnapshot {
 	s := reloadSnapshot{
-		path: t.path, st: t.st, stamp: t.stamp, loadGen: t.loadGen, checkGen: t.checkGen, pathGen: t.pathGen,
+		path: t.path, file: t.documentFile(), st: t.st, stamp: t.stamp, loadGen: t.loadGen, checkGen: t.checkGen, pathGen: t.pathGen,
 		metaVer: t.metaVer, deleted: t.deleted, conflict: t.conflict, force: t.force,
 	}
 	if t.st != nil {
@@ -101,7 +103,7 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 	before := snapshotReload(t)
 	o := document.LoadOptions{Encoding: enc, Fallback: w.fallbackEncoding()}
 	go func() {
-		doc, err := document.Load(before.path, o)
+		doc, err := before.file.Load(o)
 		long := false
 		var img ui.ImageSource
 		if err == nil {
@@ -308,15 +310,22 @@ func (w *Workbench) check(t *docTab) {
 	w.gen++
 	t.checkGen = w.gen
 	checkGen := t.checkGen
-	path, stamp, gen, pathGen := t.path, t.stamp, t.loadGen, t.pathGen
+	file, path, stamp, gen, pathGen := t.documentFile(), t.path, t.stamp, t.loadGen, t.pathGen
 	go func() {
-		state, err := document.Check(path, stamp)
+		state, err := file.Check(stamp)
 		w.update(func() {
-			if !w.hasTab(t) || t.path != path || t.pathGen != pathGen || t.loadGen != gen || t.checkGen != checkGen || t.stamp != stamp || err != nil {
+			if !w.hasTab(t) || t.path != path || t.pathGen != pathGen || t.loadGen != gen || t.checkGen != checkGen || t.stamp != stamp {
 				return
 			}
 			if saving := w.savingTab(t); saving != nil {
 				saving.recheck = true
+				return
+			}
+			if err != nil {
+				if errors.Is(err, workspace.ErrOutsideWorkspace) {
+					w.markDiskConflict(t)
+					t.err = err
+				}
 				return
 			}
 			switch state {
@@ -399,15 +408,15 @@ func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
 	before := snapshotReload(t)
 	result := w.prepareSave(t, before)
 	expect := t.stamp
-	if t.deleted {
+	if t.deleted && before.file.Workspace == nil {
 		expect = document.Stamp{}
 	}
 	o := document.SaveOptions{
 		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline,
-		Force: t.force && !t.deleted, SourceEncoding: t.savedEnc,
+		Force: t.force && !t.deleted, SourceEncoding: t.savedEnc, Recreate: t.deleted,
 	}
 	go func() {
-		result = result.write(before.path, expect, o)
+		result = result.writeFile(before.file, expect, o)
 		w.update(func() { w.saved(t, result) })
 	}()
 }
@@ -432,10 +441,14 @@ type saveResult struct {
 }
 
 func (result saveResult) write(path string, expect document.Stamp, opts document.SaveOptions) saveResult {
-	result.stamp, result.err = document.Save(path, result.text, result.enc, result.eol, expect, opts)
+	return result.writeFile(document.File{Path: path}, expect, opts)
+}
+
+func (result saveResult) writeFile(file document.File, expect document.Stamp, opts document.SaveOptions) saveResult {
+	result.stamp, result.err = file.Save(result.text, result.enc, result.eol, expect, opts)
 	result.written = document.PrepareText(result.text, opts)
 	if result.err == nil {
-		result.diskState, result.verifyErr = document.Check(path, result.stamp)
+		result.diskState, result.verifyErr = file.Check(result.stamp)
 	}
 	return result
 }
@@ -450,7 +463,7 @@ func (w *Workbench) saved(t *docTab, result saveResult) {
 	if current && t.recheck && result.err == nil && result.verifyErr == nil && result.diskState == document.Unchanged {
 		t.recheck = false
 		go func() {
-			result.diskState, result.verifyErr = document.Check(before.path, result.stamp)
+			result.diskState, result.verifyErr = before.file.Check(result.stamp)
 			w.update(func() { w.saved(t, result) })
 		}()
 		return
@@ -741,10 +754,10 @@ func (w *Workbench) fileStateBanner(c *ui.Context, p *theme.Palette, t *docTab, 
 // openExternally is a page's button opening the file in the app the
 // system gives it.
 func (w *Workbench) openExternally(c *ui.Context, p *theme.Palette, t *docTab) {
-	path, name := t.path, t.name()
+	file, name, stamp := t.documentFile(), t.name(), t.stamp
 	textButton(c.Key("notice-open-"+strconv.Itoa(t.id)), p, locales.ActionOpenExternally(), buttonNormal).OnClick(func() {
 		go func() {
-			if err := mygo.Shell.OpenPath(path); err != nil {
+			if err := openDocumentExternally(file, stamp); err != nil {
 				w.update(func() {
 					msg := locales.FileReadError(name, err.Error())
 					w.logf(outputApp, true, msg)
@@ -1009,7 +1022,7 @@ func (w *Workbench) openSettings() {
 		}
 		w.update(func() {
 			w.watchSettings()
-			w.openFile(path, false)
+			w.openExternalFile(path, false)
 		})
 	}()
 }

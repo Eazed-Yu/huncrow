@@ -145,8 +145,14 @@ func TestWorkspaceListSymlinks(t *testing.T) {
 	if len(entries) != 5 {
 		t.Fatalf("List root = %v", entries)
 	}
-	if entries[0].Name != "Adir" || !entries[0].IsDir || !entries[0].IsSymlink {
-		t.Errorf("out-of-root directory symlink = %#v", entries[0])
+	var outside workspace.Entry
+	for _, entry := range entries {
+		if entry.Name == "Adir" {
+			outside = entry
+		}
+	}
+	if !outside.Outside || outside.IsDir || !outside.IsSymlink {
+		t.Errorf("out-of-root directory symlink = %#v", outside)
 	}
 	for i, name := range []string{"dangling", "other-dangling"} {
 		if entry := entries[len(entries)-2+i]; entry.Name != name || entry.IsDir || !entry.IsSymlink {

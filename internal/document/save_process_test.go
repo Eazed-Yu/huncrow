@@ -14,9 +14,16 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 func TestSaveCoordinatesAcrossProcesses(t *testing.T) {
+	t.Run("ordinary", func(t *testing.T) { testSaveCoordinatesAcrossProcesses(t, false) })
+	t.Run("workspace", func(t *testing.T) { testSaveCoordinatesAcrossProcesses(t, true) })
+}
+
+func testSaveCoordinatesAcrossProcesses(t *testing.T, scoped bool) {
 	path := writeFixture(t, "shared.txt", "original")
 	expected := fixtureStamp(t, path)
 	dir, err := os.Open(filepath.Dir(path))
@@ -35,7 +42,7 @@ func TestSaveCoordinatesAcrossProcesses(t *testing.T) {
 			}
 		}
 	}()
-	child, input, output, stderr := startSaveHelper(t, path)
+	child, input, output, stderr := startSaveHelper(t, path, scoped)
 	if !output.Scan() || output.Text() != "ready" {
 		t.Fatalf("helper did not load the shared stamp: %q, %v", output.Text(), output.Err())
 	}
@@ -71,11 +78,14 @@ func TestSaveCoordinatesAcrossProcesses(t *testing.T) {
 	}
 }
 
-func startSaveHelper(t *testing.T, path string) (*exec.Cmd, io.WriteCloser, *bufio.Scanner, *bytes.Buffer) {
+func startSaveHelper(t *testing.T, path string, scoped bool) (*exec.Cmd, io.WriteCloser, *bufio.Scanner, *bytes.Buffer) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestSaveProcessHelper$")
 	cmd.Env = append(os.Environ(), "HUNCROW_TEST_SAVE_PATH="+path, "GORACE=atexit_sleep_ms=0")
+	if scoped {
+		cmd.Env = append(cmd.Env, "HUNCROW_TEST_SAVE_SCOPED=1")
+	}
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -103,12 +113,23 @@ func TestSaveProcessHelper(t *testing.T) {
 	if path == "" {
 		return
 	}
-	expected := fixtureStamp(t, path)
+	file := File{Path: path}
+	if os.Getenv("HUNCROW_TEST_SAVE_SCOPED") == "1" {
+		ws, err := workspace.Open(filepath.Dir(path), workspace.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		file = File{Path: filepath.Base(path), Workspace: ws}
+	}
+	doc, err := file.Load(LoadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	fmt.Println("ready")
 	if bufio.NewScanner(os.Stdin).Scan() {
 		t.Fatal("expected EOF to start save")
 	}
-	_, err := Save(path, "child", UTF8, LF, expected, SaveOptions{})
+	_, err = file.Save("child", doc.Encoding, doc.EOL, doc.Stamp, SaveOptions{})
 	if errors.Is(err, ErrConflict) {
 		os.Exit(2)
 	}

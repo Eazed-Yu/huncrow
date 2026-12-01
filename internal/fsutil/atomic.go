@@ -31,19 +31,32 @@ var ErrDestinationChanged = errors.New("fsutil: destination changed while stagin
 
 // WriteFileAtomicChecked stages and publishes data and returns the staged file
 // info. NoReplace publishes only if the destination does not already exist.
-func WriteFileAtomicChecked(path string, data []byte, o AtomicWriteOptions) (_ fs.FileInfo, err error) {
+func WriteFileAtomicChecked(path string, data []byte, o AtomicWriteOptions) (fs.FileInfo, error) {
 	absolute, err := uncleanAbs(path)
 	if err != nil {
 		return nil, err
 	}
+	return writeAtomic(pathAtomicTarget(absolute), data, o)
+}
+
+// Atomic writes share the metadata and commit checks for both path and rooted
+// operations. The target controls how names are opened and published.
+type atomicTarget interface {
+	openRegular() (*os.File, error)
+	createStage(atomicOriginal) (*os.File, func() error, error)
+	stageInfo(string) (fs.FileInfo, error)
+	publish(string, AtomicWriteOptions) error
+}
+
+func writeAtomic(target atomicTarget, data []byte, o AtomicWriteOptions) (fs.FileInfo, error) {
 	atomicCommitMu.Lock()
 	defer atomicCommitMu.Unlock()
 
-	source, err := openAtomicOriginal(absolute, o.NoReplace)
+	source, err := openAtomicOriginal(target, o.NoReplace)
 	if err != nil {
 		return nil, err
 	}
-	return stageAndPublish(absolute, data, o, source)
+	return stageAndPublish(target, data, o, source)
 }
 
 type atomicOriginal struct {
@@ -52,11 +65,11 @@ type atomicOriginal struct {
 	version [2]int64
 }
 
-func openAtomicOriginal(path string, noReplace bool) (_ atomicOriginal, err error) {
+func openAtomicOriginal(t atomicTarget, noReplace bool) (_ atomicOriginal, err error) {
 	if noReplace {
 		return atomicOriginal{}, nil
 	}
-	file, err := openAtomicRegular(path)
+	file, err := t.openRegular()
 	if errors.Is(err, fs.ErrNotExist) {
 		return atomicOriginal{}, nil
 	}
@@ -65,7 +78,7 @@ func openAtomicOriginal(path string, noReplace bool) (_ atomicOriginal, err erro
 	}
 	info, err := file.Stat()
 	if err == nil && !info.Mode().IsRegular() {
-		err = &fs.PathError{Op: "replace regular file", Path: path, Err: fs.ErrInvalid}
+		err = &fs.PathError{Op: "replace regular file", Path: file.Name(), Err: fs.ErrInvalid}
 	}
 	if err != nil {
 		return atomicOriginal{}, errors.Join(err, file.Close())
@@ -77,14 +90,13 @@ func openAtomicOriginal(path string, noReplace bool) (_ atomicOriginal, err erro
 	return atomicOriginal{file, info, version}, nil
 }
 
-func stageAndPublish(path string, data []byte, o AtomicWriteOptions, source atomicOriginal) (_ fs.FileInfo, err error) {
+func stageAndPublish(t atomicTarget, data []byte, o AtomicWriteOptions, source atomicOriginal) (_ fs.FileInfo, err error) {
 	defer func() {
 		if source.file != nil {
 			err = errors.Join(err, source.file.Close())
 		}
 	}()
-	dir, _ := filepath.Split(path)
-	temp, cleanup, err := createAtomicStage(dir, source)
+	temp, cleanup, err := t.createStage(source)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +105,7 @@ func stageAndPublish(path string, data []byte, o AtomicWriteOptions, source atom
 	if err := writeAndSync(temp, data, o.Perm.Perm(), source); err != nil {
 		return nil, err
 	}
-	info, err := os.Stat(temp.Name())
+	info, err := t.stageInfo(temp.Name())
 	if err != nil {
 		return nil, err
 	}
@@ -105,10 +117,10 @@ func stageAndPublish(path string, data []byte, o AtomicWriteOptions, source atom
 		}
 	}
 
-	return info, publishFile(temp.Name(), path, checkedAtomicOptions(path, o, source))
+	return info, t.publish(temp.Name(), checkedAtomicOptions(t, o, source))
 }
 
-func checkedAtomicOptions(path string, o AtomicWriteOptions, original atomicOriginal) AtomicWriteOptions {
+func checkedAtomicOptions(t atomicTarget, o AtomicWriteOptions, original atomicOriginal) AtomicWriteOptions {
 	check := o.BeforeCommit
 	o.NoReplace = original.info == nil
 	o.BeforeCommit = func() (err error) {
@@ -120,7 +132,7 @@ func checkedAtomicOptions(path string, o AtomicWriteOptions, original atomicOrig
 		if original.info == nil {
 			return nil
 		}
-		current, err := openAtomicOriginal(path, false)
+		current, err := openAtomicOriginal(t, false)
 		if err != nil {
 			return err
 		}
@@ -136,6 +148,25 @@ func checkedAtomicOptions(path string, o AtomicWriteOptions, original atomicOrig
 		return nil
 	}
 	return o
+}
+
+type pathAtomicTarget string
+
+func (t pathAtomicTarget) openRegular() (*os.File, error) {
+	return openAtomicRegular(string(t))
+}
+
+func (t pathAtomicTarget) createStage(source atomicOriginal) (*os.File, func() error, error) {
+	dir, _ := filepath.Split(string(t))
+	return createAtomicStage(dir, source)
+}
+
+func (t pathAtomicTarget) stageInfo(path string) (fs.FileInfo, error) {
+	return os.Stat(path)
+}
+
+func (t pathAtomicTarget) publish(path string, o AtomicWriteOptions) error {
+	return publishFile(path, string(t), o)
 }
 
 func writeAndSync(file *os.File, data []byte, perm fs.FileMode, source atomicOriginal) (err error) {

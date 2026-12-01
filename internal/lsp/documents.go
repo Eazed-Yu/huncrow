@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	documentfs "github.com/Licoy/huncrow/internal/document"
 )
 
 type document struct {
@@ -271,7 +273,18 @@ func (m *Manager) targetText(path string) (string, error) {
 		m.mu.Unlock()
 		return text, nil
 	}
+	ws := m.workspaceFiles
 	m.mu.Unlock()
+	if ws != nil {
+		doc, err := (documentfs.File{Path: path, Workspace: ws}).Load(documentfs.LoadOptions{MaxSize: 20 << 20})
+		if err != nil {
+			return "", err
+		}
+		if doc.Kind != documentfs.Text {
+			return "", documentfs.ErrNotText
+		}
+		return doc.Text, nil
+	}
 	info, err := os.Stat(path)
 	if err != nil {
 		return "", err

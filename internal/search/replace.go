@@ -4,11 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 
 	"github.com/Licoy/huncrow/internal/document"
-	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 type ReplaceTarget struct {
@@ -45,7 +43,7 @@ func Replace(ctx context.Context, root string, q Query, repl string, targets []R
 	// Latin-1 marks invalid UTF-8 without a BOM so their original bytes
 	// can be checked for conflicts before rejecting an unrecognized encoding.
 	load.Fallback = document.Latin1
-	root, err = resolveRoot(root)
+	ws, err := searchWorkspace(root, q.Workspace)
 	if err != nil {
 		return summary, err
 	}
@@ -54,7 +52,7 @@ func Replace(ctx context.Context, root string, q Query, repl string, targets []R
 		if err := ctx.Err(); err != nil {
 			return summary, err
 		}
-		n, err := plan.replaceFile(ctx, root, target)
+		n, err := plan.replaceFile(ctx, ws, target)
 		if err != nil {
 			if ctx.Err() != nil {
 				return summary, ctx.Err()
@@ -97,12 +95,9 @@ type replacement struct {
 	load    document.LoadOptions
 }
 
-func (r replacement) replaceFile(ctx context.Context, root string, target ReplaceTarget) (int, error) {
-	path, err := replacementPath(root, target.Path)
-	if err != nil {
-		return 0, conflictIfMissing(err)
-	}
-	doc, err := document.Load(path, r.load)
+func (r replacement) replaceFile(ctx context.Context, ws *workspace.Workspace, target ReplaceTarget) (int, error) {
+	file := document.File{Path: target.Path, Workspace: ws}
+	doc, err := file.Load(r.load)
 	if err != nil {
 		return 0, conflictIfMissing(err)
 	}
@@ -125,16 +120,7 @@ func (r replacement) replaceFile(ctx context.Context, root string, target Replac
 	if err := ctx.Err(); err != nil || n == 0 {
 		return 0, err
 	}
-	// Write through the already resolved path. A new symlink on that path
-	// must still pass the workspace boundary check before Save follows it.
-	destination, err := replacementPath(root, path)
-	if err != nil {
-		return 0, conflictIfMissing(err)
-	}
-	if destination != path {
-		return 0, document.ErrConflict
-	}
-	_, err = document.Save(path, updated, doc.Encoding, doc.EOL, target.Stamp, document.SaveOptions{})
+	_, err = file.Save(updated, doc.Encoding, doc.EOL, doc.Stamp, document.SaveOptions{})
 	if err != nil {
 		return 0, conflictIfMissing(err)
 	}
@@ -142,7 +128,7 @@ func (r replacement) replaceFile(ctx context.Context, root string, target Replac
 }
 
 func sameStamp(a, b document.Stamp) bool {
-	return a.Size == b.Size && a.Sum == b.Sum && a.ModTime.Equal(b.ModTime)
+	return (b.WorkspaceTarget == "" || a.WorkspaceTarget == b.WorkspaceTarget) && a.Size == b.Size && a.Sum == b.Sum && a.ModTime.Equal(b.ModTime)
 }
 
 func conflictIfMissing(err error) error {
@@ -150,39 +136,6 @@ func conflictIfMissing(err error) error {
 		return errors.Join(document.ErrConflict, err)
 	}
 	return err
-}
-
-func replacementPath(root, path string) (string, error) {
-	if !filepath.IsAbs(path) {
-		if !filepath.IsLocal(path) {
-			return "", fmt.Errorf("%w: %q", fsutil.ErrOutside, path)
-		}
-		// Keep component order so that a symlink before .. is resolved first.
-		path = root + string(filepath.Separator) + path
-	}
-	path, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return "", err
-	}
-	for ancestor := filepath.Dir(path); ; ancestor = filepath.Dir(ancestor) {
-		if root == ancestor {
-			return path, nil
-		}
-		if fsutil.EqualPath(root, ancestor) {
-			// A case-sensitive directory may have distinct paths differing only by case.
-			rootInfo, rootErr := os.Stat(root)
-			otherInfo, otherErr := os.Stat(ancestor)
-			if err := errors.Join(rootErr, otherErr); err != nil {
-				return "", err
-			}
-			if os.SameFile(rootInfo, otherInfo) {
-				return path, nil
-			}
-		}
-		if filepath.Dir(ancestor) == ancestor {
-			return "", fmt.Errorf("%w: %q", fsutil.ErrOutside, path)
-		}
-	}
 }
 
 func (r replacement) apply(ctx context.Context, text string) (string, int) {

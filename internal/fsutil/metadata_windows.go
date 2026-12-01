@@ -27,18 +27,22 @@ func openAtomicRegular(path string) (*os.File, error) {
 }
 
 func createAtomicStage(dir string, source atomicOriginal) (*os.File, func() error, error) {
+	return createWindowsAtomicStage(dir, source, nil)
+}
+
+func createWindowsAtomicStage(dir string, source atomicOriginal, target *rootWindowsTarget) (*os.File, func() error, error) {
 	user, err := windows.GetCurrentProcessToken().GetTokenUser()
 	if err != nil {
 		return nil, nil, err
 	}
 	sid := user.User.Sid.String()
-	stage, err := privateStageDirectory(dir, sid)
+	stage, removeDir, err := privateStageDirectory(dir, sid, target)
 	if err != nil {
 		return nil, nil, err
 	}
 	path := filepath.Join(stage, "data")
 	cleanup := func() error {
-		return errors.Join(removeAtomicStage(path), os.Remove(stage))
+		return errors.Join(removeAtomicStage(path), removeDir())
 	}
 	file, err := openWindowsStage(path, source, sid)
 	if err != nil {
@@ -47,22 +51,41 @@ func createAtomicStage(dir string, source atomicOriginal) (*os.File, func() erro
 	return file, cleanup, nil
 }
 
-func privateStageDirectory(dir, sid string) (string, error) {
+func privateStageDirectory(dir, sid string, target *rootWindowsTarget) (string, func() error, error) {
 	sd, err := windows.SecurityDescriptorFromString("D:P(A;OICI;FA;;;" + sid + ")")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
-	path := filepath.Join(dir, ".fsutil-write-"+rand.Text())
+	leaf := ".fsutil-write-" + rand.Text()
+	path := filepath.Join(dir, leaf)
+	if target != nil {
+		handle, err := openWindowsRelative(target.parent, leaf, windowsRelativeOpen{
+			access: windows.FILE_LIST_DIRECTORY, disposition: windows.FILE_CREATE,
+			options: windows.FILE_DIRECTORY_FILE, security: sd,
+		})
+		if err != nil {
+			return "", nil, err
+		}
+		cleanup := func() error {
+			return errors.Join(windows.CloseHandle(handle), target.dir.Remove(leaf))
+		}
+		// The parent now contains the private staging directory. Check the
+		// parent handle again before using file names with Win32 APIs.
+		if err := requireWindowsEntry(windows.Handle(target.parent.Fd()), dir, true); err != nil {
+			return "", nil, errors.Join(err, cleanup())
+		}
+		return path, cleanup, nil
+	}
 	name, err := windowsAtomicPath(path)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	attributes := &windows.SecurityAttributes{SecurityDescriptor: sd}
 	attributes.Length = uint32(unsafe.Sizeof(*attributes))
 	if err := windows.CreateDirectory(name, attributes); err != nil {
-		return "", &fs.PathError{Op: "create private staging directory", Path: path, Err: err}
+		return "", nil, &fs.PathError{Op: "create private staging directory", Path: path, Err: err}
 	}
-	return path, nil
+	return path, func() error { return os.Remove(path) }, nil
 }
 
 func openWindowsStage(path string, source atomicOriginal, sid string) (*os.File, error) {

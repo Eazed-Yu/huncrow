@@ -9875,3 +9875,45 @@ func WorkspaceTrustFailed(error string) string { return In(i18n.Locale()).Worksp
 func (msgs Messages) WorkspaceTrustFailed(error string) string {
 	return Catalog.Format(msgs.locale, "workspaceTrustFailed", map[string]any{"error": error})
 }
+
+// WorkspacePathOutside says "This link points outside the workspace. Use Open File to choose the document explicitly."
+// in the language the app shows.
+//
+// Message for a link that leads outside the open workspace.
+func WorkspacePathOutside() string { return In(i18n.Locale()).WorkspacePathOutside() }
+
+// WorkspacePathOutside says "This link points outside the workspace. Use Open File to choose the document explicitly."
+// in the language of msgs.
+//
+// Message for a link that leads outside the open workspace.
+func (msgs Messages) WorkspacePathOutside() string {
+	return Catalog.Format(msgs.locale, "workspacePathOutside", nil)
+}
+
+// OpenDocumentTitle says "Open File…"
+// in the language the app shows.
+//
+// Native file dialog title and File menu item.
+func OpenDocumentTitle() string { return In(i18n.Locale()).OpenDocumentTitle() }
+
+// OpenDocumentTitle says "Open File…"
+// in the language of msgs.
+//
+// Native file dialog title and File menu item.
+func (msgs Messages) OpenDocumentTitle() string {
+	return Catalog.Format(msgs.locale, "openDocumentTitle", nil)
+}
+
+// OpenDocumentFailed says "Could not open the file picker: {error}"
+// in the language the app shows.
+//
+// Error from the native file picker.
+func OpenDocumentFailed(error string) string { return In(i18n.Locale()).OpenDocumentFailed(error) }
+
+// OpenDocumentFailed says "Could not open the file picker: {error}"
+// in the language of msgs.
+//
+// Error from the native file picker.
+func (msgs Messages) OpenDocumentFailed(error string) string {
+	return Catalog.Format(msgs.locale, "openDocumentFailed", map[string]any{"error": error})
+}

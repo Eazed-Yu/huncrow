@@ -12,6 +12,7 @@ import (
 
 	mdpkg "github.com/Licoy/huncrow/internal/markdown"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
 
 // markdownMode selects how a Markdown-capable text tab is displayed.
@@ -135,6 +136,10 @@ func (w *Workbench) handleMarkdownLink(t *docTab, rawURL string) {
 		}
 	case mdpkg.AssetLocal:
 		if resolved != "" {
+			if w.ws == nil {
+				w.toast(locales.WorkspacePathOutside())
+				return
+			}
 			w.openFile(resolved, false)
 		}
 	}

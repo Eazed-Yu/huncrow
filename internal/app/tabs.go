@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -54,9 +55,11 @@ const (
 
 // docTab is a tab of the editor: a file and what shows it.
 type docTab struct {
-	id    int
-	group int // 0 = left/primary, 1 = right/secondary
-	path  string
+	id       int
+	group    int // 0 = left/primary, 1 = right/secondary
+	path     string
+	scope    *workspace.Workspace
+	external bool
 	// preview is the tab a single click opens, which the next one
 	// replaces, until it is edited or double-clicked.
 	preview      bool
@@ -287,7 +290,7 @@ func (w *Workbench) place() navEntry {
 	if t.kind == kindDiff {
 		return navEntry{}
 	}
-	e := navEntry{Path: t.path}
+	e := navEntry{Path: t.path, External: t.external}
 	if t.st != nil {
 		pos := t.st.CursorPos()
 		e.Line, e.Col = pos.Line, pos.Col
@@ -298,13 +301,42 @@ func (w *Workbench) place() navEntry {
 // openFile shows path in a tab of the active editor group: the tab showing it
 // already in that group, else the group's preview tab in its place, or a new
 // tab after the active one.
-func (w *Workbench) openFile(path string, preview bool) {
-	w.openFileInGroup(path, preview, w.activeGroup)
+func (w *Workbench) openFile(path string, preview bool) *docTab {
+	return w.openFileInGroup(path, preview, w.activeGroup)
+}
+
+// openExternalFile is reserved for paths chosen in a native file picker
+// and files belonging to the application's own configuration.
+func (w *Workbench) openExternalFile(path string, preview bool) *docTab {
+	return w.openDocument(path, preview, w.activeGroup, true)
+}
+
+func (t *docTab) documentFile() document.File {
+	return document.File{Path: t.path, Workspace: t.scope}
+}
+
+func (w *Workbench) scopedTab(path string, group int, external bool) *docTab {
+	for _, t := range w.tabs {
+		if (group < 0 || t.group == group) && t.path == path && t.external == external {
+			return t
+		}
+	}
+	return nil
 }
 
 // openFileInGroup opens path in editor group gi, reusing an existing tab in gi
 // or sharing *editor.Buffer with a peer tab open in the other group.
-func (w *Workbench) openFileInGroup(path string, preview bool, gi int) {
+func (w *Workbench) openFileInGroup(path string, preview bool, gi int) *docTab {
+	return w.openDocument(path, preview, gi, false)
+}
+
+func (w *Workbench) openDocument(path string, preview bool, gi int, external bool) *docTab {
+	scope := w.ws
+	if external {
+		scope = nil
+	} else if scope == nil {
+		return nil
+	}
 	if gi < 0 || gi > 1 {
 		gi = 0
 	}
@@ -313,15 +345,15 @@ func (w *Workbench) openFileInGroup(path string, preview bool, gi int) {
 	}
 	w.bottomMax = false
 	w.noteRecent(path)
-	if t := w.tabForInGroup(path, gi); t != nil {
+	if t := w.scopedTab(path, gi, external); t != nil {
 		if !preview {
 			t.preview = false
 		}
 		w.activate(t.id, true)
-		return
+		return t
 	}
 	w.nav.Visit(w.place())
-	peer := w.tabForInGroup(path, 1-gi)
+	peer := w.scopedTab(path, 1-gi, external)
 	canSharePeer := peer != nil && ((peer.kind == kindText && peer.st != nil && peer.st.Buffer != nil) || peer.kind == kindImage)
 	if preview {
 		for _, t := range w.tabs {
@@ -332,7 +364,7 @@ func (w *Workbench) openFileInGroup(path string, preview bool, gi int) {
 				} else {
 					w.lspCloseTab(t)
 				}
-				*t = docTab{id: t.id, group: gi, path: path, preview: true}
+				*t = docTab{id: t.id, group: gi, path: path, scope: scope, external: external, preview: true}
 				w.activeGroup = gi
 				w.groupActive[gi] = t.id
 				w.active = t.id
@@ -341,11 +373,11 @@ func (w *Workbench) openFileInGroup(path string, preview bool, gi int) {
 				} else {
 					w.load(t, false)
 				}
-				return
+				return t
 			}
 		}
 	}
-	t := &docTab{id: w.nextID, group: gi, path: path, preview: preview}
+	t := &docTab{id: w.nextID, group: gi, path: path, scope: scope, external: external, preview: preview}
 	w.nextID++
 	at := w.insertIndexForGroup(gi)
 	w.tabs = slices.Insert(w.tabs, at, t)
@@ -357,6 +389,7 @@ func (w *Workbench) openFileInGroup(path string, preview bool, gi int) {
 	} else {
 		w.load(t, false)
 	}
+	return t
 }
 
 // activate makes tab id the active one (and activates its editor group);
@@ -405,13 +438,19 @@ func (w *Workbench) goPlace(e navEntry) {
 		return
 	}
 	pos := editor.Pos{Line: e.Line, Col: e.Col}
-	t := w.tabFor(e.Path)
+	t := w.scopedTab(e.Path, -1, e.External)
 	if t == nil {
+		scope := w.ws
+		if e.External {
+			scope = nil
+		} else if scope == nil {
+			return
+		}
 		gi := w.activeGroup
 		if gi == 1 && !w.splitOpen {
 			gi = 0
 		}
-		t = &docTab{id: w.nextID, group: gi, path: e.Path, goTo: &pos}
+		t = &docTab{id: w.nextID, group: gi, path: e.Path, scope: scope, external: e.External, goTo: &pos}
 		w.nextID++
 		w.tabs = append(w.tabs, t)
 		w.activeGroup = gi

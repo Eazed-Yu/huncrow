@@ -82,10 +82,10 @@ func (w *Workbench) openFolder(dir string) {
 		}
 		if err == nil && stateDir != "" {
 			if !same {
-				st, stErr = session.Load(stateDir, ws.Root())
+				st, stErr = session.LoadWorkspace(stateDir, ws)
 				snapshot, draftErr = session.LoadDrafts(stateDir, ws.Root())
 				if draftErr == nil {
-					recovered = inspectDrafts(snapshot, fallback)
+					recovered = inspectWorkspaceDrafts(snapshot, fallback, ws)
 				}
 			}
 			_ = session.AddRecent(stateDir, ws.Root())

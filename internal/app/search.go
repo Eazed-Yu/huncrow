@@ -79,7 +79,8 @@ func (w *Workbench) searchQuery() search.Query {
 	s := &w.search
 	git, env, trust := w.searchGit()
 	return search.Query{
-		Pattern: s.query, Regex: s.re, CaseSensitive: s.caseSens, WholeWord: s.word,
+		Workspace: w.ws,
+		Pattern:   s.query, Regex: s.re, CaseSensitive: s.caseSens, WholeWord: s.word,
 		Include:        globs(s.include),
 		Exclude:        slices.Concat(w.set.SearchExclude, globs(s.exclude)),
 		UseIgnoreFiles: w.set.SearchUseIgnore,
@@ -225,7 +226,7 @@ func (w *Workbench) runSearch() {
 func (w *Workbench) unsavedTexts() map[string]string {
 	var texts map[string]string
 	for _, t := range w.tabs {
-		if t.kind != kindText || t.st == nil || !t.dirty() {
+		if t.kind != kindText || t.st == nil || t.external || !t.dirty() {
 			continue
 		}
 		if texts == nil {
@@ -618,8 +619,7 @@ func previewParts(m search.Match) (before, match, after string) {
 // openMatch opens path, in the preview tab unless pinned, and selects the
 // match.
 func (w *Workbench) openMatch(path string, m search.Match, preview bool) {
-	w.openFile(path, preview)
-	t := w.tabFor(path)
+	t := w.openFile(path, preview)
 	if t == nil {
 		return
 	}
@@ -655,7 +655,7 @@ func (w *Workbench) replaceResults(f *searchFile) {
 	var targets []search.ReplaceTarget
 	var buffers []*docTab
 	for _, f := range files {
-		if t := w.tabFor(f.res.Path); t != nil && t.dirty() && t.st != nil {
+		if t := w.scopedTab(f.res.Path, -1, false); t != nil && t.dirty() && t.st != nil {
 			buffers = append(buffers, t)
 			continue
 		}
@@ -698,7 +698,7 @@ func (w *Workbench) replaceResults(f *searchFile) {
 			}
 			w.toast(msg)
 			for _, tg := range targets {
-				if t := w.tabFor(tg.Path); t != nil {
+				if t := w.scopedTab(tg.Path, -1, false); t != nil {
 					w.check(t)
 				}
 			}

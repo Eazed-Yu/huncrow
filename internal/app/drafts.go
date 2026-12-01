@@ -49,7 +49,7 @@ func (w *Workbench) draftViews(exclude []int) []draftView {
 		seenPaths[path], seenBuffers[buffer] = true, true
 		views = append(views, draftView{
 			data: session.Draft{
-				Path: path, Encoding: tab.enc, EOL: tab.eol, Stamp: tab.stamp,
+				Path: path, External: tab.external, Encoding: tab.enc, EOL: tab.eol, Stamp: tab.stamp,
 				SavedEncoding: tab.savedEnc, SavedEOL: tab.savedEOL,
 			},
 			buffer: buffer, version: buffer.Version(),

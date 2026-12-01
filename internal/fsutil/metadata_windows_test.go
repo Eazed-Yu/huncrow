@@ -10,10 +10,13 @@ import (
 )
 
 func TestWriteFileAtomicPreservesACLAndStream(t *testing.T) {
+	t.Run("ordinary", func(t *testing.T) { testPreservesACLAndStream(t, false) })
+	t.Run("rooted", func(t *testing.T) { testPreservesACLAndStream(t, true) })
+}
+
+func testPreservesACLAndStream(t *testing.T, rooted bool) {
 	path := filepath.Join(t.TempDir(), "data")
-	if err := WriteFileAtomic(path, []byte("old"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	testWriteAtomic(t, path, []byte("old"), 0o600, rooted)
 	const flags = windows.DACL_SECURITY_INFORMATION
 	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, flags)
 	if err != nil {
@@ -28,9 +31,7 @@ func TestWriteFileAtomicPreservesACLAndStream(t *testing.T) {
 	if err := os.WriteFile(stream, []byte("original stream"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := WriteFileAtomic(path, []byte("new content"), 0o644); err != nil {
-		t.Fatal(err)
-	}
+	testWriteAtomic(t, path, []byte("new content"), 0o644, rooted)
 	assertFile(t, path, "new content", 0o600)
 	assertFile(t, stream, "original stream", 0o600)
 	current, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, flags)
