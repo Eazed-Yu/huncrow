@@ -3,51 +3,219 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
     paths-ignore:
-      - '**/*.md'
+      - '**.md'
       - '.docs/**'
-  pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - '.docs/**'
+      - 'LICENSE'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+
+# A version bump must leave the preceding run available for its tag to reuse.
+concurrency:
+  group: "ci-${{ github.ref }}${{ github.ref_type == 'branch' && startsWith(github.event.head_commit.message, 'chore(release): bump version to ') && '-release' || '' }}"
+  cancel-in-progress: true
+
 jobs:
-  check:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      test: ${{ steps.plan.outputs.test }}
+      build: ${{ steps.plan.outputs.build }}
+      version: ${{ steps.plan.outputs.version }}
+      beta-time: ${{ steps.plan.outputs.beta-time }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 25
+      - id: plan
+        shell: bash
         env:
-          # Keep checked-out line endings intact for gofmt, including on Windows.
-          GIT_CONFIG_COUNT: '1'
-          GIT_CONFIG_KEY_0: core.autocrlf
-          GIT_CONFIG_VALUE_0: 'false'
+          GH_TOKEN: ${{ github.token }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          test=true build=true beta_time=""
+          version="$(jq -r '.version' mygo.json)"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::mygo.json version must use x.y.z format."
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            tag="$GITHUB_REF_NAME"
+            if [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-beta-([0-9]{14})$ ]]; then
+              base="${BASH_REMATCH[1]}" beta_time="${BASH_REMATCH[2]}"
+              if [[ "$base" != "$version" ]]; then
+                echo "::error::Beta tag $tag must use mygo.json version $version."
+                exit 1
+              fi
+              if [[ ! "$beta_time" =~ ^20[2-9][0-9] ]] ||
+                ! python3 - "$beta_time" <<'PY'
+          from datetime import datetime
+          import sys
+
+          try:
+              datetime.strptime(sys.argv[1], "%Y%m%d%H%M%S")
+          except ValueError as error:
+              raise SystemExit(str(error))
+          PY
+              then
+                echo "::error::Beta tag $tag needs a valid UTC timestamp in 2020–2099 (yyyymmddhhmmss)."
+                exit 1
+              fi
+              version="${tag#v}"
+            elif [[ "$tag" != "v$version" ]]; then
+              echo "::error::Expected v$version or v$version-beta-<yyyymmddhhmmss>, got $tag."
+              exit 1
+            fi
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == branch &&
+            "${HEAD_MESSAGE%%$'\n'*}" == "chore(release): bump version to $version" ]] &&
+            [[ "$(git diff --no-renames --name-only HEAD^ HEAD)" == mygo.json ]] &&
+            [[ "$(git show HEAD^:mygo.json | jq -cS 'del(.version)')" == "$(jq -cS 'del(.version)' mygo.json)" ]]; then
+            echo "Version bump: its tag runs the checks."
+            test=false build=false
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ]]; then
+            if ! tested="$(bash .github/ci-reuse.sh "$GITHUB_REPOSITORY" "$(git rev-parse HEAD)")"; then
+              echo "::warning::Could not check for reusable CI; testing $GITHUB_REF_NAME."
+            elif [[ -n "$tested" ]]; then
+              echo "$GITHUB_REF_NAME reuses the passed CI run on main for $tested."
+              test=false
+              if [[ -z "$beta_time" ]]; then build=false; fi
+            fi
+          fi
+          printf 'test=%s\nbuild=%s\nversion=%s\nbeta-time=%s\n' "$test" "$build" "$version" "$beta_time" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: gofmt, vet, locales, test (race)
+    needs: plan
+    if: needs.plan.outputs.test == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Check formatting
-        shell: bash
         run: |
-          unformatted=$(gofmt -l .)
-          if [ -n "$unformatted" ]; then
-            printf '%s\n' "$unformatted"
+          unformatted="$(gofmt -l .)"
+          if [[ -n "$unformatted" ]]; then
+            printf '::error::gofmt needed on:\n%s\n' "$unformatted"
             exit 1
           fi
-      - name: Vet
-        run: go vet ./...
+      - run: go vet ./...
+      - name: Check locale keys
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          def keys(locale):
+              catalog = Path("locales", f"{locale}.json")
+              return {key for key in json.loads(catalog.read_text(encoding="utf-8")) if not key.startswith("@")}
+
+          expected = keys("en")
+          failed = False
+          for locale in ("zh-Hans", "zh-Hant"):
+              actual = keys(locale)
+              for label, difference in (("missing", expected - actual), ("extra", actual - expected)):
+                  if difference:
+                      print(f"::error file=locales/{locale}.json::{label} keys: {', '.join(sorted(difference))}")
+                      failed = True
+          raise SystemExit(failed)
+          PY
       - name: Test with race detector
         env:
           CGO_ENABLED: '1'
-        run: go test -race ./...
-      - name: Build
+        run: go test -race -count=1 -timeout 30m ./...
+      - name: Test release version bump
+        run: python3 .github/bump-test.py
+
+  test:
+    name: test (${{ matrix.os }})
+    needs: plan
+    if: needs.plan.outputs.test == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -count=1 ./...
+
+  build:
+    name: build ${{ matrix.goos }}/amd64+arm64
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, goos: darwin }
+          - { os: ubuntu-latest, goos: linux }
+          - { os: windows-latest, goos: windows }
+    defaults:
+      run:
         shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Cache NSIS
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: ~/AppData/Local/mygo/nsis-*
+          key: nsis-${{ hashFiles('go.sum') }}
+      - name: Configure beta build
+        if: needs.plan.outputs.beta-time != ''
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          BETA_TIME: ${{ needs.plan.outputs.beta-time }}
         run: |
-          goos=$(go env GOOS)
-          goarch=$(go env GOARCH)
-          go tool mygo build -platform "$goos/$goarch"
+          jq --arg v "$VERSION" --arg n "$BETA_TIME" '.version = $v | del(.updates)
+            | .macos.infoPlist.CFBundleShortVersionString = $v
+            | .macos.infoPlist.CFBundleVersion = $n' mygo.json > mygo.json.beta
+          mv mygo.json.beta mygo.json
+          echo "Beta build $VERSION: updates disabled."
+      - name: Build
+        run: go tool mygo build -platform ${{ matrix.goos }}/amd64,${{ matrix.goos }}/arm64
+      - name: Package Windows portable ZIPs
+        if: runner.os == 'Windows'
+        run: |
+          python .github/windows-portable-test.py
+          python .github/windows-portable.py build/windows-amd64 amd64
+          python .github/windows-portable.py build/windows-arm64 arm64
+      - name: List outputs
+        run: ls -la build/${{ matrix.goos }}-*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: huncrow-${{ needs.plan.outputs.version }}-${{ matrix.goos }}-amd64-arm64
+          retention-days: ${{ github.event_name == 'push' && github.ref_type == 'branch' && 7 || 0 }}
+          if-no-files-found: error
+          path: |
+            build/*/*.tar.gz
+            build/*/*.deb
+            build/*/*.rpm
+            build/*/*.dmg
+            build/*/*-setup-*.exe
+            build/*/*-portable.zip
+            build/*/install.sh
+            build/*/update-*.json

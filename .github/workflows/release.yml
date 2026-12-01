@@ -1,0 +1,300 @@
+name: Release
+on:
+  push:
+    tags: ['v*', '!v*-beta-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      dry_run: ${{ steps.check.outputs.dry_run }}
+      commit: ${{ steps.check.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version, release status and required secrets
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          version="$(jq -er '.version | strings' mygo.json)"
+          number='(0|[1-9][0-9]*)'
+          if ! [[ "$version" =~ ^$number\.$number\.$number$ ]]; then
+            echo "::error::mygo.json version must be a stable x.y.z version"
+            exit 1
+          fi
+          tag="v$version"
+          dry_run=true
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            dry_run=false
+            if [[ "$GITHUB_REF_TYPE" != tag || "$GITHUB_REF_NAME" != "$tag" ]]; then
+              echo "::error::The pushed tag must match $tag from mygo.json"
+              exit 1
+            fi
+            published="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
+              jq -sr --arg tag "$tag" 'any(.[][]; .tag_name == $tag and .draft == false)')"
+            if [[ "$published" == true ]]; then
+              echo "::error::Release $tag is already published"
+              exit 1
+            fi
+          fi
+          for name in MYGO_UPDATER_PRIVATE_KEY MACOS_CERTIFICATE_P12_BASE64 MACOS_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Required secret $name is missing, see .github/RELEASING.md"
+              exit 1
+            fi
+          done
+          commit="$(git rev-parse HEAD)"
+          printf 'version=%s\ntag=%s\ndry_run=%s\ncommit=%s\n' "$version" "$tag" "$dry_run" "$commit" >> "$GITHUB_OUTPUT"
+
+  release-notes:
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Generate release notes
+        id: cliff
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: ${{ needs.preflight.outputs.dry_run == 'true' && format('--unreleased --tag {0}', needs.preflight.outputs.tag) || '--latest' }} --use-branch-tags
+      - name: Write the release body and updater changelog
+        env:
+          CLIFF_NOTES: ${{ steps.cliff.outputs.changelog }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          mkdir -p release-notes
+          test -f "$CLIFF_NOTES"
+          if ! grep -q '[^[:space:]]' "$CLIFF_NOTES"; then
+            printf 'Builds for macOS, Windows and Linux.\n' > "$CLIFF_NOTES"
+          fi
+          cp "$CLIFF_NOTES" release-notes/release-notes.md
+          { printf '## %s\n\n' "$VERSION"; cat release-notes/release-notes.md; } > release-notes/CHANGELOG.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: release-notes/
+          if-no-files-found: error
+          overwrite: true
+
+  ci-gate:
+    needs: preflight
+    if: needs.preflight.outputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.preflight.outputs.tag }}
+      COMMIT: ${{ needs.preflight.outputs.commit }}
+    steps:
+      - name: Wait for CI on the same tag and commit
+        run: |
+          for attempt in $(seq 1 170); do
+            runs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&per_page=100" |
+              jq -sc --arg tag "$TAG" '[.[].workflow_runs[] | select(.head_branch == $tag) | {status, conclusion, html_url}]')"
+            if jq -e 'any(.[]; .conclusion == "success")' <<< "$runs" >/dev/null; then
+              echo "CI passed for $TAG at $COMMIT"
+              exit 0
+            fi
+            if jq -e 'length > 0 and all(.[]; .status == "completed")' <<< "$runs" >/dev/null; then
+              jq -r '.[] | "CI \(.conclusion): \(.html_url)"' <<< "$runs"
+              echo "::error::CI did not pass for $TAG. Re-run its failed jobs before retrying Release."
+              exit 1
+            fi
+            if [[ "$attempt" -ge 20 ]] && jq -e 'length == 0' <<< "$runs" >/dev/null; then
+              echo "::error::No CI run found for $TAG at $COMMIT"
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Timed out waiting for CI on $TAG"
+          exit 1
+
+  build:
+    needs: [preflight, release-notes, ci-gate]
+    if: >-
+      !cancelled() && needs.preflight.result == 'success' &&
+      needs.release-notes.result == 'success' &&
+      (needs.ci-gate.result == 'success' ||
+       (needs.preflight.outputs.dry_run == 'true' && needs.ci-gate.result == 'skipped'))
+    name: Build ${{ matrix.target }} (amd64 and arm64)
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, target: darwin }
+          - { runner: ubuntu-latest, target: linux }
+          - { runner: windows-latest, target: windows }
+    env:
+      BUILD_OS: ${{ matrix.target }}
+      VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Cache NSIS
+        if: runner.os == 'Windows'
+        uses: actions/cache@v6
+        with:
+          path: ~\AppData\Local\mygo\nsis-*
+          key: nsis-${{ hashFiles('go.sum') }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: release-notes
+      - name: Configure the updater changelog for this build
+        run: |
+          jq '.updates.changelog = "release-notes/CHANGELOG.md"' mygo.json > mygo.json.notes
+          mv mygo.json.notes mygo.json
+      - name: Prepare macOS signing and notarization
+        if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: bash .github/macos-release.sh prepare
+      - name: Build installers and sign update archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: go tool mygo build -platform "$BUILD_OS/amd64,$BUILD_OS/arm64"
+      - name: Verify macOS signature and notarization
+        if: runner.os == 'macOS'
+        run: |
+          for arch in amd64 arm64; do bash .github/macos-release.sh verify "$arch"; done
+      - name: Remove macOS signing credentials
+        if: always() && runner.os == 'macOS'
+        run: bash .github/macos-release.sh cleanup
+      - name: Package Windows portable ZIPs
+        if: runner.os == 'Windows'
+        run: |
+          for arch in amd64 arm64; do python .github/windows-portable.py "build/windows-$arch" "$arch"; done
+      - name: Verify update manifests and collect release assets
+        run: |
+          shopt -s nullglob
+          mkdir dist
+          for arch in amd64 arm64; do
+            target="$BUILD_OS-$arch"
+            dir="build/$target"
+            manifest="$dir/update-$target.json"
+            archive="huncrow-$VERSION-$target.tar.gz"
+            jq -e --arg version "$VERSION" --arg archive "$archive" --rawfile notes release-notes/release-notes.md '
+              .version == $version and (.url | endswith("/" + $archive)) and
+              (.signature | type == "string" and test("^[A-Za-z0-9+/]{86}==$")) and
+              (.notes != "" and .notes == ($notes | gsub("\r\n"; "\n") | gsub("^\\s+|\\s+$"; "")))
+            ' "$manifest" >/dev/null || { echo "::error::Invalid signed update manifest $manifest"; exit 1; }
+            files=("$manifest" "$dir/$archive" "$dir/"*.delta)
+            case "$BUILD_OS" in
+              darwin) files+=("$dir/huncrow-$VERSION-$arch.dmg") ;;
+              windows) files+=("$dir/huncrow-setup-$VERSION-$arch.exe" "$dir/huncrow-$VERSION-$target-portable.zip") ;;
+              linux) rpm_arch=$([[ "$arch" == amd64 ]] && echo x86_64 || echo aarch64)
+                     files+=("$dir/huncrow_${VERSION}_$arch.deb" "$dir/huncrow-$VERSION-1.$rpm_arch.rpm") ;;
+            esac
+            cp "${files[@]}" dist/
+          done
+          if [[ "$BUILD_OS" == linux ]]; then cp build/linux-amd64/install.sh dist/; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: assets-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  assemble:
+    needs: [preflight, build]
+    if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.preflight.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: assets-*
+          path: collected
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: release-notes
+      - name: Assemble assets, checksums and download links
+        run: |
+          mkdir -p release/dist
+          for os in darwin linux windows; do
+            for file in "collected/assets-$os/"*; do
+              if [[ -e "release/dist/${file##*/}" ]]; then
+                echo "::error::Duplicate release asset ${file##*/}"
+                exit 1
+              fi
+              cp "$file" release/dist/
+            done
+          done
+          sums="$(cd release/dist && sha256sum -- *)"
+          printf '%s\n' "$sums" > release/dist/SHA256SUMS
+          cp release-notes/release-notes.md release/release-notes.md
+          bash .github/release-download-notes.sh release/dist "$TAG" "$GITHUB_REPOSITORY" >> release/release-notes.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ needs.preflight.outputs.dry_run == 'true' && format('release-{0}-dry-run', needs.preflight.outputs.tag) || 'release-assets' }}
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    needs: [preflight, assemble]
+    if: github.event_name == 'push' && needs.preflight.outputs.dry_run == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.preflight.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: release
+      - name: Upload as a draft and publish as latest
+        run: |
+          marker='<!-- Draft created by release.yml -->'
+          api="repos/$GITHUB_REPOSITORY/releases"
+          releases="$(gh api --paginate "$api?per_page=100" |
+            jq -sc --arg tag "$TAG" '[.[][] | select(.tag_name == $tag) | {id, draft, body}]')"
+          if ! jq -e --arg marker "$marker" '
+            length <= 1 and all(.[]; .draft == true and ((.body // "") | sub("[[:space:]]+$"; "") | endswith($marker)))
+          ' <<< "$releases" >/dev/null; then
+            echo "::error::Release $TAG is published or its draft belongs to another publisher"
+            exit 1
+          fi
+          id="$(jq -r '.[0].id // empty' <<< "$releases")"
+          if [[ -n "$id" ]]; then gh api -X DELETE "$api/$id"; fi
+          { cat release/release-notes.md; printf '\n%s\n' "$marker"; } > draft.md
+          gh release create "$TAG" release/dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG" --notes-file draft.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file release/release-notes.md --draft=false --latest
