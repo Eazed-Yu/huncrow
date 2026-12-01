@@ -144,6 +144,8 @@ type Workbench struct {
 	ws           *workspace.Workspace
 	wsGen        uint64
 	wsStop       context.CancelFunc
+	wsCtx        context.Context
+	wsCancel     context.CancelFunc
 	trust        workspaceTrust
 	revokedTrust map[string]bool
 	opening      bool

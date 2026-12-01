@@ -1,6 +1,7 @@
 package app
 
 import (
+	"image"
 	"math"
 	"path/filepath"
 	"strconv"
@@ -99,11 +100,17 @@ func (w *Workbench) markdownTheme(p *theme.Palette) *mygomd.Theme {
 // the image cache alive across frames while refreshing theme and callbacks.
 func (w *Workbench) markdownOptions(p *theme.Palette, t *docTab) *mygomd.Options {
 	dir := filepath.Dir(t.path)
-	if t.mdOpts == nil || t.mdDir != dir {
-		t.mdOpts = &mygomd.Options{
-			LoadImage: mygomd.FileImages(dir),
+	if t.mdOpts == nil || t.mdDir != dir || t.mdImageRoot != w.ws {
+		t.mdOpts = &mygomd.Options{}
+		t.mdDir, t.mdImageRoot = dir, w.ws
+		if w.ws != nil && w.wsCtx != nil {
+			images := mdpkg.NewPreviewImages(w.wsCtx, w.ws, t.path)
+			t.mdOpts.LoadImage = func(source string) (ui.ImageSource, error) {
+				var bitmap ui.ImageSource
+				err := images.Load(source, func(img image.Image) { bitmap = ui.NewBitmap(img) })
+				return bitmap, err
+			}
 		}
-		t.mdDir = dir
 	}
 	opts := t.mdOpts
 	opts.Theme = w.markdownTheme(p)
@@ -131,7 +138,7 @@ func (w *Workbench) handleMarkdownLink(t *docTab, rawURL string) {
 			t.mdOpts.AnchorVersion++
 		}
 	case mdpkg.AssetRemote:
-		if resolved != "" {
+		if ui.SafeToOpen(resolved) {
 			w.services.OpenURL(resolved)
 		}
 	case mdpkg.AssetLocal:

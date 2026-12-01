@@ -102,6 +102,7 @@ type docTab struct {
 	mdMode             markdownMode
 	mdOpts             *mygomd.Options
 	mdDir              string
+	mdImageRoot        *workspace.Workspace
 	mdScroll           ui.ScrollState
 	mdLastEditorScroll float64
 	mdSyncInit         bool

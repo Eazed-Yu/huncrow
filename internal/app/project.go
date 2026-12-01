@@ -127,6 +127,7 @@ func (w *Workbench) openFolder(dir string) {
 // folder, and watches for changes on disk.
 func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session.State, same bool) {
 	w.ws = ws
+	w.wsCtx, w.wsCancel = context.WithCancel(context.Background())
 	w.degraded = false
 	w.tree.reset()
 	if !same {
@@ -146,7 +147,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 	if w.opts.Watcher == nil {
 		return
 	}
-	ctx, stop := context.WithCancel(context.Background())
+	ctx, stop := context.WithCancel(w.wsCtx)
 	w.wsStop = stop
 	err := ws.Watch(ctx, func(changes []workspace.Change) {
 		w.update(func() {
@@ -163,6 +164,10 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 
 // closeWorkspace stops the workspace open, if any.
 func (w *Workbench) closeWorkspace() {
+	if w.wsCancel != nil {
+		w.wsCancel()
+		w.wsCtx, w.wsCancel = nil, nil
+	}
 	w.stopWorkspaceTrust()
 	w.stopLSP()
 	w.stopIndex()

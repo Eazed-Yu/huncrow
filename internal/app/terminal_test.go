@@ -252,3 +252,16 @@ func TestMenuAccel(t *testing.T) {
 		t.Errorf("menuAccel(chord) = %q; want empty", got)
 	}
 }
+
+func TestTerminalConsumesBlockedLinks(t *testing.T) {
+	var opened []string
+	open := func(link string) { opened = append(opened, link) }
+	for _, link := range []string{"https://example.test/help", "file:///notes.txt", "./notes.txt"} {
+		if !openTerminalLink(open, link) {
+			t.Fatalf("terminal link event leaked to default handling: %q", link)
+		}
+	}
+	if len(opened) != 1 || opened[0] != "https://example.test/help" {
+		t.Fatalf("opened links: %v", opened)
+	}
+}

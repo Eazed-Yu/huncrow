@@ -195,6 +195,8 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 		DarkTheme:        initTheme,
 		ShellIntegration: true,
 		NoExitMessage:    true,
+		NoClipboardWrite: true,
+		OpenLink:         func(link string) bool { return openTerminalLink(w.services.OpenURL, link) },
 		MinimumContrast:  theme.TerminalMinContrast,
 		Padding:          terminal.Padding{X: theme.TerminalPadX, Y: theme.TerminalPadY},
 		OnTitle:          func(title string) { w.update(func() { s.title = title }) },
@@ -247,6 +249,15 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 			w.logf(outputApp, false, locales.OutputTerminalStarted(s.shell, s.dir))
 		})
 	}()
+}
+
+// openTerminalLink always handles the event so MyGo cannot fall back to
+// the system opener when a terminal supplies a disallowed URL.
+func openTerminalLink(open func(string), link string) bool {
+	if ui.SafeToOpen(link) {
+		open(link)
+	}
+	return true
 }
 
 // blankInherited returns env with the variables of inherited (which MyGo's
