@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"slices"
+	"time"
 )
 
 // Theme selects the workbench color scheme.
@@ -56,6 +57,8 @@ type Settings struct {
 	TerminalFontSize       float32
 	LSPServers             map[string][]string
 	LSPEnabled             bool
+	UpdateAutoCheck        bool
+	UpdateCheckInterval    string
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -86,7 +89,22 @@ func Defaults() Settings {
 		TerminalFontSize:       13,
 		LSPServers:             map[string][]string{},
 		LSPEnabled:             true,
+		UpdateAutoCheck:        true,
+		UpdateCheckInterval:    defaultUpdateCheckInterval,
 	}
+}
+
+// UpdateInterval returns the configured update check interval, or six hours if unsupported.
+func (s Settings) UpdateInterval() time.Duration {
+	interval := s.UpdateCheckInterval
+	if !slices.Contains(updateCheckIntervals, interval) {
+		interval = defaultUpdateCheckInterval
+	}
+	duration, err := time.ParseDuration(interval)
+	if err != nil {
+		panic(err) // Only package-defined intervals reach the parser.
+	}
+	return duration
 }
 
 // Warning describes an ignored setting or a syntax error. Line is one-based,

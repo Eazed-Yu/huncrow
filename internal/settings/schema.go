@@ -11,9 +11,12 @@ import (
 )
 
 const (
-	colorThemeKey          = "workbench.colorTheme"
-	colorCustomizationsKey = "workbench.colorCustomizations"
+	colorThemeKey              = "workbench.colorTheme"
+	colorCustomizationsKey     = "workbench.colorCustomizations"
+	defaultUpdateCheckInterval = "6h"
 )
+
+var updateCheckIntervals = []string{"1h", defaultUpdateCheckInterval, "12h", "24h", "168h"}
 
 type settingField struct {
 	key    string
@@ -58,6 +61,8 @@ var fields = [...]settingField{
 	field("terminal.fontSize", func(s *Settings) *float32 { return &s.TerminalFontSize }, validateFontSize),
 	field("lsp.servers", func(s *Settings) *map[string][]string { return &s.LSPServers }, nil),
 	field("lsp.enabled", func(s *Settings) *bool { return &s.LSPEnabled }, nil),
+	field("update.autoCheck", func(s *Settings) *bool { return &s.UpdateAutoCheck }, nil),
+	enumField("update.checkInterval", func(s *Settings) *string { return &s.UpdateCheckInterval }, updateCheckIntervals...),
 }
 
 var fieldsByKey = func() map[string]settingField {

@@ -22,6 +22,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `terminal.shell=""`,
 		`terminal.fontSize=13`, `lsp.servers={}`, `lsp.enabled=true`,
+		`update.autoCheck=true`, `update.checkInterval="6h"`,
 	}
 	enums := map[string][]string{
 		"workbench.theme":         {"system", "light", "dark"},
@@ -32,6 +33,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		"files.encoding":          {"utf-8", "utf-8-bom", "utf-16le", "utf-16be", "gbk", "gb18030", "big5", "shift_jis", "latin1"},
 		"files.eol":               {"auto", "lf", "crlf"},
 		"files.autoSave":          {"off", "afterDelay", "onFocusChange"},
+		"update.checkInterval":    {"1h", "6h", "12h", "24h", "168h"},
 	}
 	var got []string
 	for _, key := range keys {
