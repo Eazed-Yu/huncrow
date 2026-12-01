@@ -64,7 +64,7 @@ func (w *Workbench) openFolder(dir string) {
 type loadedFolder struct {
 	ws       *workspace.Workspace
 	same     bool
-	drafts   workspaceDrafts
+	drafts   loadedDrafts
 	state    session.State
 	stateErr error
 	trust    gitx.WorkspaceIdentity
@@ -144,7 +144,7 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 	}
 	w.setWorkspace(folder.ws, w.wsGen, folder.state, folder.same)
 	if folder.drafts.owner != nil {
-		w.installDrafts(folder.drafts)
+		w.installDrafts(folder.drafts, false)
 	}
 	w.rebuildAppMenu()
 	w.noteWorkspaceOpened(folder.ws.Root())

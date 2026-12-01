@@ -85,8 +85,8 @@ func (w *Workbench) pendingClose() *closeRequest {
 	if w.confirm != nil {
 		return w.confirm
 	}
-	if w.drafts != nil && w.drafts.closing != nil {
-		return w.drafts.closing.closeRequest
+	if w.draftClosing != nil {
+		return w.draftClosing.closeRequest
 	}
 	return w.closing
 }
@@ -101,7 +101,7 @@ func (w *Workbench) requestClose(req *closeRequest) {
 }
 
 func (w *Workbench) finishClose(req *closeRequest) {
-	if w.drafts != nil {
+	if w.drafts != nil || w.standaloneDrafts != nil {
 		w.closeAfterDrafts(req)
 		return
 	}

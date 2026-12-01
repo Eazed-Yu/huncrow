@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -11,13 +12,12 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// draftState belongs to one workspace and is owned by the UI thread.
+// draftState belongs to one draft store and is owned by the UI thread.
 type draftState struct {
 	owner                      *session.DraftOwner
 	committed, failed, writing uint64
 	views                      []draftView
 	latest                     session.DraftSnapshot
-	closing                    *draftClose
 }
 
 type draftView struct {
@@ -31,12 +31,12 @@ type draftClose struct {
 	before []reloadSnapshot
 }
 
-func (w *Workbench) draftViews(exclude []int) []draftView {
+func (w *Workbench) draftViews(exclude []int, standalone bool) []draftView {
 	var views []draftView
 	seenPaths := make(map[string]bool)
 	seenBuffers := make(map[*editor.Buffer]bool)
 	for _, tab := range w.tabs {
-		if tab.kind != kindText || tab.st == nil || !filepath.IsAbs(tab.path) ||
+		if (tab.access == standaloneDocument) != standalone || tab.kind != kindText || tab.st == nil || !filepath.IsAbs(tab.path) ||
 			slices.Contains(exclude, tab.id) || (!tab.needsClosePrompt() && w.savingTab(tab) == nil) {
 			continue
 		}
@@ -47,7 +47,7 @@ func (w *Workbench) draftViews(exclude []int) []draftView {
 		seenPaths[path], seenBuffers[buffer] = true, true
 		views = append(views, draftView{
 			data: session.Draft{
-				Path: path, External: tab.external, Encoding: tab.enc, EOL: tab.eol, Stamp: tab.stamp,
+				Path: path, External: tab.access != workspaceDocument, Encoding: tab.enc, EOL: tab.eol, Stamp: tab.stamp,
 				SavedEncoding: tab.savedEnc, SavedEOL: tab.savedEOL,
 			},
 			buffer: buffer, version: buffer.Version(),
@@ -73,30 +73,35 @@ func (s *draftState) capture(views []draftView) {
 }
 
 func (w *Workbench) syncDrafts() {
-	s := w.drafts
-	if s == nil || w.shutDown {
+	if w.shutDown {
 		return
 	}
-	close := s.closing
-	if close != nil && w.draftCloseChanged(close) {
-		s.closing = nil
-		s.capture(w.draftViews(nil))
-		w.writeDrafts(s)
-		w.requestClose(close.closeRequest)
+	closing := w.draftClosing
+	if closing != nil && w.draftCloseChanged(closing) {
+		w.draftClosing = nil
+		w.syncDrafts()
+		w.requestClose(closing.closeRequest)
 		return
 	}
 	var exclude []int
-	if close != nil {
-		exclude = close.ids
+	if closing != nil {
+		exclude = closing.ids
 	}
-	s.capture(w.draftViews(exclude))
-	if s.committed == s.latest.Sequence && s.writing == 0 && close != nil {
-		s.closing = nil
-		w.finalizeClose(close.closeRequest)
-		return
+	ready := true
+	for _, s := range w.draftStates() {
+		if s != nil {
+			s.capture(w.draftViews(exclude, s == w.standaloneDrafts))
+			w.writeDrafts(s)
+			ready = ready && s.committed == s.latest.Sequence && s.writing == 0
+		}
 	}
-	w.writeDrafts(s)
+	if ready && closing != nil {
+		w.draftClosing = nil
+		w.finalizeClose(closing.closeRequest)
+	}
 }
+
+func (w *Workbench) draftStates() [2]*draftState { return [2]*draftState{w.drafts, w.standaloneDrafts} }
 
 func (w *Workbench) writeDrafts(s *draftState) {
 	snapshot := s.latest
@@ -110,26 +115,26 @@ func (w *Workbench) writeDrafts(s *draftState) {
 	}()
 }
 
-// flushDrafts captures the UI's final revision before releasing the owner.
-// The owner serializes this write with any background snapshot already in flight.
-func (w *Workbench) flushDrafts() error {
-	s := w.drafts
-	if s == nil {
-		return nil
-	}
+// flushDrafts captures the UI's final revision before releasing the owners.
+// Each owner serializes its write with any background snapshot already in flight.
+func (w *Workbench) flushDrafts() (err error) {
 	var exclude []int
-	if close := s.closing; close != nil && !w.draftCloseChanged(close) {
-		exclude = close.ids
+	if closing := w.draftClosing; closing != nil && !w.draftCloseChanged(closing) {
+		exclude = closing.ids
 	}
-	s.capture(w.draftViews(exclude))
-	if s.latest.Sequence == s.committed {
-		return nil
+	for _, s := range w.draftStates() {
+		if s != nil {
+			s.capture(w.draftViews(exclude, s == w.standaloneDrafts))
+			if s.latest.Sequence != s.committed {
+				err = errors.Join(err, s.owner.Flush(s.latest))
+			}
+		}
 	}
-	return s.owner.Flush(s.latest)
+	return err
 }
 
 func (w *Workbench) draftsWritten(s *draftState, sequence uint64, err error) {
-	if w.drafts != s || w.shutDown || s.writing != sequence {
+	if (w.drafts != s && w.standaloneDrafts != s) || w.shutDown || s.writing != sequence {
 		return
 	}
 	s.writing = 0
@@ -138,10 +143,10 @@ func (w *Workbench) draftsWritten(s *draftState, sequence uint64, err error) {
 		msg := locales.DraftWriteFailed(err.Error())
 		w.logf(outputApp, true, msg)
 		w.toast(msg)
-		if s.closing != nil {
-			s.closing.cancelClose()
+		if w.draftClosing != nil {
+			w.draftClosing.cancelClose()
+			w.draftClosing = nil
 		}
-		s.closing = nil
 	} else {
 		s.committed = sequence
 	}
@@ -155,9 +160,13 @@ func (w *Workbench) closeAfterDrafts(req *closeRequest) {
 			before[i] = snapshotReload(tab)
 		}
 	}
-	w.drafts.closing = &draftClose{closeRequest: req, before: before}
+	w.draftClosing = &draftClose{closeRequest: req, before: before}
 	// Retrying an explicit close may retry the same snapshot after a write error.
-	w.drafts.failed = 0
+	for _, s := range w.draftStates() {
+		if s != nil {
+			s.failed = 0
+		}
+	}
 	w.syncDrafts()
 }
 
@@ -181,6 +190,10 @@ func (w *Workbench) draftCloseChanged(req *draftClose) bool {
 }
 
 func (w *Workbench) draftsNeedClose() bool {
-	s := w.drafts
-	return s != nil && (s.writing != 0 || len(s.views) != 0 || s.latest.Sequence != s.committed)
+	for _, s := range w.draftStates() {
+		if s != nil && (s.writing != 0 || len(s.views) != 0 || s.latest.Sequence != s.committed) {
+			return true
+		}
+	}
+	return false
 }

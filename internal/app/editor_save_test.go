@@ -145,7 +145,7 @@ func TestSaveVerificationErrorRetainsDraftAndReportsFailure(t *testing.T) {
 	if !tab.conflict || tab.saveErr != fs.ErrPermission || w.canCloseImmediately() {
 		t.Fatal("an unreadable post-save destination must keep the in-memory copy protected")
 	}
-	views := w.draftViews(nil)
+	views := w.draftViews(nil, false)
 	if len(views) != 1 || views[0].buffer.String() != "old" {
 		t.Fatal("failed disk verification dropped the current draft")
 	}

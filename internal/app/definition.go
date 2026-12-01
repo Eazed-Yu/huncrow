@@ -71,7 +71,7 @@ func (w *Workbench) goToDefinition(t *docTab, offset int) {
 	// text without touching UI state from the background goroutine.
 	openTexts := make(map[string]string, len(w.tabs))
 	for _, tab := range w.tabs {
-		if lspEligible(tab) && !tab.external {
+		if lspEligible(tab) && tab.access == workspaceDocument {
 			openTexts[filepath.Clean(tab.path)] = tab.st.Buffer.String()
 		}
 	}

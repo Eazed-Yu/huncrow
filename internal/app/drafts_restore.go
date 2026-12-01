@@ -18,7 +18,7 @@ type recoveredDraft struct {
 	err   error
 }
 
-func inspectWorkspaceDrafts(snapshot session.DraftSnapshot, fallback document.Encoding, ws *workspace.Workspace) []recoveredDraft {
+func inspectDrafts(snapshot session.DraftSnapshot, fallback document.Encoding, ws *workspace.Workspace) []recoveredDraft {
 	records := make([]recoveredDraft, 0, len(snapshot.Drafts))
 	for _, draft := range snapshot.Drafts {
 		record := recoveredDraft{draft: draft}
@@ -50,32 +50,40 @@ func inspectWorkspaceDrafts(snapshot session.DraftSnapshot, fallback document.En
 	return records
 }
 
-func (w *Workbench) installDrafts(drafts workspaceDrafts) {
+func (w *Workbench) installDrafts(drafts loadedDrafts, standalone bool) {
 	s := &draftState{owner: drafts.owner, committed: drafts.snapshot.Sequence, latest: drafts.snapshot}
-	w.drafts = s
+	if standalone {
+		w.standaloneDrafts = s
+	} else {
+		w.drafts = s
+	}
 	restored := make(map[string]bool, len(drafts.records))
 	for _, record := range drafts.records {
-		w.installDraft(record)
+		w.installDraft(record, standalone)
 		restored[record.draft.Path] = true
 	}
-	for _, view := range w.draftViews(nil) {
+	for _, view := range w.draftViews(nil, standalone) {
 		if restored[view.data.Path] {
 			s.views = append(s.views, view)
 		}
 	}
 }
 
-func (w *Workbench) installDraft(record recoveredDraft) {
+func (w *Workbench) installDraft(record recoveredDraft, standalone bool) {
 	d := record.draft
+	access := storedDocumentAccess(d.External)
+	if standalone {
+		access = standaloneDocument
+	}
 	var views []*docTab
 	for _, t := range w.tabs {
-		if t.path != "" && t.external == d.External && fsutil.EqualPath(t.path, d.Path) {
+		if t.path != "" && t.access == access && fsutil.EqualPath(t.path, d.Path) {
 			views = append(views, t)
 		}
 	}
 	if len(views) == 0 {
-		t := &docTab{id: w.nextID, group: w.activeGroup, path: d.Path, external: d.External}
-		if !d.External {
+		t := &docTab{id: w.nextID, group: w.activeGroup, path: d.Path, access: access}
+		if access == workspaceDocument {
 			t.scope = w.ws
 		}
 		w.nextID++

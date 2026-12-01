@@ -224,6 +224,9 @@ func (w *Workbench) openKeybindings() {
 		w.activate(t.id, true)
 		return
 	}
+	if w.ws == nil && !w.ensureStandaloneDrafts(w.openKeybindings) {
+		return
+	}
 	go func() {
 		var err error
 		if _, statErr := document.Stat(path); errors.Is(statErr, fs.ErrNotExist) {

@@ -32,7 +32,7 @@ type Draft struct {
 	SavedEOL      document.EOL      `json:"savedEol,omitempty"`
 }
 
-// DraftSnapshot holds all dirty buffers for a workspace. The caller owns Drafts
+// DraftSnapshot holds all dirty buffers for one draft store. The caller owns Drafts
 // and must keep it immutable during SaveDrafts.
 type DraftSnapshot struct {
 	Sequence uint64  `json:"sequence"`
@@ -67,7 +67,7 @@ func SaveDrafts(dir, root string, snapshot DraftSnapshot) (err error) {
 }
 
 func saveDrafts(path, root string, snapshot DraftSnapshot) error {
-	if err := validateDrafts(snapshot.Drafts); err != nil {
+	if err := validateDrafts(root, snapshot.Drafts); err != nil {
 		return err
 	}
 	current, err := readDrafts(path, root)
@@ -112,7 +112,7 @@ func readDrafts(path, root string) (DraftSnapshot, error) {
 	if file.Version != draftVersion || file.Root != root || file.Sequence == 0 {
 		return DraftSnapshot{}, fmt.Errorf("%w: invalid draft header in %s", ErrCorrupt, path)
 	}
-	if err := validateDrafts(file.Drafts); err != nil {
+	if err := validateDrafts(root, file.Drafts); err != nil {
 		return DraftSnapshot{}, fmt.Errorf("%w: %s: %w", ErrCorrupt, path, err)
 	}
 	return file.DraftSnapshot, nil
@@ -131,11 +131,14 @@ func checkPrivateDraftPath(path string, directory bool) error {
 	return nil
 }
 
-func validateDrafts(drafts []Draft) error {
+func validateDrafts(root string, drafts []Draft) error {
 	seen := make(map[string]bool, len(drafts))
 	for _, d := range drafts {
 		if !validDraftPath(d.Path) || filepath.Clean(d.Path) != d.Path || !utf8.ValidString(d.Text) || seen[d.Path] {
 			return fmt.Errorf("session: invalid or duplicate draft for %q", d.Path)
+		}
+		if root == "" && (!d.External || d.Stamp.WorkspaceTarget != "") {
+			return fmt.Errorf("session: invalid standalone source for %q", d.Path)
 		}
 		seen[d.Path] = true
 	}

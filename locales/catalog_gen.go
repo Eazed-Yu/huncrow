@@ -53,13 +53,13 @@ func (msgs Messages) BannerRecoveredDraft() string {
 // DraftRestoreFailed says "Could not restore editor drafts: {error}"
 // in the language the app shows.
 //
-// Toast and log for a failure opening the workspace recovery drafts.
+// Toast and log for a failure opening editor recovery drafts.
 func DraftRestoreFailed(error string) string { return In(i18n.Locale()).DraftRestoreFailed(error) }
 
 // DraftRestoreFailed says "Could not restore editor drafts: {error}"
 // in the language of msgs.
 //
-// Toast and log for a failure opening the workspace recovery drafts.
+// Toast and log for a failure opening editor recovery drafts.
 func (msgs Messages) DraftRestoreFailed(error string) string {
 	return Catalog.Format(msgs.locale, "draftRestoreFailed", map[string]any{"error": error})
 }
@@ -108,6 +108,20 @@ func WorkspaceDraftsInUse(path string) string { return In(i18n.Locale()).Workspa
 // ownership.
 func (msgs Messages) WorkspaceDraftsInUse(path string) string {
 	return Catalog.Format(msgs.locale, "workspaceDraftsInUse", map[string]any{"path": path})
+}
+
+// StandaloneDraftsInUse says "Standalone documents are open in another Huncrow window. Close that window to open them here."
+// in the language the app shows.
+//
+// Shown when another Huncrow instance holds ownership of standalone drafts.
+func StandaloneDraftsInUse() string { return In(i18n.Locale()).StandaloneDraftsInUse() }
+
+// StandaloneDraftsInUse says "Standalone documents are open in another Huncrow window. Close that window to open them here."
+// in the language of msgs.
+//
+// Shown when another Huncrow instance holds ownership of standalone drafts.
+func (msgs Messages) StandaloneDraftsInUse() string {
+	return Catalog.Format(msgs.locale, "standaloneDraftsInUse", nil)
 }
 
 // SaveAsCopyStillOpen says "Saved a copy at {name}. The original tab is still open."

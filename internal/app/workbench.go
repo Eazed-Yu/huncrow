@@ -128,14 +128,18 @@ type Workbench struct {
 
 	// saver debounces workspace state writes; sessionReady guards against
 	// saving before a workspace's initial session has been restored.
-	saver         *session.Saver
-	drafts        *draftState
-	sessionReady  bool
-	lastSession   session.State
-	recentFolders []session.RecentEntry
-	recentGen     uint64
-	projects      projectPicker
-	shutDown      bool
+	saver             *session.Saver
+	drafts            *draftState
+	standaloneDrafts  *draftState
+	draftClosing      *draftClose
+	standaloneLoading bool
+	standalonePending []func()
+	sessionReady      bool
+	lastSession       session.State
+	recentFolders     []session.RecentEntry
+	recentGen         uint64
+	projects          projectPicker
+	shutDown          bool
 
 	openingWorkspace bool
 	folderLoad       uint64
@@ -338,11 +342,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	w.loadUserThemes()
 	w.watchThemes()
 	w.loadFonts()
-	if w.opts.Open != "" {
-		w.openFolder(w.opts.Open)
-	} else {
-		w.loadRecent(true)
-	}
+	w.loadStandaloneDrafts(true)
 }
 
 // View builds the window's content.

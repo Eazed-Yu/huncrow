@@ -251,7 +251,7 @@ func (w *Workbench) peerTabs(t *docTab) []*docTab {
 			continue
 		}
 		sameBuf := t.st != nil && t.st.Buffer != nil && o.st != nil && o.st.Buffer == t.st.Buffer
-		samePath := t.path != "" && o.path == t.path && o.external == t.external
+		samePath := t.path != "" && o.path == t.path && o.access == t.access
 		if sameBuf || samePath {
 			peers = append(peers, o)
 		}
@@ -266,7 +266,7 @@ func (w *Workbench) textPeerTab(t *docTab) *docTab {
 		return nil
 	}
 	for _, o := range w.tabs {
-		if o != t && o.path == t.path && o.external == t.external && o.kind == kindText && o.st != nil && o.st.Buffer != nil {
+		if o != t && o.path == t.path && o.access == t.access && o.kind == kindText && o.st != nil && o.st.Buffer != nil {
 			return o
 		}
 	}
@@ -283,7 +283,7 @@ func (w *Workbench) hasSurvivingPeer(t *docTab, closing map[int]bool) bool {
 		if o == t || closing[o.id] {
 			continue
 		}
-		if o.path == t.path && o.external == t.external && o.kind == kindText && o.st != nil {
+		if o.path == t.path && o.access == t.access && o.kind == kindText && o.st != nil {
 			return true
 		}
 	}
@@ -303,7 +303,7 @@ func (dst *docTab) copyFileState(src *docTab) {
 // populatePeerTab copies the document into a separate editor view with its own
 // caret, selection and scroll position.
 func (w *Workbench) populatePeerTab(dst, src *docTab) {
-	dst.path, dst.scope, dst.external = src.path, src.scope, src.external
+	dst.path, dst.scope, dst.access = src.path, src.scope, src.access
 	dst.copyFileState(src)
 	dst.indentOverride = src.indentOverride
 	dst.langOverride = src.langOverride
@@ -437,7 +437,7 @@ func (w *Workbench) splitTab(id int) {
 	w.nav.Visit(w.place())
 	w.splitOpen = true
 
-	if existing := w.scopedTab(src.path, dst, src.external); existing != nil {
+	if existing := w.scopedTab(src.path, dst, src.access); existing != nil {
 		w.activeGroup = dst
 		w.groupActive[dst] = existing.id
 		w.active = existing.id
@@ -471,15 +471,19 @@ func (w *Workbench) openFileToSide(path string, preview bool) {
 		w.splitTab(tab.id)
 		return
 	}
-	w.openDocumentToSide(path, preview, tab != nil && tab.external)
+	access := workspaceDocument
+	if tab != nil {
+		access = tab.access
+	}
+	w.openDocumentToSide(path, preview, access)
 }
 
-func (w *Workbench) openDocumentToSide(path string, preview, external bool) {
+func (w *Workbench) openDocumentToSide(path string, preview bool, access documentAccess) {
 	dst := 0
 	if len(w.tabs) != 0 {
 		dst = 1 - w.activeGroup
 	}
-	if tab := w.openDocument(path, preview, dst, external); tab != nil {
+	if tab := w.openDocument(path, preview, dst, access); tab != nil {
 		w.focusGroupPending = tab.group + 1
 	}
 }
@@ -507,7 +511,7 @@ func (w *Workbench) moveTabToOtherGroup(id int) {
 	dstGroup := 1 - srcGroup
 	w.bottomMax = false
 
-	if existing := w.scopedTab(t.path, dstGroup, t.external); existing != nil {
+	if existing := w.scopedTab(t.path, dstGroup, t.access); existing != nil {
 		if !t.preview {
 			existing.preview = false
 		}

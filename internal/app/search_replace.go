@@ -77,7 +77,7 @@ func (w *Workbench) replaceResults(f *searchFile) {
 			sum.Skipped = append(sum.Skipped, local.Skipped...)
 			w.reportReplacement(sum, err)
 			for _, target := range targets {
-				if tab := w.scopedTab(target.Path, -1, false); tab != nil {
+				if tab := w.scopedTab(target.Path, -1, workspaceDocument); tab != nil {
 					w.check(tab)
 				}
 			}
@@ -89,7 +89,7 @@ func (w *Workbench) replaceResults(f *searchFile) {
 // replaceInOpenFile handles results found in an editor snapshot. A newly dirty,
 // closed, or changed buffer invalidates that file's results.
 func (w *Workbench) replaceInOpenFile(q search.Query, repl string, file search.FileResult, sum *search.ReplaceSummary) bool {
-	tab := w.scopedTab(file.Path, -1, false)
+	tab := w.scopedTab(file.Path, -1, workspaceDocument)
 	before, overlay := q.Overlay[file.Path]
 	if !overlay && (tab == nil || !tab.dirty() && w.savingTab(tab) == nil) {
 		return false

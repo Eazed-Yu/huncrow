@@ -9,10 +9,10 @@ import (
 	"sync"
 )
 
-// ErrDraftsInUse means a writer already owns this workspace's drafts.
-var ErrDraftsInUse = errors.New("session: workspace drafts are in use")
+// ErrDraftsInUse means a writer already owns the requested drafts.
+var ErrDraftsInUse = errors.New("session: drafts are in use")
 
-// DraftOwner reserves one workspace in one state directory. Its methods are
+// DraftOwner reserves one draft store in one state directory. Its methods are
 // safe for concurrent use. The caller must Close it after its final Save.
 type DraftOwner struct {
 	mu         sync.Mutex
@@ -27,6 +27,26 @@ func ClaimDrafts(dir, root string) (*DraftOwner, error) {
 	if err != nil {
 		return nil, err
 	}
+	return claimDrafts(path, filepath.Clean(root))
+}
+
+// ClaimStandaloneDrafts acquires drafts for explicitly opened files with no
+// workspace. With recoverOnly it returns nil when there is nothing to restore.
+func ClaimStandaloneDrafts(dir string, recoverOnly bool) (*DraftOwner, error) {
+	if dir == "" {
+		return nil, errors.New("session: standalone drafts require a state directory")
+	}
+	path := filepath.Join(dir, "standalone-drafts", "snapshot.json")
+	if recoverOnly {
+		snapshot, err := readDrafts(path, "")
+		if err != nil || len(snapshot.Drafts) == 0 {
+			return nil, err
+		}
+	}
+	return claimDrafts(path, "")
+}
+
+func claimDrafts(path, root string) (*DraftOwner, error) {
 	draftDir := filepath.Dir(path)
 	if err := os.MkdirAll(draftDir, 0o700); err != nil {
 		return nil, err
@@ -39,9 +59,9 @@ func ClaimDrafts(dir, root string) (*DraftOwner, error) {
 		return nil, err
 	}
 	if err := lockDraftFile(file); err != nil {
-		return nil, errors.Join(fmt.Errorf("lock drafts for %q: %w", root, err), file.Close())
+		return nil, errors.Join(fmt.Errorf("lock drafts at %q: %w", path, err), file.Close())
 	}
-	return &DraftOwner{file: file, path: path, root: filepath.Clean(root)}, nil
+	return &DraftOwner{file: file, path: path, root: root}, nil
 }
 
 func openDraftLock(path string) (*os.File, error) {

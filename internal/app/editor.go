@@ -1015,6 +1015,9 @@ func (w *Workbench) openSettings() {
 		w.activate(t.id, true)
 		return
 	}
+	if w.ws == nil && !w.ensureStandaloneDrafts(w.openSettings) {
+		return
+	}
 	s := w.set
 	go func() {
 		if _, err := document.Stat(path); errors.Is(err, fs.ErrNotExist) {

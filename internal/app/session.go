@@ -87,7 +87,7 @@ func (w *Workbench) sessionState() session.State {
 	active := [2]int{-1, -1}
 	activeIDs := [2]int{w.activeTabIDIn(0), w.activeTabIDIn(1)}
 	for _, t := range w.tabs {
-		if t.kind == kindSettings || t.kind == kindDiff || t.path == "" {
+		if t.kind == kindSettings || t.kind == kindDiff || t.path == "" || t.access == standaloneDocument {
 			continue
 		}
 		g := t.group
@@ -99,7 +99,7 @@ func (w *Workbench) sessionState() session.State {
 		}
 		stTab := session.Tab{
 			Path:     t.path,
-			External: t.external,
+			External: t.access == externalDocument,
 			Pinned:   !t.preview,
 			Group:    g,
 		}
@@ -237,6 +237,10 @@ func (w *Workbench) shutdown() {
 	}
 	w.closeAllSessions()
 	w.closeDrafts()
+	if w.standaloneDrafts != nil {
+		closeDraftOwner(w.standaloneDrafts.owner)
+		w.standaloneDrafts = nil
+	}
 	w.closeWorkspace()
 	w.stopLSP()
 	w.lsp.wordIdx.stop()
@@ -260,6 +264,7 @@ func (w *Workbench) restoreSession(st session.State) {
 		w.splitRatio = splitRatioDefault
 		w.activeGroup = 0
 		w.groupActive = [2]int{}
+		w.reconcileGroups()
 		return
 	}
 	w.view = parseLeftView(st.View)
@@ -320,13 +325,13 @@ func (w *Workbench) restoreSession(st session.State) {
 			id:        w.nextID,
 			group:     g,
 			path:      stTab.Path,
-			external:  stTab.External,
+			access:    storedDocumentAccess(stTab.External),
 			preview:   !stTab.Pinned,
 			goTo:      &pos,
 			goScroll:  stTab.Scroll,
 			hasScroll: stTab.Scroll > 0,
 		}
-		if !t.external {
+		if t.access == workspaceDocument {
 			t.scope = w.ws
 		}
 		w.nextID++

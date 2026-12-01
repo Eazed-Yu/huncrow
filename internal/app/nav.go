@@ -8,7 +8,7 @@ import (
 // navEntry is a place the editor showed: a file and its caret.
 type navEntry struct {
 	Path      string
-	External  bool
+	access    documentAccess
 	Line, Col int
 }
 

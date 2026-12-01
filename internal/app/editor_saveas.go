@@ -127,7 +127,10 @@ func (w *Workbench) savedAs(t *docTab, path string, result saveResult) {
 	for _, tab := range views {
 		w.lspCloseTab(tab)
 		tab.path, tab.lossy, tab.preview = path, false, false
-		tab.scope, tab.external = nil, true
+		tab.scope = nil
+		if tab.access == workspaceDocument {
+			tab.access = externalDocument
+		}
 		tab.pathGen++
 		tab.st.Label = tab.name()
 		tab.st.ReadOnly = tab.info == infoLongLine || tab.info == infoLarge

@@ -448,7 +448,7 @@ func assertOpenFileToSideAndMoveDuplicate(t *testing.T, w *Workbench, t1 *docTab
 	if peer.st == nil || peer.st.Buffer != t1.st.Buffer {
 		t.Fatal("openFileToSide on an already-open file must share its *editor.Buffer")
 	}
-	if peer.scope != t1.scope || peer.external != t1.external {
+	if peer.scope != t1.scope || peer.access != t1.access {
 		t.Fatal("the peer must retain the source's access scope")
 	}
 
@@ -496,7 +496,7 @@ func TestOpenFileToSideKeepsWorkspaceScope(t *testing.T) {
 	w.loaded(external, doc, nil, false, nil, false)
 	w.fileItem("link.go", nil).run(true)
 	peer := w.activeTab()
-	if peer == external || peer.external || peer.scope != ws || peer.st != nil {
+	if peer == external || peer.access != workspaceDocument || peer.scope != ws || peer.st != nil {
 		t.Fatal("workbench search must open a scoped tab even when an authorized external tab exists")
 	}
 	if _, err := peer.documentFile().Load(document.LoadOptions{}); !errors.Is(err, workspace.ErrOutsideWorkspace) {

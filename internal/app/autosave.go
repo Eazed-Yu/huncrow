@@ -22,7 +22,7 @@ type autoSaveJob struct {
 }
 
 func (w *Workbench) canAutoSave(t *docTab) bool {
-	if w.shutDown || w.confirm != nil || w.closing != nil || (w.drafts != nil && w.drafts.closing != nil) ||
+	if w.shutDown || w.confirm != nil || w.closing != nil || w.draftClosing != nil ||
 		!t.canSaveOriginal() || t.path == "" || t.stamp == (document.Stamp{}) ||
 		!t.dirty() || w.tree.changingPath(t.path) {
 		return false

@@ -53,13 +53,28 @@ const (
 	infoReadOnly
 )
 
+type documentAccess uint8
+
+const (
+	workspaceDocument documentAccess = iota
+	externalDocument
+	standaloneDocument
+)
+
+func storedDocumentAccess(external bool) documentAccess {
+	if external {
+		return externalDocument
+	}
+	return workspaceDocument
+}
+
 // docTab is a tab of the editor: a file and what shows it.
 type docTab struct {
-	id       int
-	group    int // 0 = left/primary, 1 = right/secondary
-	path     string
-	scope    *workspace.Workspace
-	external bool
+	id     int
+	group  int // 0 = left/primary, 1 = right/secondary
+	path   string
+	scope  *workspace.Workspace
+	access documentAccess
 	// preview is the tab a single click opens, which the next one
 	// replaces, until it is edited or double-clicked.
 	preview      bool
@@ -291,7 +306,7 @@ func (w *Workbench) place() navEntry {
 	if t.kind == kindDiff {
 		return navEntry{}
 	}
-	e := navEntry{Path: t.path, External: t.external}
+	e := navEntry{Path: t.path, access: t.access}
 	if t.st != nil {
 		pos := t.st.CursorPos()
 		e.Line, e.Col = pos.Line, pos.Col
@@ -309,16 +324,19 @@ func (w *Workbench) openFile(path string, preview bool) *docTab {
 // openExternalFile is reserved for paths chosen in a native file picker
 // and files belonging to the application's own configuration.
 func (w *Workbench) openExternalFile(path string, preview bool) *docTab {
-	return w.openDocument(path, preview, w.activeGroup, true)
+	if w.ws == nil || w.scopedTab(path, -1, standaloneDocument) != nil {
+		return w.openStandaloneFile(path, preview)
+	}
+	return w.openDocument(path, preview, w.activeGroup, externalDocument)
 }
 
 func (t *docTab) documentFile() document.File {
 	return document.File{Path: t.path, Workspace: t.scope}
 }
 
-func (w *Workbench) scopedTab(path string, group int, external bool) *docTab {
+func (w *Workbench) scopedTab(path string, group int, access documentAccess) *docTab {
 	for _, t := range w.tabs {
-		if (group < 0 || t.group == group) && t.path == path && t.external == external {
+		if (group < 0 || t.group == group) && t.path == path && t.access == access {
 			return t
 		}
 	}
@@ -328,12 +346,12 @@ func (w *Workbench) scopedTab(path string, group int, external bool) *docTab {
 // openFileInGroup opens path in editor group gi, reusing an existing tab in gi
 // or sharing *editor.Buffer with a peer tab open in the other group.
 func (w *Workbench) openFileInGroup(path string, preview bool, gi int) *docTab {
-	return w.openDocument(path, preview, gi, false)
+	return w.openDocument(path, preview, gi, workspaceDocument)
 }
 
-func (w *Workbench) openDocument(path string, preview bool, gi int, external bool) *docTab {
+func (w *Workbench) openDocument(path string, preview bool, gi int, access documentAccess) *docTab {
 	scope := w.ws
-	if external {
+	if access != workspaceDocument {
 		scope = nil
 	} else if scope == nil {
 		return nil
@@ -346,7 +364,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, external boo
 	}
 	w.bottomMax = false
 	w.noteRecent(path)
-	if t := w.scopedTab(path, gi, external); t != nil {
+	if t := w.scopedTab(path, gi, access); t != nil {
 		if !preview {
 			t.preview = false
 		}
@@ -354,7 +372,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, external boo
 		return t
 	}
 	w.nav.Visit(w.place())
-	peer := w.scopedTab(path, 1-gi, external)
+	peer := w.scopedTab(path, 1-gi, access)
 	canSharePeer := peer != nil && ((peer.kind == kindText && peer.st != nil && peer.st.Buffer != nil) || peer.kind == kindImage)
 	if preview {
 		for _, t := range w.tabs {
@@ -365,7 +383,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, external boo
 				} else {
 					w.lspCloseTab(t)
 				}
-				*t = docTab{id: t.id, group: gi, path: path, scope: scope, external: external, preview: true}
+				*t = docTab{id: t.id, group: gi, path: path, scope: scope, access: access, preview: true}
 				w.activeGroup = gi
 				w.groupActive[gi] = t.id
 				w.active = t.id
@@ -378,7 +396,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, external boo
 			}
 		}
 	}
-	t := &docTab{id: w.nextID, group: gi, path: path, scope: scope, external: external, preview: preview}
+	t := &docTab{id: w.nextID, group: gi, path: path, scope: scope, access: access, preview: preview}
 	w.nextID++
 	at := w.insertIndexForGroup(gi)
 	w.tabs = slices.Insert(w.tabs, at, t)
@@ -439,10 +457,10 @@ func (w *Workbench) goPlace(e navEntry) {
 		return
 	}
 	pos := editor.Pos{Line: e.Line, Col: e.Col}
-	t := w.scopedTab(e.Path, -1, e.External)
+	t := w.scopedTab(e.Path, -1, e.access)
 	if t == nil {
 		scope := w.ws
-		if e.External {
+		if e.access != workspaceDocument {
 			scope = nil
 		} else if scope == nil {
 			return
@@ -451,7 +469,7 @@ func (w *Workbench) goPlace(e navEntry) {
 		if gi == 1 && !w.splitOpen {
 			gi = 0
 		}
-		t = &docTab{id: w.nextID, group: gi, path: e.Path, scope: scope, external: e.External, goTo: &pos}
+		t = &docTab{id: w.nextID, group: gi, path: e.Path, scope: scope, access: e.access, goTo: &pos}
 		w.nextID++
 		w.tabs = append(w.tabs, t)
 		w.activeGroup = gi

@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/Licoy/huncrow/internal/document"
 )
 
 func TestDraftOwnerAcrossProcesses(t *testing.T) {
@@ -78,6 +80,46 @@ func TestDraftOwnerFlushRejectsOutOfOrderSnapshots(t *testing.T) {
 		t.Fatalf("delayed write after flush = %v", err)
 	}
 	wantDrafts(t, dir, root, latest)
+}
+
+func TestStandaloneDraftOwnerIsIndependentAndLazy(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	standalone, err := ClaimStandaloneDrafts(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { standalone.Close() })
+	if owner, err := ClaimStandaloneDrafts(dir, true); owner != nil || err != nil {
+		t.Fatalf("startup without standalone drafts must not contend for ownership: %v, %v", owner, err)
+	}
+	path := filepath.Join(root, "file")
+	draft := Draft{Path: path, Text: "standalone", External: true}
+	for _, invalid := range []Draft{
+		{Path: path, Text: "scoped"},
+		{Path: path, External: true, Stamp: document.Stamp{WorkspaceTarget: "file"}},
+		{Path: "relative", External: true},
+	} {
+		if err := standalone.Save(DraftSnapshot{Sequence: 1, Drafts: []Draft{invalid}}); err == nil {
+			t.Fatalf("invalid standalone source was accepted: %+v", invalid)
+		}
+	}
+	if err := standalone.Save(DraftSnapshot{Sequence: 1, Drafts: []Draft{draft}}); err != nil {
+		t.Fatal(err)
+	}
+	if owner, err := ClaimStandaloneDrafts(dir, true); owner != nil || !errors.Is(err, ErrDraftsInUse) {
+		t.Fatalf("overlapping standalone recovery must be excluded: %v, %v", owner, err)
+	}
+	workspaceDrafts := DraftSnapshot{Sequence: 1, Drafts: []Draft{{Path: path, Text: "workspace"}}}
+	if err := SaveDrafts(dir, root, workspaceDrafts); err != nil {
+		t.Fatal(err)
+	}
+	wantDrafts(t, dir, root, workspaceDrafts)
+	if err := standalone.Flush(DraftSnapshot{Sequence: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if owner, err := ClaimStandaloneDrafts(dir, true); owner != nil || err != nil {
+		t.Fatalf("startup after explicit discard must skip the empty snapshot: %v, %v", owner, err)
+	}
 }
 
 func runDraftOwnerHelper(t *testing.T, dir, root string) ([]byte, error) {

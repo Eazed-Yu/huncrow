@@ -137,7 +137,7 @@ func (w *Workbench) restoreGitRecovery(d *gitRecoveryState, item gitRecoveryItem
 				w.toast(locales.GitRestored())
 			}
 			for _, path := range item.paths {
-				if tab := w.scopedTab(path, -1, false); tab != nil {
+				if tab := w.scopedTab(path, -1, workspaceDocument); tab != nil {
 					w.check(tab)
 				}
 				if parent := filepath.Dir(path); inside(parent, d.ws.Root()) {

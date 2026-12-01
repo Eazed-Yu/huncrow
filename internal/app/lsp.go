@@ -456,7 +456,7 @@ func (w *Workbench) lspOpenTab(t *docTab) {
 		t.wordsReady, t.wordsVer = true, ver
 		w.lsp.wordIdx.update(t.path, text)
 	}
-	if w.lsp.mgr == nil || t.lspOpen || t.external {
+	if w.lsp.mgr == nil || t.lspOpen || t.access != workspaceDocument {
 		return
 	}
 	lang := lsp.LanguageForPath(t.path)

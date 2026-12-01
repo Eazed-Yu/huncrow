@@ -122,7 +122,7 @@ func TestDraftRecoveryWithoutLayoutKeepsMissingAndChangedFiles(t *testing.T) {
 	t.Cleanup(func() { closeDraftOwner(drafts.owner) })
 	w := setupSplitWorkbench()
 	w.ws = ws
-	w.installDrafts(drafts)
+	w.installDrafts(drafts, false)
 	a, b := w.tabForPath(missing), w.tabForPath(changed)
 	if a == nil || !a.deleted || !a.dirty() || a.st.Buffer.String() != "" {
 		t.Fatal("the empty deleted draft must be restored as recoverable content")
@@ -145,7 +145,7 @@ func TestDraftSnapshotsFollowRenamesAndSaveBaseline(t *testing.T) {
 	buffer.Set("draft")
 
 	s := &draftState{}
-	s.capture(w.draftViews(nil))
+	s.capture(w.draftViews(nil, false))
 	if len(s.latest.Drafts) != 1 || s.latest.Drafts[0].Path != old {
 		t.Fatal("split buffer must be captured once")
 	}
@@ -153,7 +153,7 @@ func TestDraftSnapshotsFollowRenamesAndSaveBaseline(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.moved(old, newPath)
-	s.capture(w.draftViews(nil))
+	s.capture(w.draftViews(nil, false))
 	if len(s.latest.Drafts) != 1 || s.latest.Drafts[0].Path != newPath || s.latest.Sequence != 2 {
 		t.Fatal("rename must replace the old path in one snapshot")
 	}
@@ -161,13 +161,13 @@ func TestDraftSnapshotsFollowRenamesAndSaveBaseline(t *testing.T) {
 	before := snapshotReload(tab)
 	buffer.Set("newer draft")
 	w.saved(tab, saveResult{before: before, text: "draft", written: "draft", enc: document.UTF8, eol: document.LF})
-	s.capture(w.draftViews(nil))
+	s.capture(w.draftViews(nil, false))
 	if len(s.latest.Drafts) != 1 || s.latest.Drafts[0].Text != "newer draft" {
 		t.Fatal("saving an older revision must retain the latest draft")
 	}
 	before = snapshotReload(tab)
 	w.saved(tab, saveResult{before: before, text: "newer draft", written: "newer draft", enc: document.UTF8, eol: document.LF})
-	s.capture(w.draftViews(nil))
+	s.capture(w.draftViews(nil, false))
 	if len(s.latest.Drafts) != 0 || s.latest.Sequence != 4 {
 		t.Fatal("successful save must clear the draft with a newer empty snapshot")
 	}
@@ -185,7 +185,7 @@ func TestDiscardClosesOnlyAfterDraftClearCommits(t *testing.T) {
 	t.Cleanup(func() { closeDraftOwner(owner) })
 	s := &draftState{owner: owner}
 	w.drafts = s
-	s.capture(w.draftViews(nil))
+	s.capture(w.draftViews(nil, false))
 	if err := owner.Save(s.latest); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestDiscardClosesOnlyAfterDraftClearCommits(t *testing.T) {
 
 	w.closeTabs([]int{tab.id})
 	w.discardClose(w.confirm)
-	if !w.hasTab(tab) || s.closing == nil || len(s.latest.Drafts) != 0 || s.latest.Sequence != 2 {
+	if !w.hasTab(tab) || w.draftClosing == nil || len(s.latest.Drafts) != 0 || s.latest.Sequence != 2 {
 		t.Fatal("discard must wait for the higher empty snapshot")
 	}
 	s.writing = s.latest.Sequence
@@ -201,7 +201,7 @@ func TestDiscardClosesOnlyAfterDraftClearCommits(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.draftsWritten(s, s.latest.Sequence, nil)
-	if w.hasTab(tab) || s.closing != nil {
+	if w.hasTab(tab) || w.draftClosing != nil {
 		t.Fatal("successful draft clear should complete the close")
 	}
 	stored, err := session.LoadDrafts(dir, root)
@@ -226,10 +226,10 @@ func TestShutdownFlushesLatestDraftBeforeReleasingOwner(t *testing.T) {
 		t.Fatal(drafts.err)
 	}
 	t.Cleanup(func() { closeDraftOwner(drafts.owner) })
-	w.installDrafts(drafts)
+	w.installDrafts(drafts, false)
 	tab.st.Buffer.Set("queued draft")
 	s := w.drafts
-	s.capture(w.draftViews(nil))
+	s.capture(w.draftViews(nil, false))
 	s.writing = s.latest.Sequence // The older worker has yet to acquire the store.
 	tab.st.Buffer.Set("last edit")
 	folder, err := loadFolder(t.TempDir(), root, dir, "", workspace.Options{})
