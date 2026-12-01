@@ -1,7 +1,10 @@
 package app
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -9,6 +12,7 @@ import (
 	"github.com/Licoy/huncrow/internal/colortheme"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
 )
 
 func TestThemeFromSchemeMatchesHuncrow(t *testing.T) {
@@ -256,6 +260,264 @@ func TestThemeGalleryViewBuildsCleanly(t *testing.T) {
 			}, 1000, 720)
 			tester.Frame()
 			tester.Frame()
+		}
+	}
+}
+
+func waitThemeUpdate(t *testing.T, ch <-chan func()) {
+	t.Helper()
+	select {
+	case fn := <-ch:
+		fn()
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for theme async update")
+	}
+}
+
+func TestThemeCreateCustomAutoDefaultName(t *testing.T) {
+	dir := t.TempDir()
+	w := New(Options{UserData: dir})
+	updates := make(chan func(), 4)
+	w.themes.updateFn = func(fn func()) { updates <- fn }
+
+	// Calling createCustomTheme with empty customName must auto-pick a unique
+	// non-empty default name and never fail with "theme name is empty".
+	w.themes.importErr = "theme name is empty"
+	w.themes.customName = ""
+	w.createCustomTheme()
+	waitThemeUpdate(t, updates)
+
+	if w.themes.importErr != "" {
+		t.Fatalf("first createCustomTheme set importErr = %q; want empty", w.themes.importErr)
+	}
+	firstID := w.activeThemeID()
+	first, ok := w.themeRegistry().Lookup(firstID)
+	if !ok {
+		t.Fatalf("first created theme %q missing from registry", firstID)
+	}
+	if first.Name != "Huncrow Custom" {
+		t.Fatalf("first created theme name = %q; want %q", first.Name, "Huncrow Custom")
+	}
+	if _, err := os.Stat(first.FilePath); err != nil {
+		t.Fatalf("first theme file %q not written: %v", first.FilePath, err)
+	}
+
+	// Calling createCustomTheme a second time with empty customName creates a
+	// second distinct theme without colliding or duplicating "Custom".
+	w.themes.customName = "   "
+	w.createCustomTheme()
+	waitThemeUpdate(t, updates)
+
+	if w.themes.importErr != "" {
+		t.Fatalf("second createCustomTheme set importErr = %q; want empty", w.themes.importErr)
+	}
+	secondID := w.activeThemeID()
+	if secondID == firstID {
+		t.Fatalf("second createCustomTheme reused active ID %q", secondID)
+	}
+	second, ok := w.themeRegistry().Lookup(secondID)
+	if !ok {
+		t.Fatalf("second created theme %q missing from registry", secondID)
+	}
+	if second.Name != "Huncrow Custom 2" {
+		t.Fatalf("second created theme name = %q; want %q", second.Name, "Huncrow Custom 2")
+	}
+	if second.FilePath == first.FilePath {
+		t.Fatalf("second created theme overwrote first file %q", first.FilePath)
+	}
+	if _, err := os.Stat(second.FilePath); err != nil {
+		t.Fatalf("second theme file %q not written: %v", second.FilePath, err)
+	}
+
+	// Switching base theme to Dracula suggests "Dracula Custom".
+	w.setColorTheme("dracula")
+	if got := w.suggestCustomThemeName(); got != "Dracula Custom" {
+		t.Fatalf("suggestCustomThemeName(dracula) = %q; want %q", got, "Dracula Custom")
+	}
+}
+
+func TestThemeCreateCustomInlineFlow(t *testing.T) {
+	dir := t.TempDir()
+	w := New(Options{UserData: dir})
+	updates := make(chan func(), 4)
+	w.themes.updateFn = func(fn func()) { updates <- fn }
+	w.themes.importErr = "stale error"
+
+	tt := ui.NewTester(func(c *ui.Context) {
+		p := w.applyTheme(c)
+		w.themeImportCard(c.Key("theme-import-card"), p)
+	}, 900, 480)
+	tt.Frame()
+
+	if tt.HasText(themeStrCreateConfirmButton()) {
+		t.Fatalf("inline creation bar should be hidden initially")
+	}
+	if !tt.HasText("stale error") {
+		t.Fatalf("expected stale import error before opening creator")
+	}
+
+	// Clicking "New Custom Theme" opens the inline bar, clears stale importErr,
+	// and pre-fills the focused input with a unique suggested default name.
+	if err := tt.Click(themeStrCreateCustomButton()); err != nil {
+		t.Fatalf("Click(%q): %v", themeStrCreateCustomButton(), err)
+	}
+	if !w.themes.customOpen {
+		t.Fatalf("customOpen = false after clicking New Custom Theme")
+	}
+	if w.themes.importErr != "" {
+		t.Fatalf("importErr = %q after opening creator; want empty", w.themes.importErr)
+	}
+	if w.themes.customName != "Huncrow Custom" {
+		t.Fatalf("prefilled customName = %q; want %q", w.themes.customName, "Huncrow Custom")
+	}
+	if !tt.HasText(themeStrCreateConfirmButton()) || !tt.HasText(locales.ActionCancel()) {
+		t.Fatalf("inline creation controls missing after opening: texts=%q", tt.Texts())
+	}
+
+	// Escape dismisses the inline creation bar cleanly.
+	tt.Key(0, ui.KeyEscape)
+	if w.themes.customOpen {
+		t.Fatalf("customOpen = true after Escape; want false")
+	}
+
+	// Reopen, replace the selected default text by typing a custom name, and
+	// press Enter to create, activate, and open the theme file.
+	if err := tt.Click(themeStrCreateCustomButton()); err != nil {
+		t.Fatalf("reopen Click(%q): %v", themeStrCreateCustomButton(), err)
+	}
+	tt.Type("Solar Amber")
+	if w.themes.customName != "Solar Amber" {
+		t.Fatalf("typed customName = %q; want %q", w.themes.customName, "Solar Amber")
+	}
+	tt.Key(0, ui.KeyEnter)
+	waitThemeUpdate(t, updates)
+	tt.Frame()
+
+	if w.themes.customOpen {
+		t.Fatalf("customOpen should close after creating custom theme")
+	}
+	if w.themes.importErr != "" {
+		t.Fatalf("importErr = %q after inline creation; want empty", w.themes.importErr)
+	}
+	created, ok := w.themeRegistry().Lookup(w.activeThemeID())
+	if !ok || created.Name != "Solar Amber" {
+		t.Fatalf("active theme = (%+v, %v); want Solar Amber", created, ok)
+	}
+	if _, err := os.Stat(created.FilePath); err != nil {
+		t.Fatalf("created theme file %q missing: %v", created.FilePath, err)
+	}
+}
+
+func TestThemeCardWholeBlockHoverAndClick(t *testing.T) {
+	dir := t.TempDir()
+	userFile := filepath.Join(dir, "themes", "my-custom.json")
+	if err := os.MkdirAll(filepath.Dir(userFile), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(userFile, []byte("{}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	userTheme := colortheme.Theme{
+		ID:       "user:my-custom",
+		Name:     "My Custom",
+		Source:   "custom",
+		Kind:     colortheme.KindDark,
+		Dark:     colortheme.Builtin()[0].Dark,
+		FilePath: userFile,
+	}
+
+	for _, mode := range []theme.Mode{theme.ModeLight, theme.ModeDark} {
+		w := New(Options{UserData: dir})
+		w.mode = mode
+		w.themes.reg = colortheme.NewRegistry([]colortheme.Theme{userTheme})
+		w.set.ColorTheme = colortheme.DefaultID
+
+		dracula, ok := w.themeRegistry().Lookup("dracula")
+		if !ok {
+			t.Fatal("missing built-in dracula theme")
+		}
+
+		var draculaHovered, userHovered bool
+		tt := ui.NewTester(func(c *ui.Context) {
+			p := w.applyTheme(c)
+			ui.Row(c).Padding(theme.Space12).Gap(theme.Space12).Children(func() {
+				draculaHovered = w.themeCard(c.Key("theme-"+dracula.ID), p, dracula, w.activeThemeID() == dracula.ID)
+				userHovered = w.themeCard(c.Key("theme-"+userTheme.ID), p, userTheme, w.activeThemeID() == userTheme.ID)
+			})
+		}, 600, 240)
+		tt.Frame()
+
+		dracInfo, ok := tt.AccessByRole(ui.RoleButton, dracula.Name)
+		if !ok {
+			t.Fatalf("mode %v: Dracula theme card button not found", mode)
+		}
+		userInfo, ok := tt.AccessByRole(ui.RoleGroup, userTheme.Name)
+		if !ok {
+			t.Fatalf("mode %v: user theme card group not found", mode)
+		}
+		editInfo, ok := tt.AccessByRole(ui.RoleButton, themeStrEditTheme(userTheme.Name))
+		if !ok {
+			t.Fatalf("mode %v: edit icon button not found", mode)
+		}
+		delInfo, ok := tt.AccessByRole(ui.RoleButton, themeStrDeleteTheme(userTheme.Name))
+		if !ok {
+			t.Fatalf("mode %v: delete icon button not found", mode)
+		}
+
+		dracRect := dracInfo.Bounds
+		// Idle pointer outside both cards.
+		tt.Move(2, 2)
+		if draculaHovered || userHovered {
+			t.Fatalf("mode %v: idle hover dracula=%v user=%v; want both false", mode, draculaHovered, userHovered)
+		}
+
+		// Hovering over the TOP preview activates whole-card hover.
+		topX := dracRect.X + dracRect.W/2
+		topY := dracRect.Y + theme.ThemePreviewHeight/2
+		tt.Move(topX, topY)
+		if !draculaHovered {
+			t.Fatalf("mode %v: hovering top preview did not hover whole card", mode)
+		}
+
+		// Hovering over the BOTTOM footer also keeps whole-card hover active.
+		botX := dracRect.X + dracRect.W/2
+		botY := dracRect.Y + dracRect.H - theme.Space10
+		tt.Move(botX, botY)
+		if !draculaHovered {
+			t.Fatalf("mode %v: hovering bottom footer did not hover whole card", mode)
+		}
+
+		// Clicking top preview selects Dracula.
+		tt.ClickAt(topX, topY)
+		if w.activeThemeID() != dracula.ID {
+			t.Fatalf("mode %v: clicking top preview set active=%q; want %q", mode, w.activeThemeID(), dracula.ID)
+		}
+
+		// Hovering user card's Edit or Delete IconButtons does NOT highlight the card body.
+		tt.Move(editInfo.Bounds.X+editInfo.Bounds.W/2, editInfo.Bounds.Y+editInfo.Bounds.H/2)
+		if userHovered {
+			t.Fatalf("mode %v: hovering Edit action should not highlight outer card body", mode)
+		}
+		tt.Move(delInfo.Bounds.X+delInfo.Bounds.W/2, delInfo.Bounds.Y+delInfo.Bounds.H/2)
+		if userHovered {
+			t.Fatalf("mode %v: hovering Delete action should not highlight outer card body", mode)
+		}
+
+		// Clicking Delete action opens confirm dialog without switching active theme.
+		tt.ClickAt(delInfo.Bounds.X+delInfo.Bounds.W/2, delInfo.Bounds.Y+delInfo.Bounds.H/2)
+		if w.activeThemeID() != dracula.ID {
+			t.Fatalf("mode %v: clicking Delete switched active theme to %q", mode, w.activeThemeID())
+		}
+		if w.ask == nil || !w.ask.open {
+			t.Fatalf("mode %v: clicking Delete did not open delete confirmation", mode)
+		}
+		w.ask = nil
+
+		// Clicking bottom footer of user theme card activates it.
+		uRect := userInfo.Bounds
+		tt.ClickAt(uRect.X+theme.Space20, uRect.Y+uRect.H-theme.Space10)
+		if w.activeThemeID() != userTheme.ID {
+			t.Fatalf("mode %v: clicking bottom footer set active=%q; want %q", mode, w.activeThemeID(), userTheme.ID)
 		}
 	}
 }

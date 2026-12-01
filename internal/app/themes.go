@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -39,12 +40,20 @@ type themeState struct {
 	watching   bool
 	loadGen    uint64
 
-	importing  bool
-	importGen  uint64
-	importURL  string
-	importErr  string
-	filterCat  int
-	customName string
+	importing       bool
+	importGen       uint64
+	importURL       string
+	importErr       string
+	filterCat       int
+	customName      string
+	customOpen      bool
+	customSelectAll bool
+	creatingCustom  bool
+	customInput     ui.Handle
+
+	// updateFn overrides w.update for async theme completions in tests when no
+	// native window is attached.
+	updateFn func(func())
 
 	// version increments whenever the resolved active palette changes.
 	version uint64
@@ -162,11 +171,20 @@ func (w *Workbench) applyLoadedUserThemes(user []colortheme.Theme) {
 	}
 }
 
+// themeUpdate runs fn on the UI thread, routing through the test hook when set.
+func (w *Workbench) themeUpdate(fn func()) {
+	if w.themes.updateFn != nil {
+		w.themes.updateFn(fn)
+		return
+	}
+	w.update(fn)
+}
+
 // watchThemes watches <UserData>/themes for .json edits so editing a custom
 // theme in Huncrow and saving reloads the active theme immediately.
 func (w *Workbench) watchThemes() {
 	dir := w.themesDir()
-	if dir == "" || w.themes.watching {
+	if dir == "" || w.themes.watching || w.win == nil {
 		return
 	}
 	w.themes.watching = true
@@ -456,15 +474,104 @@ func (w *Workbench) importThemeFromFile() {
 	}()
 }
 
+// toggleCustomThemeCreator opens or closes the inline custom theme creation
+// bar in the Import & Customize card.
+func (w *Workbench) toggleCustomThemeCreator() {
+	if w.themes.customOpen {
+		w.closeCustomThemeCreator()
+		return
+	}
+	w.openCustomThemeCreator()
+}
+
+// openCustomThemeCreator opens the inline custom theme creation bar with a
+// unique suggested default name and clears any stale import error.
+func (w *Workbench) openCustomThemeCreator() {
+	w.themes.importErr = ""
+	w.themes.customOpen = true
+	w.themes.customName = w.suggestCustomThemeName()
+	w.themes.customSelectAll = true
+}
+
+// closeCustomThemeCreator dismisses the inline custom theme creation bar.
+func (w *Workbench) closeCustomThemeCreator() {
+	w.themes.customOpen = false
+	w.themes.customName = ""
+	w.themes.customSelectAll = false
+	w.themes.importErr = ""
+	w.themes.customInput.CancelFocus()
+}
+
+// suggestCustomThemeName computes a unique non-empty default name for a custom
+// theme cloned from the currently active theme (e.g. "Huncrow Custom",
+// "Huncrow Custom 2", "Dracula Custom").
+func (w *Workbench) suggestCustomThemeName() string {
+	reg := w.themeRegistry()
+	baseName := "Huncrow"
+	if cur, ok := reg.Lookup(w.activeThemeID()); ok {
+		if n := strings.TrimSpace(cur.Name); n != "" {
+			baseName = n
+		}
+	}
+	prefix := customThemeNamePrefix(baseName)
+	used := make(map[string]bool)
+	for _, th := range reg.List() {
+		used[strings.ToLower(strings.TrimSpace(th.Name))] = true
+	}
+	if !used[strings.ToLower(prefix)] {
+		return prefix
+	}
+	for n := 2; ; n++ {
+		candidate := fmt.Sprintf("%s %d", prefix, n)
+		if !used[strings.ToLower(candidate)] {
+			return candidate
+		}
+	}
+}
+
+func customThemeNamePrefix(base string) string {
+	base = strings.TrimSpace(base)
+	if base == "" {
+		return "Custom Theme"
+	}
+	fields := strings.Fields(base)
+	if len(fields) >= 2 && isDigits(fields[len(fields)-1]) && strings.EqualFold(fields[len(fields)-2], "custom") {
+		return strings.Join(fields[:len(fields)-1], " ")
+	}
+	if strings.EqualFold(fields[len(fields)-1], "custom") {
+		return strings.Join(fields, " ")
+	}
+	return base + " Custom"
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // createCustomTheme clones the active theme into an editable JSON file in
 // <UserData>/themes, activates it, starts watching for saves, and opens it.
+// When customName is empty, a unique non-empty default name is chosen
+// automatically.
 func (w *Workbench) createCustomTheme() {
 	dir := w.themesDir()
-	if dir == "" {
+	if dir == "" || w.themes.creatingCustom {
 		return
 	}
 	name := strings.TrimSpace(w.themes.customName)
+	if name == "" {
+		name = w.suggestCustomThemeName()
+		w.themes.customName = name
+	}
 	baseID := w.activeThemeID()
+	w.themes.creatingCustom = true
 	w.themes.importErr = ""
 	w.themes.loadGen++
 	gen := w.themes.loadGen
@@ -474,7 +581,8 @@ func (w *Workbench) createCustomTheme() {
 		if err == nil {
 			user, _ = colortheme.LoadDir(dir)
 		}
-		w.update(func() {
+		w.themeUpdate(func() {
+			w.themes.creatingCustom = false
 			if err != nil {
 				w.themes.importErr = err.Error()
 				w.toast(themeStrCreateFailed(err.Error()))
@@ -485,7 +593,11 @@ func (w *Workbench) createCustomTheme() {
 			} else {
 				w.loadUserThemes()
 			}
+			w.themes.importErr = ""
+			w.themes.customOpen = false
 			w.themes.customName = ""
+			w.themes.customSelectAll = false
+			w.themes.customInput.CancelFocus()
 			w.watchThemes()
 			w.setColorTheme(created.ID)
 			w.toast(themeStrCreated(created.Name))

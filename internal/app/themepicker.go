@@ -61,23 +61,24 @@ func (w *Workbench) themePickerSection(c *ui.Context, p *theme.Palette) {
 
 // themeCard renders one theme card: miniature IDE preview (split Light/Dark
 // for dual themes), name, active checkmark, kind/source badges, and Edit/Delete
-// actions for user themes.
-func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.Theme, active bool) {
-	card := ui.Column(c).Width(theme.ThemeCardWidth).Radius(theme.RadiusL).Background(p.Elev).
-		AlignItems(ui.Stretch).Clip()
-	if active {
-		theme.ShadowTab.On(card.Border(theme.ThemeBorderSelected, p.Accent), p)
-	} else {
-		card.Border(theme.Hairline, p.Line)
-	}
-
+// actions for user themes. It reports whether the card body itself is hovered.
+func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.Theme, active bool) bool {
 	id := th.ID
 	userTheme := th.FilePath != ""
+
+	card := ui.ButtonBase(c).Column().Width(theme.ThemeCardWidth).Radius(theme.RadiusL).
+		Background(p.Elev).AlignItems(ui.Stretch).Justify(ui.Start).Clip().
+		Label(th.Name).Selected(active)
+	if userTheme {
+		// Expose nested Edit/Delete IconButtons in the accessibility tree.
+		card.Role(ui.RoleGroup)
+	}
+
+	var footer ui.Element
+	var actionHovered bool
 	card.Children(func() {
-		// Miniature IDE preview strip (clicking activates the theme).
-		prevBtn := ui.ButtonBase(c.Key("preview")).WidthPercent(100).Height(theme.ThemePreviewHeight).
-			AlignItems(ui.Stretch).Justify(ui.Start).Clip().Label(th.Name).Selected(active)
-		prevBtn.Children(func() {
+		// Miniature IDE preview strip.
+		ui.Box(c).WidthPercent(100).Height(theme.ThemePreviewHeight).Clip().Children(func() {
 			if th.Kind == colortheme.KindDual && th.Light != nil && th.Dark != nil {
 				lightPal := theme.FromScheme(*th.Light)
 				darkPal := theme.FromScheme(*th.Dark)
@@ -101,61 +102,70 @@ func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.The
 				themePreviewMini(c, theme.FromScheme(scheme), false)
 			}
 		})
-		prevBtn.OnClick(func() { w.setColorTheme(id) })
 
 		// Footer: theme title + badges on the left, Edit/Delete icon buttons on the right.
-		ui.Row(c).Padding(theme.Space8, theme.Space10).Gap(theme.Space4).AlignItems(ui.Center).
-			BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
-			selBtn := ui.ButtonBase(c.Key("select")).Grow(1).MinWidth(0).Justify(ui.Start).
-				Radius(theme.RadiusS).Padding(theme.Space2, theme.Space3).Label(th.Name).Selected(active)
-			if selBtn.Hovered() || selBtn.Pressed() {
-				selBtn.Background(p.Hover)
-			}
-			selBtn.Children(func() {
-				ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Start).Children(func() {
-					ui.Row(c).WidthPercent(100).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
-						nameColor := p.Text
-						if active {
-							nameColor = p.AccentText
-						}
-						ui.Text(c, th.Name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).
-							TextColor(nameColor).SingleLine().MinWidth(0).Shrink(1)
-						if active {
-							ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
-						}
-					})
-					ui.Row(c).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
-						themeBadge(c, p, themeKindBadge(th.Kind))
-						if src := themeSourceBadge(th); src != "" {
-							themeBadge(c, p, src)
-						}
-					})
+		footer = ui.Row(c).Padding(theme.Space8, theme.Space10).Gap(theme.Space4).AlignItems(ui.Center).
+			BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line)
+		footer.Children(func() {
+			ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space4).AlignItems(ui.Start).Children(func() {
+				ui.Row(c).WidthPercent(100).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
+					nameColor := p.Text
+					if active {
+						nameColor = p.AccentText
+					}
+					ui.Text(c, th.Name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).
+						TextColor(nameColor).SingleLine().MinWidth(0).Shrink(1)
+					if active {
+						ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
+					}
+				})
+				ui.Row(c).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
+					themeBadge(c, p, themeKindBadge(th.Kind))
+					if src := themeSourceBadge(th); src != "" {
+						themeBadge(c, p, src)
+					}
 				})
 			})
-			selBtn.OnClick(func() { w.setColorTheme(id) })
 
 			if userTheme {
 				tCopy := th
 				ui.Row(c).Gap(theme.Space2).Shrink(0).AlignItems(ui.Center).Children(func() {
-					IconButton{
+					editBtn := IconButton{
 						Icon:  icons.Edit,
 						Label: themeStrEditTheme(tCopy.Name),
 						Size:  Small,
-					}.Build(c.Key("edit")).OnClick(func() {
+					}.Build(c.Key("edit"))
+					editBtn.OnClick(func() {
 						w.openFile(tCopy.FilePath, false)
 					})
-					IconButton{
+					delBtn := IconButton{
 						Icon:   icons.Delete,
 						Label:  themeStrDeleteTheme(tCopy.Name),
 						Danger: true,
 						Size:   Small,
-					}.Build(c.Key("delete")).OnClick(func() {
+					}.Build(c.Key("delete"))
+					delBtn.OnClick(func() {
 						w.confirmDeleteUserTheme(tCopy)
 					})
+					actionHovered = editBtn.Hovered() || editBtn.Pressed() || delBtn.Hovered() || delBtn.Pressed()
 				})
 			}
 		})
 	})
+
+	cardHovered := (card.Hovered() || card.Pressed()) && !actionHovered
+	switch {
+	case active:
+		theme.ShadowPill.On(card.Border(theme.ThemeBorderSelected, p.Accent), p)
+	case cardHovered:
+		card.Background(p.Hover.Over(p.Elev)).Border(theme.Hairline, c.Theme().Focus)
+		theme.ShadowPill.On(card, p)
+		footer.BorderColor(p.Select.Over(p.Line))
+	default:
+		card.Border(theme.Hairline, p.Line)
+	}
+	card.OnClick(func() { w.setColorTheme(id) })
+	return cardHovered
 }
 
 // themePreviewMini renders a miniature IDE preview strip using pal's own
@@ -280,12 +290,45 @@ func (w *Workbench) themeImportCard(c *ui.Context, p *theme.Palette) {
 				Disabled(w.themes.importing || noUserData).
 				OnClick(w.importThemeFromFile)
 			textButton(c.Key("theme-create-custom"), p, themeStrCreateCustomButton(), buttonNormal).
-				Disabled(noUserData).
-				OnClick(w.createCustomTheme)
+				Disabled(w.themes.creatingCustom || noUserData).
+				OnClick(w.toggleCustomThemeCreator)
 			textButton(c.Key("theme-open-folder"), p, themeStrOpenFolderButton(), buttonNormal).
 				Disabled(noUserData).
 				OnClick(w.openThemesFolder)
 		})
+
+		// Inline custom theme creation bar.
+		if w.themes.customOpen {
+			bar := ui.Row(c.Key("theme-create-bar")).Wrap().Padding(theme.Space8, theme.Space10).Gap(theme.Space8).
+				AlignItems(ui.Center).Radius(theme.RadiusM).
+				Background(p.Elev).Border(theme.Hairline, p.Line)
+			bar.OnShortcut(0, ui.KeyEscape, w.closeCustomThemeCreator)
+			bar.Children(func() {
+				in := ui.TextInput(c.Key("theme-custom-name"), &w.themes.customName).
+					Bind(&w.themes.customInput).
+					Grow(1).MinWidth(theme.ThemeImportInputMin).
+					Placeholder(themeStrCustomNamePlaceholder()).
+					Label(themeStrCustomNameLabel()).
+					Disabled(w.themes.creatingCustom || noUserData)
+				if w.themes.customSelectAll {
+					w.themes.customSelectAll = false
+					w.themes.customInput.SelectAll(c)
+				}
+				if in.Submitted() && !w.themes.creatingCustom && !noUserData {
+					w.createCustomTheme()
+				}
+				confirmLabel := themeStrCreateConfirmButton()
+				if w.themes.creatingCustom {
+					confirmLabel = themeStrCreatingButton()
+				}
+				textButton(c.Key("theme-create-confirm"), p, confirmLabel, buttonPrimary).
+					Disabled(w.themes.creatingCustom || noUserData).
+					OnClick(w.createCustomTheme)
+				textButton(c.Key("theme-create-cancel"), p, locales.ActionCancel(), buttonNormal).
+					Disabled(w.themes.creatingCustom).
+					OnClick(w.closeCustomThemeCreator)
+			})
+		}
 
 		// Tip on workbench.colorCustomizations.
 		ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
@@ -351,6 +394,18 @@ func themeStrImportFileButton() string       { return locales.ThemeImportFileBut
 func themeStrImportFileTitle() string        { return locales.ThemeImportFileTitle() }
 func themeStrImportFilterName() string       { return locales.ThemeImportFilterName() }
 func themeStrCreateCustomButton() string     { return locales.ThemeCreateCustomButton() }
+
+// TODO(i18n)
+func themeStrCustomNameLabel() string { return "Custom theme name" }
+
+// TODO(i18n)
+func themeStrCustomNamePlaceholder() string { return "Theme name (e.g. Huncrow Custom)" }
+
+// TODO(i18n)
+func themeStrCreateConfirmButton() string { return "Create" }
+
+// TODO(i18n)
+func themeStrCreatingButton() string         { return "Creating..." }
 func themeStrOpenFolderButton() string       { return locales.ThemeOpenFolderButton() }
 func themeStrCustomizationsTip() string      { return locales.ThemeCustomizationsTip() }
 func themeStrImportEmptyInput() string       { return locales.ThemeImportEmptyInput() }
