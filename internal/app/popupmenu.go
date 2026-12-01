@@ -378,7 +378,7 @@ func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string
 			Placeholder(placeholder).PlaceholderColor(p.Text3).Label(placeholder).AutoFocus()
 		if *query != "" {
 			clearBtn := ui.ButtonBase(c.Key("menu-search-clear")).Size(theme.TabCloseSize, theme.TabCloseSize).
-				Center().Radius(theme.RadiusS).Label(locales.ActionClearResults())
+				Center().Radius(theme.RadiusS).Label(locales.ActionClearResults()).Cursor(ui.CursorPointer)
 			if clearBtn.Hovered() {
 				clearBtn.Background(p.Hover)
 			}
@@ -454,6 +454,9 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 	hasSub := len(e.Sub) > 0
 	row := ui.ButtonBase(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Gap(theme.Space8).
 		Radius(theme.RadiusS).Justify(ui.Start).Role(ui.RoleMenuItem).Label(e.Label).Disabled(e.Disabled)
+	if !e.Disabled {
+		row.Cursor(ui.CursorPointer)
+	}
 	if e.Checked {
 		row.Checked(true)
 	}

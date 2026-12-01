@@ -73,6 +73,9 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 		e.Description(b.Description)
 	}
 	e.Disabled(b.Disabled)
+	if !b.Disabled {
+		e.Cursor(ui.CursorPointer)
+	}
 
 	idle, hot := p.Text2, p.Text
 	if b.Quiet {

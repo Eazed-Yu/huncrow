@@ -309,8 +309,24 @@ func textButton(c *ui.Context, p *theme.Palette, label string, kind buttonKind) 
 			b.Background(p.Hover.Over(p.Elev))
 		}
 	}
+	if kind != buttonSmallDisabled {
+		b.Cursor(ui.CursorPointer)
+	}
 	b.Children(func() {
 		ui.Text(c, label).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(color).SingleLine()
 	})
 	return b
+}
+
+// setButtonDisabled sets disabled on a clickable control and keeps its hover
+// cursor aligned with its interactive state: CursorDefault when disabled and
+// CursorPointer when enabled.
+func setButtonDisabled(el ui.Element, disabled bool) ui.Element {
+	el.Disabled(disabled)
+	if disabled {
+		el.Cursor(ui.CursorDefault)
+	} else {
+		el.Cursor(ui.CursorPointer)
+	}
+	return el
 }

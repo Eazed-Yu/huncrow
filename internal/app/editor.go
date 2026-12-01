@@ -714,6 +714,9 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 		}
 		b := ui.ButtonBase(c.Key("crumb-"+gs+"-"+strconv.Itoa(i))).Padding(0, theme.Space3).Radius(theme.RadiusS).
 			MinWidth(0).Shrink(1).Label(part)
+		if base != "" {
+			b.Cursor(ui.CursorPointer)
+		}
 		if b.Hovered() {
 			b.Background(p.Hover)
 		}

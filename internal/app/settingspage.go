@@ -257,7 +257,7 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 			for cat := range catCount {
 				on := pg.filter == "" && pg.cat == cat
 				b := ui.ButtonBase(c.Key(cat)).Height(theme.SettingsNavItemH).Padding(0, theme.Space8).
-					Radius(theme.RadiusS).Justify(ui.Start).Label(categoryName(cat)).Selected(on)
+					Radius(theme.RadiusS).Justify(ui.Start).Label(categoryName(cat)).Selected(on).Cursor(ui.CursorPointer)
 				color := p.Text2
 				switch {
 				case on:
@@ -288,8 +288,8 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 						Label(locales.SettingsFilter())
 				})
 				ui.Spacer(c)
-				textButton(c.Key("settings-open-json"), p, locales.ActionOpenSettingsJSON(), buttonNormal).
-					Disabled(w.opts.UserData == "").OnClick(w.openSettings)
+				setButtonDisabled(textButton(c.Key("settings-open-json"), p, locales.ActionOpenSettingsJSON(), buttonNormal),
+					w.opts.UserData == "").OnClick(w.openSettings)
 			})
 			ui.Scroll(c.Key("settings-scroll")).Grow(1).MinHeight(0).
 				Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
@@ -446,7 +446,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 		return
 	}
 	if b := boolSetting(s, k.Key); b != nil {
-		ui.Switch(c.Key("ctl"), b).Label(settingName(k.Key))
+		ui.Switch(c.Key("ctl"), b).Label(settingName(k.Key)).Cursor(ui.CursorPointer)
 		return
 	}
 	if str := stringSetting(s, k.Key); str != nil {
@@ -476,8 +476,8 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 		ui.TokenField(c.Key("ctl"), list, nil).Placeholder(locales.SettingsAddGlob()).Label(settingName(k.Key))
 		return
 	}
-	textButton(c.Key("ctl"), p, locales.ActionEditInSettingsJSON(), buttonNormal).
-		Disabled(w.opts.UserData == "").OnClick(w.openSettings)
+	setButtonDisabled(textButton(c.Key("ctl"), p, locales.ActionEditInSettingsJSON(), buttonNormal),
+		w.opts.UserData == "").OnClick(w.openSettings)
 }
 
 // defaultText is a setting's default, as a placeholder: its JSON string's
@@ -499,7 +499,7 @@ func (w *Workbench) fontFamilySelect(c *ui.Context, p *theme.Palette, k settings
 	}
 	b := ui.ButtonBase(c).Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).
 		Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).
-		Label(settingName(k.Key))
+		Label(settingName(k.Key)).Cursor(ui.CursorPointer)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover.Over(p.Elev))
 	}
@@ -626,7 +626,8 @@ func buildFontMenuEntries(search *string, current string, families []ui.FontFami
 func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *string) {
 	sel := ui.SelectBase(c, value)
 	sel.Trigger.Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).Gap(theme.Space6).
-		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(settingName(k.Key))
+		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(settingName(k.Key)).
+		Cursor(ui.CursorPointer)
 	if sel.Trigger.Hovered() {
 		sel.Trigger.Background(p.Hover.Over(p.Elev))
 	}
@@ -638,7 +639,8 @@ func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *stri
 		theme.ShadowPopover.On(panel, p).Width(theme.SettingControl).Margin(theme.Space4, 0, 0, 0).
 			Padding(theme.Space4).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
 		for _, v := range k.Enum {
-			item := sel.Item(v).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Radius(theme.RadiusS)
+			item := sel.Item(v).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Radius(theme.RadiusS).
+				Cursor(ui.CursorPointer)
 			color := p.Text
 			switch {
 			case item.Highlighted():
@@ -803,8 +805,8 @@ func (w *Workbench) keybindingsSection(c *ui.Context, p *theme.Palette, actions 
 	}
 	ui.Row(c).Gap(theme.Space12).Padding(theme.Space4, 0, theme.Space12, 0).Children(func() {
 		ui.Text(c, locales.SettingsKeysHint()).FontSize(theme.FontSmall).TextColor(p.Text2).Grow(1).MinWidth(0)
-		textButton(c.Key("open-keybindings"), p, locales.ActionOpenKeybindingsJSON(), buttonNormal).
-			Disabled(w.opts.UserData == "").OnClick(w.openKeybindings)
+		setButtonDisabled(textButton(c.Key("open-keybindings"), p, locales.ActionOpenKeybindingsJSON(), buttonNormal),
+			w.opts.UserData == "").OnClick(w.openKeybindings)
 	})
 	for _, a := range actions {
 		var keys []string

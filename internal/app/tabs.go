@@ -895,7 +895,7 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab, gi, ac
 	name := t.name()
 	b := ui.ButtonBase(c).Height(theme.TabHeight).MinWidth(theme.TabMinWidth).Shrink(0).
 		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusM).
-		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name)
+		Border(theme.Hairline, ui.Transparent).Role(ui.RoleTab).Label(name).Cursor(ui.CursorPointer)
 	if !w.set.WorkbenchTabsWrap && gu.tabRevealID != 0 && gu.tabRevealID == t.id {
 		b.ScrollIntoView()
 		gu.tabRevealID = 0
@@ -944,7 +944,7 @@ func (w *Workbench) tabButton(c *ui.Context, p *theme.Palette, t *docTab, gi, ac
 		case hovered:
 			x := ui.ButtonBase(c.Key("close-"+strconv.Itoa(t.id))).Size(theme.TabCloseSize, theme.TabCloseSize).
 				Shrink(0).Center().Radius(theme.RadiusS).Label(locales.ActionCloseTab()).
-				Tooltip(w.withKeys(locales.ActionCloseTab(), "tab.close"))
+				Tooltip(w.withKeys(locales.ActionCloseTab(), "tab.close")).Cursor(ui.CursorPointer)
 			if x.Hovered() {
 				x.Background(p.Hover)
 			}

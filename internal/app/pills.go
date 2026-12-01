@@ -25,7 +25,8 @@ func Pills(c *ui.Context, label string, selected *int, items []Pill) ui.Element 
 		Radius(theme.RadiusM).Background(p.Chrome).Border(theme.Hairline, p.Line)
 	parts.Track.Children(func() {
 		for i, it := range items {
-			seg := parts.Segment(i).Height(theme.PillHeight).Padding(0, theme.Space10).Gap(theme.Space5).Radius(theme.RadiusS)
+			seg := parts.Segment(i).Height(theme.PillHeight).Padding(0, theme.Space10).Gap(theme.Space5).
+				Radius(theme.RadiusS).Cursor(ui.CursorPointer)
 			on := i == *selected
 			color := p.Text2
 			if on {

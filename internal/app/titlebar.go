@@ -134,7 +134,7 @@ func (w *Workbench) titleBarMenu(c *ui.Context, p *theme.Palette, winW, winH flo
 // bar on Windows and Linux.
 func titleBarMenuButton(c *ui.Context, p *theme.Palette, label string, open bool) ui.Element {
 	b := ui.ButtonBase(c).Height(theme.SwitcherHeight).Shrink(0).Padding(0, theme.Space6).
-		Radius(theme.RadiusS).Role(ui.RoleMenuButton).Label(label)
+		Radius(theme.RadiusS).Role(ui.RoleMenuButton).Label(label).Cursor(ui.CursorPointer)
 	color := p.Text2
 	if open || b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
@@ -150,7 +150,7 @@ func titleBarMenuButton(c *ui.Context, p *theme.Palette, label string, open bool
 // picker.
 func switcher(c *ui.Context, p *theme.Palette, icon *ui.SVG, label string, content func()) ui.Element {
 	b := ui.ButtonBase(c).Height(theme.SwitcherHeight).Padding(0, theme.Space8).Gap(theme.Space5).
-		Radius(theme.RadiusS).Label(label).Tooltip(label)
+		Radius(theme.RadiusS).Label(label).Tooltip(label).Cursor(ui.CursorPointer)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
 	}
@@ -166,7 +166,8 @@ func switcher(c *ui.Context, p *theme.Palette, icon *ui.SVG, label string, conte
 func omnibar(c *ui.Context, p *theme.Palette, keys Shortcut) ui.Element {
 	b := ui.ButtonBase(c).Size(theme.OmniWidth, theme.OmniHeight).MinWidth(0).Shrink(1).
 		Padding(0, theme.Space5, 0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
-		Background(p.Base).Border(theme.Hairline, p.Line).Label(locales.OmnibarPlaceholder())
+		Background(p.Base).Border(theme.Hairline, p.Line).Label(locales.OmnibarPlaceholder()).
+		Cursor(ui.CursorPointer)
 	if keys.Single {
 		b.KeyShortcuts(keys.Mods, keys.Key)
 	}

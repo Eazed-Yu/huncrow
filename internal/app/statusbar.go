@@ -471,7 +471,7 @@ func (w *Workbench) lspStatusMenuEntries(st lsp.ServerStatus, ver string) []menu
 // statusButton is a clickable entry of the status bar.
 func statusButton(c *ui.Context, p *theme.Palette, label, tooltip string, content func()) ui.Element {
 	e := ui.ButtonBase(c).Height(theme.StatusItemH).Padding(0, theme.Space7).Gap(theme.Space4).Radius(theme.RadiusS).
-		Label(label).Tooltip(tooltip)
+		Label(label).Tooltip(tooltip).Cursor(ui.CursorPointer)
 	if e.Hovered() || e.Pressed() {
 		e.Background(p.Hover).TextColor(p.Text)
 	}

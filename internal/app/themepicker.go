@@ -68,7 +68,7 @@ func (w *Workbench) themeCard(c *ui.Context, p *theme.Palette, th colortheme.The
 
 	card := ui.ButtonBase(c).Column().Width(theme.ThemeCardWidth).Radius(theme.RadiusL).
 		Background(p.Elev).AlignItems(ui.Stretch).Justify(ui.Start).Clip().
-		Label(th.Name).Selected(active)
+		Label(th.Name).Selected(active).Cursor(ui.CursorPointer)
 	if userTheme {
 		// Expose nested Edit/Delete IconButtons in the accessibility tree.
 		card.Role(ui.RoleGroup)
@@ -270,8 +270,7 @@ func (w *Workbench) themeImportCard(c *ui.Context, p *theme.Palette) {
 				btnLabel = themeStrImportingButton()
 			}
 			canImport := !w.themes.importing && !noUserData && strings.TrimSpace(w.themes.importURL) != ""
-			textButton(c.Key("theme-import-btn"), p, btnLabel, buttonPrimary).
-				Disabled(!canImport).
+			setButtonDisabled(textButton(c.Key("theme-import-btn"), p, btnLabel, buttonPrimary), !canImport).
 				OnClick(func() { w.importThemeFromURL(w.themes.importURL) })
 		})
 
@@ -286,14 +285,14 @@ func (w *Workbench) themeImportCard(c *ui.Context, p *theme.Palette) {
 
 		// Quick actions: local .json/.vsix import, new custom theme, open folder.
 		ui.Row(c).Wrap().Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
-			textButton(c.Key("theme-import-file"), p, themeStrImportFileButton(), buttonNormal).
-				Disabled(w.themes.importing || noUserData).
+			setButtonDisabled(textButton(c.Key("theme-import-file"), p, themeStrImportFileButton(), buttonNormal),
+				w.themes.importing || noUserData).
 				OnClick(w.importThemeFromFile)
-			textButton(c.Key("theme-create-custom"), p, themeStrCreateCustomButton(), buttonNormal).
-				Disabled(w.themes.creatingCustom || noUserData).
+			setButtonDisabled(textButton(c.Key("theme-create-custom"), p, themeStrCreateCustomButton(), buttonNormal),
+				w.themes.creatingCustom || noUserData).
 				OnClick(w.toggleCustomThemeCreator)
-			textButton(c.Key("theme-open-folder"), p, themeStrOpenFolderButton(), buttonNormal).
-				Disabled(noUserData).
+			setButtonDisabled(textButton(c.Key("theme-open-folder"), p, themeStrOpenFolderButton(), buttonNormal),
+				noUserData).
 				OnClick(w.openThemesFolder)
 		})
 
@@ -321,11 +320,11 @@ func (w *Workbench) themeImportCard(c *ui.Context, p *theme.Palette) {
 				if w.themes.creatingCustom {
 					confirmLabel = themeStrCreatingButton()
 				}
-				textButton(c.Key("theme-create-confirm"), p, confirmLabel, buttonPrimary).
-					Disabled(w.themes.creatingCustom || noUserData).
+				setButtonDisabled(textButton(c.Key("theme-create-confirm"), p, confirmLabel, buttonPrimary),
+					w.themes.creatingCustom || noUserData).
 					OnClick(w.createCustomTheme)
-				textButton(c.Key("theme-create-cancel"), p, locales.ActionCancel(), buttonNormal).
-					Disabled(w.themes.creatingCustom).
+				setButtonDisabled(textButton(c.Key("theme-create-cancel"), p, locales.ActionCancel(), buttonNormal),
+					w.themes.creatingCustom).
 					OnClick(w.closeCustomThemeCreator)
 			})
 		}
