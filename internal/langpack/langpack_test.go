@@ -283,3 +283,19 @@ func TestFilterCandidatesNonCanonicalTag(t *testing.T) {
 	}
 	assertProblems(t, problems, []Problem{{File: "PT-br.json", Kind: InvalidTag, Detail: "PT-br: rename to pt-BR.json"}})
 }
+
+func TestEnsureDir(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "a", "locales")
+	if err := EnsureDir(dir); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("Stat = %v, %v", info, err)
+	}
+	if err := EnsureDir(dir); err != nil {
+		t.Fatalf("second EnsureDir = %v", err)
+	}
+	if err := EnsureDir(""); err == nil {
+		t.Fatal(`EnsureDir("") = nil`)
+	}
+}

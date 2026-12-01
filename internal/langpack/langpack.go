@@ -236,3 +236,12 @@ func readPackFile(path string) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// EnsureDir creates dir, the folder users put packs in, with its parents
+// when it is missing, so it can be shown to them.
+func EnsureDir(dir string) error {
+	if dir == "" {
+		return errors.New("langpack: no folder")
+	}
+	return os.MkdirAll(dir, 0o755)
+}
