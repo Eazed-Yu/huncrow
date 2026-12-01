@@ -374,7 +374,7 @@ func (w *Workbench) noteWorkspaceOpened(root string) {
 
 // loadRecent reads the recent folders list in the background. When autoOpen
 // is true and no folder has been opened yet, the most recent existing folder
-// opens automatically.
+// opens automatically, unless the user closed the folder last time.
 func (w *Workbench) loadRecent(autoOpen bool) {
 	dir := w.stateDir()
 	if w.shutDown || dir == "" {
@@ -384,13 +384,14 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 	gen := w.recentGen
 	w.recentJobs.Go(func() {
 		entries := session.Recent(dir)
+		closed := autoOpen && session.FolderClosed(dir)
 		w.update(func() {
 			if gen != w.recentGen {
 				return
 			}
 			w.recentFolders = entries
 			w.rebuildAppMenu()
-			if autoOpen && w.ws == nil && w.folderLoad == 0 && !w.opening && len(entries) > 0 && !entries[0].Missing {
+			if autoOpen && !closed && w.ws == nil && w.folderLoad == 0 && !w.opening && len(entries) > 0 && !entries[0].Missing {
 				w.openFolder(entries[0].Path)
 			}
 		})
@@ -471,7 +472,22 @@ func (w *Workbench) finishCloseFolder() {
 	w.groupActive = [2]int{}
 	w.active = 0
 	w.rebuildAppMenu()
+	w.noteFolderClosed()
 	w.loadRecent(false)
+}
+
+// noteFolderClosed remembers that the user closed the folder, so that the
+// next launch does not reopen it.
+func (w *Workbench) noteFolderClosed() {
+	dir := w.stateDir()
+	if w.shutDown || dir == "" {
+		return
+	}
+	w.recentJobs.Go(func() {
+		if err := session.MarkFolderClosed(dir); err != nil {
+			slog.Error("save closed folder", "error", err)
+		}
+	})
 }
 
 // toggleProjects opens or closes the title bar's project switcher popover.

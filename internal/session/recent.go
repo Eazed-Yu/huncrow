@@ -59,7 +59,32 @@ func AddRecent(dir, root string) error {
 	if len(entries) > RecentLimit {
 		entries = entries[:RecentLimit]
 	}
-	return writeJSON(recentFilePath(dir), entries)
+	if err := writeJSON(recentFilePath(dir), entries); err != nil {
+		return err
+	}
+	return removeFile(folderClosedPath(dir))
+}
+
+// FolderClosed reports whether the last workspace was closed by the user
+// rather than left open, so that the next launch starts without a folder.
+// Opening a workspace ([AddRecent]) clears it.
+func FolderClosed(dir string) bool {
+	_, err := os.Stat(folderClosedPath(dir))
+	return err == nil
+}
+
+// MarkFolderClosed records that the user closed the workspace; see
+// [FolderClosed].
+func MarkFolderClosed(dir string) error {
+	recentMu.Lock()
+	defer recentMu.Unlock()
+	return writeJSON(folderClosedPath(dir), struct {
+		ClosedAt time.Time `json:"closedAt"`
+	}{time.Now().UTC().Truncate(time.Second)})
+}
+
+func folderClosedPath(dir string) string {
+	return filepath.Join(dir, "folder-closed.json")
 }
 
 // MergeRecent keeps the newest opening for each path, up to [RecentLimit]

@@ -179,3 +179,22 @@ func TestRecentConcurrentAdd(t *testing.T) {
 		t.Fatalf("recent workspace counts after concurrent additions = %d, want %d", len(entries), opens)
 	}
 }
+
+func TestFolderClosedUntilWorkspaceOpens(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "state")
+	if FolderClosed(dir) {
+		t.Fatal("FolderClosed() = true before any close")
+	}
+	if err := MarkFolderClosed(dir); err != nil {
+		t.Fatal(err)
+	}
+	if !FolderClosed(dir) {
+		t.Fatal("FolderClosed() = false after MarkFolderClosed")
+	}
+	if err := AddRecent(dir, t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if FolderClosed(dir) {
+		t.Fatal("FolderClosed() = true after a workspace opened")
+	}
+}
