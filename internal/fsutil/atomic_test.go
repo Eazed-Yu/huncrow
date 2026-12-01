@@ -154,3 +154,33 @@ func assertEntries(t *testing.T, dir string, count int) {
 		t.Errorf("entries in %q = %v, want %d entries", dir, entries, count)
 	}
 }
+
+func TestWriteFileAtomicCheckedCommit(t *testing.T) {
+	for _, create := range []bool{false, true} {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "data")
+		conflict := errors.New("original file changed")
+		_, err := WriteFileAtomicChecked(path, []byte("pending"), AtomicWriteOptions{
+			Perm: 0o600, NoReplace: create,
+			BeforeCommit: func() error {
+				assertEntries(t, dir, 1)
+				if err := os.WriteFile(path, []byte("editor update"), 0o600); err != nil {
+					return err
+				}
+				if create {
+					return nil
+				}
+				return conflict
+			},
+		})
+		want := conflict
+		if create {
+			want = fs.ErrExist
+		}
+		if !errors.Is(err, want) {
+			t.Fatalf("WriteFileAtomicChecked = %v, want %v", err, want)
+		}
+		assertFile(t, path, "editor update", 0o600)
+		assertEntries(t, dir, 1)
+	}
+}

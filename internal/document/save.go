@@ -21,7 +21,8 @@ type SaveOptions struct {
 }
 
 // Save writes encoded text atomically. A zero expected stamp requests a new
-// file. The conflict check is optimistic with respect to other disk writers.
+// file unless Force is set. Existing-file commits are serialized within this
+// process, with an optimistic check for changes from other processes.
 func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions) (Stamp, error) {
 	if expect.lossy {
 		return Stamp{}, ErrLossy
@@ -37,60 +38,79 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 	if err != nil {
 		return Stamp{}, err
 	}
-	destination, err := saveDestination(path, expect, enc, o)
+	create := !o.Force && expect == (Stamp{})
+	destination, err := resolveSavePath(path, create)
 	if err != nil {
 		return Stamp{}, err
 	}
-	if err := fsutil.WriteFileAtomic(destination, data, 0o644); err != nil {
-		return Stamp{}, err
+	if create {
+		if _, err := os.Lstat(destination); !errors.Is(err, fs.ErrNotExist) {
+			if err == nil {
+				err = ErrConflict
+			}
+			return Stamp{}, err
+		}
 	}
-	info, err := regularFileInfo(destination)
+	info, err := fsutil.WriteFileAtomicChecked(destination, data, fsutil.AtomicWriteOptions{
+		Perm: 0o644, NoReplace: create,
+		BeforeCommit: func() error {
+			current, err := resolveSavePath(path, create)
+			if errors.Is(err, fs.ErrNotExist) {
+				return ErrConflict
+			}
+			if err != nil {
+				return err
+			}
+			if current != destination {
+				return ErrConflict
+			}
+			if create {
+				return nil
+			}
+			return checkSave(destination, expect, enc, o)
+		},
+	})
+	if create && errors.Is(err, fs.ErrExist) {
+		return Stamp{}, errors.Join(ErrConflict, err)
+	}
 	if err != nil {
 		return Stamp{}, err
 	}
 	return Stamp{Size: int64(len(data)), ModTime: info.ModTime(), Sum: sha256.Sum256(data)}, nil
 }
 
-func saveDestination(path string, expect Stamp, enc Encoding, o SaveOptions) (string, error) {
-	if !o.Force && expect == (Stamp{}) {
-		if _, err := os.Lstat(path); err == nil {
-			return "", ErrConflict
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return "", err
-		}
+func resolveSavePath(path string, create bool) (string, error) {
+	if create {
 		return resolveSaveParent(path)
 	}
-	destination, err := resolveSaveTarget(path)
-	if !o.Force && errors.Is(err, fs.ErrNotExist) {
-		return "", ErrConflict
-	}
-	if err != nil {
-		return destination, err
-	}
+	return resolveSaveTarget(path)
+}
+
+func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) error {
 	raw, info, err := readDocument(destination, defaultMaxSize)
 	if errors.Is(err, fs.ErrNotExist) {
 		if o.Force {
-			return destination, nil
+			return nil
 		}
-		return "", ErrConflict
+		return ErrConflict
 	}
 	if err != nil {
-		return "", err
+		return err
 	}
 	if !o.Force && (int64(len(raw)) != expect.Size || info.Size() != expect.Size || sha256.Sum256(raw) != expect.Sum) {
-		return "", ErrConflict
+		return ErrConflict
 	}
 	if info.Size() > defaultMaxSize || int64(len(raw)) > defaultMaxSize {
-		return "", ErrNotText
+		return ErrNotText
 	}
 	_, _, lossy, err := decodeText(raw, o.SourceEncoding, enc)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if lossy {
-		return "", ErrLossy
+		return ErrLossy
 	}
-	return destination, nil
+	return nil
 }
 
 func resolveSaveParent(path string) (string, error) {

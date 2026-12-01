@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -269,5 +270,54 @@ func assertFixtureLink(t *testing.T, path, target string) {
 	t.Helper()
 	if got, err := os.Readlink(path); err != nil || got != target {
 		t.Errorf("Readlink = (%q, %v), want (%q, nil)", got, err, target)
+	}
+}
+
+func TestSaveConcurrentWriters(t *testing.T) {
+	for _, existing := range []bool{false, true} {
+		name := "create"
+		if existing {
+			name = "replace"
+		}
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "text")
+			var expected Stamp
+			if existing {
+				if err := os.WriteFile(path, []byte("original"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				expected = fixtureStamp(t, path)
+			}
+			type result struct {
+				stamp Stamp
+				text  string
+				err   error
+			}
+			results := make(chan result, 8)
+			start := make(chan struct{})
+			var workers sync.WaitGroup
+			for _, value := range []string{"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"} {
+				workers.Go(func() {
+					<-start
+					stamp, err := Save(path, value, UTF8, LF, expected, SaveOptions{})
+					results <- result{stamp, value, err}
+				})
+			}
+			close(start)
+			workers.Wait()
+			close(results)
+			successes := 0
+			for r := range results {
+				if r.err == nil {
+					successes++
+					assertSaved(t, path, r.stamp, r.text)
+				} else if !errors.Is(r.err, ErrConflict) {
+					t.Errorf("Save = %v, want ErrConflict", r.err)
+				}
+			}
+			if successes != 1 {
+				t.Fatalf("successful saves = %d, want 1", successes)
+			}
+		})
 	}
 }
