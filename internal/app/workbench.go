@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 	mygomd "github.com/egoist/mygo/ui/markdown"
 
 	"github.com/Licoy/huncrow/internal/completion"
@@ -99,6 +100,10 @@ type Workbench struct {
 	settingsResave bool
 	// page is the state of the settings page.
 	page settingsPage
+
+	autoSaveJobs    map[*editor.Buffer]*autoSaveJob
+	autoSaveFocused *editor.Buffer
+	autoSaveBlurred bool
 
 	mode   theme.Mode
 	themes themeState
@@ -291,7 +296,18 @@ func (w *Workbench) Attach(win *mygo.Window) {
 			w.rebuildAppMenu()
 		})
 	})
-	win.OnFocus(func() { w.update(w.gitFocused) })
+	win.OnFocus(func() {
+		w.update(func() {
+			w.autoSaveBlurred = false
+			w.gitFocused()
+		})
+	})
+	win.OnBlur(func() {
+		w.update(func() {
+			w.autoSaveBlurred = true
+			w.autoSaveFocusChanged(nil)
+		})
+	})
 	win.OnClose(func(e *mygo.CloseEvent) {
 		if w.allowClose || w.canCloseImmediately() {
 			w.shutdown()
@@ -359,6 +375,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.lspInstallDialogView(c, p)
 	w.contextMenuView(c, p)
 	w.syncOpenDocuments()
+	w.syncAutoSave(c)
 	w.syncSession()
 }
 

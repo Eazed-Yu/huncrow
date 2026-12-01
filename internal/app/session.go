@@ -217,6 +217,7 @@ func (w *Workbench) shutdown() {
 		return
 	}
 	w.shutDown = true
+	w.stopAutoSaveTimers()
 	if w.stopUpdates != nil {
 		w.stopUpdates()
 		w.stopUpdates = nil
