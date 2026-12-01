@@ -414,7 +414,8 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title stri
 func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, files []gitx.FileStatus, list *ui.ListState, label string) {
 	list.Key = func(i int) any { return files[i].Path }
 	list.Label = func(i int) string { return files[i].Path }
-	ui.List(c, list, len(files)).Grow(1).MinHeight(0).Padding(0, theme.Space6, theme.Space4, theme.Space6).
+	ui.List(c, list, len(files)).Grow(1).MinHeight(0).
+		Padding(0, theme.ScrollbarGutter, theme.Space4, theme.Space6).
 		Label(label).Rows(func(row ui.ListRow) {
 		w.gitFileRow(row, p, files[row.Index])
 	})
@@ -501,13 +502,14 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 	ui.Column(c).Shrink(0).Padding(theme.Space10).Gap(theme.Space8).AlignItems(ui.Stretch).
 		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
 		box := ui.Column(c).MinHeight(theme.CommitBoxMin).MaxHeight(theme.CommitBoxMax).AlignItems(ui.Stretch).
-			Padding(theme.Space8, theme.Space10).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
+			Padding(theme.Space8, theme.Space2, theme.Space8, theme.Space10).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
 		box.Children(func() {
 			keys := ""
 			if s := w.shortcut("git.commit"); !s.IsZero() {
 				keys = s.Text
 			}
 			in := ui.TextAreaBase(c.Key("commit-msg"), &g.msg).Bind(&g.msgInput).Grow(1).
+				Padding(0, theme.ScrollbarGutter, 0, 0).
 				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(locales.GitCommitPlaceholder(keys)).
 				PlaceholderColor(p.Text3).Label(locales.GitCommitMessage())
 			if in.Focused() {

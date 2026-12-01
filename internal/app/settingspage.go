@@ -265,7 +265,8 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 				textButton(c.Key("settings-open-json"), p, locales.ActionOpenSettingsJSON(), buttonNormal).
 					Disabled(w.opts.UserData == "").OnClick(w.openSettings)
 			})
-			ui.Scroll(c.Key("settings-scroll")).Grow(1).MinHeight(0).Children(func() {
+			ui.Scroll(c.Key("settings-scroll")).Grow(1).MinHeight(0).
+				Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
 				ui.Column(c).MaxWidth(theme.SettingsContentMax).Padding(0, theme.Space24, theme.Space24, theme.Space24).
 					AlignItems(ui.Stretch).Children(func() { w.settingsContent(c, p) })
 			})

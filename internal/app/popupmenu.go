@@ -260,12 +260,18 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 		maxW = max(theme.MenuMaxWidth, minW)
 	}
 
+	scrollable := opts.MaxHeight > 0
 	panel := ui.Column(c.Key("popup-menu-panel-"+opts.ID)).Bind(&m.panelHandle).
 		AttachTo(anchor, at, self).
 		Margin(opts.MarginTop, opts.MarginRight, opts.MarginBottom, opts.MarginLeft).
-		MinWidth(minW).MaxWidth(maxW).Padding(theme.Space4).Gap(theme.Space2).AlignItems(ui.Stretch).
+		MinWidth(minW).MaxWidth(maxW).Gap(theme.Space2).AlignItems(ui.Stretch).
 		Background(p.Elev).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
 		Focusable().FocusRing(false).Role(ui.RoleMenu)
+	if scrollable {
+		panel.Padding(theme.Space4, 0, theme.Space4, theme.Space4)
+	} else {
+		panel.Padding(theme.Space4)
+	}
 	theme.ShadowPopover.On(panel, p)
 
 	var subAnchor ui.Element
@@ -274,22 +280,31 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 	curPtrHover := -1
 	curSubPtrHover := -1
 	hasIcons := menuHasIcons(items)
-	useVirtualList := opts.MaxHeight > 0 && !menuHasSubmenus(items)
+	useVirtualList := scrollable && !menuHasSubmenus(items)
 
 	panel.Children(func() {
 		if searchPtr != nil {
-			w.menuSearchBar(c, p, searchPtr, searchPlaceholder, items, useVirtualList)
-			ui.Box(c).Height(theme.Hairline).Margin(theme.Space2, theme.Space4).Background(p.Line).Shrink(0)
+			w.menuSearchBar(c, p, searchPtr, searchPlaceholder, items, useVirtualList, scrollable)
+			div := ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
+			if scrollable {
+				div.Margin(theme.Space2, theme.Space8, theme.Space2, theme.Space4)
+			} else {
+				div.Margin(theme.Space2, theme.Space4)
+			}
 		}
 		if len(items) == 0 {
-			ui.Row(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Children(func() {
+			empty := ui.Row(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8)
+			if scrollable {
+				empty.Margin(0, theme.Space4, 0, 0)
+			}
+			empty.Children(func() {
 				ui.Text(c, locales.MenuNoMatch()).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine()
 			})
 			return
 		}
 		if useVirtualList {
 			ui.List(c.Key("popup-menu-list-"+opts.ID), &m.listState, len(items)).
-				MaxHeight(opts.MaxHeight).Label(opts.ID).Rows(func(row ui.ListRow) {
+				MaxHeight(opts.MaxHeight).Padding(0, theme.ScrollbarGutter, 0, 0).Label(opts.ID).Rows(func(row ui.ListRow) {
 				idx := row.Index
 				ui.Column(row.Context).Padding(theme.Space1, 0).AlignItems(ui.Stretch).Children(func() {
 					w.menuItemRow(row.Context, p, items[idx], idx, false, hasIcons, row.Hovered(), &curPtrHover)
@@ -307,8 +322,9 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 				}
 			}
 		}
-		if opts.MaxHeight > 0 {
-			ui.Scroll(c.Key("popup-menu-scroll-" + opts.ID)).MaxHeight(opts.MaxHeight).Children(func() {
+		if scrollable {
+			ui.Scroll(c.Key("popup-menu-scroll-"+opts.ID)).MaxHeight(opts.MaxHeight).
+				Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
 				ui.Column(c).Gap(theme.Space2).AlignItems(ui.Stretch).Children(buildRows)
 			})
 		} else {
@@ -322,7 +338,7 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 
 	// Render level-1 submenu if still active after building all main rows.
 	if m.subIdx == subTriggerIdx && subAnchor.Valid() && len(subEntries) > 0 {
-		w.renderSubmenuPanel(c, p, subAnchor, subTriggerIdx, subEntries, &curSubPtrHover)
+		w.renderSubmenuPanel(c, p, subAnchor, subTriggerIdx, subEntries, scrollable, &curSubPtrHover)
 	} else {
 		subEntries = nil
 	}
@@ -345,10 +361,13 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 	}
 }
 
-func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string, placeholder string, items []menuEntry, useVirtualList bool) {
+func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string, placeholder string, items []menuEntry, useVirtualList, scrollable bool) {
 	m := &w.menu
 	box := ui.Row(c).Height(theme.MenuSearchHeight).Padding(0, theme.Space8).Gap(theme.Space6).
 		Radius(theme.RadiusS).Background(p.Base).Border(theme.Hairline, p.Line).Shrink(0)
+	if scrollable {
+		box.Margin(0, theme.Space4, 0, 0)
+	}
 	if m.searchHandle.Focused(c) {
 		box.BorderColor(p.Accent)
 	}
@@ -400,14 +419,18 @@ func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string
 	})
 }
 
-func (w *Workbench) renderSubmenuPanel(c *ui.Context, p *theme.Palette, anchor ui.Element, parentIdx int, entries []menuEntry, ptrHover *int) {
+func (w *Workbench) renderSubmenuPanel(c *ui.Context, p *theme.Palette, anchor ui.Element, parentIdx int, entries []menuEntry, parentScrollable bool, ptrHover *int) {
 	hasIcons := menuHasIcons(entries)
 	subPanel := ui.Column(c.Key("popup-submenu-"+strconv.Itoa(parentIdx))).
 		AttachTo(anchor, ui.AnchorTopEnd, ui.AnchorTopStart).
-		Margin(0, theme.Space4).
 		MinWidth(theme.MenuMinWidth).MaxWidth(theme.MenuMaxWidth).Padding(theme.Space4).Gap(theme.Space2).
 		AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
 		Role(ui.RoleMenu)
+	if parentScrollable {
+		subPanel.Margin(0, 0, 0, theme.ScrollbarGutter+theme.Space2)
+	} else {
+		subPanel.Margin(0, theme.Space4)
+	}
 	theme.ShadowPopover.On(subPanel, p)
 	subPanel.Children(func() {
 		for i, e := range entries {

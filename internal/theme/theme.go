@@ -335,8 +335,8 @@ const (
 	TreeDotSize float32 = 6
 
 	// Custom-drawn popup and context menus, and the system font picker.
-	MenuMinWidth     float32 = 188
-	MenuMaxWidth     float32 = 320
+	MenuMinWidth     float32 = 200
+	MenuMaxWidth     float32 = 340
 	MenuRowHeight    float32 = 28
 	MenuHeaderHeight float32 = 24
 	MenuIconCol      float32 = 16
@@ -344,6 +344,15 @@ const (
 	MenuMaxHeight    float32 = 360
 	FontPickerWidth  float32 = 280
 	FontPickerMax    float32 = 320
+
+	// Scrollbar metrics and trailing content gutter, in DIPs.
+	// ScrollbarGutter reserves room along the trailing edge of vertically
+	// scrollable containers so right-aligned shortcuts, badges, icons, and
+	// action buttons never collide with the overlay scrollbar thumb.
+	ScrollbarTrackWidth float32 = 10
+	ScrollbarThumbWidth float32 = 5
+	ScrollbarMinLength  float32 = 24
+	ScrollbarGutter     float32 = 14
 
 	// The branch picker, which opens under the branch switcher: its width
 	// and the height its list scrolls past.
@@ -575,6 +584,15 @@ func MyGo(p *Palette, prefs ui.Preferences) *ui.Theme {
 	t.Focus = p.Accent.Alpha(0.55)
 	t.Inverse, t.InverseText = p.Text, p.Base
 	t.Scrollbar = p.Text3.Alpha(0.45)
+	t.ScrollbarWidth = ScrollbarThumbWidth
+	t.ScrollbarStyle = ui.ScrollbarStyle{
+		TrackWidth: ScrollbarTrackWidth,
+		ThumbWidth: ScrollbarThumbWidth,
+		MinLength:  ScrollbarMinLength,
+		Thumb:      p.Text3.Alpha(0.45),
+		Hover:      p.Text3.Alpha(0.70),
+		Active:     p.Text3.Alpha(0.90),
+	}
 	t.Radius = RadiusM
 	t.FontSize = FontBody
 	return t

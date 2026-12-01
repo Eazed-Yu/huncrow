@@ -289,8 +289,8 @@ func (w *Workbench) markdownSplitView(c *ui.Context, p *theme.Palette, t *docTab
 func (w *Workbench) markdownPreviewPane(c *ui.Context, p *theme.Palette, t *docTab, fullscreen bool) {
 	opts := w.markdownOptions(p, t)
 	src := t.st.Buffer.String()
-	ui.Scroll(c.Key("md-scroll-" + strconv.Itoa(t.id))).TrackScroll(&t.mdScroll).
-		Grow(1).MinHeight(0).MinWidth(0).Background(p.Base).Children(func() {
+	ui.Scroll(c.Key("md-scroll-"+strconv.Itoa(t.id))).TrackScroll(&t.mdScroll).
+		Grow(1).MinHeight(0).MinWidth(0).Padding(0, theme.ScrollbarGutter, 0, 0).Background(p.Base).Children(func() {
 		if fullscreen {
 			ui.Column(c).WidthPercent(100).AlignItems(ui.Center).
 				Padding(theme.MarkdownPadY, theme.MarkdownPadX).Children(func() {

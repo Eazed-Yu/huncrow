@@ -278,7 +278,8 @@ func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchIt
 		ui.Text(c, msg).FontSize(theme.FontUI).TextColor(p.Text3).Padding(theme.Space10, theme.Space14)
 		return
 	}
-	ui.List(c.Key("branch-list"), &b.list, len(items)).MaxHeight(theme.BranchListMax).Padding(theme.Space4).
+	ui.List(c.Key("branch-list"), &b.list, len(items)).MaxHeight(theme.BranchListMax).
+		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
 		Label(locales.TitleSwitchBranch()).Rows(func(row ui.ListRow) {
 		c := row.Context
 		it := items[row.Index]

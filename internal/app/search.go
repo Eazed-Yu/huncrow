@@ -479,7 +479,8 @@ func (w *Workbench) searchResults(c *ui.Context, p *theme.Palette) {
 		}
 		return f.res.Matches[r.match].Preview
 	}
-	ui.List(c.Key("search-results"), &s.list, len(rows)).Grow(1).MinHeight(0).Padding(0, theme.Space6, theme.Space6, theme.Space6).
+	ui.List(c.Key("search-results"), &s.list, len(rows)).Grow(1).MinHeight(0).
+		Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).
 		Label(locales.SearchResults()).Rows(func(row ui.ListRow) {
 		r := rows[row.Index]
 		f := s.files[r.file]

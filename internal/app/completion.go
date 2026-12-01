@@ -612,11 +612,12 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 	panel.Row().AlignItems(ui.Start).Gap(theme.Space6).Children(func() {
 		// Left pane: completion list + footer.
 		listCard := ui.Column(c.Key("comp-list-card")).Width(theme.CompletionListWidth).
-			AlignItems(ui.Stretch).Padding(theme.Space4).Background(p.Elev).
+			AlignItems(ui.Stretch).Padding(theme.Space4, 0, theme.Space4, theme.Space4).Background(p.Elev).
 			Border(theme.Hairline, p.Line).Radius(theme.RadiusL)
 		theme.ShadowPopover.On(listCard, p)
 		listCard.Children(func() {
-			ui.Scroll(c.Key("comp-rows")).MaxHeight(theme.CompletionListMax).Children(func() {
+			ui.Scroll(c.Key("comp-rows")).MaxHeight(theme.CompletionListMax).
+				Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
 				for i, it := range items {
 					if i >= completionLimit {
 						break
@@ -648,12 +649,12 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 			})
 
 			// Footer divider + source / shortcut hint.
-			ui.Box(c).Height(theme.Hairline).Background(p.Line).Margin(theme.Space3, 0, 0, 0)
+			ui.Box(c).Height(theme.Hairline).Background(p.Line).Margin(theme.Space3, theme.Space4, 0, 0)
 			source := t.comp.source
 			if source == "" {
 				source = locales.CompletionSourceBuiltin()
 			}
-			ui.Row(c).Padding(theme.Space5, theme.Space7, theme.Space2, theme.Space7).
+			ui.Row(c).Margin(0, theme.Space4, 0, 0).Padding(theme.Space5, theme.Space7, theme.Space2, theme.Space7).
 				FontSize(theme.FontKbd).TextColor(p.Text3).Children(func() {
 				ui.Text(c, source).SingleLine()
 				ui.Spacer(c)
@@ -667,12 +668,13 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 			docText := strings.TrimSpace(selItem.Documentation)
 			if docText != "" {
 				docCard := ui.Column(c.Key("comp-doc-card")).Width(theme.CompletionDocWidth).
-					AlignItems(ui.Stretch).Padding(theme.Space8, theme.Space10).Background(p.Elev).
+					AlignItems(ui.Stretch).Padding(theme.Space8, 0, theme.Space8, theme.Space10).Background(p.Elev).
 					Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
 					Role(ui.RoleRegion).Label(locales.CompletionDocLabel())
 				theme.ShadowPopover.On(docCard, p)
 				docCard.Children(func() {
-					ui.Scroll(c.Key("comp-doc-scroll")).MaxHeight(theme.CompletionDocMax).Children(func() {
+					ui.Scroll(c.Key("comp-doc-scroll")).MaxHeight(theme.CompletionDocMax).
+						Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
 						ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space6).Children(func() {
 							if selItem.Detail != "" {
 								ui.Box(c).Padding(theme.Space4, theme.Space6).Radius(theme.RadiusS).

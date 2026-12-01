@@ -149,7 +149,8 @@ func (w *Workbench) outputView(c *ui.Context, p *theme.Palette) {
 	}
 	o.list.Label = func(i int) string { return lines[i].text }
 	ui.List(c.Key("output-list"), &o.list, len(lines)).Grow(1).MinHeight(0).
-		Padding(theme.Space4, theme.Space12).Label(locales.PanelOutput()).Rows(func(row ui.ListRow) {
+		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space12).
+		Label(locales.PanelOutput()).Rows(func(row ui.ListRow) {
 		l := lines[row.Index]
 		rc := row.Context
 		color := p.Text

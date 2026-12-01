@@ -264,7 +264,7 @@ func (w *Workbench) filesView(c *ui.Context, p *theme.Palette) {
 		Background(ui.Transparent).Children(func() {
 		outline = ui.Outline(c, &t.state, w.treeChildren(root), w.treeChildren, func(path string) {
 			w.treeRow(c, p, path)
-		}).Grow(1).Padding(0, theme.Space6, theme.Space6, theme.Space6).Label(locales.ViewFiles())
+		}).Grow(1).Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space6).Label(locales.ViewFiles())
 		w.contextMenuWith(outline, t.selectRoot, func() []menuEntry {
 			return w.treeRootMenuEntries(root)
 		})

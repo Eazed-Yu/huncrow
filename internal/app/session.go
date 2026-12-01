@@ -555,7 +555,9 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 				entries := w.recentFolders
 				w.projects.list.Label = func(i int) string { return filepath.Base(entries[i].Path) }
 				ui.List(c.Key("project-recent-list"), &w.projects.list, len(entries)).
-					MaxHeight(theme.ProjectListMax).Padding(theme.Space4).Label(locales.WelcomeRecent()).
+					MaxHeight(theme.ProjectListMax).
+					Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
+					Label(locales.WelcomeRecent()).
 					Rows(func(row ui.ListRow) {
 						w.recentProjectRow(row.Context, p, entries[row.Index], true)
 					})

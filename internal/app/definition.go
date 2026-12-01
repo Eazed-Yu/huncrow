@@ -245,7 +245,8 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 				return fmt.Sprintf("%s:%d", w.relPath(items[i].loc.Path), items[i].line)
 			}
 			ui.List(c.Key("lsp-def-list"), &dp.list, len(items)).MaxHeight(theme.DefPickerListMax).
-				Padding(theme.Space4).Label(title).Rows(func(row ui.ListRow) {
+				Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
+				Label(title).Rows(func(row ui.ListRow) {
 				i := row.Index
 				it := items[i]
 				rc := row.Context

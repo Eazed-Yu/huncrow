@@ -83,11 +83,12 @@ func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *e
 	}
 
 	theme.ShadowPopover.On(panel, p).Background(p.Elev).Border(theme.Hairline, p.Line).
-		Radius(theme.RadiusL).Padding(theme.Space8, theme.Space10).MaxWidth(theme.HoverMaxWidth).
+		Radius(theme.RadiusL).Padding(theme.Space8, 0, theme.Space8, theme.Space10).MaxWidth(theme.HoverMaxWidth).
 		Margin(0, 0, theme.Space4, 0).Selectable()
 
 	panel.Children(func() {
-		ui.Scroll(c.Key("hover-scroll")).MaxHeight(theme.HoverMaxHeight).Children(func() {
+		ui.Scroll(c.Key("hover-scroll")).MaxHeight(theme.HoverMaxHeight).
+			Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
 			ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space8).Children(func() {
 				if len(diags) > 0 {
 					ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space6).Children(func() {

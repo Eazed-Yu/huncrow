@@ -473,7 +473,8 @@ func (w *Workbench) problemsView(c *ui.Context, p *theme.Palette) {
 		return firstDiagLine(rows[i].entry.message)
 	}
 	ui.List(c.Key("problems-list"), &w.problems.list, len(rows)).Grow(1).MinHeight(0).
-		Padding(theme.Space4, theme.Space6).Label(locales.PanelProblems()).Rows(func(row ui.ListRow) {
+		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space6).
+		Label(locales.PanelProblems()).Rows(func(row ui.ListRow) {
 		r := rows[row.Index]
 		rc := row.Context
 		if r.isFile {

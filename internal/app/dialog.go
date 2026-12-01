@@ -175,7 +175,8 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 			ui.Text(c, title).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).TextColor(p.Text)
 			ui.Text(c, locales.ConfirmCloseHint()).FontSize(theme.FontUI).TextColor(p.Text2)
 			if len(names) > 1 {
-				ui.Scroll(c).MaxHeight(theme.DialogListMax).Margin(theme.Space4, 0).Padding(theme.Space6, theme.Space10).
+				ui.Scroll(c).MaxHeight(theme.DialogListMax).Margin(theme.Space4, 0).
+					Padding(theme.Space6, theme.ScrollbarGutter, theme.Space6, theme.Space10).
 					Radius(theme.RadiusM).Background(p.Base).Border(theme.Hairline, p.Line).Gap(theme.Space3).
 					Children(func() {
 						for _, n := range names {

@@ -580,7 +580,8 @@ func (w *Workbench) chooseOmni(i int, split bool) {
 func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 	o := &w.omni
 	items := o.items
-	ui.List(c.Key("omni-list"), &o.list, len(items)).MaxHeight(theme.OmniListMax).Padding(theme.Space4).
+	ui.List(c.Key("omni-list"), &o.list, len(items)).MaxHeight(theme.OmniListMax).
+		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
 		KeepFocus().Label(locales.OmnibarPlaceholder()).Rows(func(row ui.ListRow) {
 		c := row.Context
 		idx := row.Index
