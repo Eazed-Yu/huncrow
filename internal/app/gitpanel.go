@@ -746,6 +746,12 @@ func (w *Workbench) gitMenuEntries() []menuEntry {
 		},
 		{Sep: true},
 		{
+			Icon:     icons.Recent,
+			Label:    locales.GitRecoveryTitle(),
+			Disabled: !w.canShowGitRecovery(),
+			Do:       w.openGitRecovery,
+		},
+		{
 			Icon:     icons.Discard,
 			Label:    locales.GitDiscardAll(),
 			Danger:   true,

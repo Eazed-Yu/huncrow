@@ -9965,3 +9965,161 @@ func ReplaceStopped(summary string, error string) string {
 func (msgs Messages) ReplaceStopped(summary string, error string) string {
 	return Catalog.Format(msgs.locale, "replaceStopped", map[string]any{"summary": summary, "error": error})
 }
+
+// GitRecoveryTitle says "Recover Discarded Files"
+// in the language the app shows.
+//
+// Command and dialog for persisted local backups.
+func GitRecoveryTitle() string { return In(i18n.Locale()).GitRecoveryTitle() }
+
+// GitRecoveryTitle says "Recover Discarded Files"
+// in the language of msgs.
+//
+// Command and dialog for persisted local backups.
+func (msgs Messages) GitRecoveryTitle() string {
+	return Catalog.Format(msgs.locale, "gitRecoveryTitle", nil)
+}
+
+// GitRecoveryHint says "Files changed since discard stay as they are. You can copy the backup location for manual recovery."
+// in the language the app shows.
+//
+// Recovery behavior for files changed since discard.
+func GitRecoveryHint() string { return In(i18n.Locale()).GitRecoveryHint() }
+
+// GitRecoveryHint says "Files changed since discard stay as they are. You can copy the backup location for manual recovery."
+// in the language of msgs.
+//
+// Recovery behavior for files changed since discard.
+func (msgs Messages) GitRecoveryHint() string {
+	return Catalog.Format(msgs.locale, "gitRecoveryHint", nil)
+}
+
+// GitRecoveryListFailed says "Some backups could not be read: {error}"
+// in the language the app shows.
+//
+// Error listing recoverable files.
+func GitRecoveryListFailed(error string) string {
+	return In(i18n.Locale()).GitRecoveryListFailed(error)
+}
+
+// GitRecoveryListFailed says "Some backups could not be read: {error}"
+// in the language of msgs.
+//
+// Error listing recoverable files.
+func (msgs Messages) GitRecoveryListFailed(error string) string {
+	return Catalog.Format(msgs.locale, "gitRecoveryListFailed", map[string]any{"error": error})
+}
+
+// GitRecoveryRestoreFailed says "Recovery was incomplete. Remaining backups are still available. {error}"
+// in the language the app shows.
+//
+// Partial recovery or restore error with remaining backups.
+func GitRecoveryRestoreFailed(error string) string {
+	return In(i18n.Locale()).GitRecoveryRestoreFailed(error)
+}
+
+// GitRecoveryRestoreFailed says "Recovery was incomplete. Remaining backups are still available. {error}"
+// in the language of msgs.
+//
+// Partial recovery or restore error with remaining backups.
+func (msgs Messages) GitRecoveryRestoreFailed(error string) string {
+	return Catalog.Format(msgs.locale, "gitRecoveryRestoreFailed", map[string]any{"error": error})
+}
+
+// GitRecoveryLoading says "Reading or restoring backups…"
+// in the language the app shows.
+//
+// Message while reading or restoring backups.
+func GitRecoveryLoading() string { return In(i18n.Locale()).GitRecoveryLoading() }
+
+// GitRecoveryLoading says "Reading or restoring backups…"
+// in the language of msgs.
+//
+// Message while reading or restoring backups.
+func (msgs Messages) GitRecoveryLoading() string {
+	return Catalog.Format(msgs.locale, "gitRecoveryLoading", nil)
+}
+
+// GitRecoveryEmpty says "No recoverable backups for this workspace."
+// in the language the app shows.
+//
+// Empty recovery list.
+func GitRecoveryEmpty() string { return In(i18n.Locale()).GitRecoveryEmpty() }
+
+// GitRecoveryEmpty says "No recoverable backups for this workspace."
+// in the language of msgs.
+//
+// Empty recovery list.
+func (msgs Messages) GitRecoveryEmpty() string {
+	return Catalog.Format(msgs.locale, "gitRecoveryEmpty", nil)
+}
+
+// GitRecoveryMoreFiles says "And {count} more"
+// in the language the app shows.
+//
+// Number of extra files contained in a backup row.
+func GitRecoveryMoreFiles(count int) string { return In(i18n.Locale()).GitRecoveryMoreFiles(count) }
+
+// GitRecoveryMoreFiles says "And {count} more"
+// in the language of msgs.
+//
+// Number of extra files contained in a backup row.
+func (msgs Messages) GitRecoveryMoreFiles(count int) string {
+	return Catalog.Format(msgs.locale, "gitRecoveryMoreFiles", map[string]any{"count": count})
+}
+
+// GitRecoveryUnverified says "{count} files require manual recovery"
+// in the language the app shows.
+//
+// Count of items in a backup that require manual recovery.
+func GitRecoveryUnverified(count int) string { return In(i18n.Locale()).GitRecoveryUnverified(count) }
+
+// GitRecoveryUnverified says "{count} files require manual recovery"
+// in the language of msgs.
+//
+// Count of items in a backup that require manual recovery.
+func (msgs Messages) GitRecoveryUnverified(count int) string {
+	return Catalog.Format(msgs.locale, "gitRecoveryUnverified", map[string]any{"count": count})
+}
+
+// GitRecoveryCopyPath says "Copy Backup Location"
+// in the language the app shows.
+//
+// Accessible label for copying a backup location.
+func GitRecoveryCopyPath() string { return In(i18n.Locale()).GitRecoveryCopyPath() }
+
+// GitRecoveryCopyPath says "Copy Backup Location"
+// in the language of msgs.
+//
+// Accessible label for copying a backup location.
+func (msgs Messages) GitRecoveryCopyPath() string {
+	return Catalog.Format(msgs.locale, "gitRecoveryCopyPath", nil)
+}
+
+// GitRecoveryRestore says "Restore Backup"
+// in the language the app shows.
+//
+// Accessible label for restoring safe files in a recovery entry.
+func GitRecoveryRestore() string { return In(i18n.Locale()).GitRecoveryRestore() }
+
+// GitRecoveryRestore says "Restore Backup"
+// in the language of msgs.
+//
+// Accessible label for restoring safe files in a recovery entry.
+func (msgs Messages) GitRecoveryRestore() string {
+	return Catalog.Format(msgs.locale, "gitRecoveryRestore", nil)
+}
+
+// GitDiscardPartial says "Discard was incomplete. Recovery backups are available. {error}"
+// in the language the app shows.
+//
+// Toast after some files were discarded before an error.
+func GitDiscardPartial(error string) string { return In(i18n.Locale()).GitDiscardPartial(error) }
+
+// GitDiscardPartial says "Discard was incomplete. Recovery backups are available. {error}"
+// in the language of msgs.
+//
+// Toast after some files were discarded before an error.
+func (msgs Messages) GitDiscardPartial(error string) string {
+	return Catalog.Format(msgs.locale, "gitDiscardPartial", map[string]any{"error": error})
+}

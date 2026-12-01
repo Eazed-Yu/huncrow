@@ -324,7 +324,7 @@ func (w *Workbench) openRepo() {
 	g.opening = true
 	gen, bin, root := g.gen, w.gitEnv.bin, w.ws.Root()
 	ctx, id := w.trust.ctx, w.trust.id
-	trasher, cache := w.opts.Trasher, w.opts.CacheDir
+	trasher, quarantine, stateDir := w.opts.Trasher, w.opts.Quarantine, w.stateDir()
 	go func() {
 		repo, err := bin.OpenTrusted(ctx, id)
 		real, sub := "", "."
@@ -332,8 +332,11 @@ func (w *Workbench) openRepo() {
 			if trasher != nil {
 				repo.SetTrasher(trasher)
 			}
-			if cache != "" {
-				repo.SetBackupDir(filepath.Join(cache, "discard"))
+			if quarantine != nil {
+				repo.SetQuarantine(quarantine)
+			}
+			if stateDir != "" {
+				repo.SetBackupDir(filepath.Join(stateDir, "discard"))
 			}
 			real = repo.Root()
 			if rel, err := repo.Rel(root); err == nil {
@@ -1065,7 +1068,12 @@ func (w *Workbench) discard(files []string) {
 			}
 		}
 		if err != nil {
-			w.gitFailed(err, "discard")
+			if !undo.Empty() {
+				w.logf(outputGit, true, locales.OutputGitCommandFailed("discard", gitMessage(err)))
+				w.toastAction(locales.GitDiscardPartial(shortMessage(err)), locales.GitRecoveryTitle(), w.gitRecoveryAction())
+			} else {
+				w.gitFailed(err, "discard")
+			}
 			return
 		}
 		if undo.Empty() {
@@ -1073,26 +1081,32 @@ func (w *Workbench) discard(files []string) {
 			w.toast(locales.GitDiscarded(len(files)))
 			return
 		}
-		w.toastAction(locales.GitDiscarded(len(files)), locales.ActionUndo(), func() { w.restore(undo) })
+		gen := w.git.gen
+		w.toastAction(locales.GitDiscarded(len(files)), locales.ActionUndo(), func() {
+			if gen == w.git.gen {
+				w.restore(undo)
+			}
+		})
 	})
 }
 
 // restore undoes a discard in the background.
 func (w *Workbench) restore(undo gitx.Undo) {
-	gen := w.git.gen
+	gen, ctx := w.git.gen, w.git.ctx
 	go func() {
-		err := undo.Restore()
+		err := undo.RestoreContext(ctx)
 		w.update(func() {
+			if gen != w.git.gen {
+				return
+			}
 			if err != nil {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("restore", gitMessage(err)))
-				w.toast(locales.GitRestoreFailed(shortMessage(err)))
+				w.toastAction(locales.GitRestoreFailed(shortMessage(err)), locales.GitRecoveryTitle(), w.gitRecoveryAction())
 			} else {
 				w.logf(outputGit, false, locales.OutputGitCommand("restore"))
 				w.toast(locales.GitRestored())
 			}
-			if gen == w.git.gen {
-				w.refreshGit()
-			}
+			w.refreshGit()
 		})
 	}()
 }

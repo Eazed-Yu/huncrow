@@ -48,19 +48,21 @@ type Trasher interface {
 
 // Options configures a workspace.
 type Options struct {
-	Exclude []string
-	Trasher Trasher
-	Watcher WatchFunc
+	Exclude    []string
+	Trasher    Trasher
+	Quarantine recovery.QuarantineFunc
+	Watcher    WatchFunc
 }
 
 // Workspace represents an existing directory. Its methods are safe for
 // concurrent use.
 type Workspace struct {
-	root    string
-	info    fs.FileInfo
-	globs   []excludeGlob
-	trasher Trasher
-	watcher WatchFunc
+	root       string
+	info       fs.FileInfo
+	globs      []excludeGlob
+	trasher    Trasher
+	quarantine recovery.QuarantineFunc
+	watcher    WatchFunc
 
 	mu    sync.RWMutex
 	watch watchState
@@ -93,7 +95,12 @@ func Open(root string, o Options) (*Workspace, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Workspace{root: resolved, info: info, globs: globs, trasher: o.Trasher, watcher: o.Watcher}, nil
+	quarantine := o.Quarantine
+	if quarantine == nil && recovery.Enabled {
+		quarantine = recovery.Quarantine
+	}
+	return &Workspace{root: resolved, info: info, globs: globs, trasher: o.Trasher,
+		quarantine: quarantine, watcher: o.Watcher}, nil
 }
 
 func statWorkspaceRoot(path string) (fs.FileInfo, error) {
@@ -284,7 +291,7 @@ func (w *Workspace) trashOne(path string) (_ recovery.Item, err error) {
 	if err != nil {
 		return recovery.Item{}, err
 	}
-	if !recovery.Enabled && w.trasher == nil {
+	if w.quarantine == nil && w.trasher == nil {
 		return recovery.Item{}, errors.New("workspace: trash is unavailable")
 	}
 	files, err := w.openRoot()
@@ -292,12 +299,12 @@ func (w *Workspace) trashOne(path string) (_ recovery.Item, err error) {
 		return recovery.Item{}, err
 	}
 	info, statErr := files.Lstat(rel)
-	if recovery.Enabled {
+	if w.quarantine != nil {
 		defer func() { err = errors.Join(err, files.Close()) }()
 		if statErr != nil {
 			return recovery.Item{}, statErr
 		}
-		return recovery.Quarantine(files, rel, info)
+		return w.quarantine(files, rel, info)
 	}
 	if err := errors.Join(statErr, files.Close()); err != nil {
 		return recovery.Item{}, err

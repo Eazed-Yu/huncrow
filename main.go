@@ -15,6 +15,7 @@ import (
 	"github.com/Licoy/huncrow/internal/app"
 	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/langpack"
+	"github.com/Licoy/huncrow/internal/recovery"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -37,14 +38,18 @@ func main() {
 		log.Printf("language packs: %v", langPackErr)
 	}
 	mygo.Use(native.New(updater.Options{}))
+	var quarantine recovery.QuarantineFunc
+	if recovery.Enabled {
+		quarantine = recovery.Quarantine
+	}
 	mygo.App.WhenReady(func() {
 		wb := app.New(app.Options{
 			UserData:    dataDir,
 			StateDir:    stateDir(dataDir),
-			CacheDir:    cacheDir(),
 			HomeDir:     homeDir(),
 			Environ:     os.Environ,
 			Trasher:     trasher{},
+			Quarantine:  quarantine,
 			Watcher:     watchFiles,
 			Updates:     appUpdates{},
 			LangPacks:   packs,
@@ -101,20 +106,6 @@ func (appUpdates) OnChange(fn func()) func() { return updater.OnChange(fn) }
 // override applied to both the workbench and its plugins.
 func userData() string {
 	dir, err := mygo.App.Path(mygo.PathUserData)
-	if err != nil {
-		log.Print(err)
-		return ""
-	}
-	return dir
-}
-
-// cacheDir is the directory of the app's caches: beside the settings of
-// HUNCROW_USER_DATA, else the app's.
-func cacheDir() string {
-	if dir := os.Getenv("HUNCROW_USER_DATA"); dir != "" {
-		return filepath.Join(dir, "cache")
-	}
-	dir, err := mygo.App.Path(mygo.PathCache)
 	if err != nil {
 		log.Print(err)
 		return ""

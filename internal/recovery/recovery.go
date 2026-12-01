@@ -20,6 +20,9 @@ const Enabled = runtime.GOOS == "windows"
 
 var errUnavailable = errors.New("recovery: local recovery is unavailable")
 
+// QuarantineFunc moves a checked entry into a persistent recovery store.
+type QuarantineFunc func(root *os.Root, name string, expected fs.FileInfo) (Item, error)
+
 // Quarantine moves a checked entry into the recovery store. The move is
 // same-volume and has no replace or copy-and-delete behavior.
 func Quarantine(root *os.Root, name string, expected fs.FileInfo) (Item, error) {

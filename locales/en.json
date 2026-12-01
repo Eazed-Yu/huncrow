@@ -3607,5 +3607,74 @@
         "type": "String"
       }
     }
+  },
+  "gitRecoveryTitle": "Recover Discarded Files",
+  "@gitRecoveryTitle": {
+    "description": "Command and dialog for persisted local backups."
+  },
+  "gitRecoveryHint": "Files changed since discard stay as they are. You can copy the backup location for manual recovery.",
+  "@gitRecoveryHint": {
+    "description": "Recovery behavior for files changed since discard."
+  },
+  "gitRecoveryListFailed": "Some backups could not be read: {error}",
+  "@gitRecoveryListFailed": {
+    "description": "Error listing recoverable files.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "gitRecoveryRestoreFailed": "Recovery was incomplete. Remaining backups are still available. {error}",
+  "@gitRecoveryRestoreFailed": {
+    "description": "Partial recovery or restore error with remaining backups.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "gitRecoveryLoading": "Reading or restoring backups…",
+  "@gitRecoveryLoading": {
+    "description": "Message while reading or restoring backups."
+  },
+  "gitRecoveryEmpty": "No recoverable backups for this workspace.",
+  "@gitRecoveryEmpty": {
+    "description": "Empty recovery list."
+  },
+  "gitRecoveryMoreFiles": "And {count} more",
+  "@gitRecoveryMoreFiles": {
+    "description": "Number of extra files contained in a backup row.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gitRecoveryUnverified": "{count} files require manual recovery",
+  "@gitRecoveryUnverified": {
+    "description": "Count of items in a backup that require manual recovery.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gitRecoveryCopyPath": "Copy Backup Location",
+  "@gitRecoveryCopyPath": {
+    "description": "Accessible label for copying a backup location."
+  },
+  "gitRecoveryRestore": "Restore Backup",
+  "@gitRecoveryRestore": {
+    "description": "Accessible label for restoring safe files in a recovery entry."
+  },
+  "gitDiscardPartial": "Discard was incomplete. Recovery backups are available. {error}",
+  "@gitDiscardPartial": {
+    "description": "Toast after some files were discarded before an error.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -65,7 +65,7 @@ func (w *Workbench) openFolder(dir string) {
 	stateDir := w.stateDir()
 	fallback := w.fallbackEncoding()
 	o := workspace.Options{
-		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Watcher: w.opts.Watcher,
+		Exclude: slices.Clone(w.set.FilesExclude), Trasher: w.opts.Trasher, Quarantine: w.opts.Quarantine, Watcher: w.opts.Watcher,
 	}
 	go func() {
 		ws, err := workspace.Open(dir, o)
@@ -164,6 +164,7 @@ func (w *Workbench) setWorkspace(ws *workspace.Workspace, gen uint64, st session
 
 // closeWorkspace stops the workspace open, if any.
 func (w *Workbench) closeWorkspace() {
+	w.recoveryDialog = nil
 	if w.wsCancel != nil {
 		w.wsCancel()
 		w.wsCtx, w.wsCancel = nil, nil

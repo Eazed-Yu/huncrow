@@ -69,7 +69,7 @@ func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 	case viewGit:
 		IconButton{Icon: icons.Refresh, Label: locales.ActionRefresh(), Disabled: w.git.repo == nil}.
 			Build(c.Key("git-refresh")).OnClick(w.refreshGit)
-		moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: w.git.repo == nil}.Build(c.Key("git-more"))
+		moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: w.git.repo == nil && !w.canShowGitRecovery()}.Build(c.Key("git-more"))
 		w.popupMenu(c, p, moreBtn, popupMenuOptions{
 			ID:        "git-more",
 			At:        ui.AnchorBottomEnd,

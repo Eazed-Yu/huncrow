@@ -19,6 +19,13 @@ func (r *Repo) SetTrasher(trasher Trasher) {
 	r.trasher = trasher
 }
 
+// SetQuarantine sets the safe adapter for removing untracked files.
+func (r *Repo) SetQuarantine(quarantine recovery.QuarantineFunc) {
+	r.settingsMu.Lock()
+	defer r.settingsMu.Unlock()
+	r.quarantine = quarantine
+}
+
 // SetBackupDir sets the private persistent directory for tracked-file backups.
 func (r *Repo) SetBackupDir(dir string) {
 	r.settingsMu.Lock()
@@ -35,21 +42,24 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 	var undo Undo
 	err := r.write(ctx, func() (err error) {
 		r.settingsMu.RLock()
-		trasher, backupDir := r.trasher, r.backupDir
+		trasher, backupDir, quarantine := r.trasher, r.backupDir, r.quarantine
 		r.settingsMu.RUnlock()
+		if quarantine == nil && recovery.Enabled {
+			quarantine = recovery.Quarantine
+		}
 		root, err := os.OpenRoot(r.root)
 		if err != nil {
 			return err
 		}
 		defer func() { err = errors.Join(err, root.Close()) }()
-		targets, err := r.discardTargets(ctx, root, paths, trasher)
+		targets, err := r.discardTargets(ctx, root, paths, trasher != nil || quarantine != nil)
 		if err != nil {
 			return err
 		}
 		state := &discardUndo{repo: r}
 		backups, err := state.backupTargets(ctx, root, targets, backupDir)
 		if err == nil {
-			err = r.applyDiscard(ctx, root, targets, backups, trasher, state)
+			err = r.applyDiscard(ctx, root, targets, backups, trasher, quarantine, state)
 		}
 		if len(state.backups) == 0 {
 			err = errors.Join(err, state.cleanup())
@@ -63,7 +73,7 @@ func (r *Repo) Discard(ctx context.Context, paths ...string) (Undo, error) {
 	return undo, err
 }
 
-func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discardTarget, backups map[string]discardBackup, trasher Trasher, undo *discardUndo) error {
+func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discardTarget, backups map[string]discardBackup, trasher Trasher, quarantine recovery.QuarantineFunc, undo *discardUndo) error {
 	for _, target := range targets {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -77,17 +87,17 @@ func (r *Repo) applyDiscard(ctx context.Context, root *os.Root, targets []discar
 			}
 			continue
 		}
-		if err := undo.trashUntracked(root, target, trasher); err != nil {
+		if err := undo.trashUntracked(root, target, trasher, quarantine); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (u *discardUndo) trashUntracked(root *os.Root, target discardTarget, trasher Trasher) error {
+func (u *discardUndo) trashUntracked(root *os.Root, target discardTarget, trasher Trasher, quarantine recovery.QuarantineFunc) error {
 	name := filepath.FromSlash(target.name)
-	if recovery.Enabled {
-		item, err := recovery.Quarantine(root, name, target.info)
+	if quarantine != nil {
+		item, err := quarantine(root, name, target.info)
 		if item.ID != "" {
 			u.quarantined = append(u.quarantined, item)
 		}
@@ -145,11 +155,26 @@ func (u Undo) Empty() bool {
 // Restore writes back tracked backups and Windows recovery items. It reports
 // files moved to the platform trash and retries remaining entries on another call.
 func (u Undo) Restore() error {
+	return u.RestoreContext(context.Background())
+}
+
+// RestoreContext waits for the repository writer and then restores the backup.
+func (u Undo) RestoreContext(ctx context.Context) error {
 	if u.state == nil {
 		return nil
 	}
 	state := u.state
-	return state.repo.write(context.Background(), state.restore)
+	return state.repo.write(ctx, func() error {
+		if state.repo.trust != nil {
+			if err := state.repo.trust.Validate(); err != nil {
+				return err
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return state.restore()
+	})
 }
 
 func (u *discardUndo) restore() error {

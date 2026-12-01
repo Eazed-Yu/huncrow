@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/internal/langpack"
+	"github.com/Licoy/huncrow/internal/recovery"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -54,13 +55,11 @@ type Options struct {
 	// Environ returns the process environment; defaults to os.Environ.
 	Environ func() []string
 	// Trasher and Watcher are the workspace's adapters.
-	Trasher workspace.Trasher
-	Watcher workspace.WatchFunc
+	Trasher    workspace.Trasher
+	Quarantine recovery.QuarantineFunc
+	Watcher    workspace.WatchFunc
 	// Open is a folder to open as the window opens, "" for none.
 	Open string
-	// CacheDir is the app's cache, where discarded Git changes are backed
-	// up; "" keeps no backups.
-	CacheDir string
 	// Updates provides the native update window and its availability state.
 	Updates Updates
 	// LangPacks contains the registered external catalogs and validation problems.
@@ -217,7 +216,8 @@ type Workbench struct {
 	gitGen   uint64
 	// git is the Git view's state: the folder's repository and its
 	// status.
-	git gitState
+	git            gitState
+	recoveryDialog *gitRecoveryState
 	// branches is the branch picker's state.
 	branches branchPicker
 
@@ -376,6 +376,7 @@ func (w *Workbench) View(c *ui.Context) {
 	})
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
+	w.gitRecoveryView(c, p)
 	w.lspInstallDialogView(c, p)
 	w.contextMenuView(c, p)
 	w.syncOpenDocuments()

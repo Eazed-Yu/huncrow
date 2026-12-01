@@ -692,5 +692,16 @@
   "openDocumentFailed": "无法打开文件选择器：{error}",
   "replaceDonePartial": "已在 {files} 个文件中替换 {count} 处。跳过 {changed} 个已变更的文件，另有 {failed} 个文件更新失败。",
   "replaceFileFailed": "未能替换 {path}：{error}",
-  "replaceStopped": "{summary} 替换已停止：{error}"
+  "replaceStopped": "{summary} 替换已停止：{error}",
+  "gitRecoveryTitle": "恢复已丢弃的文件",
+  "gitRecoveryHint": "丢弃后又有改动的文件会保留现状。你可以复制备份位置来手动恢复。",
+  "gitRecoveryListFailed": "部分备份无法读取：{error}",
+  "gitRecoveryRestoreFailed": "有文件未能恢复，剩余备份仍可使用。{error}",
+  "gitRecoveryLoading": "正在读取或恢复备份…",
+  "gitRecoveryEmpty": "此工作区暂无可恢复的备份。",
+  "gitRecoveryMoreFiles": "另有 {count} 个文件",
+  "gitRecoveryUnverified": "{count} 个文件需要手动恢复",
+  "gitRecoveryCopyPath": "复制备份位置",
+  "gitRecoveryRestore": "恢复备份",
+  "gitDiscardPartial": "丢弃操作部分失败，已有备份可供恢复。{error}"
 }

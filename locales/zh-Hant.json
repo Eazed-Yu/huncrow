@@ -692,5 +692,16 @@
   "openDocumentFailed": "無法開啟檔案選擇器：{error}",
   "replaceDonePartial": "已在 {files} 個檔案中取代 {count} 處。略過 {changed} 個已變更的檔案，另有 {failed} 個檔案更新失敗。",
   "replaceFileFailed": "未能在 {path} 取代：{error}",
-  "replaceStopped": "{summary} 取代已停止：{error}"
+  "replaceStopped": "{summary} 取代已停止：{error}",
+  "gitRecoveryTitle": "復原已捨棄的檔案",
+  "gitRecoveryHint": "捨棄後又有變更的檔案會保留現狀。你可以複製備份位置來手動復原。",
+  "gitRecoveryListFailed": "部分備份無法讀取：{error}",
+  "gitRecoveryRestoreFailed": "有檔案未能復原，剩餘備份仍可使用。{error}",
+  "gitRecoveryLoading": "正在讀取或復原備份…",
+  "gitRecoveryEmpty": "此工作區暫無可復原的備份。",
+  "gitRecoveryMoreFiles": "另有 {count} 個檔案",
+  "gitRecoveryUnverified": "{count} 個檔案需要手動復原",
+  "gitRecoveryCopyPath": "複製備份位置",
+  "gitRecoveryRestore": "復原備份",
+  "gitDiscardPartial": "捨棄操作部分失敗，已有備份可供復原。{error}"
 }

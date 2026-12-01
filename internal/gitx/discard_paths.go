@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
-	"github.com/Licoy/huncrow/internal/recovery"
 )
 
 type discardTarget struct {
@@ -21,7 +20,7 @@ type discardTarget struct {
 	tracked bool
 }
 
-func (r *Repo) discardTargets(ctx context.Context, root *os.Root, paths []string, trasher Trasher) ([]discardTarget, error) {
+func (r *Repo) discardTargets(ctx context.Context, root *os.Root, paths []string, canTrash bool) ([]discardTarget, error) {
 	ignoreCase, err := r.discardIgnoreCase(ctx)
 	if err != nil {
 		return nil, err
@@ -55,7 +54,7 @@ func (r *Repo) discardTargets(ctx context.Context, root *os.Root, paths []string
 	}
 	for i := range targets {
 		target := &targets[i]
-		if err := modes.verifyTarget(target, head, trasher); err != nil {
+		if err := modes.verifyTarget(target, head, canTrash); err != nil {
 			return nil, err
 		}
 	}
@@ -206,7 +205,7 @@ func (m discardModes) read(output []byte, index bool) error {
 	return nil
 }
 
-func (m discardModes) verifyTarget(target *discardTarget, head bool, trasher Trasher) error {
+func (m discardModes) verifyTarget(target *discardTarget, head, canTrash bool) error {
 	key := m.key(target.name)
 	for parent := key; parent != "."; parent = path.Dir(parent) {
 		if m.wanted[parent].gitlink {
@@ -227,7 +226,7 @@ func (m discardModes) verifyTarget(target *discardTarget, head bool, trasher Tra
 	if target.info == nil {
 		return fmt.Errorf("gitx: discard path %q: %w", target.name, fs.ErrNotExist)
 	}
-	if !recovery.Enabled && trasher == nil {
+	if !canTrash {
 		return fmt.Errorf("gitx: no trash implementation configured for %q", target.name)
 	}
 	return nil

@@ -51,8 +51,13 @@ func (m discardManifest) belongsTo(r *Repo) bool {
 // ListDiscardBackups finds recoverable tracked-file backups for this worktree.
 // A corrupt manifest is reported alongside any other backups found.
 func (r *Repo) ListDiscardBackups() ([]DiscardBackup, error) {
+	return r.ListDiscardBackupsContext(context.Background())
+}
+
+// ListDiscardBackupsContext allows callers to stop waiting for an active write.
+func (r *Repo) ListDiscardBackupsContext(ctx context.Context) ([]DiscardBackup, error) {
 	var result []DiscardBackup
-	err := r.write(context.Background(), func() error {
+	err := r.write(ctx, func() error {
 		dir, err := r.discardBackupDir()
 		if err != nil {
 			return err
@@ -65,6 +70,9 @@ func (r *Repo) ListDiscardBackups() ([]DiscardBackup, error) {
 			return err
 		}
 		for _, entry := range entries {
+			if ctx.Err() != nil {
+				return errors.Join(ctx.Err(), err)
+			}
 			if entry.IsDir() && validDiscardID(entry.Name()) {
 				summary, readErr := r.describeDiscardBackup(filepath.Join(dir, entry.Name()))
 				err = errors.Join(err, readErr)
@@ -107,6 +115,11 @@ func (r *Repo) describeDiscardBackup(dir string) (DiscardBackup, error) {
 // RestoreDiscardBackup restores safe entries of a persisted backup. If a file
 // has new edits, the file and its recovery entry are left in place.
 func (r *Repo) RestoreDiscardBackup(id string) error {
+	return r.RestoreDiscardBackupContext(context.Background(), id)
+}
+
+// RestoreDiscardBackupContext checks the current scope before restoring a backup.
+func (r *Repo) RestoreDiscardBackupContext(ctx context.Context, id string) error {
 	if !validDiscardID(id) {
 		return fmt.Errorf("gitx: invalid discard backup ID %q", id)
 	}
@@ -115,7 +128,17 @@ func (r *Repo) RestoreDiscardBackup(id string) error {
 		return err
 	}
 	state := &discardUndo{repo: r, dir: filepath.Join(dir, id)}
-	return r.write(context.Background(), state.restore)
+	return r.write(ctx, func() error {
+		if r.trust != nil {
+			if err := r.trust.Validate(); err != nil {
+				return err
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return state.restore()
+	})
 }
 
 func (r *Repo) discardBackupDir() (string, error) {

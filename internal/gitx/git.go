@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/recovery"
 	"github.com/Licoy/huncrow/internal/shellenv"
 )
 
@@ -102,6 +103,7 @@ type Repo struct {
 
 	settingsMu sync.RWMutex
 	trasher    Trasher
+	quarantine recovery.QuarantineFunc
 	backupDir  string
 }
 
