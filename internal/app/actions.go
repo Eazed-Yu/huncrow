@@ -11,6 +11,7 @@ var actionNames = map[string]func() string{
 	"omnibar.symbols":         locales.ActionOmnibarSymbols,
 	"omnibar.line":            locales.ActionOmnibarLine,
 	"file.save":               locales.ActionFileSave,
+	actionSaveAs:              locales.ActionFileSaveAs,
 	"file.saveAll":            locales.ActionFileSaveAll,
 	"tab.close":               locales.ActionTabClose,
 	"file.new":                locales.ActionFileNew,

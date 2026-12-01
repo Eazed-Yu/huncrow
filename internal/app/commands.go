@@ -12,6 +12,7 @@ func (w *Workbench) commands() map[string]func() {
 		"omnibar.symbols":  func() { w.openOmni(prefixSymbols) },
 		"omnibar.line":     func() { w.openOmni(prefixLine) },
 		"file.save":        w.saveActive,
+		actionSaveAs:       w.saveAsActive,
 		"file.saveAll":     w.saveAll,
 		"tab.close":        w.closeActive,
 		"file.new":         func() { w.startCreate(false) },

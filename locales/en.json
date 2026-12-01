@@ -1,4 +1,12 @@
 {
+  "saveAsCopyStillOpen": "Saved a copy at {name}. The original tab is still open.",
+  "@saveAsCopyStillOpen": {"description": "Toast when the destination was opened during Save As and the editing view remains on the original.", "placeholders": {"name": {"type": "String"}}},
+  "actionFileSaveAs": "Save As…",
+  "saveAsCopyName": "{name} copy",
+  "saveAsDestinationExists": "Choose a new filename. Existing files are kept.",
+  "@actionFileSaveAs": {"description": "File command that saves the current document at a new path."},
+  "@saveAsCopyName": {"description": "New filename suggested by Save As.", "placeholders": {"name": {"type": "String"}}},
+  "@saveAsDestinationExists": {"description": "Error detail when Save As cannot use an existing path."},
   "bannerLossyDecode": "Some characters could not be decoded. Reopen with the source encoding before saving this file.",
   "@bannerLossyDecode": {"description": "Warns that text is lossy and the source encoding must be selected before saving the original."},
   "fileOperationBusy": "A file operation is in progress for this path. Try again when it finishes.",

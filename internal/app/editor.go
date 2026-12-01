@@ -397,29 +397,27 @@ func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
 	t.saving = true
 	t.preview = false
 	before := snapshotReload(t)
-	text := t.st.Buffer.String()
+	result := w.prepareSave(t, before)
 	expect := t.stamp
 	if t.deleted {
 		expect = document.Stamp{}
 	}
-	enc, eol := t.enc, t.eol
-	if enc == "" {
-		enc = document.UTF8
+	o := document.SaveOptions{
+		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline,
+		Force: t.force && !t.deleted, SourceEncoding: t.savedEnc,
 	}
+	go func() {
+		result = result.write(before.path, expect, o)
+		w.update(func() { w.saved(t, result) })
+	}()
+}
+
+func (w *Workbench) prepareSave(t *docTab, before reloadSnapshot) saveResult {
+	enc, eol := effectiveEncoding(t.enc), t.eol
 	if eol == "" {
 		eol = w.newEOL()
 	}
-	o := document.SaveOptions{
-		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline, Force: t.force && !t.deleted, SourceEncoding: t.savedEnc,
-	}
-	go func() {
-		stamp, err := document.Save(before.path, text, enc, eol, expect, o)
-		result := saveResult{before: before, text: text, written: document.PrepareText(text, o), enc: enc, eol: eol, stamp: stamp, err: err}
-		if result.err == nil {
-			result.diskState, result.err = document.Check(before.path, stamp)
-		}
-		w.update(func() { w.saved(t, result) })
-	}()
+	return saveResult{before: before, text: t.st.Buffer.String(), enc: enc, eol: eol}
 }
 
 type saveResult struct {
@@ -432,9 +430,22 @@ type saveResult struct {
 	err           error
 }
 
+func (result saveResult) write(path string, expect document.Stamp, opts document.SaveOptions) saveResult {
+	result.stamp, result.err = document.Save(path, result.text, result.enc, result.eol, expect, opts)
+	result.written = document.PrepareText(result.text, opts)
+	if result.err == nil {
+		result.diskState, result.err = document.Check(path, result.stamp)
+	}
+	return result
+}
+
+func (w *Workbench) isSameDocument(t *docTab, before reloadSnapshot) bool {
+	return w.hasTab(t) && t.path == before.path && t.pathGen == before.pathGen && t.st == before.st
+}
+
 func (w *Workbench) saved(t *docTab, result saveResult) {
 	before := result.before
-	current := w.hasTab(t) && t.path == before.path && t.pathGen == before.pathGen && t.st == before.st
+	current := w.isSameDocument(t, before)
 	if current && t.recheck && result.err == nil && result.diskState == document.Unchanged {
 		t.recheck = false
 		go func() {

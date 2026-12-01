@@ -36,6 +36,64 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// SaveAsCopyStillOpen says "Saved a copy at {name}. The original tab is still open."
+// in the language the app shows.
+//
+// Toast when the destination was opened during Save As and the editing view
+// remains on the original.
+func SaveAsCopyStillOpen(name string) string { return In(i18n.Locale()).SaveAsCopyStillOpen(name) }
+
+// SaveAsCopyStillOpen says "Saved a copy at {name}. The original tab is still open."
+// in the language of msgs.
+//
+// Toast when the destination was opened during Save As and the editing view
+// remains on the original.
+func (msgs Messages) SaveAsCopyStillOpen(name string) string {
+	return Catalog.Format(msgs.locale, "saveAsCopyStillOpen", map[string]any{"name": name})
+}
+
+// ActionFileSaveAs says "Save As…"
+// in the language the app shows.
+//
+// File command that saves the current document at a new path.
+func ActionFileSaveAs() string { return In(i18n.Locale()).ActionFileSaveAs() }
+
+// ActionFileSaveAs says "Save As…"
+// in the language of msgs.
+//
+// File command that saves the current document at a new path.
+func (msgs Messages) ActionFileSaveAs() string {
+	return Catalog.Format(msgs.locale, "actionFileSaveAs", nil)
+}
+
+// SaveAsCopyName says "{name} copy"
+// in the language the app shows.
+//
+// New filename suggested by Save As.
+func SaveAsCopyName(name string) string { return In(i18n.Locale()).SaveAsCopyName(name) }
+
+// SaveAsCopyName says "{name} copy"
+// in the language of msgs.
+//
+// New filename suggested by Save As.
+func (msgs Messages) SaveAsCopyName(name string) string {
+	return Catalog.Format(msgs.locale, "saveAsCopyName", map[string]any{"name": name})
+}
+
+// SaveAsDestinationExists says "Choose a new filename. Existing files are kept."
+// in the language the app shows.
+//
+// Error detail when Save As cannot use an existing path.
+func SaveAsDestinationExists() string { return In(i18n.Locale()).SaveAsDestinationExists() }
+
+// SaveAsDestinationExists says "Choose a new filename. Existing files are kept."
+// in the language of msgs.
+//
+// Error detail when Save As cannot use an existing path.
+func (msgs Messages) SaveAsDestinationExists() string {
+	return Catalog.Format(msgs.locale, "saveAsDestinationExists", nil)
+}
+
 // BannerLossyDecode says "Some characters could not be decoded. Reopen with the source encoding before saving this file."
 // in the language the app shows.
 //

@@ -220,6 +220,11 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Click:       w.menuClick(w.saveActive),
 		},
 		{
+			Label:       locales.ActionFileSaveAs(),
+			Accelerator: w.nativeMenuAccel(actionSaveAs),
+			Click:       w.menuClick(w.saveAsActive),
+		},
+		{
 			Label:       locales.ActionFileSaveAll(),
 			Accelerator: w.nativeMenuAccel("file.saveAll"),
 			Click:       w.menuClick(w.saveAll),
@@ -611,6 +616,12 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 			Label:    locales.ActionFileSave(),
 			Shortcut: w.shortcut("file.save").Text,
 			Do:       w.saveActive,
+		},
+		{
+			Label:    locales.ActionFileSaveAs(),
+			Shortcut: w.shortcut(actionSaveAs).Text,
+			Disabled: !w.activeTab().canSaveAs(),
+			Do:       w.saveAsActive,
 		},
 		{
 			Label:    locales.ActionFileSaveAll(),

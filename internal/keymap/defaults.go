@@ -19,6 +19,7 @@ var actionDefaults = [...]struct {
 	{"omnibar.symbols", "mod+shift+o", "ctrl+shift+o", "", false},
 	{"omnibar.line", "ctrl+g", "ctrl+g", "", false},
 	{"file.save", "mod+s", "ctrl+s", "", false},
+	{"file.saveAs", "shift+mod+s", "ctrl+shift+s", "", false},
 	{"file.saveAll", "alt+mod+s", "ctrl+k s", "", false},
 	{"tab.close", "mod+w", "ctrl+w", "", false},
 	{"file.new", "mod+n", "ctrl+n", "", false},
