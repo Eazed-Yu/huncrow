@@ -168,7 +168,7 @@ func matchesSavedText(buffer *editor.Buffer, saved string) bool {
 	return match
 }
 
-func (t *docTab) needsClosePrompt() bool { return t.dirty() || t.deleted }
+func (t *docTab) needsClosePrompt() bool { return t.dirty() || t.deleted || t.conflict || t.force }
 
 func (t *docTab) updateMetaDirty() {
 	t.metaDirty = t.eol != t.savedEOL || effectiveEncoding(t.enc) != effectiveEncoding(t.savedEnc)

@@ -1,13 +1,14 @@
 package app
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/document"
 )
 
 func TestSharedSaveSerializesAndPreservesNewMetadata(t *testing.T) {
-	first := makeEditorTab(1, "shared", "text")
+	first := makeEditorTab(1, filepath.Join(t.TempDir(), "shared"), "text")
 	first.enc, first.eol = document.UTF8, document.LF
 	first.savedEnc, first.savedEOL = first.enc, first.eol
 	w := setupSplitWorkbench(first)
@@ -86,5 +87,28 @@ func TestFileChangeSerializesWithEditorSave(t *testing.T) {
 	finish()
 	if w.tree.changingPath(tab.path) {
 		t.Fatal("finished file change kept the path reserved")
+	}
+}
+
+func TestSaveKeepsBufferWhenDiskChangesBeforeCompletion(t *testing.T) {
+	for _, state := range []document.State{document.Deleted, document.Modified} {
+		tab := makeEditorTab(1, "file", "previous")
+		w := setupSplitWorkbench(tab)
+		tab.st.Buffer.Set("saved")
+		tab.saving = true
+		closed := false
+		w.closing = &closeRequest{
+			ids: []int{tab.id}, dirty: []int{tab.id}, then: func() { closed = true },
+		}
+		w.saved(tab, saveResult{
+			before: snapshotReload(tab), text: "saved", written: "saved",
+			enc: document.UTF8, eol: document.LF, stamp: document.Stamp{Size: 5}, diskState: state,
+		})
+		if closed || w.confirm == nil || w.canCloseImmediately() || !w.hasTab(tab) {
+			t.Fatalf("disk state %v allowed the last copy to close", state)
+		}
+		if tab.deleted != (state == document.Deleted) || tab.conflict != (state == document.Modified) {
+			t.Fatalf("disk state %v was lost: deleted=%v conflict=%v", state, tab.deleted, tab.conflict)
+		}
 	}
 }

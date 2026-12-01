@@ -108,10 +108,8 @@ func (w *Workbench) continueClose() {
 	if req == nil {
 		return
 	}
-	for _, id := range req.ids {
-		if t := w.tab(id); t != nil && (w.savingTab(t) != nil || w.tree.changingPath(t.path)) {
-			return
-		}
+	if w.closeBlockedByIO(req.ids) {
+		return
 	}
 	w.closing = nil
 	if req.dirty = w.dirtyTabsForClose(req.ids); len(req.dirty) != 0 {
@@ -120,6 +118,20 @@ func (w *Workbench) continueClose() {
 		return
 	}
 	w.finishClose(req.ids, req.saveSession, req.then)
+}
+
+func (w *Workbench) closeBlockedByIO(ids []int) bool {
+	for _, id := range ids {
+		if t := w.tab(id); t != nil && (w.savingTab(t) != nil || w.tree.changingPath(t.path)) {
+			return true
+		}
+	}
+	return false
+}
+
+func (w *Workbench) canCloseImmediately() bool {
+	ids := w.tabIDs()
+	return len(w.dirtyTabsForClose(ids)) == 0 && !w.closeBlockedByIO(ids)
 }
 
 // abortClose gives up the request waiting for t's save, which failed.
@@ -159,7 +171,7 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 	for _, id := range req.dirty {
 		if t := w.tab(id); t != nil {
 			names = append(names, t.name())
-			canSave = canSave && t.kind == kindText && t.st != nil && !t.st.ReadOnly
+			canSave = canSave && t.kind == kindText && t.st != nil && !t.st.ReadOnly && (!t.conflict || t.deleted)
 		}
 	}
 	ui.DialogBase(c.Key("confirm-close"), &req.open, func(backdrop, panel ui.Element) {

@@ -293,7 +293,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	})
 	win.OnFocus(func() { w.update(w.gitFocused) })
 	win.OnClose(func(e *mygo.CloseEvent) {
-		if w.allowClose || len(w.dirtyTabs()) == 0 {
+		if w.allowClose || w.canCloseImmediately() {
 			w.shutdown()
 			return
 		}
@@ -302,7 +302,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 	})
 	win.OnClosed(w.shutdown)
 	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
-		if w.allowClose || e.SessionEnding || len(w.dirtyTabs()) == 0 {
+		if w.allowClose || e.SessionEnding || w.canCloseImmediately() {
 			w.shutdown()
 			return
 		}

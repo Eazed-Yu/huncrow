@@ -322,8 +322,12 @@ func (w *Workbench) check(t *docTab) {
 			case document.Deleted:
 				w.markDiskDeleted(t, true)
 			case document.Modified:
+				preserve := t.dirty() || t.conflict || t.deleted
 				w.markDiskDeleted(t, false)
-				if t.dirty() || t.conflict || t.force {
+				if t.force {
+					return
+				}
+				if preserve {
 					w.markDiskConflict(t)
 				} else {
 					w.load(t, true)
@@ -373,7 +377,8 @@ func (w *Workbench) save(t *docTab) {
 // writes even when the buffer has no pending text edits (for example, after
 // choosing "Save with Encoding").
 func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
-	if t.kind != kindText || t.st == nil || t.st.ReadOnly || (!forceWrite && !t.dirty() && !t.deleted) {
+	if t.kind != kindText || t.st == nil || t.st.ReadOnly || (t.conflict && !t.deleted) ||
+		(!forceWrite && !t.dirty() && !t.deleted && !t.force) {
 		return
 	}
 	if w.tree.changingPath(t.path) {
@@ -400,16 +405,15 @@ func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
 		eol = w.newEOL()
 	}
 	o := document.SaveOptions{
-		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline, Force: t.force,
+		TrimTrailingSpace: w.set.FilesTrimTrailing, FinalNewline: w.set.FilesFinalNewline, Force: t.force && !t.deleted,
 	}
 	go func() {
 		stamp, err := document.Save(before.path, text, enc, eol, expect, o)
-		// The text as written, which the buffer takes once saved, as
-		// trimmed of trailing space.
-		written := document.PrepareText(text, o)
-		w.update(func() {
-			w.saved(t, saveResult{before: before, text: text, written: written, enc: enc, eol: eol, stamp: stamp, err: err})
-		})
+		result := saveResult{before: before, text: text, written: document.PrepareText(text, o), enc: enc, eol: eol, stamp: stamp, err: err}
+		if result.err == nil {
+			result.diskState, result.err = document.Check(before.path, stamp)
+		}
+		w.update(func() { w.saved(t, result) })
 	}()
 }
 
@@ -419,19 +423,28 @@ type saveResult struct {
 	enc           document.Encoding
 	eol           document.EOL
 	stamp         document.Stamp
+	diskState     document.State
 	err           error
 }
 
 func (w *Workbench) saved(t *docTab, result saveResult) {
-	again, recheck := t.saveAgain, t.recheck
-	t.saving, t.saveAgain, t.recheck = false, false, false
-	if !w.hasTab(t) {
+	before := result.before
+	current := w.hasTab(t) && t.path == before.path && t.pathGen == before.pathGen && t.st == before.st
+	if current && t.recheck && result.err == nil && result.diskState == document.Unchanged {
+		t.recheck = false
+		go func() {
+			result.diskState, result.err = document.Check(before.path, result.stamp)
+			w.update(func() { w.saved(t, result) })
+		}()
 		return
 	}
-	before := result.before
-	if t.path != before.path || t.pathGen != before.pathGen || t.st != before.st {
+	again, recheck := t.saveAgain, t.recheck
+	t.saving, t.saveAgain, t.recheck = false, false, false
+	if !current {
 		w.abortClose(t)
-		w.check(t)
+		if w.hasTab(t) {
+			w.check(t)
+		}
 		return
 	}
 	if result.err != nil {
@@ -441,11 +454,26 @@ func (w *Workbench) saved(t *docTab, result saveResult) {
 		}
 		return
 	}
+	w.applySavedDocument(t, result)
+	switch result.diskState {
+	case document.Deleted:
+		w.markDiskDeleted(t, true)
+	case document.Modified:
+		w.markDiskConflict(t)
+	default:
+		if again {
+			w.save(t)
+		}
+	}
+	w.continueClose()
+}
+
+func (w *Workbench) applySavedDocument(t *docTab, result saveResult) {
 	t.stamp, t.size = result.stamp, result.stamp.Size
 	t.saveErr = nil
 	t.deleted, t.conflict, t.force = false, false, false
-	t.savedMetadata(before.metaVer, result.enc, result.eol)
-	if t.st.Buffer.Version() == before.version {
+	t.savedMetadata(result.before.metaVer, result.enc, result.eol)
+	if t.st.Buffer.Version() == result.before.version {
 		if result.written != result.text {
 			t.st.Buffer.Edit(textEdit(result.text, result.written))
 		}
@@ -454,15 +482,10 @@ func (w *Workbench) saved(t *docTab, result saveResult) {
 	} else {
 		t.savedText = &result.written
 	}
-	w.syncPeerAfterSave(t, before.path, before.metaVer, result.enc, result.eol, result.stamp)
-	w.lspSaveTab(t, result.written)
-	if recheck {
-		w.check(t)
+	w.syncPeerAfterSave(t, result.before.path, result.before.metaVer, result.enc, result.eol, result.stamp)
+	if result.diskState == document.Unchanged {
+		w.lspSaveTab(t, result.written)
 	}
-	if again {
-		w.save(t)
-	}
-	w.continueClose()
 }
 
 func (w *Workbench) saveFailed(t *docTab, err error) {
@@ -488,6 +511,9 @@ func (w *Workbench) useDisk(t *docTab) {
 // keepMine keeps t's unsaved changes, which the next save writes over the
 // disk's.
 func (w *Workbench) keepMine(t *docTab) {
+	if w.savingTab(t) != nil {
+		return
+	}
 	t.conflict, t.force = false, true
 	for _, peer := range w.peerTabs(t) {
 		peer.conflict, peer.force = false, true
