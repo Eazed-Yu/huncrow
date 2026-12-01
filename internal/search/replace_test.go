@@ -278,3 +278,28 @@ func TestReplaceSkipsLossyUTF16(t *testing.T) {
 		t.Errorf("disk bytes = %x, want %x", disk, raw)
 	}
 }
+
+func TestReplaceSkipsReadOnlyFile(t *testing.T) {
+	root := searchTempDir(t)
+	const original = "foo on disk\n"
+	path := writeSearchFixture(t, root, "readonly.txt", original)
+	stamp, err := document.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Error(err)
+		}
+	})
+	got, err := Replace(t.Context(), root, Query{Pattern: "foo"}, "bar", []ReplaceTarget{{Path: path, Stamp: stamp}})
+	if err != nil || got.Files != 0 || len(got.Skipped) != 1 || !errors.Is(got.Skipped[0].Reason, document.ErrReadOnly) {
+		t.Fatalf("Replace = %+v, %v", got, err)
+	}
+	if disk := readSearchFixture(t, path); disk != original {
+		t.Errorf("disk = %q, want %q", disk, original)
+	}
+}

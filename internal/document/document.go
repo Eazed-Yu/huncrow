@@ -83,6 +83,7 @@ var (
 	ErrConflict    = errors.New("document: file changed on disk")
 	ErrUnsupported = errors.New("document: unsupported encoding")
 	ErrNotText     = errors.New("document: not a text file")
+	ErrReadOnly    = errors.New("document: read-only file")
 	ErrLossy       = errors.New("document: reopen with an encoding that decodes the original bytes")
 )
 

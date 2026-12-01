@@ -87,7 +87,7 @@ func resolveSavePath(path string, create bool) (string, error) {
 }
 
 func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) error {
-	raw, info, err := readDocument(destination, defaultMaxSize)
+	raw, info, err := readDocument(destination, defaultReadOnlyOver)
 	if errors.Is(err, fs.ErrNotExist) {
 		if o.Force {
 			return nil
@@ -97,11 +97,11 @@ func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) er
 	if err != nil {
 		return err
 	}
+	if info.Size() > defaultReadOnlyOver || int64(len(raw)) > defaultReadOnlyOver {
+		return ErrReadOnly
+	}
 	if !o.Force && (int64(len(raw)) != expect.Size || info.Size() != expect.Size || sha256.Sum256(raw) != expect.Sum) {
 		return ErrConflict
-	}
-	if info.Size() > defaultMaxSize || int64(len(raw)) > defaultMaxSize {
-		return ErrNotText
 	}
 	_, _, lossy, err := decodeText(raw, o.SourceEncoding, enc)
 	if err != nil {
@@ -109,6 +109,20 @@ func checkSave(destination string, expect Stamp, enc Encoding, o SaveOptions) er
 	}
 	if lossy {
 		return ErrLossy
+	}
+	info, err = regularFileInfo(destination)
+	if errors.Is(err, fs.ErrNotExist) {
+		return ErrConflict
+	}
+	if err != nil {
+		return err
+	}
+	readOnly, err := readOnlyFile(destination, info.Mode())
+	if err != nil {
+		return err
+	}
+	if readOnly {
+		return &fs.PathError{Op: "save", Path: destination, Err: errors.Join(ErrReadOnly, fs.ErrPermission)}
 	}
 	return nil
 }

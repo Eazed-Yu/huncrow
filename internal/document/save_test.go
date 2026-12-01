@@ -321,3 +321,41 @@ func TestSaveConcurrentWriters(t *testing.T) {
 		})
 	}
 }
+
+func TestSaveHonorsReadOnly(t *testing.T) {
+	path := writeFixture(t, "read-only.txt", "original")
+	expect := fixtureStamp(t, path)
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(path, 0o600); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, force := range []bool{false, true} {
+		_, err := Save(path, "new", UTF8, LF, expect, SaveOptions{Force: force})
+		if !errors.Is(err, ErrReadOnly) || !errors.Is(err, fs.ErrPermission) {
+			t.Fatalf("read-only Save (Force %t) = %v", force, err)
+		}
+		assertContents(t, path, "original")
+	}
+}
+
+func TestSaveHonorsReadOnlySize(t *testing.T) {
+	path := writeFixture(t, "large.txt", "original")
+	const size = defaultReadOnlyOver + 1
+	if err := os.Truncate(path, size); err != nil {
+		t.Fatal(err)
+	}
+	expect := fixtureStamp(t, path)
+	for _, force := range []bool{false, true} {
+		_, err := Save(path, "new", UTF8, LF, expect, SaveOptions{Force: force})
+		if !errors.Is(err, ErrReadOnly) {
+			t.Fatalf("oversize Save (Force %t) = %v", force, err)
+		}
+		if got := fixtureStamp(t, path); got != expect {
+			t.Fatalf("oversize file changed: %+v", got)
+		}
+	}
+}

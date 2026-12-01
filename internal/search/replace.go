@@ -112,6 +112,9 @@ func (r replacement) replaceFile(ctx context.Context, root string, target Replac
 	if !searchable(doc) {
 		return 0, document.ErrNotText
 	}
+	if doc.ReadOnly {
+		return 0, document.ErrReadOnly
+	}
 	if doc.Lossy {
 		return 0, document.ErrLossy
 	}
