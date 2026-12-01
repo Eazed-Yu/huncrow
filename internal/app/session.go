@@ -212,8 +212,8 @@ func (w *Workbench) flushSession() {
 	}
 }
 
-// shutdown flushes session state, stops the saver, closes all terminal
-// sessions, and closes the open workspace. It is safe to call more than once.
+// shutdown flushes session state, releases draft ownership, stops workspace
+// services, and waits for recent workspace I/O. It is safe to call more than once.
 func (w *Workbench) shutdown() {
 	if w.shutDown {
 		return
@@ -241,6 +241,8 @@ func (w *Workbench) shutdown() {
 	w.closeWorkspace()
 	w.stopLSP()
 	w.lsp.wordIdx.stop()
+	w.recentGen++
+	w.recentJobs.Wait()
 }
 
 // restoreSession applies a loaded session.State to the freshly opened
@@ -349,12 +351,12 @@ func (w *Workbench) restoreSession(st session.State) {
 
 func (w *Workbench) noteWorkspaceOpened(root string) {
 	dir := w.stateDir()
-	if dir == "" {
+	if w.shutDown || dir == "" {
 		return
 	}
 	w.recentGen++
 	gen := w.recentGen
-	go func() {
+	w.recentJobs.Go(func() {
 		if err := session.AddRecent(dir, root); err != nil {
 			slog.Error("save recent workspace", "error", err)
 			return
@@ -366,7 +368,7 @@ func (w *Workbench) noteWorkspaceOpened(root string) {
 				w.rebuildAppMenu()
 			}
 		})
-	}()
+	})
 }
 
 // loadRecent reads the recent folders list in the background. When autoOpen
@@ -374,12 +376,12 @@ func (w *Workbench) noteWorkspaceOpened(root string) {
 // opens automatically.
 func (w *Workbench) loadRecent(autoOpen bool) {
 	dir := w.stateDir()
-	if dir == "" {
+	if w.shutDown || dir == "" {
 		return
 	}
 	w.recentGen++
 	gen := w.recentGen
-	go func() {
+	w.recentJobs.Go(func() {
 		entries := session.Recent(dir)
 		w.update(func() {
 			if gen != w.recentGen {
@@ -391,18 +393,18 @@ func (w *Workbench) loadRecent(autoOpen bool) {
 				w.openFolder(entries[0].Path)
 			}
 		})
-	}()
+	})
 }
 
 // removeRecent deletes path from the recent folders list.
 func (w *Workbench) removeRecent(path string) {
 	dir := w.stateDir()
-	if dir == "" {
+	if w.shutDown || dir == "" {
 		return
 	}
 	w.recentGen++
 	gen := w.recentGen
-	go func() {
+	w.recentJobs.Go(func() {
 		_ = session.RemoveRecent(dir, path)
 		entries := session.Recent(dir)
 		w.update(func() {
@@ -412,18 +414,18 @@ func (w *Workbench) removeRecent(path string) {
 			w.recentFolders = entries
 			w.rebuildAppMenu()
 		})
-	}()
+	})
 }
 
 // clearRecent removes all entries from the recent folders list.
 func (w *Workbench) clearRecent() {
 	dir := w.stateDir()
-	if dir == "" {
+	if w.shutDown || dir == "" {
 		return
 	}
 	w.recentGen++
 	gen := w.recentGen
-	go func() {
+	w.recentJobs.Go(func() {
 		_ = session.ClearRecent(dir)
 		w.update(func() {
 			if gen != w.recentGen {
@@ -432,7 +434,7 @@ func (w *Workbench) clearRecent() {
 			w.recentFolders = nil
 			w.rebuildAppMenu()
 		})
-	}()
+	})
 }
 
 // closeFolder closes the active workspace and its tabs (asking about unsaved
