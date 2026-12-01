@@ -1,0 +1,100 @@
+name: Website
+
+# Builds the static site in website/ (website/build.py) and deploys it to
+# GitHub Pages. It runs when the site's sources change on main, after every
+# new release (version and download links come from the latest GitHub release,
+# falling back to mygo.json before the first release is published) and by hand.
+# Pages must use "GitHub Actions" as its source (Settings → Pages).
+#
+# Optional repository variables (Settings → Secrets and variables → Variables):
+# SITE_URL (custom domain, e.g. https://huncrow.example),
+# GOOGLE_/BING_/BAIDU_/NAVER_/YANDEX_SITE_VERIFICATION and INDEXNOW_KEY.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - "resources/icon.png"
+      - "mygo.json"
+      - "internal/icons/svg/**"
+      - "internal/fileicons/svg/**"
+      - ".github/workflows/website.yml"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # build.py dates pages from the last commit touching the site.
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: website/requirements.txt
+
+      # Source Han Sans subsets for OG images, pinned and checked by og.py.
+      - uses: actions/cache@v6
+        with:
+          path: website/.cache/fonts
+          key: og-fonts-${{ hashFiles('website/og.py') }}
+
+      - run: pip install -r website/requirements.txt
+
+      - id: pages
+        uses: actions/configure-pages@v6
+
+      - name: Build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SITE_URL: ${{ vars.SITE_URL || steps.pages.outputs.base_url }}
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+          BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
+          BAIDU_SITE_VERIFICATION: ${{ vars.BAIDU_SITE_VERIFICATION }}
+          NAVER_SITE_VERIFICATION: ${{ vars.NAVER_SITE_VERIFICATION }}
+          YANDEX_SITE_VERIFICATION: ${{ vars.YANDEX_SITE_VERIFICATION }}
+          INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY }}
+        run: python website/build.py
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: website/_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Ping IndexNow
+        if: vars.INDEXNOW_KEY != ''
+        env:
+          SITE: ${{ vars.SITE_URL || steps.deployment.outputs.page_url }}
+        run: |
+          curl -fsS "${SITE%/}/indexnow.json" -o indexnow.json
+          curl -fsS -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" \
+            --data @indexnow.json -w "IndexNow: HTTP %{http_code}\n" || echo "::warning::IndexNow ping failed"
