@@ -101,7 +101,7 @@ func (r replacement) replaceFile(ctx context.Context, ws *workspace.Workspace, t
 	if err != nil {
 		return 0, conflictIfMissing(err)
 	}
-	if !sameStamp(doc.Stamp, target.Stamp) {
+	if !sameStamp(doc.Stamp, target.Stamp) || target.Stamp.WorkspaceTarget != "" && doc.Stamp.WorkspaceTarget != target.Stamp.WorkspaceTarget {
 		return 0, document.ErrConflict
 	}
 	if !searchable(doc) {
@@ -120,7 +120,8 @@ func (r replacement) replaceFile(ctx context.Context, ws *workspace.Workspace, t
 	if err := ctx.Err(); err != nil || n == 0 {
 		return 0, err
 	}
-	_, err = file.Save(updated, doc.Encoding, doc.EOL, doc.Stamp, document.SaveOptions{})
+	_, err = file.Save(updated, doc.Encoding, doc.EOL, doc.Stamp, document.SaveOptions{Context: ctx})
+
 	if err != nil {
 		return 0, conflictIfMissing(err)
 	}
@@ -128,7 +129,7 @@ func (r replacement) replaceFile(ctx context.Context, ws *workspace.Workspace, t
 }
 
 func sameStamp(a, b document.Stamp) bool {
-	return (b.WorkspaceTarget == "" || a.WorkspaceTarget == b.WorkspaceTarget) && a.Size == b.Size && a.Sum == b.Sum && a.ModTime.Equal(b.ModTime)
+	return a.Size == b.Size && a.Sum == b.Sum && a.ModTime.Equal(b.ModTime)
 }
 
 func conflictIfMissing(err error) error {

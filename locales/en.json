@@ -3565,5 +3565,47 @@
         "type": "String"
       }
     }
+  },
+  "replaceDonePartial": "Replaced {count} matches in {files} files. Skipped {changed} changed files. Could not update {failed} files.",
+  "@replaceDonePartial": {
+    "description": "Result of replacement with distinct counts of changed and failed files.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "files": {
+        "type": "int"
+      },
+      "changed": {
+        "type": "int"
+      },
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "replaceFileFailed": "Could not replace in {path}: {error}",
+  "@replaceFileFailed": {
+    "description": "Log line with the path and reason of a file skipped during replacement.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "replaceStopped": "{summary} Replacement stopped: {error}",
+  "@replaceStopped": {
+    "description": "Replacement outcome that includes partial progress before an error.",
+    "placeholders": {
+      "summary": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
   }
 }

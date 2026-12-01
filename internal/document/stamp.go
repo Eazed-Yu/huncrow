@@ -99,6 +99,10 @@ func statContents(path string) (_ Stamp, err error) {
 	if !info.Mode().IsRegular() {
 		return Stamp{}, &fs.PathError{Op: "open", Path: path, Err: ErrNotText}
 	}
+	return stampContents(file, info)
+}
+
+func stampContents(file *os.File, info fs.FileInfo) (Stamp, error) {
 	hash := sha256.New()
 	size, err := io.Copy(hash, file)
 	if err != nil {

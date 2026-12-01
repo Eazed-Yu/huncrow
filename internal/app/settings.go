@@ -226,6 +226,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	}
 	if !slices.Equal(s.SearchExclude, old.SearchExclude) || s.SearchUseIgnore != old.SearchUseIgnore {
 		w.startIndex()
+		if w.search.query != "" {
+			w.runSearch()
+		}
 	}
 	if s.LSPEnabled != old.LSPEnabled || !reflect.DeepEqual(s.LSPServers, old.LSPServers) {
 		if s.LSPEnabled {

@@ -9917,3 +9917,51 @@ func OpenDocumentFailed(error string) string { return In(i18n.Locale()).OpenDocu
 func (msgs Messages) OpenDocumentFailed(error string) string {
 	return Catalog.Format(msgs.locale, "openDocumentFailed", map[string]any{"error": error})
 }
+
+// ReplaceDonePartial says "Replaced {count} matches in {files} files. Skipped {changed} changed files. Could not update {failed} files."
+// in the language the app shows.
+//
+// Result of replacement with distinct counts of changed and failed files.
+func ReplaceDonePartial(count int, files int, changed int, failed int) string {
+	return In(i18n.Locale()).ReplaceDonePartial(count, files, changed, failed)
+}
+
+// ReplaceDonePartial says "Replaced {count} matches in {files} files. Skipped {changed} changed files. Could not update {failed} files."
+// in the language of msgs.
+//
+// Result of replacement with distinct counts of changed and failed files.
+func (msgs Messages) ReplaceDonePartial(count int, files int, changed int, failed int) string {
+	return Catalog.Format(msgs.locale, "replaceDonePartial", map[string]any{"count": count, "files": files, "changed": changed, "failed": failed})
+}
+
+// ReplaceFileFailed says "Could not replace in {path}: {error}"
+// in the language the app shows.
+//
+// Log line with the path and reason of a file skipped during replacement.
+func ReplaceFileFailed(path string, error string) string {
+	return In(i18n.Locale()).ReplaceFileFailed(path, error)
+}
+
+// ReplaceFileFailed says "Could not replace in {path}: {error}"
+// in the language of msgs.
+//
+// Log line with the path and reason of a file skipped during replacement.
+func (msgs Messages) ReplaceFileFailed(path string, error string) string {
+	return Catalog.Format(msgs.locale, "replaceFileFailed", map[string]any{"path": path, "error": error})
+}
+
+// ReplaceStopped says "{summary} Replacement stopped: {error}"
+// in the language the app shows.
+//
+// Replacement outcome that includes partial progress before an error.
+func ReplaceStopped(summary string, error string) string {
+	return In(i18n.Locale()).ReplaceStopped(summary, error)
+}
+
+// ReplaceStopped says "{summary} Replacement stopped: {error}"
+// in the language of msgs.
+//
+// Replacement outcome that includes partial progress before an error.
+func (msgs Messages) ReplaceStopped(summary string, error string) string {
+	return Catalog.Format(msgs.locale, "replaceStopped", map[string]any{"summary": summary, "error": error})
+}

@@ -689,5 +689,8 @@
   "workspaceTrustFailed": "工作區信任：{error}",
   "workspacePathOutside": "連結指向工作區之外。請使用「開啟檔案」自行選擇文件。",
   "openDocumentTitle": "開啟檔案…",
-  "openDocumentFailed": "無法開啟檔案選擇器：{error}"
+  "openDocumentFailed": "無法開啟檔案選擇器：{error}",
+  "replaceDonePartial": "已在 {files} 個檔案中取代 {count} 處。略過 {changed} 個已變更的檔案，另有 {failed} 個檔案更新失敗。",
+  "replaceFileFailed": "未能在 {path} 取代：{error}",
+  "replaceStopped": "{summary} 取代已停止：{error}"
 }

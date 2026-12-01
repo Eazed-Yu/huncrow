@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 )
 
 type SaveOptions struct {
+	Context           context.Context // Checked immediately before publishing a scoped write.
 	TrimTrailingSpace bool
 	FinalNewline      bool
 	Force             bool

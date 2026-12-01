@@ -15,7 +15,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/search"
@@ -54,12 +53,16 @@ type searchState struct {
 	gen            uint64
 	cancel         context.CancelFunc
 	running        bool
+	completed      bool
+	resultQuery    search.Query
 	files          []*searchFile
 	rows           []searchRow
 	summary        search.Summary
 	err            error
 	list           ui.ListState
 	replacing      bool
+	replaceGen     uint64
+	replaceCancel  context.CancelFunc
 }
 
 // searchFile is a file of the results.
@@ -135,7 +138,7 @@ func (w *Workbench) searchFor(query string) {
 func (w *Workbench) pollSearch(c *ui.Context) {
 	s := &w.search
 	sig := s.signature()
-	if sig == s.asked {
+	if sig == s.asked && sameSearchQuery(s.resultQuery, w.searchQuery()) {
 		s.pending = ""
 		return
 	}
@@ -160,15 +163,18 @@ func (w *Workbench) runSearch() {
 		*s.list.Selected = -1
 	}
 	s.list.ScrollTo(0, ui.Start)
-	if s.query == "" || w.ws == nil {
+	s.resultQuery = w.searchQuery()
+	if s.query == "" || w.ws == nil || w.wsCtx == nil {
 		return
 	}
 	s.gen++
 	gen := s.gen
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(w.wsCtx)
 	s.cancel, s.running = cancel, true
-	root, q := w.ws.Root(), w.searchQuery()
+	q := s.resultQuery
 	q.Overlay = w.unsavedTexts()
+	s.resultQuery = q
+	root := w.ws.Root()
 	go func() {
 		var mu sync.Mutex
 		var batch []search.FileResult
@@ -185,8 +191,9 @@ func (w *Workbench) runSearch() {
 				})
 			}
 		}
-		done := make(chan struct{})
+		done, tickerDone := make(chan struct{}), make(chan struct{})
 		go func() {
+			defer close(tickerDone)
 			tick := time.NewTicker(searchFlush)
 			defer tick.Stop()
 			for {
@@ -204,13 +211,17 @@ func (w *Workbench) runSearch() {
 			mu.Unlock()
 		})
 		close(done)
-		flush()
+		<-tickerDone
 		w.update(func() {
+			defer cancel()
 			if gen != w.search.gen {
 				return
 			}
 			s := &w.search
+			w.addResults(batch)
+			s.cancel = nil
 			s.running, s.summary = false, sum
+			s.completed = err == nil && !sum.Truncated
 			if err != nil && !errors.Is(err, context.Canceled) {
 				s.err = err
 				w.logf(outputApp, true, locales.SearchFailed(err.Error()))
@@ -245,15 +256,17 @@ func (w *Workbench) stopSearch() {
 		s.cancel()
 		s.cancel = nil
 	}
-	s.running = false
+	s.running, s.completed = false, false
 }
 
 // dropResults drops the results, as the folder closes: the search runs
 // again in the folder opened next.
 func (w *Workbench) dropResults() {
 	w.stopSearch()
+	w.stopReplacement()
 	s := &w.search
 	s.asked, s.pending = "", ""
+	s.resultQuery = search.Query{}
 	s.files, s.rows, s.err, s.summary = nil, nil, nil, search.Summary{}
 	s.list.ScrollTo(0, ui.Start)
 }
@@ -264,6 +277,7 @@ func (w *Workbench) clearSearch() {
 	s := &w.search
 	s.query, s.replace = "", ""
 	s.asked, s.pending = s.signature(), ""
+	s.resultQuery = w.searchQuery()
 	s.files, s.rows, s.err, s.summary = nil, nil, nil, search.Summary{}
 	s.focus = true
 }
@@ -366,7 +380,7 @@ func (w *Workbench) searchBox(c *ui.Context, p *theme.Palette) {
 			ui.TextInputBase(c.Key("search-replace"), &s.replace).Grow(1).MinWidth(0).
 				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(locales.SearchReplacePlaceholder()).
 				PlaceholderColor(p.Text3).Label(locales.SearchReplacePlaceholder())
-			replaceAllDisabled := len(s.files) == 0 || s.replacing || s.running
+			replaceAllDisabled := !w.canReplaceSearchResults()
 			replaceAllBtn := IconButton{Icon: icons.ReplaceAll, Label: locales.SearchReplaceAll(),
 				Disabled: replaceAllDisabled}.Build(c.Key("search-replace-all"))
 			if !replaceAllDisabled {
@@ -539,7 +553,7 @@ func (w *Workbench) searchFileRow(row ui.ListRow, p *theme.Palette, f *searchFil
 		ui.Text(c, f.dir).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
 		if s.showReplace && hot {
-			replaceDisabled := s.replacing || s.running
+			replaceDisabled := !w.canReplaceSearchResults()
 			rb := IconButton{Icon: icons.ReplaceInFile, Label: locales.SearchReplaceInFile(),
 				Disabled: replaceDisabled}.Build(c.Key("replace-file"))
 			if replaceDisabled {
@@ -582,7 +596,7 @@ func (w *Workbench) searchHitRow(row ui.ListRow, p *theme.Palette, f *searchFile
 			TextAlign(ui.End).Padding(0, theme.Space10, 0, 0).Shrink(0).SingleLine()
 		before, match, after := previewParts(m)
 		spans := []ui.Span{{Text: before}}
-		if s.showReplace && s.replace != "" && !s.re {
+		if s.showReplace && s.replace != "" && !s.re && w.canReplaceSearchResults() {
 			spans = append(spans,
 				ui.Span{Text: match, Background: p.ErrSoft, Radius: theme.RadiusXS, Strikethrough: true, Color: p.Text},
 				ui.Span{Text: s.replace, Background: p.Select, Radius: theme.RadiusXS, Color: p.Text})
@@ -636,73 +650,4 @@ func selectRange(st *editor.State, pos editor.Pos, n int) {
 	st.GoTo(pos)
 	start := st.Buffer.Offset(pos)
 	st.Select(start, min(start+n, st.Buffer.Len()))
-}
-
-// replaceResults replaces the matches of f, or of every file of the
-// results when nil, with the replacement: in the background on disk for
-// the files without unsaved changes, which a file changed since the search
-// skips, and in their editors for those with, which stay unsaved.
-func (w *Workbench) replaceResults(f *searchFile) {
-	s := &w.search
-	if w.ws == nil || s.replacing || s.running {
-		return
-	}
-	files := s.files
-	if f != nil {
-		files = []*searchFile{f}
-	}
-	q, repl := w.searchQuery(), s.replace
-	var targets []search.ReplaceTarget
-	var buffers []*docTab
-	for _, f := range files {
-		if t := w.scopedTab(f.res.Path, -1, false); t != nil && t.dirty() && t.st != nil {
-			buffers = append(buffers, t)
-			continue
-		}
-		targets = append(targets, search.ReplaceTarget{Path: f.res.Path, Stamp: f.res.Stamp})
-	}
-	inBuffers, count := 0, 0
-	for _, t := range buffers {
-		text := t.st.Buffer.String()
-		out, n, err := search.ReplaceText(q, repl, text)
-		if err != nil || n == 0 {
-			continue
-		}
-		t.st.Buffer.Edit(textEdit(text, out))
-		inBuffers++
-		count += n
-	}
-	s.replacing = true
-	root, gen := w.ws.Root(), w.wsGen
-	go func() {
-		sum, err := search.Replace(context.Background(), root, q, repl, targets)
-		w.update(func() {
-			w.search.replacing = false
-			if gen != w.wsGen {
-				return
-			}
-			if err != nil {
-				w.toast(locales.ReplaceFailed(err.Error()))
-			}
-			conflicts := 0
-			for _, sk := range sum.Skipped {
-				if errors.Is(sk.Reason, document.ErrConflict) {
-					conflicts++
-				}
-			}
-			msg := locales.ReplaceDone(sum.Replacements+count, sum.Files+inBuffers)
-			if conflicts > 0 {
-				msg = locales.ReplaceDoneSkipped(sum.Replacements+count, sum.Files+inBuffers, conflicts)
-			} else if n := len(sum.Skipped); n > 0 {
-				msg = locales.ReplaceDoneFailed(sum.Replacements+count, sum.Files+inBuffers, n)
-			}
-			w.toast(msg)
-			for _, tg := range targets {
-				if t := w.scopedTab(tg.Path, -1, false); t != nil {
-					w.check(t)
-				}
-			}
-			w.runSearch()
-		})
-	}()
 }

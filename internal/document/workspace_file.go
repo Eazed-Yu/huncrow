@@ -41,6 +41,27 @@ func (f File) Check(stamp Stamp) (State, error) {
 	if f.Workspace == nil {
 		return Check(f.Path, stamp)
 	}
+	if stamp.Sum == [32]byte{} && stamp.Size > defaultReadOnlyOver {
+		root, name, err := f.Workspace.FileRoot(f.Path)
+		if errors.Is(err, fs.ErrNotExist) {
+			return Deleted, nil
+		}
+		if err != nil {
+			return Modified, err
+		}
+		info, err := root.Stat(name)
+		err = errors.Join(err, root.Close())
+		if errors.Is(err, fs.ErrNotExist) {
+			return Deleted, nil
+		}
+		if err != nil {
+			return Modified, err
+		}
+		if name == stamp.WorkspaceTarget && info.Mode().IsRegular() && info.Size() == stamp.Size && info.ModTime().Equal(stamp.ModTime) {
+			return Unchanged, nil
+		}
+		return Modified, nil
+	}
 	current, err := f.Stat()
 	if errors.Is(err, fs.ErrNotExist) {
 		return Deleted, nil
@@ -49,14 +70,14 @@ func (f File) Check(stamp Stamp) (State, error) {
 		return Modified, err
 	}
 	if current.WorkspaceTarget != stamp.WorkspaceTarget || current.Size != stamp.Size ||
-		current.Sum != stamp.Sum && !(current.Sum == [32]byte{} && current.ModTime.Equal(stamp.ModTime)) {
+		current.Sum != stamp.Sum {
 		return Modified, nil
 	}
 	return Unchanged, nil
 }
 
-// Stat records the content fingerprint, bounded to files the editor can save.
-func (f File) Stat() (Stamp, error) {
+// Stat computes the current fingerprint using only the scoped file handle.
+func (f File) Stat() (_ Stamp, err error) {
 	if f.Workspace == nil {
 		return Stat(f.Path)
 	}
@@ -64,17 +85,18 @@ func (f File) Stat() (Stamp, error) {
 	if err != nil {
 		return Stamp{}, err
 	}
-	defer root.Close()
-	data, info, err := (rootFile{root, name}).read(defaultMaxSize)
+	defer func() { err = errors.Join(err, root.Close()) }()
+	file, info, err := fsutil.OpenRegular(root, name)
+	if errors.Is(err, fsutil.ErrNotRegular) {
+		err = errors.Join(ErrNotText, err)
+	}
 	if err != nil {
 		return Stamp{}, err
 	}
-	s := metadataStamp(info)
+	defer func() { err = errors.Join(err, file.Close()) }()
+	s, err := stampContents(file, info)
 	s.WorkspaceTarget = name
-	if s.Size <= defaultMaxSize && len(data) <= defaultMaxSize {
-		s.Size, s.Sum = int64(len(data)), sha256.Sum256(data)
-	}
-	return s, nil
+	return s, err
 }
 
 func (f File) Save(text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions) (_ Stamp, err error) {
@@ -116,7 +138,15 @@ func (f File) Save(text string, enc Encoding, eol EOL, expect Stamp, o SaveOptio
 	}
 	written, err := fsutil.WriteRootAtomic(dir, name, data, fsutil.AtomicWriteOptions{
 		Perm: privateSaveMode, NoReplace: create,
-		BeforeCommit: func() error { return f.checkScopedSave(dir, name, target, info, expect, enc, o, create) },
+		BeforeCommit: func() error {
+			if err := f.checkScopedSave(dir, name, target, info, expect, enc, o, create); err != nil {
+				return err
+			}
+			if o.Context != nil {
+				return o.Context.Err()
+			}
+			return nil
+		},
 	})
 	if err != nil {
 		return Stamp{}, saveCommitError(err)
