@@ -21,8 +21,9 @@ type SaveOptions struct {
 }
 
 // Save writes encoded text atomically. A zero expected stamp requests a new
-// file unless Force is set. Existing-file commits are serialized within this
-// process, with an optimistic check for changes from other processes.
+// file unless Force is set. Existing-file commits serialize by the resolved
+// parent directory across cooperating processes. Other writers can still
+// change the path or contents between the final check and replacement.
 func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions) (Stamp, error) {
 	if expect.lossy {
 		return Stamp{}, ErrLossy
@@ -38,10 +39,27 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 	if err != nil {
 		return Stamp{}, err
 	}
+	return saveEncoded(path, data, enc, expect, o)
+}
+
+func saveEncoded(path string, data []byte, enc Encoding, expect Stamp, o SaveOptions) (_ Stamp, err error) {
 	create := !o.Force && expect == (Stamp{})
 	destination, err := resolveSavePath(path, create)
 	if err != nil {
 		return Stamp{}, err
+	}
+	var parent *os.File
+	if !create {
+		parent, err = os.Open(filepath.Dir(destination))
+		if err != nil {
+			return Stamp{}, err
+		}
+		defer func() { err = errors.Join(err, parent.Close()) }()
+		unlock, err := lockSaveDirectory(parent)
+		if err != nil {
+			return Stamp{}, err
+		}
+		defer func() { err = errors.Join(err, unlock()) }()
 	}
 	info, err := fsutil.WriteFileAtomicChecked(destination, data, fsutil.AtomicWriteOptions{
 		Perm: 0o600, NoReplace: create,
@@ -59,6 +77,9 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 			if create {
 				return nil
 			}
+			if err := checkSaveDirectory(parent); err != nil {
+				return err
+			}
 			return checkSave(destination, expect, enc, o)
 		},
 	})
@@ -69,6 +90,18 @@ func Save(path, text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions)
 		return Stamp{}, err
 	}
 	return Stamp{Size: int64(len(data)), ModTime: info.ModTime(), Sum: sha256.Sum256(data)}, nil
+}
+
+func checkSaveDirectory(parent *os.File) error {
+	locked, err := parent.Stat()
+	if err != nil {
+		return err
+	}
+	current, err := os.Stat(parent.Name())
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && !os.SameFile(locked, current)) {
+		return ErrConflict
+	}
+	return err
 }
 
 func resolveSavePath(path string, create bool) (string, error) {
