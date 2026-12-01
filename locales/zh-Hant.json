@@ -441,6 +441,7 @@
   "outputTerminalExited": "終端機 {name} 已結束（結束碼 {code}）",
   "outputWorkspaceOpened": "已開啟資料夾 {dir}",
   "outputSessionRestoreFailed": "無法還原工作區工作階段：{error}",
+  "outputSessionSaveFailed": "無法儲存工作區工作階段：{error}",
   "outputGitRepoOpened": "已開啟 Git 儲存庫 {dir}",
   "outputGitCommand": "git {command}",
   "outputGitCommandFailed": "git {command} 失敗：{error}",

@@ -441,6 +441,7 @@
   "outputTerminalExited": "终端 {name} 已退出（退出码 {code}）",
   "outputWorkspaceOpened": "已打开文件夹 {dir}",
   "outputSessionRestoreFailed": "无法恢复工作区会话：{error}",
+  "outputSessionSaveFailed": "无法保存工作区会话：{error}",
   "outputGitRepoOpened": "已打开 Git 仓库 {dir}",
   "outputGitCommand": "git {command}",
   "outputGitCommandFailed": "git {command} 失败：{error}",

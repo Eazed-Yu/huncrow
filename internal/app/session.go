@@ -204,12 +204,12 @@ func (w *Workbench) flushSession() {
 	if w.ws == nil || !w.sessionReady || w.saver == nil {
 		return
 	}
-	st := w.sessionState()
-	if !sessionEqual(st, w.lastSession) {
-		w.lastSession = st
-		w.saver.Update(st)
+	w.syncSession()
+	if err := w.saver.Flush(); err != nil {
+		msg := locales.OutputSessionSaveFailed(err.Error())
+		w.logf(outputApp, true, msg)
+		w.toast(msg)
 	}
-	_ = w.saver.Flush()
 }
 
 // shutdown flushes session state, stops the saver, closes all terminal
@@ -219,16 +219,21 @@ func (w *Workbench) shutdown() {
 		return
 	}
 	w.shutDown = true
+	if err := w.flushDrafts(); err != nil {
+		slog.Error(locales.DraftWriteFailed(err.Error()))
+	}
 	w.pendingClose().cancelClose()
 	w.stopAutoSaveTimers()
 	if w.stopUpdates != nil {
 		w.stopUpdates()
 		w.stopUpdates = nil
 	}
-	w.flushSession()
+	w.syncSession()
 	w.sessionReady = false
 	if w.saver != nil {
-		_ = w.saver.Close()
+		if err := w.saver.Close(); err != nil {
+			slog.Error(locales.OutputSessionSaveFailed(err.Error()))
+		}
 	}
 	w.closeAllSessions()
 	w.closeDrafts()

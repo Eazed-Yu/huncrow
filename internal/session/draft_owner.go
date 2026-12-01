@@ -18,6 +18,7 @@ type DraftOwner struct {
 	mu         sync.Mutex
 	file       *os.File
 	path, root string
+	saved      uint64
 }
 
 // ClaimDrafts acquires the workspace's draft ownership without waiting.
@@ -70,12 +71,29 @@ func (d *DraftOwner) Load() (DraftSnapshot, error) {
 // Save atomically replaces the snapshot if its sequence is higher, including
 // when an empty snapshot clears all drafts.
 func (d *DraftOwner) Save(snapshot DraftSnapshot) error {
+	return d.save(snapshot, false)
+}
+
+// Flush synchronously saves snapshot and accepts a sequence already saved by
+// this owner. Each sequence identifies one immutable snapshot for the owner.
+func (d *DraftOwner) Flush(snapshot DraftSnapshot) error {
+	return d.save(snapshot, true)
+}
+
+func (d *DraftOwner) save(snapshot DraftSnapshot, flush bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.file == nil {
 		return fs.ErrClosed
 	}
-	return saveDrafts(d.path, d.root, snapshot)
+	if flush && d.saved != 0 && d.saved == snapshot.Sequence {
+		return nil
+	}
+	if err := saveDrafts(d.path, d.root, snapshot); err != nil {
+		return err
+	}
+	d.saved = snapshot.Sequence
+	return nil
 }
 
 // Close releases ownership. The private lock file stays in place so that

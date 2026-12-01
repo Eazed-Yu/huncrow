@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/session"
@@ -206,5 +207,72 @@ func TestDiscardClosesOnlyAfterDraftClearCommits(t *testing.T) {
 	stored, err := session.LoadDrafts(dir, root)
 	if err != nil || stored.Sequence != 2 || len(stored.Drafts) != 0 {
 		t.Fatalf("stored snapshot = %+v, %v", stored, err)
+	}
+}
+
+func TestShutdownFlushesLatestDraftBeforeReleasingOwner(t *testing.T) {
+	dir := t.TempDir()
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := ws.Root()
+	tab := makeEditorTab(1, filepath.Join(root, "file"), "original")
+	tab.scope = ws
+	w := setupSplitWorkbench(tab)
+	w.ws = ws
+	drafts := openWorkspaceDrafts(dir, ws, "")
+	if drafts.err != nil {
+		t.Fatal(drafts.err)
+	}
+	t.Cleanup(func() { closeDraftOwner(drafts.owner) })
+	w.installDrafts(drafts)
+	tab.st.Buffer.Set("queued draft")
+	s := w.drafts
+	s.capture(w.draftViews(nil))
+	s.writing = s.latest.Sequence // The older worker has yet to acquire the store.
+	tab.st.Buffer.Set("last edit")
+	folder, err := loadFolder(t.TempDir(), root, dir, "", workspace.Options{})
+	if err != nil || folder.drafts.err != nil {
+		t.Fatalf("prepare destination: %v, %v", err, folder.drafts.err)
+	}
+	t.Cleanup(folder.close)
+	w.finishFolderLoad(w.folderLoad, folder, nil)
+	if w.confirm == nil || w.ws != ws {
+		t.Fatal("the pending switch must wait for confirmation")
+	}
+	w.shutdown()
+
+	saved, err := session.LoadDrafts(dir, root)
+	if err != nil || saved.Sequence != 2 || len(saved.Drafts) != 1 || saved.Drafts[0].Text != "last edit" {
+		t.Fatalf("draft after shutdown = %+v, %v", saved, err)
+	}
+	if err := session.SaveDrafts(dir, root, session.DraftSnapshot{Sequence: 3}); err != nil {
+		t.Fatalf("shutdown did not release draft ownership: %v", err)
+	}
+	if err := session.SaveDrafts(dir, folder.ws.Root(), session.DraftSnapshot{Sequence: 1}); err != nil {
+		t.Fatalf("shutdown did not release the pending destination: %v", err)
+	}
+}
+
+func TestWorkspaceSessionFlushReportsFailure(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "not-a-directory")
+	if err := os.WriteFile(dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := ws.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	w := setupSplitWorkbench()
+	w.ws, w.sessionReady, w.saver = ws, true, session.NewSaver(dir, time.Hour)
+	w.flushSession()
+	if len(w.toasts) != 1 {
+		t.Fatal("a synchronous session write failure must be visible")
 	}
 }

@@ -6310,6 +6310,22 @@ func (msgs Messages) OutputSessionRestoreFailed(error string) string {
 	return Catalog.Format(msgs.locale, "outputSessionRestoreFailed", map[string]any{"error": error})
 }
 
+// OutputSessionSaveFailed says "Couldn't save workspace session: {error}"
+// in the language the app shows.
+//
+// Shown and logged when a workspace session cannot be flushed to disk.
+func OutputSessionSaveFailed(error string) string {
+	return In(i18n.Locale()).OutputSessionSaveFailed(error)
+}
+
+// OutputSessionSaveFailed says "Couldn't save workspace session: {error}"
+// in the language of msgs.
+//
+// Shown and logged when a workspace session cannot be flushed to disk.
+func (msgs Messages) OutputSessionSaveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "outputSessionSaveFailed", map[string]any{"error": error})
+}
+
 // OutputGitRepoOpened says "Opened Git repository {dir}"
 // in the language the app shows.
 //

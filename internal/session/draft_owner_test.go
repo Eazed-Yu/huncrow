@@ -52,6 +52,34 @@ func TestDraftOwnerAcrossProcesses(t *testing.T) {
 	wantDrafts(t, dir, root, DraftSnapshot{Sequence: 2, Drafts: []Draft{{Path: path, Text: "second editor"}}})
 }
 
+func TestDraftOwnerFlushRejectsOutOfOrderSnapshots(t *testing.T) {
+	dir, root := t.TempDir(), t.TempDir()
+	owner, err := ClaimDrafts(dir, root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := owner.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	first := DraftSnapshot{Sequence: 1}
+	if err := owner.Save(first); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Flush(first); err != nil {
+		t.Fatalf("flush while the same sequence's UI acknowledgement is pending: %v", err)
+	}
+	latest := DraftSnapshot{Sequence: 3, Drafts: []Draft{{Path: filepath.Join(root, "file"), Text: "latest"}}}
+	if err := owner.Flush(latest); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Save(DraftSnapshot{Sequence: 2}); !errors.Is(err, ErrStaleDrafts) {
+		t.Fatalf("delayed write after flush = %v", err)
+	}
+	wantDrafts(t, dir, root, latest)
+}
+
 func runDraftOwnerHelper(t *testing.T, dir, root string) ([]byte, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)

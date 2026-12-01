@@ -2281,6 +2281,13 @@
       }
     }
   },
+  "outputSessionSaveFailed": "Couldn't save workspace session: {error}",
+  "@outputSessionSaveFailed": {
+    "description": "Shown and logged when a workspace session cannot be flushed to disk.",
+    "placeholders": {
+      "error": {"type": "String", "example": "permission denied"}
+    }
+  },
   "outputGitRepoOpened": "Opened Git repository {dir}",
   "@outputGitRepoOpened": {
     "description": "Logged in the Git output channel when a repository is opened.",

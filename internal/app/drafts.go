@@ -110,6 +110,24 @@ func (w *Workbench) writeDrafts(s *draftState) {
 	}()
 }
 
+// flushDrafts captures the UI's final revision before releasing the owner.
+// The owner serializes this write with any background snapshot already in flight.
+func (w *Workbench) flushDrafts() error {
+	s := w.drafts
+	if s == nil {
+		return nil
+	}
+	var exclude []int
+	if close := s.closing; close != nil && !w.draftCloseChanged(close) {
+		exclude = close.ids
+	}
+	s.capture(w.draftViews(exclude))
+	if s.latest.Sequence == s.committed {
+		return nil
+	}
+	return s.owner.Flush(s.latest)
+}
+
 func (w *Workbench) draftsWritten(s *draftState, sequence uint64, err error) {
 	if w.drafts != s || w.shutDown || s.writing != sequence {
 		return
