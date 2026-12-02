@@ -630,8 +630,10 @@ func (w *Workbench) tabBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			})
 		}
 		if wrap {
-			ui.Row(c.Key("tabs-wrap-" + gs)).Grow(1).MinWidth(0).Wrap().Gap(theme.Space4).
-				Role(ui.RoleTabList).Children(func() {
+			tabsWrap := ui.Row(c.Key("tabs-wrap-" + gs)).Grow(1).MinWidth(0).Wrap().Gap(theme.Space4).
+				Role(ui.RoleTabList)
+			w.newFileOnDoubleClick(tabsWrap)
+			tabsWrap.Children(func() {
 				if len(gt) == 0 {
 					welcomeTab(c.Key("tab-welcome-"+gs), p)
 				}
@@ -650,6 +652,7 @@ func (w *Workbench) tabBarFor(c *ui.Context, p *theme.Palette, gi int) {
 				}
 				return false
 			})
+			w.newFileOnDoubleClick(tabsScroll)
 			tabsScroll.Children(func() {
 				if len(gt) == 0 {
 					welcomeTab(c.Key("tab-welcome-"+gs), p)
@@ -699,6 +702,14 @@ func (w *Workbench) tabBarFor(c *ui.Context, p *theme.Palette, gi int) {
 		})
 	})
 	gu.tabRevealID = 0
+}
+
+// newFileOnDoubleClick starts a new file when the empty part of a tab
+// bar, e, is double-clicked; the tabs in it take their own double clicks.
+func (w *Workbench) newFileOnDoubleClick(e ui.Element) {
+	if e.DoubleClicked() {
+		w.run("file.new")
+	}
 }
 
 // tabOverflowMenuEntries builds the searchable dropdown menu for the active
