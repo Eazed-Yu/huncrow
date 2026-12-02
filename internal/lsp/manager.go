@@ -132,17 +132,21 @@ func (m *Manager) statusLocked() []ServerStatus {
 }
 
 func (m *Manager) setStatus(s *server, state State, version string, err error) {
-	message := ""
+	message, stderr := "", ""
 	if err != nil {
 		message = err.Error()
 	}
-	if s.status.State == state && s.status.Version == version && s.status.Err == message {
+	if crash, ok := err.(*serverCrash); ok && state == Crashed {
+		stderr = crash.stderr
+	}
+	if s.status.State == state && s.status.Version == version && s.status.Err == message && s.status.Stderr == stderr {
 		return
 	}
 	if s.status.State != state {
 		s.signalChanged()
 	}
 	s.status.State, s.status.Version, s.status.Err = state, version, message
+	s.status.Stderr = stderr
 	m.publishStatus()
 }
 

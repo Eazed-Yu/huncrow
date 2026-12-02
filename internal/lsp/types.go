@@ -56,6 +56,7 @@ type ServerStatus struct {
 	State       State
 	Version     string
 	Err         string
+	Stderr      string // Captured stderr tail for a crashed process.
 	InstallHint string
 	Restarts    int
 }

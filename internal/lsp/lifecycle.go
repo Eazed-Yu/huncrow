@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"time"
@@ -14,11 +15,12 @@ import (
 var restartBackoff = [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
 
 type serverRun struct {
-	ctx      context.Context
-	stop     context.CancelFunc
-	forced   context.Context
-	force    context.CancelFunc
-	replaced bool // protected by Manager.mu
+	ctx         context.Context
+	stop        context.CancelFunc
+	forced      context.Context
+	force       context.CancelFunc
+	replaced    bool // protected by Manager.mu
+	initialized bool
 }
 
 type serverSession struct {
@@ -26,6 +28,13 @@ type serverSession struct {
 	enc  PosEncoding
 	sync textSync
 }
+
+type serverCrash struct {
+	error
+	stderr string
+}
+
+func (e *serverCrash) Unwrap() error { return e.error }
 
 func (m *Manager) startLocked(s *server) {
 	if m.rootErr != nil {
@@ -103,7 +112,18 @@ func (m *Manager) supervise(s *server, run *serverRun) {
 			m.shutdownErr = errors.Join(m.shutdownErr, fmt.Errorf("lsp: shut down %s: %w", s.spec.Name, shutdownErr))
 			m.mu.Unlock()
 		}
-		if run.ctx.Err() != nil || crashErr == nil || !m.retry(s, run, attempt, crashErr) {
+		if run.ctx.Err() != nil || crashErr == nil {
+			return
+		}
+		if !run.initialized {
+			m.mu.Lock()
+			if run.ctx.Err() == nil {
+				m.setStatus(s, Crashed, "", crashErr)
+			}
+			m.mu.Unlock()
+			return
+		}
+		if !m.retry(s, run, attempt, crashErr) {
 			return
 		}
 	}
@@ -153,15 +173,25 @@ func (m *Manager) retry(s *server, run *serverRun, attempt int, cause error) boo
 }
 
 func (m *Manager) serve(s *server, run *serverRun, executable, root string) (crashErr, shutdownErr error) {
-	p, err := startProcess(m, s, root, executable)
+	cmd := exec.Command(executable, s.spec.Command[1:]...)
+	cmd.Dir, cmd.Env = root, s.env
+	p, err := startProcess(cmd, m)
 	if err != nil {
 		return err, nil
 	}
-	defer p.close(run.forced)
 	session := &serverSession{}
-	session.rpc = newRPC(p.out, p.in, func(method string, params json.RawMessage) {
-		m.notification(s, session, method, params)
-	}, func() map[string]any { return m.configurationSnapshot(s) })
+	session.rpc = newRPC(p.out, p.in, rpcOptions{
+		onNotification: func(method string, params json.RawMessage) { m.notification(s, session, method, params) },
+		configuration:  func() map[string]any { return m.configurationSnapshot(s) },
+	})
+	defer func() {
+		if err := p.close(run.forced); err != nil {
+			shutdownErr = errors.Join(shutdownErr, err)
+		}
+		if crashErr != nil {
+			crashErr = &serverCrash{error: crashErr, stderr: p.tail.String()}
+		}
+	}()
 	// A graceful stop still completes the initialize/initialized handshake.
 	// An explicit restart or shutdown deadline cancels it via run.forced.
 	ctx, cancel := context.WithCancel(run.forced)

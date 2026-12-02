@@ -4,11 +4,14 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"sync"
 	"sync/atomic"
 )
+
+var errWriteLSPFrame = errors.New("write LSP frame")
 
 type rpcClient struct {
 	done          chan struct{}
@@ -18,8 +21,16 @@ type rpcClient struct {
 	mu       sync.Mutex
 	ready    *sync.Cond
 	closeErr error
+	writeErr error
 	pending  map[uint64]chan rpcMessage
 	queue    [][]byte
+	workers  sync.WaitGroup
+}
+
+type rpcOptions struct {
+	onNotification func(string, json.RawMessage)
+	configuration  func() map[string]any
+	probe          bool
 }
 
 type rpcRequest struct {
@@ -48,13 +59,13 @@ func (e *rpcError) Error() string {
 	return fmt.Sprintf("LSP error %d: %s", e.Code, e.Message)
 }
 
-func newRPC(r io.Reader, w io.Writer, onNotification func(string, json.RawMessage), configuration func() map[string]any) *rpcClient {
+func newRPC(r io.Reader, w io.Writer, options rpcOptions) *rpcClient {
 	c := &rpcClient{
-		done: make(chan struct{}), pending: make(map[uint64]chan rpcMessage), configuration: configuration,
+		done: make(chan struct{}), pending: make(map[uint64]chan rpcMessage), configuration: options.configuration,
 	}
 	c.ready = sync.NewCond(&c.mu)
-	go c.readLoop(bufio.NewReader(r), onNotification)
-	go c.writeLoop(bufio.NewWriter(w))
+	c.workers.Go(func() { c.readLoop(bufio.NewReader(r), options) })
+	c.workers.Go(func() { c.writeLoop(bufio.NewWriter(w), options.probe) })
 	return c
 }
 
@@ -149,6 +160,9 @@ func (c *rpcClient) enqueue(message any, id uint64, reply chan rpcMessage) error
 	if c.closeErr != nil {
 		return c.closeErr
 	}
+	if c.writeErr != nil {
+		return c.writeErr
+	}
 	if reply != nil {
 		c.pending[id] = reply
 	}
@@ -174,16 +188,31 @@ func (c *rpcClient) nextWrite() []byte {
 	return body
 }
 
-func (c *rpcClient) writeLoop(w *bufio.Writer) {
+func (c *rpcClient) writeLoop(w *bufio.Writer, probe bool) {
 	for body := c.nextWrite(); body != nil; body = c.nextWrite() {
 		if err := writeFrame(w, body); err != nil {
-			c.fail(fmt.Errorf("write LSP frame: %w", err))
+			err = fmt.Errorf("%w: %w", errWriteLSPFrame, err)
+			if probe {
+				// Keep reading stdout. A launcher may close stdin before
+				// printing its startup error or exiting.
+				c.mu.Lock()
+				c.writeErr = err
+				c.mu.Unlock()
+			} else {
+				c.fail(err)
+			}
 			return
 		}
 	}
 }
 
-func (c *rpcClient) readLoop(r *bufio.Reader, onNotification func(string, json.RawMessage)) {
+func (c *rpcClient) readLoop(r *bufio.Reader, options rpcOptions) {
+	if options.probe {
+		if err := checkFirstHeader(r); err != nil {
+			c.fail(err)
+			return
+		}
+	}
 	for {
 		body, err := readFrame(r)
 		if err != nil {
@@ -207,8 +236,8 @@ func (c *rpcClient) readLoop(r *bufio.Reader, onNotification func(string, json.R
 				c.fail(err)
 				return
 			}
-		case onNotification != nil:
-			onNotification(msg.Method, msg.Params)
+		case options.onNotification != nil:
+			options.onNotification(msg.Method, msg.Params)
 		}
 	}
 }

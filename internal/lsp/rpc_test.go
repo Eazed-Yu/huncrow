@@ -68,7 +68,8 @@ func newRPCPipe(t *testing.T, onNotification func(string, json.RawMessage), conf
 	if err := server.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	return newRPC(client, client, onNotification, configuration), rpcTestPeer{server, bufio.NewReader(server), bufio.NewWriter(server)}
+	rpc := newRPC(client, client, rpcOptions{onNotification: onNotification, configuration: configuration})
+	return rpc, rpcTestPeer{server, bufio.NewReader(server), bufio.NewWriter(server)}
 }
 
 func (p rpcTestPeer) send(t *testing.T, msg rpcMessage) {

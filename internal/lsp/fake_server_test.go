@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"slices"
 	"testing"
 	"time"
@@ -25,7 +26,10 @@ type fakeConfig struct {
 	ConfigurationItems            json.RawMessage `json:",omitempty"`
 	ConfigurationDuringInitialize bool            `json:",omitempty"`
 	EnvironmentKeys               []string        `json:",omitempty"`
+	Capabilities                  json.RawMessage `json:",omitempty"`
+	ProbeMode                     string          `json:",omitempty"`
 	CrashImmediately              bool
+	CrashAfterFirst               bool
 	CrashAt                       int
 	CrashFirstOnly                bool
 	IgnoreShutdown                bool
@@ -42,6 +46,11 @@ func TestMain(m *testing.M) {
 	if value := os.Getenv(fakeServerEnv); value != "" {
 		var config fakeConfig
 		err := json.Unmarshal([]byte(value), &config)
+		if err == nil && config.ProbeMode == "hold-pipes" {
+			for {
+				time.Sleep(time.Hour)
+			}
+		}
 		if err == nil {
 			err = runFakeServer(config)
 		}
@@ -74,8 +83,27 @@ func runFakeServer(config fakeConfig) error {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "fake server stderr")
-	if config.CrashImmediately {
+	if config.CrashImmediately || config.CrashAfterFirst && !first {
 		return errors.New("intentional startup crash")
+	}
+	switch config.ProbeMode {
+	case "banner":
+		if _, err := fmt.Fprint(os.Stdout, "startup banner"); err != nil {
+			return err
+		}
+	case "other-header":
+		if _, err := fmt.Fprint(os.Stdout, "Content-Type: application/vscode-jsonrpc\r\n"); err != nil {
+			return err
+		}
+	case "close-stdout":
+		if err := os.Stdout.Close(); err != nil {
+			return err
+		}
+	case "exit-with-child":
+		if err := server.spawnPipeHolder(); err != nil {
+			return err
+		}
+		return errors.New("intentional startup crash with child")
 	}
 	if !config.CrashFirstOnly || first {
 		server.crashAt = config.CrashAt
@@ -108,6 +136,9 @@ func runFakeServer(config fakeConfig) error {
 		if err := server.handle(message.Method, message.ID, message.Params); err != nil {
 			return err
 		}
+		if config.ProbeMode == "reject" && message.Method == "initialize" {
+			return nil
+		}
 	}
 }
 
@@ -132,6 +163,24 @@ type fakeServer struct {
 
 func (s *fakeServer) record(method string, params json.RawMessage) error {
 	return s.log.Encode(fakeEvent{Method: method, PID: os.Getpid(), Time: time.Now(), Params: params})
+}
+
+func (s *fakeServer) spawnPipeHolder() error {
+	executable, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(executable)
+	cmd.Env = append(os.Environ(), fakeServerEnv+`={"ProbeMode":"hold-pipes"}`)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	pid := json.RawMessage(fmt.Sprint(cmd.Process.Pid))
+	if err := cmd.Process.Release(); err != nil {
+		return err
+	}
+	return s.record("pipe-holder", pid)
 }
 
 func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
@@ -179,6 +228,11 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 }
 
 func (s *fakeServer) initialize(id json.RawMessage) error {
+	if s.config.ProbeMode == "reject" {
+		return s.send(map[string]any{
+			"jsonrpc": "2.0", "id": id, "error": &rpcError{Code: -32603, Message: "initialization rejected"},
+		})
+	}
 	if gate := s.config.Gate; gate != "" {
 		for {
 			if _, err := os.Stat(gate); err == nil {
@@ -198,8 +252,12 @@ func (s *fakeServer) initialize(id json.RawMessage) error {
 			return err
 		}
 	}
+	capabilities := any(map[string]any{"textDocumentSync": sync, "positionEncoding": s.config.Encoding})
+	if len(s.config.Capabilities) != 0 {
+		capabilities = s.config.Capabilities
+	}
 	return s.respond(id, map[string]any{
-		"capabilities": map[string]any{"textDocumentSync": sync, "positionEncoding": s.config.Encoding},
+		"capabilities": capabilities,
 		"serverInfo":   map[string]string{"name": "test", "version": "1.2.3"},
 	})
 }

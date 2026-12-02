@@ -15,12 +15,28 @@ type initializeResult struct {
 		PositionEncoding PosEncoding     `json:"positionEncoding"`
 		TextDocumentSync json.RawMessage `json:"textDocumentSync"`
 	} `json:"capabilities"`
-	ServerInfo struct {
-		Version string `json:"version"`
-	} `json:"serverInfo"`
+	ServerInfo serverInfo `json:"serverInfo"`
 }
 
-func (m *Manager) initialize(ctx context.Context, s *server, session *serverSession, root string) error {
+type serverInfo struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// displayVersion shortens a reported version for display. gopls, for one,
+// reports its whole build info as JSON; its "Version" field is the version.
+func (info serverInfo) displayVersion() string {
+	version := strings.TrimSpace(info.Version)
+	if strings.HasPrefix(version, "{") {
+		var build struct{ Version string }
+		if json.Unmarshal([]byte(version), &build) == nil {
+			return build.Version
+		}
+	}
+	return version
+}
+
+func initializeParams(root string, options json.RawMessage) map[string]any {
 	rootURI := fileURI(root)
 	params := map[string]any{
 		"processId": os.Getpid(),
@@ -43,11 +59,15 @@ func (m *Manager) initialize(ctx context.Context, s *server, session *serverSess
 			},
 		},
 	}
-	if len(s.spec.InitOptions) != 0 {
-		params["initializationOptions"] = s.spec.InitOptions
+	if len(options) != 0 {
+		params["initializationOptions"] = options
 	}
+	return params
+}
+
+func (m *Manager) initialize(ctx context.Context, s *server, session *serverSession, root string) error {
 	var result initializeResult
-	if err := session.rpc.call(ctx, "initialize", params, &result); err != nil {
+	if err := session.rpc.call(ctx, "initialize", initializeParams(root, s.spec.InitOptions), &result); err != nil {
 		return err
 	}
 	return m.activate(ctx, s, session, result)
@@ -76,6 +96,7 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	if err := session.rpc.notify("initialized", struct{}{}); err != nil {
 		return err
 	}
+	s.run.initialized = true
 	if m.closing {
 		return nil
 	}
@@ -90,7 +111,7 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 		}
 	}
 	s.session, s.pending = session, nil
-	m.setStatus(s, Ready, result.ServerInfo.Version, nil)
+	m.setStatus(s, Ready, result.ServerInfo.displayVersion(), nil)
 	return nil
 }
 

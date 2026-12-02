@@ -56,6 +56,25 @@ func readFrame(r *bufio.Reader) ([]byte, error) {
 	return body, nil
 }
 
+func checkFirstHeader(r *bufio.Reader) error {
+	const header = "Content-Length:"
+	// Peek one additional byte at a time so even a banner without a newline
+	// is identified as soon as it stops matching the header.
+	for size := 1; size <= len(header); size++ {
+		prefix, err := r.Peek(size)
+		if err != nil {
+			if err == io.EOF && len(prefix) != 0 {
+				return io.ErrUnexpectedEOF
+			}
+			return err
+		}
+		if !strings.EqualFold(string(prefix), header[:size]) {
+			return fmt.Errorf("first LSP frame must begin with Content-Length")
+		}
+	}
+	return nil
+}
+
 func writeFrame(w *bufio.Writer, body []byte) error {
 	if _, err := fmt.Fprintf(w, "Content-Length: %d\r\n\r\n", len(body)); err != nil {
 		return err

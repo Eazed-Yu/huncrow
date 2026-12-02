@@ -30,15 +30,57 @@ func (l *lockedLog) String() string {
 	return l.buf.String()
 }
 
-func TestManagerCrashBackoffAndExhaustion(t *testing.T) {
+func TestManagerStartupCrashDoesNotRetry(t *testing.T) {
 	root := t.TempDir()
 	m, transcript := fakeManager(t, root, fakeConfig{CrashImmediately: true})
 	var log lockedLog
 	m.SetLog(&log)
+	changes := make(chan ServerStatus, 8)
+	m.OnStatus(func(status []ServerStatus) { changes <- status[0] })
 	m.Open(filepath.Join(root, "file.go"), "go", 1, "a")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	for _, want := range []State{Starting, Crashed} {
+		select {
+		case got := <-changes:
+			if got.State != want || got.Restarts != 0 {
+				t.Fatalf("status = %+v, want state %v without retries", got, want)
+			}
+			if want == Crashed && (got.Err == "" || !strings.Contains(got.Stderr, "intentional startup crash")) {
+				t.Fatalf("crashed status = %+v", got)
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+	if boots := matchingEvents(t, transcript, "start"); len(boots) != 1 {
+		t.Fatalf("boot count = %d, want 1", len(boots))
+	}
+	if got := strings.Count(log.String(), "intentional startup crash"); got != 1 {
+		t.Fatalf("startup stderr logged %d times, want 1", got)
+	}
+	if err := m.Shutdown(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if stopped := m.Status()[0]; stopped.State != Stopped || stopped.Stderr != "" {
+		t.Errorf("stopped status = %+v", stopped)
+	}
+}
+
+func TestManagerCrashBackoffAndExhaustion(t *testing.T) {
+	root := t.TempDir()
+	m, transcript := fakeManager(t, root, fakeConfig{CrashAt: 1, CrashAfterFirst: true})
+	path := filepath.Join(root, "file.go")
+	m.Open(path, "go", 1, "a")
+	managerReady(t, m)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if _, err := m.Completion(ctx, path, 0); err == nil {
+		t.Fatal("the first request should crash the initialized server")
+	}
 	waitFor(t, 25*time.Second, "restart exhaustion", func() bool { return m.Status()[0].State == Crashed })
 	status := m.Status()[0]
-	if status.Restarts != 3 || status.Err == "" {
+	if status.Restarts != 3 || status.Err == "" || !strings.Contains(status.Stderr, "intentional startup crash") {
 		t.Fatalf("exhausted status = %+v", status)
 	}
 	boots := matchingEvents(t, transcript, "start")
@@ -51,15 +93,13 @@ func TestManagerCrashBackoffAndExhaustion(t *testing.T) {
 			t.Errorf("backoff %d = %v, expected %v plus process startup time", i+1, actual, delay)
 		}
 	}
-	waitFor(t, 5*time.Second, "stderr from all crashed attempts", func() bool {
-		return strings.Count(log.String(), "intentional startup crash") == 4
-	})
 	if err := m.Restart("fake"); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, 5*time.Second, "explicit restart after exhaustion", func() bool {
-		return len(matchingEvents(t, transcript, "start")) == 5
-	})
+	waitFor(t, 5*time.Second, "explicit restart crashed immediately", func() bool { return m.Status()[0].State == Crashed })
+	if count := len(matchingEvents(t, transcript, "start")); count != 5 {
+		t.Errorf("boot count after explicit restart = %d, want 5", count)
+	}
 	if got := m.Status()[0].Restarts; got != 0 {
 		t.Errorf("explicit restart inherited %d previous attempts", got)
 	}
