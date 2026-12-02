@@ -120,6 +120,7 @@ type Workbench struct {
 	applied        settings.Settings
 	settingsSaving bool
 	settingsResave bool
+	settingsWrites []func(string) error
 	// page is the state of the settings page.
 	page settingsPage
 
@@ -140,8 +141,9 @@ type Workbench struct {
 	structureWidth float32
 	structure      structurePanelState
 
-	aiOpen  bool
-	aiWidth float32
+	aiOpen   bool
+	aiWidth  float32
+	aiAgents aiAgentsState
 
 	bottomOpen   bool
 	bottomMax    bool

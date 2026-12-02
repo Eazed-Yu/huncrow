@@ -33,11 +33,14 @@ func TestLoadAIAgentSettings(t *testing.T) {
 	assertLoadedSettings(t, path, defaults, nil)
 }
 
-func TestAIAgentSettingsAreJSONCOnly(t *testing.T) {
+func TestAIAgentSettingsInKeys(t *testing.T) {
+	seen := make(map[string]bool)
 	for _, key := range Keys() {
-		switch key.Key {
-		case aiEnabledKey, aiDefaultAgentKey, aiAgentsKey:
-			t.Errorf("JSONC-only setting %s appears in settings page metadata", key.Key)
+		seen[key.Key] = true
+	}
+	for _, key := range []string{aiEnabledKey, aiDefaultAgentKey, aiAgentsKey} {
+		if !seen[key] {
+			t.Errorf("AI setting %s missing from settings page metadata", key)
 		}
 	}
 }

@@ -317,26 +317,40 @@ func lspCrashedStatusText(restarts int) string {
 }
 
 func lspCrashedTooltip(errStr, stderr string) string {
-	errStr = strings.TrimSpace(errStr)
-	lastLine := lspLastStderrLine(stderr)
-	switch {
-	case errStr != "" && lastLine != "" && lastLine != errStr:
-		return errStr + "\n" + lastLine
-	case errStr != "":
-		return errStr
-	default:
-		return lastLine
-	}
+	return formatStderrTooltip(errStr, stderr, 1)
 }
 
 func lspLastStderrLine(stderr string) string {
-	last := ""
+	return lastStderrLines(stderr, 1)
+}
+
+func formatStderrTooltip(errStr, stderr string, maxLines int) string {
+	errStr = strings.TrimSpace(errStr)
+	tail := lastStderrLines(stderr, maxLines)
+	switch {
+	case errStr != "" && tail != "" && tail != errStr:
+		return errStr + "\n" + tail
+	case errStr != "":
+		return errStr
+	default:
+		return tail
+	}
+}
+
+func lastStderrLines(stderr string, maxLines int) string {
+	if maxLines <= 0 {
+		return ""
+	}
+	var lines []string
 	for line := range strings.SplitSeq(stderr, "\n") {
 		if trimmed := strings.TrimSpace(line); trimmed != "" {
-			last = trimmed
+			lines = append(lines, trimmed)
 		}
 	}
-	return last
+	if len(lines) > maxLines {
+		lines = lines[len(lines)-maxLines:]
+	}
+	return strings.Join(lines, "\n")
 }
 
 func lspStatusColor(p *theme.Palette, kind lspStatusKind) ui.Color {

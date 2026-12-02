@@ -64,7 +64,7 @@ func (w *Workbench) configureLSPInstaller(env []string) bool {
 	s.restart = false
 	clear(s.jobs)
 	w.refreshLSPInstall(previous)
-	w.lspInstallChanged(true)
+	w.lspInstallChanged(true, false)
 	return true
 }
 
@@ -80,10 +80,13 @@ func (w *Workbench) forLSPInstallWindows(fn func(*Workbench)) {
 	}
 }
 
-func (w *Workbench) lspInstallChanged(restart bool) {
+func (w *Workbench) lspInstallChanged(restartLSP, refreshAI bool) {
 	w.forLSPInstallWindows(func(wb *Workbench) {
-		if restart {
+		if restartLSP {
 			wb.startLSP()
+		}
+		if refreshAI && (wb.aiAgents.started || wb.aiAgents.waitingEnv) {
+			wb.detectAIAgents()
 		}
 		if wb.win != nil {
 			wb.win.Invalidate()
@@ -118,9 +121,12 @@ func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch) {
 		}
 		snapshot := readLSPInstallSnapshot(epoch.ctx, installer, epoch.env, specs)
 		w.update(func() {
+			firstReady := epoch.installer == nil
 			if fresh, restart := s.applySnapshot(gen, snapshot); fresh {
 				epoch.installer = installer
-				w.lspInstallChanged(restart)
+				refreshAI := firstReady || s.aiRefresh
+				s.aiRefresh = false
+				w.lspInstallChanged(restart, refreshAI)
 			}
 		})
 	})
@@ -130,7 +136,11 @@ func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer
 	if len(specs) == 0 {
 		specs = lsp.Builtin()
 	}
-	snapshot := lspInstallSnapshot{servers: make(map[string]lspInstallServer), commands: make(map[string][]string)}
+	snapshot := lspInstallSnapshot{
+		servers:  make(map[string]lspInstallServer),
+		adapters: make(map[string]lspInstallServer),
+		commands: make(map[string][]string),
+	}
 	for _, spec := range specs {
 		if !spec.Builtin {
 			continue
@@ -153,6 +163,22 @@ func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer
 			snapshot.commands[spec.Name] = installed.Command
 		}
 		snapshot.servers[spec.Name] = server
+	}
+	for _, name := range aiAdapterNames() {
+		if ctx.Err() != nil {
+			break
+		}
+		adapter := lspInstallServer{
+			available: installer.Available(name),
+		}
+		if name == "codex-acp" {
+			adapter.available.Size = 0
+		}
+		if installed, ok := installer.Installed(name); ok {
+			adapter.installed = installed
+			adapter.update = installer.UpdateAvailable(name)
+		}
+		snapshot.adapters[name] = adapter
 	}
 	return snapshot
 }
@@ -180,6 +206,9 @@ func (w *Workbench) lspInstallActionsForName(name string) lspInstallAction {
 		if i := slices.IndexFunc(specs, func(spec lsp.ServerSpec) bool { return spec.Name == name }); i >= 0 {
 			return lspInstallActionsFor(specs[i], s.snapshot.servers[name], s.jobs[name])
 		}
+		if isAIAdapter(name) {
+			return aiAdapterInstallActionsFor(s.snapshot.adapters[name], s.jobs[name])
+		}
 	}
 	return 0
 }
@@ -199,7 +228,7 @@ func (w *Workbench) startLSPInstallAction(name string, action lspInstallAction) 
 	gen := s.jobGen
 	s.jobs[name] = lspInstallJob{gen: gen, action: action, cancel: cancel}
 	delete(s.failures, name)
-	w.lspInstallChanged(false)
+	w.lspInstallChanged(false, false)
 	epoch.workers.Go(func() {
 		defer cancel()
 		defer stopEpochCancel()
@@ -210,7 +239,7 @@ func (w *Workbench) startLSPInstallAction(name string, action lspInstallAction) 
 			_, err = installer.Install(ctx, name, func(progress lspinstall.Progress) {
 				w.update(func() {
 					if s.applyProgress(name, gen, progress) {
-						w.lspInstallChanged(false)
+						w.lspInstallChanged(false, false)
 					}
 				})
 			})
@@ -227,12 +256,16 @@ func (w *Workbench) completeLSPInstallAction(name string, gen uint64, err error)
 		return
 	}
 	if failure := s.failures[name]; failure.err != nil {
+		ch := outputLSP
+		if isAIAdapter(name) {
+			ch = outputApp
+		}
 		w.forLSPInstallWindows(func(wb *Workbench) {
-			wb.logf(outputLSP, true, locales.OutputLSPInstallFailed(name, failure.err.Error()))
+			wb.logf(ch, true, locales.OutputLSPInstallFailed(name, failure.err.Error()))
 		})
 	}
 	w.refreshLSPInstall(nil)
-	w.lspInstallChanged(false)
+	w.lspInstallChanged(false, false)
 }
 
 func (w *Workbench) cancelLSPInstall(name string) {
@@ -241,6 +274,6 @@ func (w *Workbench) cancelLSPInstall(name string) {
 		job.cancel()
 		job.cancel = nil
 		s.jobs[name] = job
-		w.lspInstallChanged(false)
+		w.lspInstallChanged(false, false)
 	}
 }

@@ -150,6 +150,9 @@ var settingTexts = map[string][2]func() string{
 	"terminal.env":                  {locales.SettingTerminalEnv, locales.SettingTerminalEnvHint},
 	"lsp.servers":                   {locales.SettingLspServers, locales.SettingLspServersHint},
 	"lsp.enabled":                   {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
+	"ai.enabled":                    {locales.SettingAIEnabled, locales.SettingAIEnabledHint},
+	"ai.defaultAgent":               {locales.SettingAIDefaultAgent, locales.SettingAIDefaultAgentHint},
+	"ai.agents":                     {locales.SettingAIAgents, locales.SettingAIAgentsHint},
 	"update.autoCheck":              {locales.SettingUpdateAutoCheck, locales.SettingUpdateAutoCheckHint},
 	"update.checkInterval":          {locales.SettingUpdateCheckInterval, locales.SettingUpdateCheckIntervalHint},
 	"ai.panelSide":                  {locales.SettingAIPanelSide, locales.SettingAIPanelSideHint},
@@ -420,6 +423,10 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		if cat == catUpdate && filter == "" {
 			w.updateSettingsStatus(c.Key("update-status"), p)
 		}
+		if cat == catAI {
+			w.ensureAIAgentsDetected()
+			keys = sortAISettingKeys(keys)
+		}
 		if about {
 			w.aboutSettings(c.Key("about"), p)
 		}
@@ -450,6 +457,8 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 		return matches(locales.LangPacksTitle())
 	case "lsp.servers":
 		return lspServersMatch(w.set.LSPServers, matches)
+	case "ai.agents":
+		return aiAgentsMatch(w.aiAgents.agents, w.set.AIAgents, matches)
 	}
 	return false
 }
@@ -457,7 +466,7 @@ func (w *Workbench) settingMatches(key string, matches func(...string) bool) boo
 // settingItem is a setting: its name, key and description, and the
 // control changing it, which applies at once.
 func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
-	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers"
+	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers" || k.Key == "ai.agents"
 	ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
 		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 		ui.Row(c).Gap(theme.Space16).Children(func() {
@@ -481,11 +490,37 @@ func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyI
 }
 
 func (w *Workbench) settingHeaderActions(c *ui.Context, _ *theme.Palette, key string) {
-	if key == "lsp.servers" {
+	switch key {
+	case "lsp.servers":
 		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
 			w.lspServersHeaderActions(c)
 		})
+	case "ai.agents":
+		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
+			w.aiAgentsHeaderActions(c)
+		})
 	}
+}
+
+func sortAISettingKeys(keys []settings.KeyInfo) []settings.KeyInfo {
+	order := func(key string) int {
+		switch key {
+		case "ai.enabled":
+			return 0
+		case "ai.panelSide":
+			return 1
+		case "ai.defaultAgent":
+			return 2
+		case "ai.agents":
+			return 3
+		default:
+			return 4
+		}
+	}
+	slices.SortStableFunc(keys, func(a, b settings.KeyInfo) int {
+		return order(a.Key) - order(b.Key)
+	})
+	return keys
 }
 
 // settingControl is the control of a setting, by its kind: a switch, a
@@ -496,6 +531,12 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	switch k.Key {
 	case "lsp.servers":
 		w.lspServersControl(c.Key("ctl"), p)
+		return
+	case "ai.defaultAgent":
+		w.aiDefaultAgentControl(c.Key("ctl"), p)
+		return
+	case "ai.agents":
+		w.aiAgentsControl(c.Key("ctl"), p)
 		return
 	case "workbench.keymap", "git.updateMethod", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
@@ -837,6 +878,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.GitBlameInline
 	case "lsp.enabled":
 		return &s.LSPEnabled
+	case "ai.enabled":
+		return &s.AIEnabled
 	case "update.autoCheck":
 		return &s.UpdateAutoCheck
 	}

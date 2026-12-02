@@ -22927,3 +22927,879 @@ func SettingAIPanelSideLeft() string { return In(i18n.Locale()).SettingAIPanelSi
 func (msgs Messages) SettingAIPanelSideLeft() string {
 	return Catalog.Format(msgs.locale, "settingAIPanelSideLeft", nil)
 }
+
+// SettingAIEnabled says "Enable AI Assistant"
+// in the language the app shows.
+//
+// Title of the ai.enabled setting.
+func SettingAIEnabled() string { return In(i18n.Locale()).SettingAIEnabled() }
+
+// SettingAIEnabled says "Enable AI Assistant"
+// in the language of msgs.
+//
+// Title of the ai.enabled setting.
+func (msgs Messages) SettingAIEnabled() string {
+	return Catalog.Format(msgs.locale, "settingAIEnabled", nil)
+}
+
+// SettingAIEnabledHint says "Show the AI Assistant chat interface and enable coding agents."
+// in the language the app shows.
+//
+// Description of the ai.enabled setting.
+func SettingAIEnabledHint() string { return In(i18n.Locale()).SettingAIEnabledHint() }
+
+// SettingAIEnabledHint says "Show the AI Assistant chat interface and enable coding agents."
+// in the language of msgs.
+//
+// Description of the ai.enabled setting.
+func (msgs Messages) SettingAIEnabledHint() string {
+	return Catalog.Format(msgs.locale, "settingAIEnabledHint", nil)
+}
+
+// SettingAIDefaultAgent says "Default Agent"
+// in the language the app shows.
+//
+// Title of the ai.defaultAgent setting.
+func SettingAIDefaultAgent() string { return In(i18n.Locale()).SettingAIDefaultAgent() }
+
+// SettingAIDefaultAgent says "Default Agent"
+// in the language of msgs.
+//
+// Title of the ai.defaultAgent setting.
+func (msgs Messages) SettingAIDefaultAgent() string {
+	return Catalog.Format(msgs.locale, "settingAIDefaultAgent", nil)
+}
+
+// SettingAIDefaultAgentHint says "Agent selected automatically when opening a new conversation."
+// in the language the app shows.
+//
+// Description of the ai.defaultAgent setting.
+func SettingAIDefaultAgentHint() string { return In(i18n.Locale()).SettingAIDefaultAgentHint() }
+
+// SettingAIDefaultAgentHint says "Agent selected automatically when opening a new conversation."
+// in the language of msgs.
+//
+// Description of the ai.defaultAgent setting.
+func (msgs Messages) SettingAIDefaultAgentHint() string {
+	return Catalog.Format(msgs.locale, "settingAIDefaultAgentHint", nil)
+}
+
+// SettingAIDefaultAgentAuto says "Automatic (First Available Agent)"
+// in the language the app shows.
+//
+// Dropdown option selecting the first ready AI agent automatically.
+func SettingAIDefaultAgentAuto() string { return In(i18n.Locale()).SettingAIDefaultAgentAuto() }
+
+// SettingAIDefaultAgentAuto says "Automatic (First Available Agent)"
+// in the language of msgs.
+//
+// Dropdown option selecting the first ready AI agent automatically.
+func (msgs Messages) SettingAIDefaultAgentAuto() string {
+	return Catalog.Format(msgs.locale, "settingAIDefaultAgentAuto", nil)
+}
+
+// SettingAIDefaultAgentUnavailable says "{name} (Unavailable)"
+// in the language the app shows.
+//
+// Dropdown label when the configured default AI agent is not currently
+// ready.
+func SettingAIDefaultAgentUnavailable(name string) string {
+	return In(i18n.Locale()).SettingAIDefaultAgentUnavailable(name)
+}
+
+// SettingAIDefaultAgentUnavailable says "{name} (Unavailable)"
+// in the language of msgs.
+//
+// Dropdown label when the configured default AI agent is not currently
+// ready.
+func (msgs Messages) SettingAIDefaultAgentUnavailable(name string) string {
+	return Catalog.Format(msgs.locale, "settingAIDefaultAgentUnavailable", map[string]any{"name": name})
+}
+
+// SettingAIAgents says "AI Agents"
+// in the language the app shows.
+//
+// Title of the ai.agents setting.
+func SettingAIAgents() string { return In(i18n.Locale()).SettingAIAgents() }
+
+// SettingAIAgents says "AI Agents"
+// in the language of msgs.
+//
+// Title of the ai.agents setting.
+func (msgs Messages) SettingAIAgents() string {
+	return Catalog.Format(msgs.locale, "settingAIAgents", nil)
+}
+
+// SettingAIAgentsHint says "Manage built-in coding agents, install ACP adapters, or add custom ACP agents."
+// in the language the app shows.
+//
+// Description of the ai.agents setting.
+func SettingAIAgentsHint() string { return In(i18n.Locale()).SettingAIAgentsHint() }
+
+// SettingAIAgentsHint says "Manage built-in coding agents, install ACP adapters, or add custom ACP agents."
+// in the language of msgs.
+//
+// Description of the ai.agents setting.
+func (msgs Messages) SettingAIAgentsHint() string {
+	return Catalog.Format(msgs.locale, "settingAIAgentsHint", nil)
+}
+
+// AiDisabledTitle says "AI Assistant is Disabled"
+// in the language the app shows.
+//
+// Empty state heading in the AI Assistant panel when ai.enabled is false.
+func AiDisabledTitle() string { return In(i18n.Locale()).AiDisabledTitle() }
+
+// AiDisabledTitle says "AI Assistant is Disabled"
+// in the language of msgs.
+//
+// Empty state heading in the AI Assistant panel when ai.enabled is false.
+func (msgs Messages) AiDisabledTitle() string {
+	return Catalog.Format(msgs.locale, "aiDisabledTitle", nil)
+}
+
+// AiDisabledHint says "Enable AI Assistant in Settings to start using coding agents."
+// in the language the app shows.
+//
+// Empty state hint in the AI Assistant panel when ai.enabled is false.
+func AiDisabledHint() string { return In(i18n.Locale()).AiDisabledHint() }
+
+// AiDisabledHint says "Enable AI Assistant in Settings to start using coding agents."
+// in the language of msgs.
+//
+// Empty state hint in the AI Assistant panel when ai.enabled is false.
+func (msgs Messages) AiDisabledHint() string {
+	return Catalog.Format(msgs.locale, "aiDisabledHint", nil)
+}
+
+// AiGoToSettings says "Go to Settings"
+// in the language the app shows.
+//
+// Button opening Settings on the AI Assistant category from the disabled AI
+// panel.
+func AiGoToSettings() string { return In(i18n.Locale()).AiGoToSettings() }
+
+// AiGoToSettings says "Go to Settings"
+// in the language of msgs.
+//
+// Button opening Settings on the AI Assistant category from the disabled AI
+// panel.
+func (msgs Messages) AiGoToSettings() string {
+	return Catalog.Format(msgs.locale, "aiGoToSettings", nil)
+}
+
+// AiAgentRefresh says "Refresh Detection"
+// in the language the app shows.
+//
+// Toolbar button label and tooltip to re-detect installed AI agents.
+func AiAgentRefresh() string { return In(i18n.Locale()).AiAgentRefresh() }
+
+// AiAgentRefresh says "Refresh Detection"
+// in the language of msgs.
+//
+// Toolbar button label and tooltip to re-detect installed AI agents.
+func (msgs Messages) AiAgentRefresh() string {
+	return Catalog.Format(msgs.locale, "aiAgentRefresh", nil)
+}
+
+// AiAgentDetecting says "Detecting…"
+// in the language the app shows.
+//
+// Status text shown while AI agent availability is being detected.
+func AiAgentDetecting() string { return In(i18n.Locale()).AiAgentDetecting() }
+
+// AiAgentDetecting says "Detecting…"
+// in the language of msgs.
+//
+// Status text shown while AI agent availability is being detected.
+func (msgs Messages) AiAgentDetecting() string {
+	return Catalog.Format(msgs.locale, "aiAgentDetecting", nil)
+}
+
+// AiAgentAdd says "Add Agent"
+// in the language the app shows.
+//
+// Toolbar button label and dialog title to add a custom AI agent.
+func AiAgentAdd() string { return In(i18n.Locale()).AiAgentAdd() }
+
+// AiAgentAdd says "Add Agent"
+// in the language of msgs.
+//
+// Toolbar button label and dialog title to add a custom AI agent.
+func (msgs Messages) AiAgentAdd() string {
+	return Catalog.Format(msgs.locale, "aiAgentAdd", nil)
+}
+
+// AiAgentEdit says "Edit {name}"
+// in the language the app shows.
+//
+// Button label and dialog title to edit an AI agent configuration.
+func AiAgentEdit(name string) string { return In(i18n.Locale()).AiAgentEdit(name) }
+
+// AiAgentEdit says "Edit {name}"
+// in the language of msgs.
+//
+// Button label and dialog title to edit an AI agent configuration.
+func (msgs Messages) AiAgentEdit(name string) string {
+	return Catalog.Format(msgs.locale, "aiAgentEdit", map[string]any{"name": name})
+}
+
+// AiAgentEnable says "Enable {name}"
+// in the language the app shows.
+//
+// Accessible label for the enable/disable switch of an AI agent row.
+func AiAgentEnable(name string) string { return In(i18n.Locale()).AiAgentEnable(name) }
+
+// AiAgentEnable says "Enable {name}"
+// in the language of msgs.
+//
+// Accessible label for the enable/disable switch of an AI agent row.
+func (msgs Messages) AiAgentEnable(name string) string {
+	return Catalog.Format(msgs.locale, "aiAgentEnable", map[string]any{"name": name})
+}
+
+// AiAgentReady says "Ready"
+// in the language the app shows.
+//
+// Status text when an AI agent is detected and ready to launch.
+func AiAgentReady() string { return In(i18n.Locale()).AiAgentReady() }
+
+// AiAgentReady says "Ready"
+// in the language of msgs.
+//
+// Status text when an AI agent is detected and ready to launch.
+func (msgs Messages) AiAgentReady() string {
+	return Catalog.Format(msgs.locale, "aiAgentReady", nil)
+}
+
+// AiAgentMissingCLI says "{cli} not found"
+// in the language the app shows.
+//
+// Status text when a built-in AI agent's base CLI executable is missing.
+func AiAgentMissingCLI(cli string) string { return In(i18n.Locale()).AiAgentMissingCLI(cli) }
+
+// AiAgentMissingCLI says "{cli} not found"
+// in the language of msgs.
+//
+// Status text when a built-in AI agent's base CLI executable is missing.
+func (msgs Messages) AiAgentMissingCLI(cli string) string {
+	return Catalog.Format(msgs.locale, "aiAgentMissingCLI", map[string]any{"cli": cli})
+}
+
+// AiAgentMissingAdapter says "ACP adapter required"
+// in the language the app shows.
+//
+// Status text when an AI agent's managed ACP adapter is not installed yet.
+func AiAgentMissingAdapter() string { return In(i18n.Locale()).AiAgentMissingAdapter() }
+
+// AiAgentMissingAdapter says "ACP adapter required"
+// in the language of msgs.
+//
+// Status text when an AI agent's managed ACP adapter is not installed yet.
+func (msgs Messages) AiAgentMissingAdapter() string {
+	return Catalog.Format(msgs.locale, "aiAgentMissingAdapter", nil)
+}
+
+// AiAgentNeedsNode says "Node.js required"
+// in the language the app shows.
+//
+// Status text when an AI agent's adapter requires Node.js to install.
+func AiAgentNeedsNode() string { return In(i18n.Locale()).AiAgentNeedsNode() }
+
+// AiAgentNeedsNode says "Node.js required"
+// in the language of msgs.
+//
+// Status text when an AI agent's adapter requires Node.js to install.
+func (msgs Messages) AiAgentNeedsNode() string {
+	return Catalog.Format(msgs.locale, "aiAgentNeedsNode", nil)
+}
+
+// AiAgentDisabled says "Disabled"
+// in the language the app shows.
+//
+// Status text when an AI agent is disabled in settings.
+func AiAgentDisabled() string { return In(i18n.Locale()).AiAgentDisabled() }
+
+// AiAgentDisabled says "Disabled"
+// in the language of msgs.
+//
+// Status text when an AI agent is disabled in settings.
+func (msgs Messages) AiAgentDisabled() string {
+	return Catalog.Format(msgs.locale, "aiAgentDisabled", nil)
+}
+
+// AiAgentInvalid says "Invalid configuration"
+// in the language the app shows.
+//
+// Status text when an AI agent's configured command cannot be resolved.
+func AiAgentInvalid() string { return In(i18n.Locale()).AiAgentInvalid() }
+
+// AiAgentInvalid says "Invalid configuration"
+// in the language of msgs.
+//
+// Status text when an AI agent's configured command cannot be resolved.
+func (msgs Messages) AiAgentInvalid() string {
+	return Catalog.Format(msgs.locale, "aiAgentInvalid", nil)
+}
+
+// AiAgentTestConnection says "Test Connection"
+// in the language the app shows.
+//
+// Action label and tooltip to test launching and initializing an ACP AI
+// agent.
+func AiAgentTestConnection() string { return In(i18n.Locale()).AiAgentTestConnection() }
+
+// AiAgentTestConnection says "Test Connection"
+// in the language of msgs.
+//
+// Action label and tooltip to test launching and initializing an ACP AI
+// agent.
+func (msgs Messages) AiAgentTestConnection() string {
+	return Catalog.Format(msgs.locale, "aiAgentTestConnection", nil)
+}
+
+// AiAgentTesting says "Testing…"
+// in the language the app shows.
+//
+// Status text shown while testing an AI agent ACP connection.
+func AiAgentTesting() string { return In(i18n.Locale()).AiAgentTesting() }
+
+// AiAgentTesting says "Testing…"
+// in the language of msgs.
+//
+// Status text shown while testing an AI agent ACP connection.
+func (msgs Messages) AiAgentTesting() string {
+	return Catalog.Format(msgs.locale, "aiAgentTesting", nil)
+}
+
+// AiAgentTestSuccess says "Connected: {agent}"
+// in the language the app shows.
+//
+// Status text when an AI agent connection test succeeds and reports agent
+// info.
+func AiAgentTestSuccess(agent string) string { return In(i18n.Locale()).AiAgentTestSuccess(agent) }
+
+// AiAgentTestSuccess says "Connected: {agent}"
+// in the language of msgs.
+//
+// Status text when an AI agent connection test succeeds and reports agent
+// info.
+func (msgs Messages) AiAgentTestSuccess(agent string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTestSuccess", map[string]any{"agent": agent})
+}
+
+// AiAgentTestSuccessNoInfo says "Connected"
+// in the language the app shows.
+//
+// Status text when an AI agent connection test succeeds without agent
+// metadata.
+func AiAgentTestSuccessNoInfo() string { return In(i18n.Locale()).AiAgentTestSuccessNoInfo() }
+
+// AiAgentTestSuccessNoInfo says "Connected"
+// in the language of msgs.
+//
+// Status text when an AI agent connection test succeeds without agent
+// metadata.
+func (msgs Messages) AiAgentTestSuccessNoInfo() string {
+	return Catalog.Format(msgs.locale, "aiAgentTestSuccessNoInfo", nil)
+}
+
+// AiAgentTestFailed says "Connection failed"
+// in the language the app shows.
+//
+// Status text when an AI agent connection test fails.
+func AiAgentTestFailed() string { return In(i18n.Locale()).AiAgentTestFailed() }
+
+// AiAgentTestFailed says "Connection failed"
+// in the language of msgs.
+//
+// Status text when an AI agent connection test fails.
+func (msgs Messages) AiAgentTestFailed() string {
+	return Catalog.Format(msgs.locale, "aiAgentTestFailed", nil)
+}
+
+// AiAgentTestTimeout says "Connection timed out after 60 seconds."
+// in the language the app shows.
+//
+// Error tooltip message when an AI agent connection test exceeds the
+// 60-second timeout.
+func AiAgentTestTimeout() string { return In(i18n.Locale()).AiAgentTestTimeout() }
+
+// AiAgentTestTimeout says "Connection timed out after 60 seconds."
+// in the language of msgs.
+//
+// Error tooltip message when an AI agent connection test exceeds the
+// 60-second timeout.
+func (msgs Messages) AiAgentTestTimeout() string {
+	return Catalog.Format(msgs.locale, "aiAgentTestTimeout", nil)
+}
+
+// AiAgentInstallerPending says "Preparing installer…"
+// in the language the app shows.
+//
+// Tooltip on disabled install button while the login environment and
+// installer are initializing.
+func AiAgentInstallerPending() string { return In(i18n.Locale()).AiAgentInstallerPending() }
+
+// AiAgentInstallerPending says "Preparing installer…"
+// in the language of msgs.
+//
+// Tooltip on disabled install button while the login environment and
+// installer are initializing.
+func (msgs Messages) AiAgentInstallerPending() string {
+	return Catalog.Format(msgs.locale, "aiAgentInstallerPending", nil)
+}
+
+// AiAgentInstallAdapter says "Install {name}"
+// in the language the app shows.
+//
+// Accessible label for the adapter install button on an AI agent row.
+func AiAgentInstallAdapter(name string) string { return In(i18n.Locale()).AiAgentInstallAdapter(name) }
+
+// AiAgentInstallAdapter says "Install {name}"
+// in the language of msgs.
+//
+// Accessible label for the adapter install button on an AI agent row.
+func (msgs Messages) AiAgentInstallAdapter(name string) string {
+	return Catalog.Format(msgs.locale, "aiAgentInstallAdapter", map[string]any{"name": name})
+}
+
+// AiAgentOpenHomepage says "Open Homepage"
+// in the language the app shows.
+//
+// Row menu item opening a built-in AI agent's homepage in the browser.
+func AiAgentOpenHomepage() string { return In(i18n.Locale()).AiAgentOpenHomepage() }
+
+// AiAgentOpenHomepage says "Open Homepage"
+// in the language of msgs.
+//
+// Row menu item opening a built-in AI agent's homepage in the browser.
+func (msgs Messages) AiAgentOpenHomepage() string {
+	return Catalog.Format(msgs.locale, "aiAgentOpenHomepage", nil)
+}
+
+// AiAgentMenuUninstall says "Uninstall Adapter"
+// in the language the app shows.
+//
+// Row menu item to uninstall a managed ACP adapter.
+func AiAgentMenuUninstall() string { return In(i18n.Locale()).AiAgentMenuUninstall() }
+
+// AiAgentMenuUninstall says "Uninstall Adapter"
+// in the language of msgs.
+//
+// Row menu item to uninstall a managed ACP adapter.
+func (msgs Messages) AiAgentMenuUninstall() string {
+	return Catalog.Format(msgs.locale, "aiAgentMenuUninstall", nil)
+}
+
+// AiAgentDeleteConfirm says "Delete {name}?"
+// in the language the app shows.
+//
+// Danger confirmation title before deleting a custom AI agent.
+func AiAgentDeleteConfirm(name string) string { return In(i18n.Locale()).AiAgentDeleteConfirm(name) }
+
+// AiAgentDeleteConfirm says "Delete {name}?"
+// in the language of msgs.
+//
+// Danger confirmation title before deleting a custom AI agent.
+func (msgs Messages) AiAgentDeleteConfirm(name string) string {
+	return Catalog.Format(msgs.locale, "aiAgentDeleteConfirm", map[string]any{"name": name})
+}
+
+// AiAgentUninstallConfirm says "Uninstall {adapter} adapter for {name}?"
+// in the language the app shows.
+//
+// Danger confirmation title before uninstalling an AI agent's managed
+// adapter.
+func AiAgentUninstallConfirm(name string, adapter string) string {
+	return In(i18n.Locale()).AiAgentUninstallConfirm(name, adapter)
+}
+
+// AiAgentUninstallConfirm says "Uninstall {adapter} adapter for {name}?"
+// in the language of msgs.
+//
+// Danger confirmation title before uninstalling an AI agent's managed
+// adapter.
+func (msgs Messages) AiAgentUninstallConfirm(name string, adapter string) string {
+	return Catalog.Format(msgs.locale, "aiAgentUninstallConfirm", map[string]any{"name": name, "adapter": adapter})
+}
+
+// AiAgentTipProtocol says "Protocol version: {version}"
+// in the language the app shows.
+//
+// Tooltip line showing the negotiated ACP protocol version.
+func AiAgentTipProtocol(version string) string { return In(i18n.Locale()).AiAgentTipProtocol(version) }
+
+// AiAgentTipProtocol says "Protocol version: {version}"
+// in the language of msgs.
+//
+// Tooltip line showing the negotiated ACP protocol version.
+func (msgs Messages) AiAgentTipProtocol(version string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipProtocol", map[string]any{"version": version})
+}
+
+// AiAgentTipLoadSession says "Load session: {support}"
+// in the language the app shows.
+//
+// Tooltip line showing whether the agent supports loading previous
+// sessions.
+func AiAgentTipLoadSession(support string) string {
+	return In(i18n.Locale()).AiAgentTipLoadSession(support)
+}
+
+// AiAgentTipLoadSession says "Load session: {support}"
+// in the language of msgs.
+//
+// Tooltip line showing whether the agent supports loading previous
+// sessions.
+func (msgs Messages) AiAgentTipLoadSession(support string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipLoadSession", map[string]any{"support": support})
+}
+
+// AiAgentTipPromptImage says "Image input: {support}"
+// in the language the app shows.
+//
+// Tooltip line showing whether the agent supports image prompt content.
+func AiAgentTipPromptImage(support string) string {
+	return In(i18n.Locale()).AiAgentTipPromptImage(support)
+}
+
+// AiAgentTipPromptImage says "Image input: {support}"
+// in the language of msgs.
+//
+// Tooltip line showing whether the agent supports image prompt content.
+func (msgs Messages) AiAgentTipPromptImage(support string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipPromptImage", map[string]any{"support": support})
+}
+
+// AiAgentTipPromptEmbedded says "Embedded context: {support}"
+// in the language the app shows.
+//
+// Tooltip line showing whether the agent supports embedded context content.
+func AiAgentTipPromptEmbedded(support string) string {
+	return In(i18n.Locale()).AiAgentTipPromptEmbedded(support)
+}
+
+// AiAgentTipPromptEmbedded says "Embedded context: {support}"
+// in the language of msgs.
+//
+// Tooltip line showing whether the agent supports embedded context content.
+func (msgs Messages) AiAgentTipPromptEmbedded(support string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipPromptEmbedded", map[string]any{"support": support})
+}
+
+// AiAgentTipAuthMethods says "Sign-in methods: {methods}"
+// in the language the app shows.
+//
+// Tooltip line listing authentication method names advertised by the agent.
+func AiAgentTipAuthMethods(methods string) string {
+	return In(i18n.Locale()).AiAgentTipAuthMethods(methods)
+}
+
+// AiAgentTipAuthMethods says "Sign-in methods: {methods}"
+// in the language of msgs.
+//
+// Tooltip line listing authentication method names advertised by the agent.
+func (msgs Messages) AiAgentTipAuthMethods(methods string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipAuthMethods", map[string]any{"methods": methods})
+}
+
+// AiAgentSupported says "Supported"
+// in the language the app shows.
+//
+// Capability support value in AI agent connection test tooltip.
+func AiAgentSupported() string { return In(i18n.Locale()).AiAgentSupported() }
+
+// AiAgentSupported says "Supported"
+// in the language of msgs.
+//
+// Capability support value in AI agent connection test tooltip.
+func (msgs Messages) AiAgentSupported() string {
+	return Catalog.Format(msgs.locale, "aiAgentSupported", nil)
+}
+
+// AiAgentNotSupported says "Not supported"
+// in the language the app shows.
+//
+// Capability unsupported value in AI agent connection test tooltip.
+func AiAgentNotSupported() string { return In(i18n.Locale()).AiAgentNotSupported() }
+
+// AiAgentNotSupported says "Not supported"
+// in the language of msgs.
+//
+// Capability unsupported value in AI agent connection test tooltip.
+func (msgs Messages) AiAgentNotSupported() string {
+	return Catalog.Format(msgs.locale, "aiAgentNotSupported", nil)
+}
+
+// AiAgentNone says "None"
+// in the language the app shows.
+//
+// Empty authentication methods value in AI agent connection test tooltip.
+func AiAgentNone() string { return In(i18n.Locale()).AiAgentNone() }
+
+// AiAgentNone says "None"
+// in the language of msgs.
+//
+// Empty authentication methods value in AI agent connection test tooltip.
+func (msgs Messages) AiAgentNone() string {
+	return Catalog.Format(msgs.locale, "aiAgentNone", nil)
+}
+
+// AiAgentTipID says "ID: {id}"
+// in the language the app shows.
+//
+// Tooltip line showing the AI agent identifier.
+func AiAgentTipID(id string) string { return In(i18n.Locale()).AiAgentTipID(id) }
+
+// AiAgentTipID says "ID: {id}"
+// in the language of msgs.
+//
+// Tooltip line showing the AI agent identifier.
+func (msgs Messages) AiAgentTipID(id string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipID", map[string]any{"id": id})
+}
+
+// AiAgentTipCommand says "Command: {command}"
+// in the language the app shows.
+//
+// Tooltip line showing the AI agent launch command line.
+func AiAgentTipCommand(command string) string { return In(i18n.Locale()).AiAgentTipCommand(command) }
+
+// AiAgentTipCommand says "Command: {command}"
+// in the language of msgs.
+//
+// Tooltip line showing the AI agent launch command line.
+func (msgs Messages) AiAgentTipCommand(command string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipCommand", map[string]any{"command": command})
+}
+
+// AiAgentTipAdapter says "Adapter: {adapter}"
+// in the language the app shows.
+//
+// Tooltip line showing the managed ACP adapter package name.
+func AiAgentTipAdapter(adapter string) string { return In(i18n.Locale()).AiAgentTipAdapter(adapter) }
+
+// AiAgentTipAdapter says "Adapter: {adapter}"
+// in the language of msgs.
+//
+// Tooltip line showing the managed ACP adapter package name.
+func (msgs Messages) AiAgentTipAdapter(adapter string) string {
+	return Catalog.Format(msgs.locale, "aiAgentTipAdapter", map[string]any{"adapter": adapter})
+}
+
+// AiAgentID says "ID"
+// in the language the app shows.
+//
+// Form field label for an AI agent identifier.
+func AiAgentID() string { return In(i18n.Locale()).AiAgentID() }
+
+// AiAgentID says "ID"
+// in the language of msgs.
+//
+// Form field label for an AI agent identifier.
+func (msgs Messages) AiAgentID() string {
+	return Catalog.Format(msgs.locale, "aiAgentID", nil)
+}
+
+// AiAgentIDPlaceholder says "e.g. my-agent"
+// in the language the app shows.
+//
+// Placeholder text for the AI agent ID field.
+func AiAgentIDPlaceholder() string { return In(i18n.Locale()).AiAgentIDPlaceholder() }
+
+// AiAgentIDPlaceholder says "e.g. my-agent"
+// in the language of msgs.
+//
+// Placeholder text for the AI agent ID field.
+func (msgs Messages) AiAgentIDPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiAgentIDPlaceholder", nil)
+}
+
+// AiAgentIDHint says "Unique identifier using lowercase letters, digits, '.', '_', or '-'."
+// in the language the app shows.
+//
+// Hint text below the editable AI agent ID field when adding a custom
+// agent.
+func AiAgentIDHint() string { return In(i18n.Locale()).AiAgentIDHint() }
+
+// AiAgentIDHint says "Unique identifier using lowercase letters, digits, '.', '_', or '-'."
+// in the language of msgs.
+//
+// Hint text below the editable AI agent ID field when adding a custom
+// agent.
+func (msgs Messages) AiAgentIDHint() string {
+	return Catalog.Format(msgs.locale, "aiAgentIDHint", nil)
+}
+
+// AiAgentIDReadOnlyHint says "Built-in and existing agent IDs cannot be changed."
+// in the language the app shows.
+//
+// Hint text below the read-only AI agent ID field when editing an agent.
+func AiAgentIDReadOnlyHint() string { return In(i18n.Locale()).AiAgentIDReadOnlyHint() }
+
+// AiAgentIDReadOnlyHint says "Built-in and existing agent IDs cannot be changed."
+// in the language of msgs.
+//
+// Hint text below the read-only AI agent ID field when editing an agent.
+func (msgs Messages) AiAgentIDReadOnlyHint() string {
+	return Catalog.Format(msgs.locale, "aiAgentIDReadOnlyHint", nil)
+}
+
+// AiAgentName says "Name"
+// in the language the app shows.
+//
+// Form field label for an AI agent display name.
+func AiAgentName() string { return In(i18n.Locale()).AiAgentName() }
+
+// AiAgentName says "Name"
+// in the language of msgs.
+//
+// Form field label for an AI agent display name.
+func (msgs Messages) AiAgentName() string {
+	return Catalog.Format(msgs.locale, "aiAgentName", nil)
+}
+
+// AiAgentNamePlaceholder says "Display name (optional)"
+// in the language the app shows.
+//
+// Placeholder text for a custom AI agent name field.
+func AiAgentNamePlaceholder() string { return In(i18n.Locale()).AiAgentNamePlaceholder() }
+
+// AiAgentNamePlaceholder says "Display name (optional)"
+// in the language of msgs.
+//
+// Placeholder text for a custom AI agent name field.
+func (msgs Messages) AiAgentNamePlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiAgentNamePlaceholder", nil)
+}
+
+// AiAgentNameHint says "Human-readable name shown in the agent list and AI panel."
+// in the language the app shows.
+//
+// Hint text below the AI agent name field.
+func AiAgentNameHint() string { return In(i18n.Locale()).AiAgentNameHint() }
+
+// AiAgentNameHint says "Human-readable name shown in the agent list and AI panel."
+// in the language of msgs.
+//
+// Hint text below the AI agent name field.
+func (msgs Messages) AiAgentNameHint() string {
+	return Catalog.Format(msgs.locale, "aiAgentNameHint", nil)
+}
+
+// AiAgentCommand says "Command"
+// in the language the app shows.
+//
+// Form field label for an AI agent launch command line.
+func AiAgentCommand() string { return In(i18n.Locale()).AiAgentCommand() }
+
+// AiAgentCommand says "Command"
+// in the language of msgs.
+//
+// Form field label for an AI agent launch command line.
+func (msgs Messages) AiAgentCommand() string {
+	return Catalog.Format(msgs.locale, "aiAgentCommand", nil)
+}
+
+// AiAgentCommandPlaceholder says "e.g. qwen --acp"
+// in the language the app shows.
+//
+// Placeholder text for a custom AI agent command line field.
+func AiAgentCommandPlaceholder() string { return In(i18n.Locale()).AiAgentCommandPlaceholder() }
+
+// AiAgentCommandPlaceholder says "e.g. qwen --acp"
+// in the language of msgs.
+//
+// Placeholder text for a custom AI agent command line field.
+func (msgs Messages) AiAgentCommandPlaceholder() string {
+	return Catalog.Format(msgs.locale, "aiAgentCommandPlaceholder", nil)
+}
+
+// AiAgentCommandCustomHint says "Command and arguments to launch the ACP agent over stdio."
+// in the language the app shows.
+//
+// Hint text below the command field when adding or editing a custom AI
+// agent.
+func AiAgentCommandCustomHint() string { return In(i18n.Locale()).AiAgentCommandCustomHint() }
+
+// AiAgentCommandCustomHint says "Command and arguments to launch the ACP agent over stdio."
+// in the language of msgs.
+//
+// Hint text below the command field when adding or editing a custom AI
+// agent.
+func (msgs Messages) AiAgentCommandCustomHint() string {
+	return Catalog.Format(msgs.locale, "aiAgentCommandCustomHint", nil)
+}
+
+// AiAgentCommandPresetHint says "Leave blank to use the built-in launch command."
+// in the language the app shows.
+//
+// Hint text below the command field when editing a built-in AI agent.
+func AiAgentCommandPresetHint() string { return In(i18n.Locale()).AiAgentCommandPresetHint() }
+
+// AiAgentCommandPresetHint says "Leave blank to use the built-in launch command."
+// in the language of msgs.
+//
+// Hint text below the command field when editing a built-in AI agent.
+func (msgs Messages) AiAgentCommandPresetHint() string {
+	return Catalog.Format(msgs.locale, "aiAgentCommandPresetHint", nil)
+}
+
+// AiAgentInvalidID says "Enter a non-empty ID using only lowercase letters, digits, '.', '_', or '-'."
+// in the language the app shows.
+//
+// Field validation error for an empty or malformed AI agent ID.
+func AiAgentInvalidID() string { return In(i18n.Locale()).AiAgentInvalidID() }
+
+// AiAgentInvalidID says "Enter a non-empty ID using only lowercase letters, digits, '.', '_', or '-'."
+// in the language of msgs.
+//
+// Field validation error for an empty or malformed AI agent ID.
+func (msgs Messages) AiAgentInvalidID() string {
+	return Catalog.Format(msgs.locale, "aiAgentInvalidID", nil)
+}
+
+// AiAgentIDTaken says "An agent with this ID already exists."
+// in the language the app shows.
+//
+// Field validation error when adding an AI agent with a duplicate ID.
+func AiAgentIDTaken() string { return In(i18n.Locale()).AiAgentIDTaken() }
+
+// AiAgentIDTaken says "An agent with this ID already exists."
+// in the language of msgs.
+//
+// Field validation error when adding an AI agent with a duplicate ID.
+func (msgs Messages) AiAgentIDTaken() string {
+	return Catalog.Format(msgs.locale, "aiAgentIDTaken", nil)
+}
+
+// AiAgentCommandRequired says "Enter a launch command for this custom agent."
+// in the language the app shows.
+//
+// Field validation error when a custom AI agent has no command.
+func AiAgentCommandRequired() string { return In(i18n.Locale()).AiAgentCommandRequired() }
+
+// AiAgentCommandRequired says "Enter a launch command for this custom agent."
+// in the language of msgs.
+//
+// Field validation error when a custom AI agent has no command.
+func (msgs Messages) AiAgentCommandRequired() string {
+	return Catalog.Format(msgs.locale, "aiAgentCommandRequired", nil)
+}
+
+// AiAgentInvalidCommand says "Enter a valid executable and arguments without NUL characters."
+// in the language the app shows.
+//
+// Field validation error when an AI agent command contains an empty
+// executable or NUL byte.
+func AiAgentInvalidCommand() string { return In(i18n.Locale()).AiAgentInvalidCommand() }
+
+// AiAgentInvalidCommand says "Enter a valid executable and arguments without NUL characters."
+// in the language of msgs.
+//
+// Field validation error when an AI agent command contains an empty
+// executable or NUL byte.
+func (msgs Messages) AiAgentInvalidCommand() string {
+	return Catalog.Format(msgs.locale, "aiAgentInvalidCommand", nil)
+}

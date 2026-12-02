@@ -25,6 +25,7 @@ type lspInstallState struct {
 	jobs          map[string]lspInstallJob
 	failures      map[string]lspInstallFailure
 	restart       bool
+	aiRefresh     bool
 }
 
 type lspInstallEpoch struct {
@@ -44,6 +45,7 @@ type lspInstallServer struct {
 
 type lspInstallSnapshot struct {
 	servers  map[string]lspInstallServer
+	adapters map[string]lspInstallServer
 	commands map[string][]string
 }
 
@@ -129,6 +131,25 @@ func lspInstallActionsFor(spec lsp.ServerSpec, server lspInstallServer, job lspI
 	return 0
 }
 
+func aiAdapterInstallActionsFor(adapter lspInstallServer, job lspInstallJob) lspInstallAction {
+	if job.action != 0 {
+		if !job.finished && job.action != lspInstallRemove {
+			return lspInstallCancel
+		}
+		return 0
+	}
+	if len(adapter.installed.Command) > 0 {
+		if adapter.available.Supported && adapter.update {
+			return lspInstallUpdate | lspInstallRemove
+		}
+		return lspInstallRemove
+	}
+	if adapter.available.Supported {
+		return lspInstallRun
+	}
+	return 0
+}
+
 func (s *lspInstallState) applyProgress(name string, gen uint64, progress lspinstall.Progress) bool {
 	job := s.jobs[name]
 	if job.gen != gen || job.finished {
@@ -147,7 +168,11 @@ func (s *lspInstallState) finishJob(name string, gen uint64, err error) bool {
 	job.finished, job.cancel = true, nil
 	s.jobs[name] = job
 	if err == nil {
-		s.restart = true
+		if isAIAdapter(name) {
+			s.aiRefresh = true
+		} else {
+			s.restart = true
+		}
 	} else if !errors.Is(err, context.Canceled) {
 		if s.failures == nil {
 			s.failures = make(map[string]lspInstallFailure)

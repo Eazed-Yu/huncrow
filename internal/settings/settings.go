@@ -228,15 +228,10 @@ type KeyInfo struct {
 }
 
 // Keys returns metadata for the settings page in a stable order.
-// AI agent settings are currently available through JSONC.
 func Keys() []KeyInfo {
 	defaults := Defaults()
 	keys := make([]KeyInfo, 0, len(fields))
 	for _, field := range fields {
-		switch field.key {
-		case aiEnabledKey, aiDefaultAgentKey, aiAgentsKey:
-			continue
-		}
 		keys = append(keys, KeyInfo{field.key, string(defaultJSON(field, &defaults)), slices.Clone(field.enum)})
 	}
 	return keys

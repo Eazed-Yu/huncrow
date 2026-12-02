@@ -56,17 +56,7 @@ func setLocale(tag string) {
 
 // cloneSettings is a copy of s sharing none of its lists and maps.
 func cloneSettings(s settings.Settings) settings.Settings {
-	s.ColorCustomizations = maps.Clone(s.ColorCustomizations)
-	s.FilesExclude = slices.Clone(s.FilesExclude)
-	s.SearchExclude = slices.Clone(s.SearchExclude)
-	s.GitIgnoredRepositories = slices.Clone(s.GitIgnoredRepositories)
-	s.GitHostingKind = maps.Clone(s.GitHostingKind)
-	s.TerminalEnv = maps.Clone(s.TerminalEnv)
-	s.LSPServers = maps.Clone(s.LSPServers)
-	for k, v := range s.LSPServers {
-		s.LSPServers[k] = v.Clone()
-	}
-	return s
+	return s.Clone()
 }
 
 // commitSettings applies the changes made to w.set since the settings
@@ -92,11 +82,28 @@ func (w *Workbench) saveSettings() {
 		w.settingsResave = true
 		return
 	}
-	w.settingsSaving = true
 	s := cloneSettings(w.set)
+	w.runSettingsWrite(func(path string) error {
+		return settings.Save(path, s)
+	})
+}
+
+func (w *Workbench) enqueueSettingsWrite(fn func(path string) error) {
+	if w.opts.UserData == "" {
+		return
+	}
+	if w.settingsSaving {
+		w.settingsWrites = append(w.settingsWrites, fn)
+		return
+	}
+	w.runSettingsWrite(fn)
+}
+
+func (w *Workbench) runSettingsWrite(fn func(path string) error) {
+	w.settingsSaving = true
 	path := w.settingsPath()
 	go func() {
-		err := settings.Save(path, s)
+		err := fn(path)
 		w.update(func() {
 			w.settingsSaving = false
 			if err != nil && !w.shutDown {
@@ -105,12 +112,58 @@ func (w *Workbench) saveSettings() {
 				// The first save may have made the directory to watch.
 				w.watchSettings()
 			}
+			if len(w.settingsWrites) > 0 {
+				next := w.settingsWrites[0]
+				w.settingsWrites = w.settingsWrites[1:]
+				w.runSettingsWrite(next)
+				return
+			}
 			if w.settingsResave {
 				w.settingsResave = false
 				w.saveSettings()
 			}
 		})
 	}()
+}
+
+func (w *Workbench) saveAIAgent(id string, agent settings.AIAgent) {
+	if isAIAgentPresetID(id) && aiEmptyAgentEntry(agent) {
+		w.removeAIAgent(id)
+		return
+	}
+	old := w.applied
+	if w.set.AIAgents == nil {
+		w.set.AIAgents = make(map[string]settings.AIAgent)
+	}
+	w.set.AIAgents[id] = agent.Clone()
+	w.applied = cloneSettings(w.set)
+	w.aiAgents.clearTest(id)
+	w.settingsChanged(old, w.set)
+	copied := agent.Clone()
+	w.enqueueSettingsWrite(func(path string) error {
+		return settings.SaveAIAgent(path, id, copied)
+	})
+}
+
+func (w *Workbench) removeAIAgent(id string) {
+	old := w.applied
+	delete(w.set.AIAgents, id)
+	w.applied = cloneSettings(w.set)
+	w.aiAgents.clearTest(id)
+	w.settingsChanged(old, w.set)
+	w.enqueueSettingsWrite(func(path string) error {
+		return settings.RemoveAIAgent(path, id)
+	})
+}
+
+func (w *Workbench) saveAIDefaultAgent(id string) {
+	old := w.applied
+	w.set.AIDefaultAgent = id
+	w.applied = cloneSettings(w.set)
+	w.settingsChanged(old, w.set)
+	w.enqueueSettingsWrite(func(path string) error {
+		return settings.SaveAIDefaultAgent(path, id)
+	})
 }
 
 // watchSettings follows settings.json, loading it again as it changes on
@@ -254,6 +307,10 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	}
 	if s.UpdateAutoCheck != old.UpdateAutoCheck && w.opts.Updates != nil {
 		w.opts.Updates.SetAutomaticChecks(s.UpdateAutoCheck)
+	}
+	if s.AIEnabled != old.AIEnabled || !reflect.DeepEqual(s.AIAgents, old.AIAgents) {
+		w.aiAgents.pruneTestsForSettings(s.AIAgents)
+		w.detectAIAgents()
 	}
 	if w.ws == nil {
 		return

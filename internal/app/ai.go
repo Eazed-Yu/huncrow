@@ -15,6 +15,9 @@ const (
 
 func (w *Workbench) toggleAI() {
 	w.aiOpen = !w.aiOpen
+	if w.aiOpen {
+		w.ensureAIAgentsDetected()
+	}
 }
 
 func (w *Workbench) aiPanelSide() string {
@@ -69,6 +72,7 @@ func (w *Workbench) aiSplitter(winW float32, reverse bool) Splitter {
 }
 
 func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
+	w.ensureAIAgentsDetected()
 	ui.Column(c.Key("ai-panel")).Width(width).Shrink(0).MinHeight(0).AlignItems(ui.Stretch).
 		Background(p.Base).Role(ui.RoleComplementary).Label(locales.ViewAI()).Children(func() {
 		ui.Row(c).Height(theme.DockHeadHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space10).Gap(theme.Space4).
@@ -91,7 +95,22 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 					}.Build(c.Key("ai-close")).OnClick(func() { w.aiOpen = false })
 				})
 			})
+		if !w.set.AIEnabled {
+			w.aiDisabledState(c, p)
+			return
+		}
 		emptyState(c, p, icons.AI, locales.ViewAI(), locales.AiPanelEmptyHint())
+	})
+}
+
+func (w *Workbench) aiDisabledState(c *ui.Context, p *theme.Palette) {
+	ui.Column(c.Key("ai-disabled-state")).Grow(1).MinHeight(0).Center().Gap(theme.Space6).Padding(theme.Space24).Children(func() {
+		ui.Icon(c, icons.AI).FontSize(theme.EmptyIconSize).TextColor(p.Text3).Margin(0, 0, theme.Space4, 0)
+		ui.Text(c, locales.AiDisabledTitle()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
+			TextColor(p.Text2).TextAlign(ui.Center)
+		ui.Text(c, locales.AiDisabledHint()).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center)
+		textButton(c.Key("ai-open-settings"), p, locales.AiGoToSettings(), buttonPrimary).
+			Margin(theme.Space8, 0, 0, 0).OnClick(w.openAISettings)
 	})
 }
 

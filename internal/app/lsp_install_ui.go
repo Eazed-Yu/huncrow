@@ -109,15 +109,25 @@ func (w *Workbench) statusLSPInstall(c *ui.Context, p *theme.Palette) {
 		return
 	}
 	var jobs []string
+	hasLSP, hasAI := false, false
 	for _, name := range slices.Sorted(maps.Keys(s.jobs)) {
+		if isAIAdapter(name) {
+			hasAI = true
+		} else {
+			hasLSP = true
+		}
 		jobs = append(jobs, locales.LspInstallStatus(name, s.jobs[name].text()))
 	}
 	label := jobs[0]
 	if len(jobs) > 1 {
 		label = locales.LspInstallStatusMore(label, len(jobs)-1)
 	}
+	onClick := w.openLSPSettings
+	if hasAI && !hasLSP {
+		onClick = w.openAISettings
+	}
 	statusButton(c.Key("status-lsp-install"), p, label, strings.Join(jobs, "\n"), func() {
 		ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.AccentText)
 		ui.Text(c, label).SingleLine().MinWidth(0)
-	}).MinWidth(0).Shrink(1).OnClick(w.openLSPSettings)
+	}).MinWidth(0).Shrink(1).OnClick(onClick)
 }

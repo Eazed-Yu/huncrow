@@ -392,12 +392,13 @@ const (
 
 	// The settings page: the width of its categories, the widest its
 	// content grows, and the width of an item's control.
-	SettingsNavWidth   float32 = 184
-	SettingsContentMax float32 = 720
-	SettingControl     float32 = 240
-	SettingsSearchH    float32 = 30
-	SettingsNavItemH   float32 = 28
-	KeyActionWidth     float32 = 260
+	SettingsNavWidth        float32 = 184
+	SettingsContentMax      float32 = 720
+	SettingControl          float32 = 240
+	SettingsSearchH         float32 = 30
+	SettingsNavItemH        float32 = 28
+	KeyActionWidth          float32 = 260
+	AIAgentStatusMaxPercent float32 = 45
 
 	// The color theme gallery in Settings > Appearance.
 	ThemeCardWidth        float32 = 216
