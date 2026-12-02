@@ -1,7 +1,7 @@
 {
   "name": "Huncrow",
   "identifier": "com.huncrow.app",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "icon": "resources/icon.png",
   "out": "build",
   "i18n": { "dir": "locales", "source": "en" },
