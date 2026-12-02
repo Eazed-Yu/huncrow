@@ -76,7 +76,31 @@ func main() {
 		}
 		a.Open(req)
 	})
-	mygo.App.WhenReady(func() { a.Start(req) })
+	// macOS opens files and folders with the running app, or the one it
+	// launches, through OnOpenFile: those dropped on its Dock icon or opened
+	// from Finder. Windows and Linux pass them as arguments, which req and
+	// OnSecondInstance carry.
+	ready := false
+	mygo.App.OnOpenFile(func(path string) {
+		r, err := cli.Parse([]string{"--", path}, wd)
+		if err != nil {
+			log.Printf("huncrow: open %s: %v", path, err)
+			return
+		}
+		if !ready {
+			req.Folders = append(req.Folders, r.Folders...)
+			req.Files = append(req.Files, r.Files...)
+			req.Missing = append(req.Missing, r.Missing...)
+			return
+		}
+		// Files open in the active window; folders in their own.
+		r.ReuseWindow = len(r.Folders) == 0
+		a.Open(r)
+	})
+	mygo.App.WhenReady(func() {
+		ready = true
+		a.Start(req)
+	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}
