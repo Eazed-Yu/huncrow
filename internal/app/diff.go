@@ -417,7 +417,7 @@ func (w *Workbench) diffLoaded(t *docTab, s diffSides, buf *editor.Buffer) {
 	if s.notText {
 		return
 	}
-	lang := editor.LanguageFor(d.file)
+	lang := languageFor(d.file)
 	if d.st != nil && (d.st.Old.String() != s.old ||
 		(s.editor && d.linked != buf || !s.editor && d.st.New.String() != s.new)) {
 		d.st.SetSelectedLines(editor.DiffLineRange{}, false)
