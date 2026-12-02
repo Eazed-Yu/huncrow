@@ -7648,6 +7648,90 @@ func (msgs Messages) StatusLSPTooltip(name string) string {
 	return Catalog.Format(msgs.locale, "statusLSPTooltip", map[string]any{"name": name})
 }
 
+// StatusLSPProgress says "{name} · {detail}"
+// in the language the app shows.
+//
+// Status bar label showing a ready language server's active work progress.
+func StatusLSPProgress(name string, detail string) string {
+	return In(i18n.Locale()).StatusLSPProgress(name, detail)
+}
+
+// StatusLSPProgress says "{name} · {detail}"
+// in the language of msgs.
+//
+// Status bar label showing a ready language server's active work progress.
+func (msgs Messages) StatusLSPProgress(name string, detail string) string {
+	return Catalog.Format(msgs.locale, "statusLSPProgress", map[string]any{"name": name, "detail": detail})
+}
+
+// StatusLSPProgressDetail says "{title}: {message}"
+// in the language the app shows.
+//
+// Combines a language server progress title and its latest message.
+func StatusLSPProgressDetail(title string, message string) string {
+	return In(i18n.Locale()).StatusLSPProgressDetail(title, message)
+}
+
+// StatusLSPProgressDetail says "{title}: {message}"
+// in the language of msgs.
+//
+// Combines a language server progress title and its latest message.
+func (msgs Messages) StatusLSPProgressDetail(title string, message string) string {
+	return Catalog.Format(msgs.locale, "statusLSPProgressDetail", map[string]any{"title": title, "message": message})
+}
+
+// StatusLSPWarningTooltip says "Warning: {message}"
+// in the language the app shows.
+//
+// Line in the language server status tooltip showing the most recent
+// warning message.
+func StatusLSPWarningTooltip(message string) string {
+	return In(i18n.Locale()).StatusLSPWarningTooltip(message)
+}
+
+// StatusLSPWarningTooltip says "Warning: {message}"
+// in the language of msgs.
+//
+// Line in the language server status tooltip showing the most recent
+// warning message.
+func (msgs Messages) StatusLSPWarningTooltip(message string) string {
+	return Catalog.Format(msgs.locale, "statusLSPWarningTooltip", map[string]any{"message": message})
+}
+
+// LspServerMessage says "{server}: {message}"
+// in the language the app shows.
+//
+// Notification and output channel line formatting a message from a language
+// server.
+func LspServerMessage(server string, message string) string {
+	return In(i18n.Locale()).LspServerMessage(server, message)
+}
+
+// LspServerMessage says "{server}: {message}"
+// in the language of msgs.
+//
+// Notification and output channel line formatting a message from a language
+// server.
+func (msgs Messages) LspServerMessage(server string, message string) string {
+	return Catalog.Format(msgs.locale, "lspServerMessage", map[string]any{"server": server, "message": message})
+}
+
+// LspProjectConfigWarning says "Project configuration has issues; check the Problems panel or LSP output"
+// in the language the app shows.
+//
+// Localized replacement for terse WARNING or ERROR project status messages
+// from language servers such as jdtls.
+func LspProjectConfigWarning() string { return In(i18n.Locale()).LspProjectConfigWarning() }
+
+// LspProjectConfigWarning says "Project configuration has issues; check the Problems panel or LSP output"
+// in the language of msgs.
+//
+// Localized replacement for terse WARNING or ERROR project status messages
+// from language servers such as jdtls.
+func (msgs Messages) LspProjectConfigWarning() string {
+	return Catalog.Format(msgs.locale, "lspProjectConfigWarning", nil)
+}
+
 // ActionRestartLSP says "Restart Language Server"
 // in the language the app shows.
 //
@@ -9423,15 +9507,77 @@ func (msgs Messages) LspCommandCopied() string {
 // LspNoDefinition says "No definition found"
 // in the language the app shows.
 //
-// Toast shown when go to definition returns no target locations.
+// Popover shown when go to definition returns no target locations.
 func LspNoDefinition() string { return In(i18n.Locale()).LspNoDefinition() }
 
 // LspNoDefinition says "No definition found"
 // in the language of msgs.
 //
-// Toast shown when go to definition returns no target locations.
+// Popover shown when go to definition returns no target locations.
 func (msgs Messages) LspNoDefinition() string {
 	return Catalog.Format(msgs.locale, "lspNoDefinition", nil)
+}
+
+// LspNoDefinitionBusy says "No definition found: {server} is still {title}"
+// in the language the app shows.
+//
+// Popover shown when go to definition returns no target locations while the
+// language server is still busy with progress.
+func LspNoDefinitionBusy(server string, title string) string {
+	return In(i18n.Locale()).LspNoDefinitionBusy(server, title)
+}
+
+// LspNoDefinitionBusy says "No definition found: {server} is still {title}"
+// in the language of msgs.
+//
+// Popover shown when go to definition returns no target locations while the
+// language server is still busy with progress.
+func (msgs Messages) LspNoDefinitionBusy(server string, title string) string {
+	return Catalog.Format(msgs.locale, "lspNoDefinitionBusy", map[string]any{"server": server, "title": title})
+}
+
+// LspDefinitionPending says "Finding definition…"
+// in the language the app shows.
+//
+// Popover and status bar message shown while waiting for a go to definition
+// response.
+func LspDefinitionPending() string { return In(i18n.Locale()).LspDefinitionPending() }
+
+// LspDefinitionPending says "Finding definition…"
+// in the language of msgs.
+//
+// Popover and status bar message shown while waiting for a go to definition
+// response.
+func (msgs Messages) LspDefinitionPending() string {
+	return Catalog.Format(msgs.locale, "lspDefinitionPending", nil)
+}
+
+// LspDefinitionTimeout says "Finding definition timed out"
+// in the language the app shows.
+//
+// Popover shown when a go to definition request times out.
+func LspDefinitionTimeout() string { return In(i18n.Locale()).LspDefinitionTimeout() }
+
+// LspDefinitionTimeout says "Finding definition timed out"
+// in the language of msgs.
+//
+// Popover shown when a go to definition request times out.
+func (msgs Messages) LspDefinitionTimeout() string {
+	return Catalog.Format(msgs.locale, "lspDefinitionTimeout", nil)
+}
+
+// LspDefinitionFailed says "Failed to find definition: {err}"
+// in the language the app shows.
+//
+// Popover shown when a go to definition request returns an error.
+func LspDefinitionFailed(err string) string { return In(i18n.Locale()).LspDefinitionFailed(err) }
+
+// LspDefinitionFailed says "Failed to find definition: {err}"
+// in the language of msgs.
+//
+// Popover shown when a go to definition request returns an error.
+func (msgs Messages) LspDefinitionFailed(err string) string {
+	return Catalog.Format(msgs.locale, "lspDefinitionFailed", map[string]any{"err": err})
 }
 
 // LspDefinitionsTitle says "Definitions ({count})"

@@ -18,6 +18,9 @@ type hoverTabState struct {
 	gen      uint64
 	cancel   context.CancelFunc
 	markdown bool
+	// def is set while the editor's hover card shows go-to-definition
+	// feedback rather than a hover.
+	def bool
 }
 
 // requestHover handles editor.State.OnHover for t.
@@ -67,6 +70,7 @@ func (w *Workbench) requestHover(t *docTab, req editor.HoverRequest) {
 				end = max(start, min(res.Range.End, n))
 			}
 			t.hover.markdown = res.Markdown
+			t.hover.def = false
 			t.st.ShowHover(start, end, res.Contents, nil)
 		})
 	}()
@@ -76,6 +80,10 @@ func (w *Workbench) requestHover(t *docTab, req editor.HoverRequest) {
 // pinned to the top, followed by simplified Markdown rendering of LSP hover text.
 func (w *Workbench) renderHover(t *docTab, c *ui.Context, panel ui.Element, h *editor.HoverCard) {
 	p := theme.Of(c)
+	if d := &w.lsp.def; t.hover.def && d.tab == t && d.showPopover() {
+		w.renderDefFeedback(c, p, panel)
+		return
+	}
 	diags := h.Diagnostics()
 	text := strings.TrimSpace(h.Text())
 	if len(diags) == 0 && text == "" {

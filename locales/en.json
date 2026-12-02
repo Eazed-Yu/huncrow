@@ -2699,6 +2699,62 @@
       }
     }
   },
+  "statusLSPProgress": "{name} · {detail}",
+  "@statusLSPProgress": {
+    "description": "Status bar label showing a ready language server's active work progress.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "jdtls"
+      },
+      "detail": {
+        "type": "String",
+        "example": "Building 42%"
+      }
+    }
+  },
+  "statusLSPProgressDetail": "{title}: {message}",
+  "@statusLSPProgressDetail": {
+    "description": "Combines a language server progress title and its latest message.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Initialize Workspace"
+      },
+      "message": {
+        "type": "String",
+        "example": "Importing Maven projects"
+      }
+    }
+  },
+  "statusLSPWarningTooltip": "Warning: {message}",
+  "@statusLSPWarningTooltip": {
+    "description": "Line in the language server status tooltip showing the most recent warning message.",
+    "placeholders": {
+      "message": {
+        "type": "String",
+        "example": "Project configuration has issues"
+      }
+    }
+  },
+  "lspServerMessage": "{server}: {message}",
+  "@lspServerMessage": {
+    "description": "Notification and output channel line formatting a message from a language server.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "jdtls"
+      },
+      "message": {
+        "type": "String",
+        "example": "Failed to import Maven project"
+      }
+    }
+  },
+  "lspProjectConfigWarning": "Project configuration has issues; check the Problems panel or LSP output",
+  "@lspProjectConfigWarning": {
+    "description": "Localized replacement for terse WARNING or ERROR project status messages from language servers such as jdtls."
+  },
   "actionRestartLSP": "Restart Language Server",
   "@actionRestartLSP": {
     "description": "Menu item restarting the active language server."
@@ -2985,7 +3041,39 @@
   },
   "lspNoDefinition": "No definition found",
   "@lspNoDefinition": {
-    "description": "Toast shown when go to definition returns no target locations."
+    "description": "Popover shown when go to definition returns no target locations."
+  },
+  "lspNoDefinitionBusy": "No definition found: {server} is still {title}",
+  "@lspNoDefinitionBusy": {
+    "description": "Popover shown when go to definition returns no target locations while the language server is still busy with progress.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "jdtls"
+      },
+      "title": {
+        "type": "String",
+        "example": "Importing Maven projects"
+      }
+    }
+  },
+  "lspDefinitionPending": "Finding definition…",
+  "@lspDefinitionPending": {
+    "description": "Popover and status bar message shown while waiting for a go to definition response."
+  },
+  "lspDefinitionTimeout": "Finding definition timed out",
+  "@lspDefinitionTimeout": {
+    "description": "Popover shown when a go to definition request times out."
+  },
+  "lspDefinitionFailed": "Failed to find definition: {err}",
+  "@lspDefinitionFailed": {
+    "description": "Popover shown when a go to definition request returns an error.",
+    "placeholders": {
+      "err": {
+        "type": "String",
+        "example": "server unavailable"
+      }
+    }
   },
   "lspDefinitionsTitle": "Definitions ({count})",
   "@lspDefinitionsTitle": {

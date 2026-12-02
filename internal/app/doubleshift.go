@@ -63,8 +63,21 @@ func (w *Workbench) hasModalOrOverlay() bool {
 }
 
 // observeWindowInput observes keyboard and pointer events bubbling within the
-// workbench root to detect clean double-Shift taps.
+// workbench root to detect clean double-Shift taps and dismiss/cancel
+// go-to-definition feedback.
 func (w *Workbench) observeWindowInput(ev ui.InputEvent) {
+	switch ev.Kind {
+	case ui.InputKeyDown:
+		if w.lsp.def.inFlight() && ev.Key == ui.KeyEscape {
+			w.cancelDefinition()
+		} else if w.lsp.def.isResult() && ev.Key != ui.KeyUnknown {
+			w.lsp.def.dismissResult()
+		}
+	case ui.InputPointerDown:
+		if w.lsp.def.isResult() {
+			w.lsp.def.dismissResult()
+		}
+	}
 	if w.hasModalDialog() || w.omni.open {
 		w.doubleShift.cancel()
 		w.doubleShift.lastMods = ev.Mods

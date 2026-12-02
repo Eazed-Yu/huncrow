@@ -123,6 +123,9 @@ func (w *Workbench) outputControls(c *ui.Context, p *theme.Palette) {
 				Do: func() {
 					o.channel = target
 					o.tail = true
+					if target == outputLSP {
+						w.clearAllLSPWarnings()
+					}
 				},
 			})
 		}

@@ -36,6 +36,7 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 			})
 		diag.OnClick(func() { w.bottomOpen, w.section = true, sectionProblems })
 		w.statusLSPItem(c, p)
+		w.statusDefinitionItem(c, p)
 		w.statusLSPInstall(c, p)
 		w.statusTrust(c, p)
 		w.statusGit(c, p)
@@ -427,7 +428,8 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 	if !ok {
 		return
 	}
-	tip := locales.StatusLSPTooltip(st.Name)
+	warn := w.lspWarningFor(st.Name)
+	tip := formatLSPTooltip(st.Name, st.Progress, warn)
 	ver := shortLSPVersion(st.Version)
 	switch st.State {
 	case lsp.Starting:
@@ -446,14 +448,27 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 			MarginBottom: theme.Space4,
 		}, func() []menuEntry { return w.lspStatusMenuEntries(st, ver) })
 	case lsp.Ready:
-		label := st.Name
-		if ver != "" {
-			label = locales.StatusLSPReadyVersion(st.Name, ver)
+		var btn ui.Element
+		if len(st.Progress) > 0 {
+			label := formatLSPStatusProgress(st.Name, st.Progress)
+			btn = statusButton(c.Key("status-lsp"), p, label, tip, func() {
+				ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.Text2).Label(label)
+				ui.Text(c, label).SingleLine().MaxWidth(theme.StatusLSPProgressMaxWidth)
+			})
+		} else {
+			label := st.Name
+			if ver != "" {
+				label = locales.StatusLSPReadyVersion(st.Name, ver)
+			}
+			btn = statusButton(c.Key("status-lsp"), p, label, tip, func() {
+				if warn != "" {
+					ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning)
+				} else {
+					ui.Icon(c, icons.LSPReady).FontSize(theme.IconSmall).TextColor(p.Added)
+				}
+				ui.Text(c, label)
+			})
 		}
-		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
-			ui.Icon(c, icons.LSPReady).FontSize(theme.IconSmall).TextColor(p.Added)
-			ui.Text(c, label)
-		})
 		w.popupMenu(c, p, btn, popupMenuOptions{
 			ID:           "status-lsp",
 			At:           ui.AnchorTopStart,
@@ -480,13 +495,29 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 	}
 }
 
+func (w *Workbench) statusDefinitionItem(c *ui.Context, p *theme.Palette) {
+	if !w.lsp.def.showStatus() {
+		return
+	}
+	label := w.lsp.def.message
+	statusItem(c.Key("status-definition"), p, label, func() {
+		ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.Text2).Label(label)
+		ui.Text(c, label).TextColor(p.Text2).SingleLine()
+	})
+}
+
 func (w *Workbench) lspStatusMenuEntries(st lsp.ServerStatus, ver string) []menuEntry {
 	var entries []menuEntry
 	if ver != "" {
-		entries = append(entries,
-			menuEntry{Icon: icons.Info, Label: locales.LspStatusVersion(ver), Disabled: true},
-			menuEntry{Sep: true},
-		)
+		entries = append(entries, menuEntry{Icon: icons.Info, Label: locales.LspStatusVersion(ver), Disabled: true})
+	}
+	for _, prog := range st.Progress {
+		if text := formatLSPProgressItem(prog); text != "" {
+			entries = append(entries, menuEntry{Label: text, Disabled: true})
+		}
+	}
+	if len(entries) > 0 {
+		entries = append(entries, menuEntry{Sep: true})
 	}
 	name := st.Name
 	entries = append(entries,

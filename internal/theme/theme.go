@@ -486,21 +486,23 @@ const (
 	BranchListMax     float32 = 320
 
 	// Completion, hover, definition picker, and problems panel metrics.
-	CompletionListWidth float32 = 360
-	CompletionDocWidth  float32 = 300
-	CompletionRowHeight float32 = 24
-	CompletionListMax   float32 = 224
-	CompletionDocMax    float32 = 260
-	CompletionIconSize  float32 = 14
-	HoverMaxWidth       float32 = 460
-	HoverMaxHeight      float32 = 300
-	HoverDiagBarWidth   float32 = 3
-	DefPickerWidth      float32 = 440
-	DefPickerListMax    float32 = 240
-	DefPickerRowHeight  float32 = 28
-	ProblemFileRow      float32 = 26
-	ProblemItemRow      float32 = 24
-	ProblemLocWidth     float32 = 52
+	CompletionListWidth       float32 = 360
+	CompletionDocWidth        float32 = 300
+	CompletionRowHeight       float32 = 24
+	CompletionListMax         float32 = 224
+	CompletionDocMax          float32 = 260
+	CompletionIconSize        float32 = 14
+	HoverMaxWidth             float32 = 460
+	HoverMaxHeight            float32 = 300
+	HoverDiagBarWidth         float32 = 3
+	DefPickerWidth            float32 = 440
+	DefPickerListMax          float32 = 240
+	DefPickerRowHeight        float32 = 28
+	DefFeedbackMaxWidth       float32 = 360
+	StatusLSPProgressMaxWidth float32 = 280
+	ProblemFileRow            float32 = 26
+	ProblemItemRow            float32 = 24
+	ProblemLocWidth           float32 = 52
 )
 
 // Spacing, on a 4 DIP grid with the half and odd steps the workbench uses.

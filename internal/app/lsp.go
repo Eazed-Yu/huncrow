@@ -30,13 +30,14 @@ type lspState struct {
 	specs         []lsp.ServerSpec
 	gen           uint64
 	statuses      []lsp.ServerStatus
+	warnings      map[string]string
 	words         *completion.Words
 	wordIdx       *wordIndexer
 	install       *lspInstallState
 	installDialog *lspInstallDialog
 	presetPicker  *lspPresetPickerState
 	defPicker     defPicker
-	defGen        uint64
+	def           defState
 	defCancel     context.CancelFunc
 
 	settingsGen      uint64
@@ -332,6 +333,14 @@ func (w *Workbench) startLSP() {
 			w.onDiagnostics(path, version, diags)
 		})
 	})
+	mgr.OnMessage(func(msg lsp.ServerMessage) {
+		w.update(func() {
+			if gen != w.lsp.gen {
+				return
+			}
+			w.onLSPMessage(msg)
+		})
+	})
 
 	w.loadLSPWorkspaceSettings()
 }
@@ -355,6 +364,7 @@ func (w *Workbench) stopLSP() {
 	w.lsp.installDialog = nil
 	w.lsp.specs = nil
 	w.lsp.statuses = nil
+	w.lsp.warnings = nil
 	w.lsp.settingsLoaded, w.lsp.hasConfiguration = false, false
 	w.lsp.restartServers = nil
 
@@ -387,6 +397,7 @@ func (w *Workbench) restartLSPServer(name string) {
 	if w.lsp.mgr == nil || !w.lsp.settingsLoaded || name == "" {
 		return
 	}
+	w.clearLSPWarning(name)
 	w.logf(outputLSP, false, locales.OutputLSPRestarting(name))
 	if !slices.Contains(w.lsp.restartServers, name) {
 		w.lsp.restartServers = append(w.lsp.restartServers, name)
@@ -476,11 +487,14 @@ func (w *Workbench) onLSPStatus(next []lsp.ServerStatus) {
 		}
 		switch st.State {
 		case lsp.Starting:
+			w.clearLSPWarning(st.Name)
 			if st.Restarts > 0 {
 				w.logf(outputLSP, false, locales.OutputLSPRestarting(st.Name))
 			} else {
 				w.logf(outputLSP, false, locales.OutputLSPStarting(st.Name))
 			}
+		case lsp.Stopped:
+			w.clearLSPWarning(st.Name)
 		case lsp.Ready:
 			if v := shortLSPVersion(st.Version); v != "" {
 				w.logf(outputLSP, false, locales.OutputLSPReadyVersion(st.Name, v))
@@ -654,6 +668,7 @@ func (w *Workbench) openLSPOutput() {
 	w.section = sectionOutput
 	w.output.channel = outputLSP
 	w.output.tail = true
+	w.clearAllLSPWarnings()
 }
 
 // attachEditorLSP wires completion, hover, definition, and custom overlay

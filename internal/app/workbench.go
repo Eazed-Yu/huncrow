@@ -428,6 +428,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.git.changesFocused = w.gitChangesFocused(c)
 	w.syncDoubleShiftMods(c)
 	w.syncModifierChord(c)
+	w.syncDefinitionFeedback(c)
 	w.declareKeys(c)
 	root := ui.Column(c).Fill().AlignItems(ui.Stretch).
 		Bind(&w.rootHandle).Focusable().FocusRing(false).ObserveInput(w.observeWindowInput)
