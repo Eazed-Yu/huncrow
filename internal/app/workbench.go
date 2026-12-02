@@ -364,6 +364,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 }
 
 func (w *Workbench) startWindow(startup windowStartup) {
+	w.beginLSPInstaller()
 	w.restoreRecent = startup.restoreRecent
 	if startup.first {
 		setLocale(w.set.Locale)

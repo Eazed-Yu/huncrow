@@ -8,7 +8,6 @@ import (
 
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/search"
-	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
@@ -38,12 +37,8 @@ func (w *Workbench) detectGit() {
 	gen := w.gitGen
 	w.gitReady = false
 	path := w.set.GitPath
-	fallbackEnv := w.processEnv
 	go func() {
-		env, err := shellenv.Resolve(ctx, shellEnvTimeout)
-		if err != nil || len(env) == 0 {
-			env = fallbackEnv()
-		}
+		env := w.resolveLoginEnvironment(ctx)
 		g := gitEnv{env: env}
 		if g.err = check(); g.err == nil {
 			g.bin, g.err = gitx.DetectContext(ctx, env, path)
@@ -51,15 +46,17 @@ func (w *Workbench) detectGit() {
 		if g.err == nil {
 			g.path = g.bin.Path
 		}
-		w.update(func() {
-			if gen != w.gitGen {
+		w.updateLive(func() {
+			if gen != w.gitGen || ctx.Err() != nil {
 				return
 			}
 			w.gitEnv, w.gitReady = g, true
 			if w.ws != nil {
 				w.startIndex()
 				w.openRepo()
-				w.startLSP()
+				if !w.configureLSPInstaller(env) {
+					w.startLSP()
+				}
 				if w.search.query != "" {
 					w.runSearch()
 				}

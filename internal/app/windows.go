@@ -21,11 +21,12 @@ type App struct {
 	quit       func()
 	displays   func() []mygo.Display
 
-	started  bool
-	pending  []cli.Request
-	windows  []*appWindow // oldest to most recently active
-	opened   bool
-	quitting *quitPlan
+	started    bool
+	pending    []cli.Request
+	windows    []*appWindow // oldest to most recently active
+	opened     bool
+	quitting   *quitPlan
+	lspInstall lspInstallState
 }
 
 type windowHost interface {
@@ -88,6 +89,7 @@ func NewApp(opts Options) *App {
 		a.activate = func() {}
 	}
 	mygo.App.OnBeforeQuit(a.beforeQuit)
+	mygo.App.OnQuit(a.lspInstall.stop)
 	return a
 }
 
@@ -378,6 +380,9 @@ func windowOptions(devTools mygo.DevTools) mygo.WindowOptions {
 func makeWorkbenchWindow(host windowHost, opts Options, windowOpts mygo.WindowOptions) *appWindow {
 	w := New(opts)
 	w.host = host
+	if app, ok := host.(*App); ok && opts.UserData != "" {
+		w.lsp.install = &app.lspInstall
+	}
 	windowOpts.Content = ui.View(w.View)
 	win := mygo.NewWindow(windowOpts)
 	w.Attach(win)

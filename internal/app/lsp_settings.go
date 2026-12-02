@@ -32,7 +32,7 @@ func (w *Workbench) lspServersControl(c *ui.Context, p *theme.Palette) {
 			IconButton{Icon: icons.CodeFile, Label: locales.ActionEditInSettingsJSON(), Disabled: w.opts.UserData == ""}.
 				Build(c.Key("lsp-open-json")).OnClick(w.openSettings)
 		})
-		for _, spec := range lsp.Specs(w.set.LSPServers) {
+		for _, spec := range w.lspSpecs() {
 			w.lspServerRow(c, p, spec)
 		}
 	})
@@ -40,24 +40,29 @@ func (w *Workbench) lspServersControl(c *ui.Context, p *theme.Palette) {
 
 func (w *Workbench) lspServerRow(c *ui.Context, p *theme.Palette, spec lsp.ServerSpec) {
 	key := "lsp-server-" + spec.Name
+	var busy bool
+	if s := w.lsp.install; s != nil {
+		_, busy = s.jobs[spec.Name]
+	}
 	// Siblings, not children, of the row button: a button's subtree is one
 	// accessible element, so nested controls would be unreachable.
 	ui.Row(c.Key(key + "-row")).Gap(theme.Space10).AlignItems(ui.Center).Children(func() {
 		row := ui.ButtonBase(c.Key(key)).Grow(1).MinWidth(0).Justify(ui.Start).Gap(theme.Space10).AlignItems(ui.Center).
-			Padding(theme.Space6, theme.Space8).Radius(theme.RadiusM).Role(ui.RoleButton).Label(locales.LspServerEdit(spec.Name)).
-			Cursor(ui.CursorPointer)
-		if row.Hovered() || row.Pressed() {
+			Padding(theme.Space6, theme.Space8).Radius(theme.RadiusM).Role(ui.RoleButton).Label(locales.LspServerEdit(spec.Name))
+		setButtonDisabled(row, busy).DimDisabled(false)
+		if !busy && (row.Hovered() || row.Pressed()) {
 			row.Background(p.Hover)
 		}
 		row.Children(func() {
-			lspServerSummary(c.Key("summary"), p, spec)
+			w.lspServerSummary(c.Key("summary"), p, spec)
 			if status, color := w.lspServerStatus(p, spec); status != "" {
 				ui.Text(c.Key(key+"-status"), status).FontSize(theme.FontSmall).TextColor(color).SingleLine().Shrink(0)
 			}
 		})
 		row.OnClick(func() { w.openLSPServerForm(spec.Name) })
+		w.lspInstallButtons(c, spec, key)
 		enabled := !spec.Disabled
-		ui.Switch(c.Key(key+"-enabled"), &enabled).Label(locales.LspServerEnable(spec.Name)).Cursor(ui.CursorPointer).
+		setButtonDisabled(ui.Switch(c.Key(key+"-enabled"), &enabled).Label(locales.LspServerEnable(spec.Name)), busy).
 			OnClick(func() {
 				defaults := lspServerDefaults(spec.Name)
 				entry := lspUserServer(w.set.LSPServers, defaults, spec.Name)
@@ -66,7 +71,7 @@ func (w *Workbench) lspServerRow(c *ui.Context, p *theme.Palette, spec lsp.Serve
 			})
 		switch {
 		case spec.Builtin && spec.Overridden:
-			IconButton{Icon: icons.Discard, Label: locales.LspServerReset()}.
+			IconButton{Icon: icons.Discard, Label: locales.LspServerReset(), Disabled: busy}.
 				Build(c.Key(key + "-reset")).OnClick(func() { w.saveLSPServer(lspServerDefaults(spec.Name), spec.Name, spec.Name, nil) })
 		case !spec.Builtin:
 			IconButton{Icon: icons.Delete, Label: locales.ActionDelete(), Danger: true}.
@@ -77,7 +82,7 @@ func (w *Workbench) lspServerRow(c *ui.Context, p *theme.Palette, spec lsp.Serve
 	})
 }
 
-func lspServerSummary(c *ui.Context, p *theme.Palette, spec lsp.ServerSpec) {
+func (w *Workbench) lspServerSummary(c *ui.Context, p *theme.Palette, spec lsp.ServerSpec) {
 	ui.Column(c).Grow(1).MinWidth(0).Gap(theme.Space2).Children(func() {
 		ui.Row(c).Gap(theme.Space6).Children(func() {
 			ui.Text(c, spec.Name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text).SingleLine().MinWidth(0)
@@ -97,6 +102,7 @@ func lspServerSummary(c *ui.Context, p *theme.Palette, spec lsp.ServerSpec) {
 			ui.Text(c, shellenv.JoinCommandLine(spec.Command)).Font(theme.CodeFont).
 				FontSize(theme.FontSmall).TextColor(p.Text2).SingleLine()
 		}
+		w.lspInstallDetails(c, p, spec)
 	})
 }
 
@@ -135,6 +141,7 @@ func (w *Workbench) confirmDeleteLSPServer(name string) {
 }
 
 func (w *Workbench) saveLSPServer(defaults lsp.ServerSpec, old, name string, entry *settings.LSPServer) {
+	defaults.Command = w.lspDefaultCommand(defaults)
 	w.set.LSPServers = lspServerSettings(w.set.LSPServers, defaults, old, name, entry)
 	w.commitSettings()
 }

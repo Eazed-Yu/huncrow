@@ -8262,6 +8262,430 @@ func (msgs Messages) LspInvalidServer() string {
 	return Catalog.Format(msgs.locale, "lspInvalidServer", nil)
 }
 
+// LspInstallButton says "Install"
+// in the language the app shows.
+//
+// Primary action in the missing language server dialog.
+func LspInstallButton() string { return In(i18n.Locale()).LspInstallButton() }
+
+// LspInstallButton says "Install"
+// in the language of msgs.
+//
+// Primary action in the missing language server dialog.
+func (msgs Messages) LspInstallButton() string {
+	return Catalog.Format(msgs.locale, "lspInstallButton", nil)
+}
+
+// LspInstallLabel says "Install {name} {version}"
+// in the language the app shows.
+//
+// Accessible label and tooltip for installing a server with an unknown
+// download size.
+func LspInstallLabel(name string, version string) string {
+	return In(i18n.Locale()).LspInstallLabel(name, version)
+}
+
+// LspInstallLabel says "Install {name} {version}"
+// in the language of msgs.
+//
+// Accessible label and tooltip for installing a server with an unknown
+// download size.
+func (msgs Messages) LspInstallLabel(name string, version string) string {
+	return Catalog.Format(msgs.locale, "lspInstallLabel", map[string]any{"name": name, "version": version})
+}
+
+// LspInstallLabelWithSize says "Install {name} {version} (about {size})"
+// in the language the app shows.
+//
+// Accessible label and tooltip for installing a server with an estimated
+// download size.
+func LspInstallLabelWithSize(name string, version string, size string) string {
+	return In(i18n.Locale()).LspInstallLabelWithSize(name, version, size)
+}
+
+// LspInstallLabelWithSize says "Install {name} {version} (about {size})"
+// in the language of msgs.
+//
+// Accessible label and tooltip for installing a server with an estimated
+// download size.
+func (msgs Messages) LspInstallLabelWithSize(name string, version string, size string) string {
+	return Catalog.Format(msgs.locale, "lspInstallLabelWithSize", map[string]any{"name": name, "version": version, "size": size})
+}
+
+// LspInstallManaged says "Installed by Huncrow · {version}"
+// in the language the app shows.
+//
+// Source and version of an app-managed language server.
+func LspInstallManaged(version string) string { return In(i18n.Locale()).LspInstallManaged(version) }
+
+// LspInstallManaged says "Installed by Huncrow · {version}"
+// in the language of msgs.
+//
+// Source and version of an app-managed language server.
+func (msgs Messages) LspInstallManaged(version string) string {
+	return Catalog.Format(msgs.locale, "lspInstallManaged", map[string]any{"version": version})
+}
+
+// LspInstallUpdateTo says "Update to {version}"
+// in the language the app shows.
+//
+// Action to update a managed language server to the available version.
+func LspInstallUpdateTo(version string) string { return In(i18n.Locale()).LspInstallUpdateTo(version) }
+
+// LspInstallUpdateTo says "Update to {version}"
+// in the language of msgs.
+//
+// Action to update a managed language server to the available version.
+func (msgs Messages) LspInstallUpdateTo(version string) string {
+	return Catalog.Format(msgs.locale, "lspInstallUpdateTo", map[string]any{"version": version})
+}
+
+// LspInstallUninstall says "Uninstall"
+// in the language the app shows.
+//
+// Confirmation button for removing an app-managed language server.
+func LspInstallUninstall() string { return In(i18n.Locale()).LspInstallUninstall() }
+
+// LspInstallUninstall says "Uninstall"
+// in the language of msgs.
+//
+// Confirmation button for removing an app-managed language server.
+func (msgs Messages) LspInstallUninstall() string {
+	return Catalog.Format(msgs.locale, "lspInstallUninstall", nil)
+}
+
+// LspInstallUninstallServer says "Uninstall {name}"
+// in the language the app shows.
+//
+// Accessible label and tooltip for removing an app-managed language server.
+func LspInstallUninstallServer(name string) string {
+	return In(i18n.Locale()).LspInstallUninstallServer(name)
+}
+
+// LspInstallUninstallServer says "Uninstall {name}"
+// in the language of msgs.
+//
+// Accessible label and tooltip for removing an app-managed language server.
+func (msgs Messages) LspInstallUninstallServer(name string) string {
+	return Catalog.Format(msgs.locale, "lspInstallUninstallServer", map[string]any{"name": name})
+}
+
+// LspInstallUninstallConfirm says "Uninstall {name}?"
+// in the language the app shows.
+//
+// Danger confirmation before removing an app-managed language server.
+func LspInstallUninstallConfirm(name string) string {
+	return In(i18n.Locale()).LspInstallUninstallConfirm(name)
+}
+
+// LspInstallUninstallConfirm says "Uninstall {name}?"
+// in the language of msgs.
+//
+// Danger confirmation before removing an app-managed language server.
+func (msgs Messages) LspInstallUninstallConfirm(name string) string {
+	return Catalog.Format(msgs.locale, "lspInstallUninstallConfirm", map[string]any{"name": name})
+}
+
+// LspInstallCancel says "Cancel Installation"
+// in the language the app shows.
+//
+// Action to cancel a running language server installation or update.
+func LspInstallCancel() string { return In(i18n.Locale()).LspInstallCancel() }
+
+// LspInstallCancel says "Cancel Installation"
+// in the language of msgs.
+//
+// Action to cancel a running language server installation or update.
+func (msgs Messages) LspInstallCancel() string {
+	return Catalog.Format(msgs.locale, "lspInstallCancel", nil)
+}
+
+// LspInstallPreparing says "Preparing installation…"
+// in the language the app shows.
+//
+// Progress before language server installation or update begins.
+func LspInstallPreparing() string { return In(i18n.Locale()).LspInstallPreparing() }
+
+// LspInstallPreparing says "Preparing installation…"
+// in the language of msgs.
+//
+// Progress before language server installation or update begins.
+func (msgs Messages) LspInstallPreparing() string {
+	return Catalog.Format(msgs.locale, "lspInstallPreparing", nil)
+}
+
+// LspInstallDownloading says "Downloading…"
+// in the language the app shows.
+//
+// Download progress when the total size is unknown.
+func LspInstallDownloading() string { return In(i18n.Locale()).LspInstallDownloading() }
+
+// LspInstallDownloading says "Downloading…"
+// in the language of msgs.
+//
+// Download progress when the total size is unknown.
+func (msgs Messages) LspInstallDownloading() string {
+	return Catalog.Format(msgs.locale, "lspInstallDownloading", nil)
+}
+
+// LspInstallDownloadingPercent says "Downloading {percent}%"
+// in the language the app shows.
+//
+// Download progress with an integer percent between 0 and 100.
+func LspInstallDownloadingPercent(percent int) string {
+	return In(i18n.Locale()).LspInstallDownloadingPercent(percent)
+}
+
+// LspInstallDownloadingPercent says "Downloading {percent}%"
+// in the language of msgs.
+//
+// Download progress with an integer percent between 0 and 100.
+func (msgs Messages) LspInstallDownloadingPercent(percent int) string {
+	return Catalog.Format(msgs.locale, "lspInstallDownloadingPercent", map[string]any{"percent": percent})
+}
+
+// LspInstallVerifying says "Verifying…"
+// in the language the app shows.
+//
+// Progress while checking the downloaded archive's checksum.
+func LspInstallVerifying() string { return In(i18n.Locale()).LspInstallVerifying() }
+
+// LspInstallVerifying says "Verifying…"
+// in the language of msgs.
+//
+// Progress while checking the downloaded archive's checksum.
+func (msgs Messages) LspInstallVerifying() string {
+	return Catalog.Format(msgs.locale, "lspInstallVerifying", nil)
+}
+
+// LspInstallExtracting says "Extracting…"
+// in the language the app shows.
+//
+// Progress while unpacking a language server archive.
+func LspInstallExtracting() string { return In(i18n.Locale()).LspInstallExtracting() }
+
+// LspInstallExtracting says "Extracting…"
+// in the language of msgs.
+//
+// Progress while unpacking a language server archive.
+func (msgs Messages) LspInstallExtracting() string {
+	return Catalog.Format(msgs.locale, "lspInstallExtracting", nil)
+}
+
+// LspInstallDependencies says "Installing dependencies…"
+// in the language the app shows.
+//
+// Progress while the installer runs a command to install the server and its
+// dependencies.
+func LspInstallDependencies() string { return In(i18n.Locale()).LspInstallDependencies() }
+
+// LspInstallDependencies says "Installing dependencies…"
+// in the language of msgs.
+//
+// Progress while the installer runs a command to install the server and its
+// dependencies.
+func (msgs Messages) LspInstallDependencies() string {
+	return Catalog.Format(msgs.locale, "lspInstallDependencies", nil)
+}
+
+// LspInstallCanceling says "Canceling…"
+// in the language the app shows.
+//
+// Progress after canceling, while the installer finishes stopping.
+func LspInstallCanceling() string { return In(i18n.Locale()).LspInstallCanceling() }
+
+// LspInstallCanceling says "Canceling…"
+// in the language of msgs.
+//
+// Progress after canceling, while the installer finishes stopping.
+func (msgs Messages) LspInstallCanceling() string {
+	return Catalog.Format(msgs.locale, "lspInstallCanceling", nil)
+}
+
+// LspInstallRemoving says "Uninstalling…"
+// in the language the app shows.
+//
+// Progress while removing an app-managed language server.
+func LspInstallRemoving() string { return In(i18n.Locale()).LspInstallRemoving() }
+
+// LspInstallRemoving says "Uninstalling…"
+// in the language of msgs.
+//
+// Progress while removing an app-managed language server.
+func (msgs Messages) LspInstallRemoving() string {
+	return Catalog.Format(msgs.locale, "lspInstallRemoving", nil)
+}
+
+// LspInstallRefreshing says "Refreshing status…"
+// in the language the app shows.
+//
+// Progress while reading the new installation state after an operation.
+func LspInstallRefreshing() string { return In(i18n.Locale()).LspInstallRefreshing() }
+
+// LspInstallRefreshing says "Refreshing status…"
+// in the language of msgs.
+//
+// Progress while reading the new installation state after an operation.
+func (msgs Messages) LspInstallRefreshing() string {
+	return Catalog.Format(msgs.locale, "lspInstallRefreshing", nil)
+}
+
+// LspInstallNeedsGo says "Install Go first"
+// in the language the app shows.
+//
+// Reason installing a language server is unavailable without Go.
+func LspInstallNeedsGo() string { return In(i18n.Locale()).LspInstallNeedsGo() }
+
+// LspInstallNeedsGo says "Install Go first"
+// in the language of msgs.
+//
+// Reason installing a language server is unavailable without Go.
+func (msgs Messages) LspInstallNeedsGo() string {
+	return Catalog.Format(msgs.locale, "lspInstallNeedsGo", nil)
+}
+
+// LspInstallNeedsNode says "Install a compatible Node.js and npm first"
+// in the language the app shows.
+//
+// Reason installing a language server is unavailable without a compatible
+// Node.js and npm.
+func LspInstallNeedsNode() string { return In(i18n.Locale()).LspInstallNeedsNode() }
+
+// LspInstallNeedsNode says "Install a compatible Node.js and npm first"
+// in the language of msgs.
+//
+// Reason installing a language server is unavailable without a compatible
+// Node.js and npm.
+func (msgs Messages) LspInstallNeedsNode() string {
+	return Catalog.Format(msgs.locale, "lspInstallNeedsNode", nil)
+}
+
+// LspInstallUnsupportedPlatform says "No prebuilt version for this platform. Install manually."
+// in the language the app shows.
+//
+// Reason the language server installer does not support the current
+// operating system and architecture.
+func LspInstallUnsupportedPlatform() string { return In(i18n.Locale()).LspInstallUnsupportedPlatform() }
+
+// LspInstallUnsupportedPlatform says "No prebuilt version for this platform. Install manually."
+// in the language of msgs.
+//
+// Reason the language server installer does not support the current
+// operating system and architecture.
+func (msgs Messages) LspInstallUnsupportedPlatform() string {
+	return Catalog.Format(msgs.locale, "lspInstallUnsupportedPlatform", nil)
+}
+
+// LspInstallChecksumFailed says "Download verification failed"
+// in the language the app shows.
+//
+// Short error for a mismatched download checksum.
+func LspInstallChecksumFailed() string { return In(i18n.Locale()).LspInstallChecksumFailed() }
+
+// LspInstallChecksumFailed says "Download verification failed"
+// in the language of msgs.
+//
+// Short error for a mismatched download checksum.
+func (msgs Messages) LspInstallChecksumFailed() string {
+	return Catalog.Format(msgs.locale, "lspInstallChecksumFailed", nil)
+}
+
+// LspInstallFailed says "Installation failed"
+// in the language the app shows.
+//
+// Short error when installing or updating a language server fails.
+func LspInstallFailed() string { return In(i18n.Locale()).LspInstallFailed() }
+
+// LspInstallFailed says "Installation failed"
+// in the language of msgs.
+//
+// Short error when installing or updating a language server fails.
+func (msgs Messages) LspInstallFailed() string {
+	return Catalog.Format(msgs.locale, "lspInstallFailed", nil)
+}
+
+// LspInstallRemoveFailed says "Uninstall failed"
+// in the language the app shows.
+//
+// Short error when removing a managed language server fails.
+func LspInstallRemoveFailed() string { return In(i18n.Locale()).LspInstallRemoveFailed() }
+
+// LspInstallRemoveFailed says "Uninstall failed"
+// in the language of msgs.
+//
+// Short error when removing a managed language server fails.
+func (msgs Messages) LspInstallRemoveFailed() string {
+	return Catalog.Format(msgs.locale, "lspInstallRemoveFailed", nil)
+}
+
+// LspInstallStatus says "{name} · {stage}"
+// in the language the app shows.
+//
+// Status bar information about an individual language server operation.
+func LspInstallStatus(name string, stage string) string {
+	return In(i18n.Locale()).LspInstallStatus(name, stage)
+}
+
+// LspInstallStatus says "{name} · {stage}"
+// in the language of msgs.
+//
+// Status bar information about an individual language server operation.
+func (msgs Messages) LspInstallStatus(name string, stage string) string {
+	return Catalog.Format(msgs.locale, "lspInstallStatus", map[string]any{"name": name, "stage": stage})
+}
+
+// LspInstallStatusMore says "{status} (+{count})"
+// in the language the app shows.
+//
+// Status bar for several language server operations, showing the first and
+// a count of others.
+func LspInstallStatusMore(status string, count int) string {
+	return In(i18n.Locale()).LspInstallStatusMore(status, count)
+}
+
+// LspInstallStatusMore says "{status} (+{count})"
+// in the language of msgs.
+//
+// Status bar for several language server operations, showing the first and
+// a count of others.
+func (msgs Messages) LspInstallStatusMore(status string, count int) string {
+	return Catalog.Format(msgs.locale, "lspInstallStatusMore", map[string]any{"status": status, "count": count})
+}
+
+// OutputLSPInstallFailed says "{name} installer error: {error}"
+// in the language the app shows.
+//
+// Full error in the LSP output channel after a language server
+// installation, update, or uninstall fails.
+func OutputLSPInstallFailed(name string, error string) string {
+	return In(i18n.Locale()).OutputLSPInstallFailed(name, error)
+}
+
+// OutputLSPInstallFailed says "{name} installer error: {error}"
+// in the language of msgs.
+//
+// Full error in the LSP output channel after a language server
+// installation, update, or uninstall fails.
+func (msgs Messages) OutputLSPInstallFailed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "outputLSPInstallFailed", map[string]any{"name": name, "error": error})
+}
+
+// OutputLSPInstallCleanupFailed says "Language server cleanup failed: {error}"
+// in the language the app shows.
+//
+// Full error in the LSP output channel when installer cleanup fails.
+func OutputLSPInstallCleanupFailed(error string) string {
+	return In(i18n.Locale()).OutputLSPInstallCleanupFailed(error)
+}
+
+// OutputLSPInstallCleanupFailed says "Language server cleanup failed: {error}"
+// in the language of msgs.
+//
+// Full error in the LSP output channel when installer cleanup fails.
+func (msgs Messages) OutputLSPInstallCleanupFailed(error string) string {
+	return Catalog.Format(msgs.locale, "outputLSPInstallCleanupFailed", map[string]any{"error": error})
+}
+
 // LspMissingTitle says "{name} is not installed"
 // in the language the app shows.
 //

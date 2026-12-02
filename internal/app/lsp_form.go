@@ -86,7 +86,7 @@ func (f *lspServerForm) commandField(c *ui.Context, p *theme.Palette, w *Workben
 	lspFormField(c, p, locales.LspServerCommand(), "", func() {
 		ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
 			command := d.input(c.Key("lsp-form-command"), p, locales.LspServerCommand(), &f.draft.command, f.defaults.Builtin).
-				Font(theme.CodeFont).Placeholder(shellenv.JoinCommandLine(f.defaults.Command))
+				Font(theme.CodeFont).Placeholder(shellenv.JoinCommandLine(w.lspDefaultCommand(f.defaults)))
 			command.OnChange(func() { d.edit(nil) })
 			IconButton{Icon: icons.Search, Label: locales.LspCheckCommand(), Framed: true}.
 				Build(c.Key("lsp-form-check")).OnClick(func() { f.checkCommand(w) })
@@ -185,8 +185,9 @@ func (f *lspServerForm) textArea(c *ui.Context, p *theme.Palette, a lspTextArea)
 }
 
 type lspCommandCheckInput struct {
-	command, env string
-	lspGen       uint64
+	command, env   string
+	lspGen         uint64
+	defaultCommand string
 }
 
 type lspCommandCheck struct {
@@ -204,7 +205,10 @@ func (check *lspCommandCheck) clear(d *formDialog) {
 }
 
 func (f *lspServerForm) checkInput(w *Workbench) lspCommandCheckInput {
-	return lspCommandCheckInput{f.draft.command, f.draft.env, w.lsp.gen}
+	return lspCommandCheckInput{
+		command: f.draft.command, env: f.draft.env, lspGen: w.lsp.gen,
+		defaultCommand: shellenv.JoinCommandLine(w.lspDefaultCommand(f.defaults)),
+	}
 }
 
 func lspCommandCheckCurrent(current, original *formDialog, generation uint64, latest, checked lspCommandCheckInput) bool {
@@ -214,7 +218,7 @@ func lspCommandCheckCurrent(current, original *formDialog, generation uint64, la
 func (f *lspServerForm) checkCommand(w *Workbench) {
 	d := f.dialog
 	f.check.clear(d)
-	spec, message := f.commandToCheck()
+	spec, message := f.commandToCheck(w.lspDefaultCommand(f.defaults))
 	if message != "" {
 		f.check = lspCommandCheck{input: f.checkInput(w), message: message}
 		return
@@ -243,14 +247,14 @@ func (f *lspServerForm) checkCommand(w *Workbench) {
 	}()
 }
 
-func (f *lspServerForm) commandToCheck() (lsp.ServerSpec, string) {
+func (f *lspServerForm) commandToCheck(defaultCommand []string) (lsp.ServerSpec, string) {
 	draft := f.draft
 	command, err := shellenv.SplitCommandLine(draft.command)
 	switch {
 	case err != nil:
 		return lsp.ServerSpec{}, locales.LspInvalidCommandLine()
 	case len(command) == 0:
-		command = f.defaults.Command
+		command = defaultCommand
 	}
 	if len(command) == 0 || slices.Contains(command, "") {
 		return lsp.ServerSpec{}, locales.LspCommandRequired()

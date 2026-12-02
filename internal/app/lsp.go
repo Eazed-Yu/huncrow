@@ -32,6 +32,7 @@ type lspState struct {
 	statuses      []lsp.ServerStatus
 	words         *completion.Words
 	wordIdx       *wordIndexer
+	install       *lspInstallState
 	installDialog *lspInstallDialog
 	defPicker     defPicker
 	defGen        uint64
@@ -188,7 +189,7 @@ func (l *lspLogWriter) Write(p []byte) (int, error) {
 func (w *Workbench) lspLanguageForPath(path string) string {
 	specs := w.lsp.specs
 	if w.lsp.mgr == nil {
-		specs = lsp.Specs(w.set.LSPServers)
+		specs = w.lspSpecs()
 	}
 	return lsp.LanguageFor(specs, path)
 }
@@ -303,7 +304,7 @@ func (w *Workbench) startLSP() {
 	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || !w.set.LSPEnabled {
 		return
 	}
-	specs := lsp.Specs(w.set.LSPServers)
+	specs := w.lspSpecs()
 	mgr := lsp.NewManager(w.ws.Root(), w.lspEnvironment(), specs)
 	mgr.SetStartGuard(w.trustGuard())
 	mgr.SetWorkspaceFiles(w.ws)
@@ -335,6 +336,9 @@ func (w *Workbench) startLSP() {
 }
 
 func (w *Workbench) lspEnvironment() []string {
+	if s := w.lsp.install; s != nil && s.epoch != nil {
+		return s.epoch.env
+	}
 	if len(w.gitEnv.env) != 0 {
 		return w.gitEnv.env
 	}
@@ -709,16 +713,26 @@ func (w *Workbench) lspInstallDialogView(c *ui.Context, p *theme.Palette) {
 }
 
 func (w *Workbench) lspInstallActions(c *ui.Context, p *theme.Palette, st lsp.ServerStatus) {
-	ui.Row(c).Gap(theme.Space8).Margin(theme.Space8, 0, 0, 0).Children(func() {
+	canInstall := w.lspInstallActionsForName(st.Name)&lspInstallRun != 0
+	ui.Row(c).Wrap().Gap(theme.Space8).Margin(theme.Space8, 0, 0, 0).Children(func() {
 		configKind := buttonPrimary
-		if st.InstallHint != "" {
+		if canInstall || st.InstallHint != "" {
 			configKind = buttonNormal
+		}
+		if st.InstallHint != "" {
+			copyKind := buttonNormal
+			if !canInstall {
+				copyKind = buttonPrimary
+			}
 			services := c.Services()
-			textButton(c.Key("lsp-install-copy"), p, locales.ActionCopyCommand(), buttonPrimary).AutoFocus().
+			copyButton := textButton(c.Key("lsp-install-copy"), p, locales.ActionCopyCommand(), copyKind).
 				OnClick(func() {
 					services.WriteClipboard(st.InstallHint)
 					w.toast(locales.LspCommandCopied())
 				})
+			if !canInstall {
+				copyButton.AutoFocus()
+			}
 			textButton(c.Key("lsp-install-term"), p, locales.GitRunInTerminal(), buttonNormal).
 				OnClick(func() {
 					w.lsp.installDialog = nil
@@ -729,14 +743,20 @@ func (w *Workbench) lspInstallActions(c *ui.Context, p *theme.Palette, st lsp.Se
 		config := textButton(c.Key("lsp-install-configure"), p, locales.LspConfigureCommand(), configKind).
 			OnClick(func() {
 				w.lsp.installDialog = nil
-				w.openSettingsPage()
-				w.page.cat, w.page.filter = catLSP, ""
+				w.openLSPSettings()
 				w.openLSPServerForm(st.Name)
 			})
-		if st.InstallHint == "" {
+		if st.InstallHint == "" && !canInstall {
 			config.AutoFocus()
 		}
 		textButton(c.Key("lsp-install-close"), p, locales.ActionClose(), buttonNormal).
 			OnClick(func() { w.lsp.installDialog = nil })
+		if canInstall {
+			textButton(c.Key("lsp-install-run"), p, locales.LspInstallButton(), buttonPrimary).AutoFocus().
+				OnClick(func() {
+					w.lsp.installDialog = nil
+					w.startLSPInstallAction(st.Name, lspInstallRun)
+				})
+		}
 	})
 }

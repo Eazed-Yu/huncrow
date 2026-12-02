@@ -36,6 +36,7 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 			})
 		diag.OnClick(func() { w.bottomOpen, w.section = true, sectionProblems })
 		w.statusLSPItem(c, p)
+		w.statusLSPInstall(c, p)
 		w.statusTrust(c, p)
 		w.statusGit(c, p)
 		if len(w.pending) > 0 && !w.chordExpired() {

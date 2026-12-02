@@ -1,0 +1,235 @@
+package app
+
+import (
+	"context"
+	"path/filepath"
+	"slices"
+
+	"github.com/Licoy/huncrow/internal/lsp"
+	"github.com/Licoy/huncrow/internal/lspinstall"
+	"github.com/Licoy/huncrow/internal/shellenv"
+	"github.com/Licoy/huncrow/locales"
+)
+
+func (w *Workbench) beginLSPInstaller() {
+	if w.opts.UserData == "" {
+		return
+	}
+	if w.lsp.install == nil {
+		w.lsp.install = &lspInstallState{}
+	}
+	s := w.lsp.install
+	if s.stopping || s.resolveCancel != nil || s.epoch != nil {
+		return
+	}
+	// The app may already have another window when this one closes.
+	ctx, cancel := context.WithCancel(context.Background())
+	s.resolveCancel = cancel
+	s.resolver.Go(func() {
+		defer cancel()
+		env := w.resolveLoginEnvironment(ctx)
+		w.update(func() {
+			s.resolveCancel = nil
+			if s.epoch == nil {
+				w.configureLSPInstaller(env)
+			}
+		})
+	})
+}
+
+func (w *Workbench) resolveLoginEnvironment(ctx context.Context) []string {
+	env, err := shellenv.Resolve(ctx, shellEnvTimeout)
+	if err != nil || len(env) == 0 {
+		return w.processEnv()
+	}
+	return env
+}
+
+// configureLSPInstaller invalidates the old commands immediately. Its worker
+// waits for the old installer to release the shared root before using it.
+// Another window's environment never cancels a running install: the installer
+// keeps its environment until its jobs finish.
+func (w *Workbench) configureLSPInstaller(env []string) bool {
+	s := w.lsp.install
+	if s == nil || s.stopping || s.epoch != nil && (slices.Equal(s.epoch.env, env) || s.busy()) {
+		return false
+	}
+	previous := s.epoch
+	if previous != nil {
+		previous.cancel()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s.epoch = &lspInstallEpoch{env: slices.Clone(env), ctx: ctx, cancel: cancel}
+	s.snapshot = lspInstallSnapshot{}
+	s.restart = false
+	clear(s.jobs)
+	w.refreshLSPInstall(previous)
+	w.lspInstallChanged(true)
+	return true
+}
+
+func (w *Workbench) forLSPInstallWindows(fn func(*Workbench)) {
+	if app, ok := w.host.(*App); ok {
+		for _, window := range app.windows {
+			if wb, ok := window.wb.(*Workbench); ok && !wb.shutDown {
+				fn(wb)
+			}
+		}
+	} else if !w.shutDown {
+		fn(w)
+	}
+}
+
+func (w *Workbench) lspInstallChanged(restart bool) {
+	w.forLSPInstallWindows(func(wb *Workbench) {
+		if restart {
+			wb.startLSP()
+		}
+		if wb.win != nil {
+			wb.win.Invalidate()
+		}
+	})
+}
+
+func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch) {
+	s := w.lsp.install
+	s.refreshGen++
+	gen, epoch := s.refreshGen, s.epoch
+	installer, root := epoch.installer, filepath.Join(w.opts.UserData, "lsp")
+	epoch.workers.Go(func() {
+		if previous != nil {
+			previous.workers.Wait()
+		}
+		if epoch.ctx.Err() != nil {
+			return
+		}
+		if installer == nil {
+			installer = lspinstall.New(lspinstall.Options{Root: root, Env: epoch.env})
+			s.cleanup.Do(func() {
+				if err := installer.Cleanup(); err != nil {
+					w.update(func() {
+						w.forLSPInstallWindows(func(wb *Workbench) {
+							wb.logf(outputLSP, true, locales.OutputLSPInstallCleanupFailed(err.Error()))
+						})
+					})
+				}
+			})
+		}
+		snapshot := readLSPInstallSnapshot(epoch.ctx, installer)
+		w.update(func() {
+			if fresh, restart := s.applySnapshot(gen, snapshot); fresh {
+				epoch.installer = installer
+				w.lspInstallChanged(restart)
+			}
+		})
+	})
+}
+
+func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer) lspInstallSnapshot {
+	snapshot := lspInstallSnapshot{servers: make(map[string]lspInstallServer), commands: make(map[string][]string)}
+	for _, spec := range lsp.Builtin() {
+		if ctx.Err() != nil {
+			break
+		}
+		server := lspInstallServer{available: installer.Available(spec.Name)}
+		// For npm servers Available.Size only counts a possible Node download.
+		if spec.Name == "pyright" || spec.Name == "typescript-language-server" {
+			server.available.Size = 0
+		}
+		if installed, ok := installer.Installed(spec.Name); ok {
+			server.installed = installed
+			server.update = installer.UpdateAvailable(spec.Name)
+			snapshot.commands[spec.Name] = installed.Command
+		}
+		snapshot.servers[spec.Name] = server
+	}
+	return snapshot
+}
+
+func (w *Workbench) lspSpecs() []lsp.ServerSpec {
+	specs := lsp.Specs(w.set.LSPServers)
+	if s := w.lsp.install; s != nil && len(s.snapshot.commands) != 0 {
+		return lsp.UseInstalled(specs, s.snapshot.commands)
+	}
+	return specs
+}
+
+func (w *Workbench) lspDefaultCommand(defaults lsp.ServerSpec) []string {
+	if s := w.lsp.install; s != nil && defaults.Builtin {
+		if command := s.snapshot.commands[defaults.Name]; len(command) != 0 {
+			return command
+		}
+	}
+	return defaults.Command
+}
+
+func (w *Workbench) lspInstallActionsForName(name string) lspInstallAction {
+	if s := w.lsp.install; s != nil {
+		specs := w.lspSpecs()
+		if i := slices.IndexFunc(specs, func(spec lsp.ServerSpec) bool { return spec.Name == name }); i >= 0 {
+			return lspInstallActionsFor(specs[i], s.snapshot.servers[name], s.jobs[name])
+		}
+	}
+	return 0
+}
+
+func (w *Workbench) startLSPInstallAction(name string, action lspInstallAction) {
+	if w.shutDown || w.lspInstallActionsForName(name)&action == 0 {
+		return
+	}
+	s := w.lsp.install
+	epoch, installer := s.epoch, s.epoch.installer
+	ctx, cancel := context.WithCancel(w.ctx)
+	stopEpochCancel := context.AfterFunc(epoch.ctx, cancel)
+	if s.jobs == nil {
+		s.jobs = make(map[string]lspInstallJob)
+	}
+	s.jobGen++
+	gen := s.jobGen
+	s.jobs[name] = lspInstallJob{gen: gen, action: action, cancel: cancel}
+	delete(s.failures, name)
+	w.lspInstallChanged(false)
+	epoch.workers.Go(func() {
+		defer cancel()
+		defer stopEpochCancel()
+		err := ctx.Err()
+		if err == nil && action == lspInstallRemove {
+			err = installer.Uninstall(name)
+		} else if err == nil {
+			_, err = installer.Install(ctx, name, func(progress lspinstall.Progress) {
+				w.update(func() {
+					if s.applyProgress(name, gen, progress) {
+						w.lspInstallChanged(false)
+					}
+				})
+			})
+		}
+		w.update(func() {
+			w.completeLSPInstallAction(name, gen, err)
+		})
+	})
+}
+
+func (w *Workbench) completeLSPInstallAction(name string, gen uint64, err error) {
+	s := w.lsp.install
+	if !s.finishJob(name, gen, err) {
+		return
+	}
+	if failure := s.failures[name]; failure.err != nil {
+		w.forLSPInstallWindows(func(wb *Workbench) {
+			wb.logf(outputLSP, true, locales.OutputLSPInstallFailed(name, failure.err.Error()))
+		})
+	}
+	w.refreshLSPInstall(nil)
+	w.lspInstallChanged(false)
+}
+
+func (w *Workbench) cancelLSPInstall(name string) {
+	s := w.lsp.install
+	if job := s.jobs[name]; job.cancel != nil && job.action != lspInstallRemove {
+		job.cancel()
+		job.cancel = nil
+		s.jobs[name] = job
+		w.lspInstallChanged(false)
+	}
+}
