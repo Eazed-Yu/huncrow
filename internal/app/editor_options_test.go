@@ -1,15 +1,16 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/textcol"
 	"github.com/Licoy/huncrow/internal/theme"
 )
 
@@ -136,112 +137,6 @@ func TestEditorOptionsConfigure(t *testing.T) {
 	if tab.colSel.active {
 		t.Fatalf("colSel.active should be cleared when EditorSelectionMode=line")
 	}
-}
-
-func TestRectangularSelections(t *testing.T) {
-	t.Run("ASCII left-to-right and right-to-left", func(t *testing.T) {
-		buf := editor.NewBuffer("abcdef\n123456\nxyzuvw")
-		// Left-to-right downward: (0,1) -> (2,4)
-		sels := rectangularSelections(buf, editor.Pos{Line: 0, Col: 1}, editor.Pos{Line: 2, Col: 4})
-		if len(sels) != 3 {
-			t.Fatalf("len(sels) = %d; want 3", len(sels))
-		}
-		want := []string{"bcd", "234", "yzu"}
-		for i, s := range sels {
-			if s.Anchor >= s.Head {
-				t.Errorf("sel[%d] expected Anchor < Head, got %+v", i, s)
-			}
-			if got := buf.Slice(s.Start(), s.End()); got != want[i] {
-				t.Errorf("sel[%d] = %q; want %q", i, got, want[i])
-			}
-		}
-
-		// Right-to-left upward: (2,4) -> (0,1)
-		selsRev := rectangularSelections(buf, editor.Pos{Line: 2, Col: 4}, editor.Pos{Line: 0, Col: 1})
-		if len(selsRev) != 3 {
-			t.Fatalf("len(selsRev) = %d; want 3", len(selsRev))
-		}
-		// Anchor line (2) first, head line (0) last so head line becomes primary.
-		wantRev := []string{"yzu", "234", "bcd"}
-		for i, s := range selsRev {
-			if s.Anchor <= s.Head {
-				t.Errorf("selsRev[%d] expected Anchor > Head, got %+v", i, s)
-			}
-			if got := buf.Slice(s.Start(), s.End()); got != wantRev[i] {
-				t.Errorf("selsRev[%d] = %q; want %q", i, got, wantRev[i])
-			}
-		}
-		st := &editor.State{Buffer: buf}
-		st.SetSelections(selsRev...)
-		if got := st.CursorPos(); got != (editor.Pos{Line: 0, Col: 1}) {
-			t.Fatalf("primary CursorPos = %+v; want {Line:0 Col:1}", got)
-		}
-	})
-
-	t.Run("UTF-8 CJK preserves rune boundaries", func(t *testing.T) {
-		buf := editor.NewBuffer("你好世界\n一二三四\n甲乙丙丁")
-		// Byte 3 on line 0 is rune col 1; byte 9 on line 2 is rune col 3.
-		sels := rectangularSelections(buf, editor.Pos{Line: 0, Col: 3}, editor.Pos{Line: 2, Col: 9})
-		if len(sels) != 3 {
-			t.Fatalf("len(sels) = %d; want 3", len(sels))
-		}
-		want := []string{"好世", "二三", "乙丙"}
-		for i, s := range sels {
-			got := buf.Slice(s.Start(), s.End())
-			if !utf8.ValidString(got) {
-				t.Errorf("sel[%d] produced invalid UTF-8: %q", i, got)
-			}
-			if got != want[i] {
-				t.Errorf("sel[%d] = %q; want %q", i, got, want[i])
-			}
-		}
-	})
-
-	t.Run("Short intermediate lines skipped for non-zero-width blocks", func(t *testing.T) {
-		buf := editor.NewBuffer("0123456789\nab\nABCDEFGHIJ")
-		sels := rectangularSelections(buf, editor.Pos{Line: 0, Col: 3}, editor.Pos{Line: 2, Col: 6})
-		if len(sels) != 2 {
-			t.Fatalf("len(sels) = %d; want 2 (short middle line skipped)", len(sels))
-		}
-		if got := buf.Slice(sels[0].Start(), sels[0].End()); got != "345" {
-			t.Errorf("sels[0] = %q; want 345", got)
-		}
-		if got := buf.Slice(sels[1].Start(), sels[1].End()); got != "DEF" {
-			t.Errorf("sels[1] = %q; want DEF", got)
-		}
-	})
-
-	t.Run("Zero-width vertical multi-cursor clamps cleanly across short lines", func(t *testing.T) {
-		buf := editor.NewBuffer("hello world\nhi\nhello again")
-		sels := rectangularSelections(buf, editor.Pos{Line: 0, Col: 5}, editor.Pos{Line: 2, Col: 5})
-		if len(sels) != 3 {
-			t.Fatalf("len(sels) = %d; want 3 vertical carets", len(sels))
-		}
-		wantPos := []editor.Pos{{Line: 0, Col: 5}, {Line: 1, Col: 2}, {Line: 2, Col: 5}}
-		for i, s := range sels {
-			if !s.Empty() {
-				t.Errorf("sel[%d] expected empty caret, got %+v", i, s)
-			}
-			if got := buf.Pos(s.Head); got != wantPos[i] {
-				t.Errorf("sel[%d] pos = %+v; want %+v", i, got, wantPos[i])
-			}
-		}
-	})
-
-	t.Run("Tabs expand consistently with spaces", func(t *testing.T) {
-		buf := editor.NewBuffer("\tfoo\n    bar")
-		// Byte 1 on line 0 is after "\t" (visual col 4); byte 7 on line 1 is end of "    bar" (visual col 7).
-		sels := rectangularSelections(buf, editor.Pos{Line: 0, Col: 1}, editor.Pos{Line: 1, Col: 7})
-		if len(sels) != 2 {
-			t.Fatalf("len(sels) = %d; want 2", len(sels))
-		}
-		if got := buf.Slice(sels[0].Start(), sels[0].End()); got != "foo" {
-			t.Errorf("line 0 = %q; want foo", got)
-		}
-		if got := buf.Slice(sels[1].Start(), sels[1].End()); got != "bar" {
-			t.Errorf("line 1 = %q; want bar", got)
-		}
-	})
 }
 
 func TestColumnSelectionKeyboard(t *testing.T) {
@@ -396,5 +291,171 @@ func TestColumnSelectionMouseDrag(t *testing.T) {
 	}
 	if !strings.Contains(tab.st.SelectedText(), "\n") {
 		t.Fatalf("line mode mouse drag should span lines linearly, got %q", tab.st.SelectedText())
+	}
+}
+
+func TestColumnWideSelection(t *testing.T) {
+	for _, gesture := range []string{"keyboard", "drag"} {
+		t.Run(gesture, func(t *testing.T) {
+			w, tab := makeColumnTestWorkbench("ab你z\n12😀!\nq\nabcdef", "column")
+			st := tab.st
+			start := st.Buffer.Offset(editor.Pos{Line: 0, Col: 2})
+			switch gesture {
+			case "keyboard":
+				st.Select(start, start)
+				w.stepColumnSelection(tab, ui.KeyRight)
+				for range 3 {
+					w.stepColumnSelection(tab, ui.KeyDown)
+				}
+			case "drag":
+				w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputPointerDown, Clicks: 1})
+				st.Select(start, start) // The caret MyGo places on pointer down.
+				w.syncColumnDrag(tab)
+				w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputPointerMove})
+				st.Select(start, st.Buffer.Offset(editor.Pos{Line: 3, Col: 4}))
+				w.syncColumnDrag(tab)
+			}
+			want := []textcol.Span{
+				{Line: 0, Anchor: 2, Head: 5},
+				{Line: 1, Anchor: 2, Head: 6},
+				{Line: 2, Anchor: 1, Head: 1, Pad: 1},
+				{Line: 3, Anchor: 2, Head: 4},
+			}
+			if spans := tab.colSel.validSpans(st); !slices.Equal(spans, want) {
+				t.Fatalf("spans = %+v, want %+v", spans, want)
+			}
+			sels := st.Selections()
+			if len(sels) != 4 || !sels[2].Empty() || st.Buffer.Pos(sels[2].Head) != (editor.Pos{Line: 2, Col: 1}) {
+				t.Fatalf("short line should have a caret at EOL, got %+v", sels)
+			}
+		})
+	}
+}
+
+func TestColumnSpanInvalidation(t *testing.T) {
+	for _, change := range []string{"selection", "buffer"} {
+		t.Run(change, func(t *testing.T) {
+			w, tab := makeColumnTestWorkbench("abcdef\nx", "column")
+			st := tab.st
+			st.Select(3, 3)
+			w.stepColumnSelection(tab, ui.KeyDown)
+			if change == "selection" {
+				st.Select(0, 0)
+			} else {
+				st.Buffer.Edit(editor.Edit{Start: 0, End: 1, Text: "A"})
+			}
+			if spans := tab.colSel.validSpans(st); spans != nil || tab.colSel.active {
+				t.Fatalf("cached spans survived %s change: %+v", change, spans)
+			}
+		})
+	}
+}
+
+func TestColumnVirtualInput(t *testing.T) {
+	const original = "ab你z\n12😀!\nq\nabcdef"
+	w, tab := makeColumnTestWorkbench(original, "column")
+	st := tab.st
+	tt := ui.NewTester(w.View, 900, 600)
+	tt.ClickAt(tab.editorBounds.X+110, tab.editorBounds.Y+10)
+	st.Select(2, 2)
+	tt.Key(ui.Shift, ui.KeyRight)
+	for range 3 {
+		tt.Key(ui.Shift, ui.KeyDown)
+	}
+	tt.Type("界")
+	if got := st.Buffer.String(); got != "ab界z\n12界!\nq 界\nab界ef" {
+		t.Fatalf("virtual input = %q", got)
+	}
+	for line, sel := range st.Selections() {
+		if !sel.Empty() || st.Buffer.Pos(sel.Head) != (editor.Pos{Line: line, Col: 5}) {
+			t.Fatalf("caret %d = %+v", line, sel)
+		}
+	}
+	if st.CursorPos().Line != 3 || tab.colSel.active {
+		t.Fatalf("cursor = %+v, rectangle active = %v", st.CursorPos(), tab.colSel.active)
+	}
+	st.Buffer.Undo()
+	if got := st.Buffer.String(); got != original || st.Buffer.CanUndo() {
+		t.Fatalf("undo = %q, can undo again = %v", got, st.Buffer.CanUndo())
+	}
+
+	for _, text := range []string{"a\nb", "a\rb", ""} {
+		st.Select(2, 2)
+		for range 3 {
+			w.stepColumnSelection(tab, ui.KeyDown)
+		}
+		if w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputText, Text: text}) || st.Buffer.String() != original {
+			t.Fatalf("virtual input should leave %q for the native editor", text)
+		}
+	}
+	st.Select(0, 0)
+	w.stepColumnSelection(tab, ui.KeyDown)
+	if w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputText, Text: "x"}) || st.Buffer.String() != original {
+		t.Fatal("input without virtual space should go to the native editor")
+	}
+
+	st.Select(2, 2)
+	for range 3 {
+		w.stepColumnSelection(tab, ui.KeyDown)
+	}
+	if w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputCompose, Text: "未"}) ||
+		!tab.colSel.active || st.Buffer.String() != original {
+		t.Fatal("composition should stay with the native editor")
+	}
+}
+
+func TestMultiBlockSelection(t *testing.T) {
+	for _, mode := range []string{"line", "column"} {
+		t.Run(mode, func(t *testing.T) {
+			w, tab := makeColumnTestWorkbench("abcd\nefgh\nijkl\nmnop", mode)
+			st := tab.st
+			original := []editor.Selection{{Anchor: 0, Head: 1}, {Anchor: 5, Head: 6}}
+			begin := func() {
+				st.SetSelections(original...)
+				e := ui.InputEvent{Kind: ui.InputPointerDown, Clicks: 1, Mods: modFor(w.goos) | ui.Alt | ui.Shift}
+				if w.columnSelectionInput(tab, e) {
+					t.Fatal("MyGo should receive the pointer down event")
+				}
+			}
+			begin()
+			// MyGo places the head row last on upward drags.
+			st.SetSelections(editor.Selection{Anchor: 17, Head: 18}, editor.Selection{Anchor: 12, Head: 13})
+			w.syncColumnDrag(tab)
+			want := append(slices.Clone(original), editor.Selection{Anchor: 12, Head: 13}, editor.Selection{Anchor: 17, Head: 18})
+			if got := st.Selections(); !slices.Equal(got, want) || st.Selection() != want[2] {
+				t.Fatalf("combined selections = %+v, primary = %+v", got, st.Selection())
+			}
+
+			st.SetSelections(editor.Selection{Anchor: 12, Head: 13})
+			w.syncColumnDrag(tab)
+			if got := st.Selections(); !slices.Equal(got, want[:3]) {
+				t.Fatalf("old drag rows should be replaced, got %+v", got)
+			}
+			w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputPointerUp, Canceled: true})
+			if tab.multiBlock.before != nil || !slices.Equal(st.Selections(), original) {
+				t.Fatalf("canceled drag didn't restore the snapshot: %+v", st.Selections())
+			}
+
+			begin()
+			w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputKeyDown, Key: ui.KeyEscape})
+			if tab.multiBlock.before != nil {
+				t.Fatal("Escape did not clear the drag snapshot")
+			}
+
+			begin()
+			st.SetSelections(editor.Selection{Anchor: 12, Head: 13})
+			w.columnSelectionInput(tab, ui.InputEvent{Kind: ui.InputPointerUp})
+			if tab.multiBlock.before != nil || !slices.Equal(st.Selections(), want[:3]) {
+				t.Fatal("release did not commit the last selection and clear the snapshot")
+			}
+
+			begin()
+			st.Buffer.Edit(editor.Edit{Start: 0, End: 1, Text: "A"})
+			st.SetSelections(editor.Selection{Anchor: 12, Head: 13})
+			w.syncColumnDrag(tab)
+			if tab.multiBlock.before != nil || len(st.Selections()) != 1 {
+				t.Fatal("buffer version change should drop the snapshot")
+			}
+		})
 	}
 }

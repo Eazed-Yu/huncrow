@@ -2,12 +2,13 @@ package app
 
 import (
 	"slices"
-	"unicode/utf8"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/textcol"
 )
 
 // columnSelState tracks active rectangular column selection state for a tab
@@ -21,6 +22,7 @@ type columnSelState struct {
 	headCol    int
 	bufVer     uint64
 	lastSels   []editor.Selection
+	spans      []textcol.Span
 
 	// Primary mouse drag state for converting pointer drags into column blocks.
 	mousePending   bool
@@ -78,252 +80,74 @@ func editorSelectionModeIsColumn(mode string) bool {
 	return mode == "column"
 }
 
-// colAtByte returns the visual/rune column of byteOff within line, expanding
-// tabs to tabSize columns without splitting multi-byte UTF-8 runes.
-func colAtByte(line string, byteOff, tabSize int) int {
-	if byteOff <= 0 {
-		return 0
-	}
-	if tabSize <= 0 {
-		tabSize = 4
-	}
-	col := 0
-	for i := 0; i < len(line) && i < byteOff; {
-		r, sz := utf8.DecodeRuneInString(line[i:])
-		if r == '\t' {
-			col += tabSize - (col % tabSize)
-		} else {
-			col++
-		}
-		i += sz
-	}
-	return col
+// MyGo's immutable buffer snapshot already provides the textcol.Lines view.
+var _ textcol.Lines = editor.Snapshot{}
+
+func (s *columnSelState) clearRect() {
+	s.active, s.lastSels, s.spans = false, nil, nil
 }
 
-// lineColLen returns the total visual/rune column width of line.
-func lineColLen(line string, tabSize int) int {
-	return colAtByte(line, len(line), tabSize)
+func (s *columnSelState) validSpans(st *editor.State) []textcol.Span {
+	if s.active && (s.bufVer != st.Buffer.Version() || !slices.Equal(st.Selections(), s.lastSels)) {
+		s.clearRect()
+	}
+	return s.spans
 }
 
-// byteAtCol maps visual/rune column targetCol to a valid UTF-8 byte offset
-// within line, clamping to [0, len(line)].
-func byteAtCol(line string, targetCol, tabSize int) int {
-	if targetCol <= 0 {
-		return 0
+func (s *columnSelState) setRect(st *editor.State, buf editor.Snapshot) {
+	s.spans = textcol.Rect(buf, s.anchorLine, s.anchorCol, s.headLine, s.headCol, st.TabSize)
+	sels := make([]editor.Selection, len(s.spans))
+	for i, span := range s.spans {
+		start := buf.LineStart(span.Line)
+		sels[i] = editor.Selection{Anchor: start + span.Anchor, Head: start + span.Head}
 	}
-	if tabSize <= 0 {
-		tabSize = 4
-	}
-	col := 0
-	for i := 0; i < len(line); {
-		if col >= targetCol {
-			return i
-		}
-		r, sz := utf8.DecodeRuneInString(line[i:])
-		nextCol := col + 1
-		if r == '\t' {
-			nextCol = col + tabSize - (col % tabSize)
-		}
-		if nextCol > targetCol {
-			return i
-		}
-		col = nextCol
-		i += sz
-	}
-	return len(line)
+	st.SetSelections(sels...)
+	s.active, s.bufVer, s.lastSels = true, buf.Version(), st.Selections()
 }
 
-// nextColOnLine returns the visual column after stepping right one rune from
-// curCol on line (or curCol+1 if already at or past line's end).
-func nextColOnLine(line string, curCol, tabSize int) int {
-	if tabSize <= 0 {
-		tabSize = 4
-	}
-	if curCol < 0 {
-		return 0
-	}
-	col := 0
-	for i := 0; i < len(line); {
-		r, sz := utf8.DecodeRuneInString(line[i:])
-		nextCol := col + 1
-		if r == '\t' {
-			nextCol = col + tabSize - (col % tabSize)
-		}
-		if nextCol > curCol {
-			return nextCol
-		}
-		col = nextCol
-		i += sz
-	}
-	return curCol + 1
-}
-
-// prevColOnLine returns the visual column after stepping left one rune from
-// curCol on line (or curCol-1 when stepping back from virtual space past EOL).
-func prevColOnLine(line string, curCol, tabSize int) int {
-	if curCol <= 0 {
-		return 0
-	}
-	if tabSize <= 0 {
-		tabSize = 4
-	}
-	if curCol > lineColLen(line, tabSize) {
-		return curCol - 1
-	}
-	col := 0
-	prev := 0
-	for i := 0; i < len(line); {
-		r, sz := utf8.DecodeRuneInString(line[i:])
-		nextCol := col + 1
-		if r == '\t' {
-			nextCol = col + tabSize - (col % tabSize)
-		}
-		if nextCol >= curCol {
-			return col
-		}
-		prev = col
-		col = nextCol
-		i += sz
-	}
-	return prev
-}
-
-// maxLineColInRange returns the maximum visual column width of lines between
-// a and b inclusive.
-func maxLineColInRange(buf *editor.Buffer, a, b, tabSize int) int {
-	lo, hi := min(a, b), max(a, b)
-	lo = max(0, lo)
-	hi = min(buf.LineCount()-1, hi)
-	best := 0
-	for line := lo; line <= hi; line++ {
-		if n := lineColLen(buf.Line(line), tabSize); n > best {
-			best = n
-		}
-	}
-	return best
-}
-
-// rectangularSelections computes rectangular column selections between anchor
-// and head in buf. The head line's selection is placed last so it becomes the
-// primary selection when passed to editor.State.SetSelections.
-func rectangularSelections(buf *editor.Buffer, anchor, head editor.Pos) []editor.Selection {
-	return rectangularSelectionsTab(buf, anchor, head, 4)
-}
-
-func rectangularSelectionsTab(buf *editor.Buffer, anchor, head editor.Pos, tabSize int) []editor.Selection {
-	if buf == nil || buf.LineCount() == 0 {
-		return nil
-	}
-	nLines := buf.LineCount()
-	anchorLine := max(0, min(anchor.Line, nLines-1))
-	headLine := max(0, min(head.Line, nLines-1))
-	anchorCol := colAtByte(buf.Line(anchorLine), anchor.Col, tabSize)
-	headCol := colAtByte(buf.Line(headLine), head.Col, tabSize)
-	return rectangularSelectionsByCol(buf, anchorLine, anchorCol, headLine, headCol, tabSize)
-}
-
-func rectangularSelectionsByCol(buf *editor.Buffer, anchorLine, anchorCol, headLine, headCol, tabSize int) []editor.Selection {
-	if buf == nil || buf.LineCount() == 0 {
-		return nil
-	}
-	nLines := buf.LineCount()
-	anchorLine = max(0, min(anchorLine, nLines-1))
-	headLine = max(0, min(headLine, nLines-1))
-	anchorCol = max(0, anchorCol)
-	headCol = max(0, headCol)
-
-	minCol := min(anchorCol, headCol)
-	zeroWidth := anchorCol == headCol
-	step := 1
-	if headLine < anchorLine {
-		step = -1
-	}
-
-	span := headLine - anchorLine
-	if span < 0 {
-		span = -span
-	}
-	sels := make([]editor.Selection, 0, span+1)
-	for line := anchorLine; ; line += step {
-		text := buf.Line(line)
-		cols := lineColLen(text, tabSize)
-		if !zeroWidth && cols < minCol && line != anchorLine && line != headLine {
-			if line == headLine {
-				break
-			}
-			continue
-		}
-		lineStart := buf.Offset(editor.Pos{Line: line, Col: 0})
-		aByte := byteAtCol(text, anchorCol, tabSize)
-		hByte := byteAtCol(text, headCol, tabSize)
-		sels = append(sels, editor.Selection{
-			Anchor: lineStart + aByte,
-			Head:   lineStart + hByte,
-		})
-		if line == headLine {
-			break
-		}
-	}
-	return sels
-}
-
-// columnSelectionInput hooks keyboard and pointer input before MyGo's editor
-// when editor.selectionMode is "column".
+// columnSelectionInput hooks keyboard and pointer input before MyGo's editor.
 func (w *Workbench) columnSelectionInput(t *docTab, ev ui.InputEvent) bool {
 	if t == nil || t.st == nil || t.st.Buffer == nil {
 		return false
 	}
+	mod := ui.Ctrl
+	if w.goos == "darwin" {
+		mod = ui.Super
+	}
+	t.multiBlock.input(t.st, ev, mod)
+	cs := &t.colSel
 	if !editorSelectionModeIsColumn(w.set.EditorSelectionMode) {
-		t.colSel.reset()
+		cs.reset()
 		return false
 	}
 	switch ev.Kind {
 	case ui.InputPointerDown:
-		if ev.Button == 0 && ev.Mods == 0 && ev.Clicks <= 1 {
-			t.colSel.reset()
-			t.colSel.mousePending = true
-			return false
-		}
-		t.colSel.reset()
-		return false
+		cs.reset()
+		cs.mousePending = ev.Button == 0 && ev.Mods == 0 && ev.Clicks <= 1
 	case ui.InputPointerMove:
-		if t.colSel.mousePending {
-			w.captureColumnMouseAnchor(t)
+		if cs.mousePending {
+			cs.captureMouseAnchor(t.st)
 		}
-		if t.colSel.mouseDown && ev.Button == 0 {
-			t.colSel.mouseDragDirty = true
+		if cs.mouseDown && ev.Button == 0 {
+			cs.mouseDragDirty = true
 		}
-		return false
 	case ui.InputScroll:
-		if t.colSel.mouseDown {
-			t.colSel.mouseDragDirty = true
+		if cs.mouseDown {
+			cs.mouseDragDirty = true
 		}
-		return false
 	case ui.InputPointerUp:
+		if ev.Button != 0 {
+			break
+		}
 		if ev.Canceled {
-			t.colSel.reset()
-			return false
+			cs.reset()
+			break
 		}
-		if t.colSel.mousePending {
-			t.colSel.mousePending = false
-			return false
-		}
-		if t.colSel.mouseDown {
-			if t.colSel.mouseDragDirty {
-				w.syncColumnDrag(t)
-			}
-			t.colSel.mouseDown = false
-			t.colSel.mouseDragDirty = false
-		}
-		return false
+		cs.syncDrag(t.st)
+		cs.mousePending, cs.mouseDown = false, false
 	case ui.InputText:
-		t.colSel.active = false
-		t.colSel.lastSels = nil
-		return false
+		return cs.insert(t.st, ev.Text)
 	case ui.InputKeyDown:
-		if ev.Key == ui.KeyUnknown {
-			return false
-		}
 		if ev.Mods == ui.Shift {
 			switch ev.Key {
 			case ui.KeyUp, ui.KeyDown, ui.KeyLeft, ui.KeyRight:
@@ -334,153 +158,163 @@ func (w *Workbench) columnSelectionInput(t *docTab, ev ui.InputEvent) bool {
 		case ui.KeyUp, ui.KeyDown, ui.KeyLeft, ui.KeyRight,
 			ui.KeyHome, ui.KeyEnd, ui.KeyPageUp, ui.KeyPageDown,
 			ui.KeyEscape, ui.KeyBackspace, ui.KeyDelete, ui.KeyEnter, ui.KeyTab:
-			t.colSel.active = false
-			t.colSel.lastSels = nil
+			cs.clearRect()
 		}
-		return false
 	}
 	return false
 }
 
-// captureColumnMouseAnchor records the caret placed by MyGo's editor on an
-// unmodified primary click in the text area. Non-empty selections (e.g. gutter
-// line-select clicks) are ignored so their native behavior stays intact.
-func (w *Workbench) captureColumnMouseAnchor(t *docTab) {
-	if !t.colSel.mousePending || t.st == nil || t.st.Buffer == nil {
-		return
-	}
-	t.colSel.mousePending = false
-	sels := t.st.Selections()
-	if len(sels) == 1 && sels[0].Empty() {
-		off := sels[0].Anchor
-		t.colSel.mouseDown = true
-		t.colSel.mouseBufVer = t.st.Buffer.Version()
-		t.colSel.mouseAnchorOff = off
-		t.colSel.mouseAnchor = t.st.Buffer.Pos(off)
-	}
-}
-
-// syncColumnDrag converts an active primary mouse drag into live rectangular
-// column selections right before the editor renders the frame.
-func (w *Workbench) syncColumnDrag(t *docTab) {
-	if t == nil || t.st == nil || t.st.Buffer == nil {
-		return
-	}
-	if !editorSelectionModeIsColumn(w.set.EditorSelectionMode) {
-		t.colSel.reset()
-		return
-	}
-	if t.colSel.mousePending {
-		w.captureColumnMouseAnchor(t)
-	}
-	if !t.colSel.mouseDown || !t.colSel.mouseDragDirty {
-		return
-	}
-	t.colSel.mouseDragDirty = false
-	buf := t.st.Buffer
-	if buf.Version() != t.colSel.mouseBufVer {
-		t.colSel.reset()
-		return
-	}
-	sels := t.st.Selections()
-	if len(sels) != 1 || sels[0].Anchor != t.colSel.mouseAnchorOff {
-		return
-	}
-	tabSize := t.st.TabSize
-	if tabSize <= 0 {
-		tabSize = 4
-	}
-	anchorPos := t.colSel.mouseAnchor
-	headPos := buf.Pos(sels[0].Head)
-	if anchorPos.Line >= buf.LineCount() || headPos.Line >= buf.LineCount() {
-		t.colSel.reset()
-		return
-	}
-	anchorCol := colAtByte(buf.Line(anchorPos.Line), anchorPos.Col, tabSize)
-	headCol := colAtByte(buf.Line(headPos.Line), headPos.Col, tabSize)
-	if anchorPos.Line != headPos.Line {
-		rect := rectangularSelectionsByCol(buf, anchorPos.Line, anchorCol, headPos.Line, headCol, tabSize)
-		if len(rect) > 0 {
-			t.st.SetSelections(rect...)
-			t.colSel.active = true
-			t.colSel.anchorLine = anchorPos.Line
-			t.colSel.anchorCol = anchorCol
-			t.colSel.headLine = headPos.Line
-			t.colSel.headCol = headCol
-			t.colSel.bufVer = buf.Version()
-			t.colSel.lastSels = t.st.Selections()
-		}
-		return
-	}
-	if anchorCol != headCol {
-		t.colSel.active = true
-		t.colSel.anchorLine = anchorPos.Line
-		t.colSel.anchorCol = anchorCol
-		t.colSel.headLine = headPos.Line
-		t.colSel.headCol = headCol
-		t.colSel.bufVer = buf.Version()
-		t.colSel.lastSels = t.st.Selections()
-	} else {
-		t.colSel.active = false
-		t.colSel.lastSels = nil
-	}
-}
-
-// stepColumnSelection extends or contracts t's rectangular selection by one
-// Shift+Arrow step.
-func (w *Workbench) stepColumnSelection(t *docTab, key ui.Key) bool {
-	buf := t.st.Buffer
-	if buf == nil || buf.LineCount() == 0 {
+func (s *columnSelState) insert(st *editor.State, text string) bool {
+	spans := s.validSpans(st)
+	defer s.clearRect()
+	if st.ReadOnly || text == "" || strings.ContainsAny(text, "\r\n") {
 		return false
 	}
-	tabSize := t.st.TabSize
-	if tabSize <= 0 {
-		tabSize = 4
+	if !slices.ContainsFunc(spans, func(span textcol.Span) bool { return span.Pad > 0 }) {
+		return false
 	}
-	cs := &t.colSel
-	if cs.active && (cs.bufVer != buf.Version() || !slices.Equal(t.st.Selections(), cs.lastSels)) {
-		cs.active = false
-		cs.lastSels = nil
+	return replaceEditorSpans(st, spans, []string{text}, len(spans)-1)
+}
+
+// captureMouseAnchor records the caret placed by MyGo on an unmodified
+// primary click. Non-empty selections, such as gutter clicks, stay native.
+func (s *columnSelState) captureMouseAnchor(st *editor.State) {
+	s.mousePending = false
+	sels := st.Selections()
+	if len(sels) == 1 && sels[0].Empty() {
+		s.mouseDown = true
+		s.mouseBufVer = st.Buffer.Version()
+		s.mouseAnchorOff = sels[0].Anchor
+		s.mouseAnchor = st.Buffer.Pos(sels[0].Anchor)
 	}
-	if !cs.active {
-		primary := t.st.Selection()
-		aPos := buf.Pos(primary.Anchor)
-		hPos := buf.Pos(primary.Head)
-		cs.anchorLine = aPos.Line
-		cs.anchorCol = colAtByte(buf.Line(aPos.Line), aPos.Col, tabSize)
-		cs.headLine = hPos.Line
-		cs.headCol = colAtByte(buf.Line(hPos.Line), hPos.Col, tabSize)
-		cs.active = true
+}
+
+// syncColumnDrag runs after native pointer handling, before the editor renders.
+func (w *Workbench) syncColumnDrag(t *docTab) {
+	t.multiBlock.sync(t.st)
+	if editorSelectionModeIsColumn(w.set.EditorSelectionMode) {
+		if t.colSel.mousePending {
+			t.colSel.captureMouseAnchor(t.st)
+		}
+		t.colSel.syncDrag(t.st)
+		t.colSel.validSpans(t.st)
 	}
-	nLines := buf.LineCount()
+}
+
+func (s *columnSelState) syncDrag(st *editor.State) {
+	if !s.mouseDown || !s.mouseDragDirty {
+		return
+	}
+	s.mouseDragDirty = false
+	buf := st.Buffer.Snapshot()
+	if buf.Version() != s.mouseBufVer {
+		s.reset()
+		return
+	}
+	sels := st.Selections()
+	if len(sels) != 1 || sels[0].Anchor != s.mouseAnchorOff {
+		return
+	}
+	a, h := s.mouseAnchor, buf.Pos(sels[0].Head)
+	s.anchorLine, s.headLine = a.Line, h.Line
+	s.anchorCol = textcol.ColAt(buf.Line(a.Line), a.Col, st.TabSize)
+	s.headCol = textcol.ColAt(buf.Line(h.Line), h.Col, st.TabSize)
+	if s.anchorLine == s.headLine && s.anchorCol == s.headCol {
+		s.clearRect()
+		return
+	}
+	s.setRect(st, buf)
+}
+
+func (w *Workbench) stepColumnSelection(t *docTab, key ui.Key) bool {
+	st, cs := t.st, &t.colSel
+	buf := st.Buffer.Snapshot()
+	if cs.validSpans(st) == nil {
+		primary := st.Selection()
+		a, h := buf.Pos(primary.Anchor), buf.Pos(primary.Head)
+		cs.anchorLine, cs.headLine = a.Line, h.Line
+		cs.anchorCol = textcol.ColAt(buf.Line(a.Line), a.Col, st.TabSize)
+		cs.headCol = textcol.ColAt(buf.Line(h.Line), h.Col, st.TabSize)
+	}
 	switch key {
 	case ui.KeyUp:
-		if cs.headLine > 0 {
-			cs.headLine--
-		}
+		cs.headLine = max(0, cs.headLine-1)
 	case ui.KeyDown:
-		if cs.headLine < nLines-1 {
-			cs.headLine++
-		}
+		cs.headLine = min(buf.LineCount()-1, cs.headLine+1)
 	case ui.KeyLeft:
-		if cs.headCol > 0 {
-			cs.headCol = prevColOnLine(buf.Line(cs.headLine), cs.headCol, tabSize)
-		}
+		cs.headCol = textcol.PrevCol(buf.Line(cs.headLine), cs.headCol, st.TabSize)
 	case ui.KeyRight:
-		headText := buf.Line(cs.headLine)
-		if cs.headCol < lineColLen(headText, tabSize) {
-			cs.headCol = nextColOnLine(headText, cs.headCol, tabSize)
-		} else if cs.headCol < maxLineColInRange(buf, cs.anchorLine, cs.headLine, tabSize) {
+		line := buf.Line(cs.headLine)
+		if cs.headCol < textcol.LineCols(line, st.TabSize) {
+			cs.headCol = textcol.NextCol(line, cs.headCol, st.TabSize)
+		} else if cs.headCol < textcol.MaxCols(buf, cs.anchorLine, cs.headLine, st.TabSize) {
 			cs.headCol++
 		}
 	default:
 		return false
 	}
-	rect := rectangularSelectionsByCol(buf, cs.anchorLine, cs.anchorCol, cs.headLine, cs.headCol, tabSize)
-	if len(rect) > 0 {
-		t.st.SetSelections(rect...)
-		cs.bufVer = buf.Version()
-		cs.lastSels = t.st.Selections()
-	}
+	cs.setRect(st, buf)
 	return true
+}
+
+type multiBlockDrag struct {
+	before        []editor.Selection
+	beforePrimary editor.Selection
+	applied       []editor.Selection
+	primary       editor.Selection
+	version       uint64
+}
+
+func (d *multiBlockDrag) input(st *editor.State, ev ui.InputEvent, mod ui.Modifiers) {
+	switch ev.Kind {
+	case ui.InputPointerDown:
+		if ev.Button == 0 && ev.Clicks == 1 && ev.Mods == mod|ui.Alt|ui.Shift {
+			sels, primary := st.Selections(), st.Selection()
+			*d = multiBlockDrag{before: sels, beforePrimary: primary, applied: sels, primary: primary, version: st.Buffer.Version()}
+		}
+	case ui.InputPointerUp:
+		if ev.Button != 0 || d.before == nil {
+			return
+		}
+		if ev.Canceled {
+			if d.version == st.Buffer.Version() {
+				st.SetSelections(primaryLast(slices.Clone(d.before), d.beforePrimary)...)
+			}
+		} else {
+			d.sync(st)
+		}
+		*d = multiBlockDrag{}
+	case ui.InputKeyDown:
+		if ev.Key == ui.KeyEscape {
+			*d = multiBlockDrag{}
+		}
+	}
+}
+
+func (d *multiBlockDrag) sync(st *editor.State) {
+	if d.before == nil {
+		return
+	}
+	if d.version != st.Buffer.Version() {
+		*d = multiBlockDrag{}
+		return
+	}
+	sels, primary := st.Selections(), st.Selection()
+	if slices.Equal(sels, d.applied) && primary == d.primary {
+		return
+	}
+	sels = primaryLast(sels, primary)
+	combined := make([]editor.Selection, 0, len(d.before)+len(sels))
+	combined = append(combined, d.before...)
+	st.SetSelections(append(combined, sels...)...)
+	d.applied, d.primary = st.Selections(), st.Selection()
+}
+
+// primaryLast prepares an owned slice for SetSelections, whose last item is
+// the primary even though MyGo subsequently stores selections in text order.
+func primaryLast(sels []editor.Selection, primary editor.Selection) []editor.Selection {
+	i := slices.Index(sels, primary)
+	copy(sels[i:], sels[i+1:])
+	sels[len(sels)-1] = primary
+	return sels
 }

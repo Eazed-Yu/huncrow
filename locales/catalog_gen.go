@@ -1156,6 +1156,34 @@ func (msgs Messages) StatusWarnings(count int) string {
 	return Catalog.Format(msgs.locale, "statusWarnings", map[string]any{"count": count})
 }
 
+// StatusColumnMode says "Column"
+// in the language the app shows.
+//
+// Status bar indicator when column selection mode is on.
+func StatusColumnMode() string { return In(i18n.Locale()).StatusColumnMode() }
+
+// StatusColumnMode says "Column"
+// in the language of msgs.
+//
+// Status bar indicator when column selection mode is on.
+func (msgs Messages) StatusColumnMode() string {
+	return Catalog.Format(msgs.locale, "statusColumnMode", nil)
+}
+
+// StatusCarets says "{count, plural, one {# caret} other {# carets}}"
+// in the language the app shows.
+//
+// Status bar text when the editor has multiple carets.
+func StatusCarets(count int) string { return In(i18n.Locale()).StatusCarets(count) }
+
+// StatusCarets says "{count, plural, one {# caret} other {# carets}}"
+// in the language of msgs.
+//
+// Status bar text when the editor has multiple carets.
+func (msgs Messages) StatusCarets(count int) string {
+	return Catalog.Format(msgs.locale, "statusCarets", map[string]any{"count": count})
+}
+
 // StatusCursor says "Ln {line}, Col {column}"
 // in the language the app shows.
 //
@@ -11596,6 +11624,22 @@ func ActionEditorMoveToBracket() string { return In(i18n.Locale()).ActionEditorM
 // Editor command label in the command palette and shortcut settings.
 func (msgs Messages) ActionEditorMoveToBracket() string {
 	return Catalog.Format(msgs.locale, "actionEditorMoveToBracket", nil)
+}
+
+// ActionEditorToggleColumnSelection says "Toggle Column Selection Mode"
+// in the language the app shows.
+//
+// Editor command label in the command palette and shortcut settings.
+func ActionEditorToggleColumnSelection() string {
+	return In(i18n.Locale()).ActionEditorToggleColumnSelection()
+}
+
+// ActionEditorToggleColumnSelection says "Toggle Column Selection Mode"
+// in the language of msgs.
+//
+// Editor command label in the command palette and shortcut settings.
+func (msgs Messages) ActionEditorToggleColumnSelection() string {
+	return Catalog.Format(msgs.locale, "actionEditorToggleColumnSelection", nil)
 }
 
 // ActionEditorToggleSoftWrap says "Toggle Soft Wrap"

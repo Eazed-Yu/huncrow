@@ -44,6 +44,7 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 			})
 		}
 		ui.Spacer(c)
+		w.statusColumnMode(c, p)
 		t := w.activeTab()
 		if t == nil || t.kind != kindText || t.st == nil {
 			return
@@ -54,6 +55,12 @@ func (w *Workbench) statusBar(c *ui.Context, p *theme.Palette) {
 
 func (w *Workbench) statusRightItems(c *ui.Context, p *theme.Palette, t *docTab) {
 	tab := t
+	if count := len(tab.st.Selections()); count >= 2 {
+		label := locales.StatusCarets(count)
+		statusItem(c.Key("status-carets"), p, label, func() {
+			ui.Text(c, label)
+		})
+	}
 	pos := tab.st.CursorPos()
 	line := tab.st.Buffer.Line(pos.Line)
 	col := utf8.RuneCountInString(line[:min(pos.Col, len(line))]) + 1
@@ -117,6 +124,23 @@ func (w *Workbench) statusRightItems(c *ui.Context, p *theme.Palette, t *docTab)
 		MaxHeight:    theme.StatusMenuMaxHeight,
 		OnClose:      func() { w.statusLangSearch = "" },
 	}, func() []menuEntry { return w.statusLanguageMenuEntries(tab) })
+}
+
+func (w *Workbench) statusColumnMode(c *ui.Context, p *theme.Palette) {
+	if editorSelectionModeIsColumn(w.set.EditorSelectionMode) {
+		label := locales.StatusColumnMode()
+		tip := actionName(actionToggleColumnSelection)
+		if shortcut := w.shortcut(actionToggleColumnSelection); !shortcut.IsZero() {
+			tip = locales.TooltipWithShortcut(tip, shortcut.Text)
+		}
+		btn := statusButton(c.Key("status-column-mode"), p, label, tip, func() {
+			ui.Text(c, label)
+		})
+		if !btn.Hovered() && !btn.Pressed() {
+			btn.Background(p.Select).TextColor(p.AccentText)
+		}
+		btn.OnClick(w.toggleColumnSelectionMode)
+	}
 }
 
 func eolName(eol document.EOL) string {

@@ -185,6 +185,7 @@ type docTab struct {
 	comp       completionTabState
 	hover      hoverTabState
 	colSel     columnSelState
+	multiBlock multiBlockDrag
 }
 
 func (t *docTab) dirty() bool {

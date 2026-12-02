@@ -20,8 +20,8 @@ import (
 
 func TestKeymapActionCommands(t *testing.T) {
 	w := newTestWorkbench(t, "")
-	// The first three names are app aliases; the last three manage tab groups.
-	legacy := []string{"replace", "suggest", "definition", "split", "moveToOtherGroup", "focusOtherGroup"}
+	// These editor actions are app aliases or operate on workbench state.
+	workbenchActions := []string{"replace", "suggest", "definition", "split", "moveToOtherGroup", "focusOtherGroup", "toggleColumnSelection"}
 	for _, action := range keymap.Actions() {
 		if actionNames[action] == nil || actionName(action) == action {
 			t.Errorf("%s is missing a localized name", action)
@@ -34,7 +34,7 @@ func TestKeymapActionCommands(t *testing.T) {
 			continue
 		}
 		_, native := editor.CommandNamed(name)
-		if !native && !slices.Contains(legacy, name) {
+		if !native && !slices.Contains(workbenchActions, name) {
 			t.Errorf("%s has no corresponding MyGo editor command", action)
 		}
 	}

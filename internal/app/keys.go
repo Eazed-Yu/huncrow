@@ -32,6 +32,7 @@ func (w *Workbench) rebuildKeymap() {
 		}
 		w.keys, w.keyIdx = keys, indexKeys(keys, goos)
 		w.pending = nil
+		w.modifierChord, w.modifierChordTab = modifierChordState{}, nil
 		if invalid {
 			w.toast(locales.KeybindingsInvalid())
 		}
@@ -112,13 +113,16 @@ func chordKey(mods ui.Modifiers, key ui.Key) (keymap.Key, bool) {
 	if !ok {
 		return keymap.Key{}, false
 	}
-	var m keymap.Mods
+	return keymap.Key{Mods: keymapMods(mods), Code: code}, true
+}
+
+func keymapMods(mods ui.Modifiers) (out keymap.Mods) {
 	for _, p := range modPairs {
 		if mods&p.ui != 0 {
-			m |= p.km
+			out |= p.km
 		}
 	}
-	return keymap.Key{Mods: m, Code: code}, true
+	return out
 }
 
 // uiKey returns the key press of a keymap's key, false for a key MyGo has
@@ -352,6 +356,9 @@ func (w *Workbench) editorInput(ev ui.InputEvent) bool {
 // menu (suppressing MyGo's native NSMenu), keymap chords run their actions,
 // and the rest are the editor's.
 func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
+	if w.editorModifierChord(t, ev) {
+		return true
+	}
 	if ev.Kind == ui.InputPointerDown && (ev.Button == 1 || (w.goos == "darwin" && ev.Button == 0 && ev.Mods&ui.Ctrl != 0)) {
 		if t != nil && t.st != nil {
 			w.openContextMenu(t.editorBounds.X+ev.X, t.editorBounds.Y+ev.Y, w.editorContextMenuEntries(t))
@@ -363,7 +370,7 @@ func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
 		return true
 	}
 	if ev.Kind != ui.InputKeyDown {
-		return false
+		return w.editorClipboardInput(t, ev)
 	}
 	if ev.Key == ui.KeyContextMenu || (ev.Key == ui.KeyF10 && ev.Mods == ui.Shift) {
 		if t != nil && t.st != nil {
@@ -374,15 +381,30 @@ func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
 		}
 		return false
 	}
+	if k, ok := editorInputKey(ev); ok && w.press(k, true) {
+		return true
+	}
+	return w.editorClipboardInput(t, ev)
+}
+
+func editorInputKey(ev ui.InputEvent) (keymap.Key, bool) {
 	key := ev.Key
 	if _, ok := keyCodes[key]; !ok {
 		key = ev.PhysicalKey
 	}
-	k, ok := chordKey(ev.Mods, key)
-	if !ok {
+	return chordKey(ev.Mods, key)
+}
+
+func (w *Workbench) editorClipboardInput(t *docTab, ev ui.InputEvent) bool {
+	if t == nil || t.st == nil || t.st.Buffer == nil {
 		return false
 	}
-	return w.press(k, true)
+	cmd := editorClipboardCommand(ev)
+	if cmd == editor.NoCommand || (t.st.ReadOnly && cmd != editor.Copy) {
+		return false
+	}
+	w.runEditorCommand(t, cmd)
+	return true
 }
 
 // pressCommit resolves a key press of the commit box, which has the

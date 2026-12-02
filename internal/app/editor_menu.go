@@ -22,7 +22,7 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 	hasSel := editorHasNonEmptySelection(st)
 
 	runCmd := func(cmd editor.Command) func() {
-		return func() { st.Run(cmd) }
+		return func() { w.runEditorCommand(t, cmd) }
 	}
 
 	var entries []menuEntry

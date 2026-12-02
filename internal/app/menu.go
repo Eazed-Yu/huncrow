@@ -1032,21 +1032,27 @@ func (w *Workbench) toggleColumnSelectionMode() {
 // toggling between line and rectangular column selection mode.
 func (w *Workbench) toggleColumnSelectionMenuEntry() (menuEntry, bool) {
 	return menuEntry{
-		Label:   locales.MenuActionColumnSelectionMode(),
-		Checked: editorSelectionModeIsColumn(w.set.EditorSelectionMode),
-		Do:      w.toggleColumnSelectionMode,
+		Label:    locales.MenuActionColumnSelectionMode(),
+		Shortcut: w.shortcut(actionToggleColumnSelection).Text,
+		Checked:  editorSelectionModeIsColumn(w.set.EditorSelectionMode),
+		Do:       w.toggleColumnSelectionMode,
 	}, true
 }
 
 // toggleColumnSelectionNativeItem is the macOS native menu counterpart of
 // toggleColumnSelectionMenuEntry.
 func (w *Workbench) toggleColumnSelectionNativeItem() *mygo.MenuItem {
-	return &mygo.MenuItem{
-		Label:   locales.MenuActionColumnSelectionMode(),
-		Type:    mygo.MenuItemCheckbox,
-		Checked: editorSelectionModeIsColumn(w.set.EditorSelectionMode),
-		Click:   w.menuClick(w.toggleColumnSelectionMode),
+	item := &mygo.MenuItem{
+		Label:       locales.MenuActionColumnSelectionMode(),
+		Type:        mygo.MenuItemCheckbox,
+		Checked:     editorSelectionModeIsColumn(w.set.EditorSelectionMode),
+		Accelerator: w.nativeMenuAccel(actionToggleColumnSelection),
+		Click:       w.menuClick(w.toggleColumnSelectionMode),
 	}
+	if item.Accelerator == "" {
+		item.Subtitle = w.shortcut(actionToggleColumnSelection).Text
+	}
+	return item
 }
 
 // Menu and title bar action helpers.

@@ -294,6 +294,13 @@
       }
     }
   },
+  "statusColumnMode": "Column",
+  "@statusColumnMode": {"description": "Status bar indicator when column selection mode is on."},
+  "statusCarets": "{count, plural, one {# caret} other {# carets}}",
+  "@statusCarets": {
+    "description": "Status bar text when the editor has multiple carets.",
+    "placeholders": {"count": {"type": "int"}}
+  },
   "statusCursor": "Ln {line}, Col {column}",
   "@statusCursor": {
     "description": "The caret's line and column in the status bar.",
@@ -4029,6 +4036,8 @@
   "@actionEditorShowHover": {"description": "Editor command label in the command palette and shortcut settings."},
   "actionEditorMoveToBracket": "Go to Matching Bracket",
   "@actionEditorMoveToBracket": {"description": "Editor command label in the command palette and shortcut settings."},
+  "actionEditorToggleColumnSelection": "Toggle Column Selection Mode",
+  "@actionEditorToggleColumnSelection": {"description": "Editor command label in the command palette and shortcut settings."},
   "actionEditorToggleSoftWrap": "Toggle Soft Wrap",
   "@actionEditorToggleSoftWrap": {"description": "Editor command label in the command palette and shortcut settings."},
   "guideImportSection": "Guide and Import",

@@ -104,6 +104,11 @@ type Workbench struct {
 	doubleShift doubleShiftState
 	onboarding  onboardingState
 	vscode      vsCodeImportState
+
+	modifierChord    modifierChordState
+	modifierChordTab *docTab
+	blockClipboard   blockClipboard
+
 	// settingsGen orders reloads of settings.json; watchingSettings tells
 	// that its directory is watched.
 	settingsGen      uint64
@@ -411,6 +416,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.termHasFocus = w.termFocused(c)
 	w.git.changesFocused = w.gitChangesFocused(c)
 	w.syncDoubleShiftMods(c)
+	w.syncModifierChord(c)
 	w.declareKeys(c)
 	root := ui.Column(c).Fill().AlignItems(ui.Stretch).
 		Bind(&w.rootHandle).Focusable().FocusRing(false).ObserveInput(w.observeWindowInput)

@@ -9,9 +9,10 @@ import (
 )
 
 const (
-	actionOnboarding   = "onboarding.show"
-	actionImportVSCode = "import.vscode"
-	actionWindowNew    = "window.new"
+	actionOnboarding            = "onboarding.show"
+	actionImportVSCode          = "import.vscode"
+	actionWindowNew             = "window.new"
+	actionToggleColumnSelection = "editor.toggleColumnSelection"
 )
 
 // commands is the workbench's command table: what each action of the
@@ -53,6 +54,9 @@ func (w *Workbench) commands() map[string]func() {
 		"nav.forward":             w.goForward,
 		"editor.suggest":          func() { w.runEditor(editor.ShowCompletions) },
 		"editor.definition":       func() { w.runEditor(editor.GoToDefinition) },
+
+		actionToggleColumnSelection: w.toggleColumnSelectionMode,
+
 		// The commit box lands with M3.
 		"git.commit": func() { w.commit(commitPlain) },
 
@@ -174,6 +178,6 @@ func (w *Workbench) run(action string) {
 // runEditor runs cmd in the editor of the active tab, if it shows one.
 func (w *Workbench) runEditor(cmd editor.Command) {
 	if t := w.activeTab(); t != nil && t.st != nil {
-		t.st.Run(cmd)
+		w.runEditorCommand(t, cmd)
 	}
 }
