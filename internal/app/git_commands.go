@@ -85,6 +85,15 @@ func (w *Workbench) openGitQuickMenu() {
 		{Icon: icons.Commit, Label: locales.GitCommitMenu(), Shortcut: w.shortcut("git.focusCommit").Text, Disabled: !ready, Do: w.focusGitCommit},
 	}
 	entries = append(entries, w.gitOperationMenuEntries()...)
+	if t := w.activeTab(); t != nil && t.merge != nil {
+		entries = append(entries, menuEntry{Sep: true},
+			w.gitMenuAction("merge.nextDifference", locales.GitMergeNext(), icons.ChevronDown),
+			w.gitMenuAction("merge.prevDifference", locales.GitMergePrev(), icons.ChevronUp),
+			w.gitMenuAction("merge.applyNonConflicting", locales.GitMergeNonConflicting(), icons.Check),
+			w.gitMenuAction("merge.resolveSimple", locales.GitMergeMagic(), icons.MergeMagic),
+			w.gitMenuAction("merge.acceptLeft", locales.GitMergeAcceptLeft(), icons.ArrowLeft),
+			w.gitMenuAction("merge.acceptRight", locales.GitMergeAcceptRight(), icons.ArrowRight))
+	}
 	entries = append(entries,
 		menuEntry{Sep: true},
 		menuEntry{Icon: icons.Discard, Label: locales.GitRollbackMenu(), Shortcut: w.shortcut("git.rollback").Text, Danger: true, Disabled: !ready || g.busy, Do: rollback},
@@ -99,6 +108,11 @@ func (w *Workbench) openGitQuickMenu() {
 
 func (w *Workbench) gitOperationMenuEntries() []menuEntry {
 	return []menuEntry{
+		w.gitMenuAction("git.continue", locales.GitOpContinue(), icons.Play),
+		w.gitMenuAction("git.skip", locales.GitOpSkip(), icons.Skip),
+		w.gitMenuAction("git.abort", locales.GitOpAbort(), icons.Close),
+		w.gitMenuAction("git.resolveConflicts", locales.GitViewConflicts(), icons.Warning),
+		{Sep: true},
 		w.gitMenuAction("git.push", locales.GitPushMenu(), icons.Push),
 		{Sep: true},
 		w.gitMenuAction("git.updateWithOptions", locales.GitUpdateOptions(), icons.Sync),
@@ -119,6 +133,33 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 	g := &w.git
 	ready := g.repo != nil && g.loaded
 	switch action {
+	case "git.commit":
+		if g.conflicts > 0 {
+			return true, locales.GitCommitConflicted()
+		}
+	case "git.continue", "git.abort":
+		return !ready || !g.integrationBlocked() || g.writeBlocked(), ""
+	case "git.skip":
+		return !ready || !operationCanSkip(g.status.Operation.Kind) || g.writeBlocked(), ""
+	case "git.resolveConflicts":
+		return !ready || g.conflicts == 0, ""
+	case "merge.nextDifference", "merge.prevDifference":
+		t := w.activeTab()
+		return t == nil || t.merge == nil || !t.merge.hasDifferences(), ""
+	case "merge.applyNonConflicting", "merge.resolveSimple", "merge.acceptLeft", "merge.acceptRight":
+		t := w.activeTab()
+		if t == nil || t.merge == nil || t.merge.saving {
+			return true, ""
+		}
+		switch action {
+		case "merge.applyNonConflicting":
+			_, changes := t.merge.model.remaining()
+			return changes == 0, ""
+		case "merge.resolveSimple":
+			return !t.merge.model.canResolveSimple(), ""
+		default:
+			return !w.canResolveMerge(t), ""
+		}
 	case "git.push", "git.pull", "git.update", "git.updateWithOptions", "git.merge", "git.checkoutRevision":
 		if g.integrationBlocked() {
 			return true, locales.GitOperationInProgress()
@@ -136,6 +177,6 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 
 func (w *Workbench) gitMenuAction(id, label string, icon *ui.SVG) menuEntry {
 	disabled, reason := w.gitActionDisabled(id)
-	return menuEntry{Label: label, Icon: icon, Shortcut: w.shortcut(id).Text, Disabled: disabled, InlineNote: reason,
+	return menuEntry{Label: label, Icon: icon, Shortcut: w.shortcut(id).Text, Disabled: disabled, InlineNote: reason, Danger: id == "git.abort",
 		Do: func() { w.run(id) }}
 }

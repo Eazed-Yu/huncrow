@@ -434,7 +434,7 @@ func (w *Workbench) insertIndexForGroup(gi int) int {
 
 // splitActiveEditor splits the active tab of the active group into the other group.
 func (w *Workbench) splitActiveEditor() {
-	if tab := w.activeTabIn(w.activeGroup); tab != nil {
+	if tab := w.activeTabIn(w.activeGroup); tab != nil && tab.merge == nil {
 		w.openFileToSide(tab.path, false)
 	}
 }
@@ -443,7 +443,7 @@ func (w *Workbench) splitActiveEditor() {
 // closed, sharing *editor.Buffer for text files, and activating the other group.
 func (w *Workbench) splitTab(id int) {
 	src := w.tab(id)
-	if src == nil || src.diff != nil && src.diff.mode == diffCompare {
+	if src == nil || src.merge != nil || src.diff != nil && src.diff.mode == diffCompare {
 		return
 	}
 	dst := 1 - src.group
@@ -613,6 +613,7 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 			ui.Box(c).Height(theme.Space2).Shrink(0).Background(barColor)
 		}
 		w.tabBarFor(c, p, gi)
+		w.gitOperationStrip(c, p, false)
 		w.pathBarFor(c, p, gi)
 		if !maxed {
 			area := ui.Column(c.Key("editor-pane-" + gs)).Grow(1).MinHeight(0).AlignItems(ui.Stretch).

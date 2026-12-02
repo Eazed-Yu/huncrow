@@ -16,8 +16,18 @@ import (
 )
 
 func (g *gitState) rebuildChangeRows() {
+	previous := g.changesRows[0]
 	for i, files := range [3][]gitx.FileStatus{g.conflictFiles, g.trackedFiles, g.untrackedFiles} {
 		g.changesRows[i] = gitChangeRows(files, g.changesTree, g.changesCollapsed)
+	}
+	firstFile := func(row gitChangeRow) bool { return !row.directory() }
+	current := g.changesRows[0]
+	first := slices.IndexFunc(current, firstFile)
+	if first >= gitConflictViewportRows {
+		old := slices.IndexFunc(previous, firstFile)
+		if first != old || previous[old].path != current[first].path {
+			g.conflictList.ScrollIntoView(first)
+		}
 	}
 }
 
@@ -122,8 +132,12 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChang
 	})
 	if e.DoubleClicked() && !change.directory() && click.mods == 0 {
 		click.opened = true
-		w.pinGitFileDiff(change.file)
-		w.openGitChangeFile(change.file)
+		if change.file.Conflict {
+			w.openMergeConflict(change.file.Path)
+		} else {
+			w.pinGitFileDiff(change.file)
+			w.openGitChangeFile(change.file)
+		}
 	}
 	if e.Clicked() {
 		if !click.opened {
@@ -156,7 +170,11 @@ func (w *Workbench) clickGitChange(change gitChangeRow, mods ui.Modifiers) {
 	toggle, extend := mods&mod != 0, mods&ui.Shift != 0
 	g.changesSelection.choose(paths, i, toggle, extend)
 	if !toggle && !extend {
-		w.openGitFileDiff(change.file)
+		if change.file.Conflict {
+			w.openMergeConflict(change.file.Path)
+		} else {
+			w.openGitFileDiff(change.file)
+		}
 	}
 }
 
@@ -184,7 +202,11 @@ func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChange
 	f := row.file
 	g := &w.git
 	mark := markOf(f)
-	w.gitStageBox(c, p, row.name, checkOf(f), g.busy || g.pending[f.Path] || f.Conflict, func() { w.toggleStage(f) })
+	if f.Conflict {
+		ui.Icon(c, icons.Warning).FontSize(theme.IconSize).TextColor(p.Warning).Label(conflictKindLabel(f.ConflictKind))
+	} else {
+		w.gitStageBox(c, p, row.name, checkOf(f), g.busy || g.pending[f.Path], func() { w.toggleStage(f) })
+	}
 	ui.Image(c, fileicons.Lookup(row.name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 	color, secondary := markColor(p, mark.kind), p.Text3
 	if selected {
@@ -198,6 +220,11 @@ func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChange
 		ui.Text(c, dir).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().MinWidth(0).Shrink(1)
 	}
 	ui.Spacer(c)
+	if f.Conflict {
+		label := conflictKindLabel(f.ConflictKind)
+		ui.Text(c, label).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().MinWidth(0).Tooltip(label)
+		return
+	}
 	if count, ok := g.changesCounts[f.Path]; ok {
 		ui.Text(c, fmt.Sprintf("+%d −%d", count.added, count.deleted)).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().Shrink(0)
 	}
@@ -244,7 +271,7 @@ func (w *Workbench) pinGitFileDiff(f gitx.FileStatus) {
 }
 
 func (w *Workbench) openGitChangeFile(f gitx.FileStatus) {
-	if gitChangeHasWorktree(f) {
+	if f.Conflict || gitChangeHasWorktree(f) {
 		w.openFile(w.git.absPath(f.Path), false)
 	}
 }

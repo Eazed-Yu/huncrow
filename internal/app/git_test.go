@@ -297,3 +297,26 @@ func TestRebuildGraphRowsAndHelpers(t *testing.T) {
 		t.Errorf("diffTabName(diffCommit) = %q; want title containing short hash", got)
 	}
 }
+
+func TestGraphRefreshAnchor(t *testing.T) {
+	w := &Workbench{}
+	w.git.history = []gitx.LogCommit{{Hash: "a"}, {Hash: "b"}}
+	w.rebuildGraphRows()
+	previous := w.git.graphRows
+
+	w.git.history = []gitx.LogCommit{{Hash: "new"}, {Hash: "a"}, {Hash: "b"}}
+	w.rebuildGraphRows()
+	rows := w.git.graphRows
+	if previous[0].key() != "c:a" || previous[1].key() != "c:b" {
+		t.Fatalf("refresh modified the last rendered row keys: %v", previous)
+	}
+	if got := graphAnchorRow(rows, previous[1].key(), 1); got != 2 {
+		t.Fatalf("old commit anchor moved to %d, want 2", got)
+	}
+	if got := graphAnchorRow(rows, "f:a:src/main.go", 0); got != 1 {
+		t.Fatalf("removed detail anchor moved to %d, want the commit at 1", got)
+	}
+	if got := graphAnchorRow(rows, "c:gone", 10); got != 2 {
+		t.Fatalf("missing anchor moved to %d, want the closest valid index", got)
+	}
+}

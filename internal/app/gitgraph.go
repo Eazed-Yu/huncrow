@@ -187,27 +187,70 @@ func gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile) ui
 	return b
 }
 
+func (r gitGraphRow) key() string {
+	switch r.kind {
+	case graphRowCommit:
+		return "c:" + r.hash
+	case graphRowDetailLoading:
+		return "l:" + r.hash
+	case graphRowDetailError:
+		return "e:" + r.hash
+	case graphRowDetailMeta:
+		return "m:" + r.hash
+	case graphRowDetailFile:
+		return "f:" + r.hash + ":" + r.file.Path
+	default:
+		return "more"
+	}
+}
+
+// Restore the last laid-out position when a refresh changes the row order.
+// The last key closure owns the immutable rows of that layout, including
+// when the graph was hidden through multiple refreshes.
+func (g *gitState) restoreGraphView(previous []gitGraphRow) {
+	first, last := g.historyList.Visible()
+	key, rows := g.historyList.Key, g.graphRows
+	if key == nil || last < first || len(rows) == 0 {
+		return
+	}
+	at := key(first).(string)
+	if first < len(rows) && first < len(previous) && key(0) == rows[0].key() &&
+		previous[0].key() == rows[0].key() && at == rows[first].key() && previous[first].key() == at {
+		return
+	}
+	target := 0
+	if g.historyScroll.Y > 0 {
+		target = graphAnchorRow(rows, at, first)
+	}
+	g.historyList.ScrollTo(target, ui.Start)
+}
+
+func graphAnchorRow(rows []gitGraphRow, key string, oldIndex int) int {
+	commitKey := ""
+	if parts := strings.SplitN(key, ":", 3); len(parts) > 1 {
+		commitKey = "c:" + parts[1]
+	}
+	commit := -1
+	for i, row := range rows {
+		k := row.key()
+		if k == key {
+			return i
+		}
+		if k == commitKey {
+			commit = i
+		}
+	}
+	if commit >= 0 {
+		return commit
+	}
+	return min(oldIndex, len(rows)-1)
+}
+
 func (w *Workbench) gitGraphList(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	rows := g.graphRows
 	selected := keyboardRows(&g.historyList)
-	g.historyList.Key = func(i int) any {
-		r := rows[i]
-		switch r.kind {
-		case graphRowCommit:
-			return "c:" + r.hash
-		case graphRowDetailLoading:
-			return "l:" + r.hash
-		case graphRowDetailError:
-			return "e:" + r.hash
-		case graphRowDetailMeta:
-			return "m:" + r.hash
-		case graphRowDetailFile:
-			return "f:" + r.hash + ":" + r.file.Path
-		default:
-			return "more"
-		}
-	}
+	g.historyList.Key = func(i int) any { return rows[i].key() }
 	g.historyList.Label = func(i int) string {
 		r := rows[i]
 		switch r.kind {
@@ -224,7 +267,7 @@ func (w *Workbench) gitGraphList(c *ui.Context, p *theme.Palette) {
 	}
 	listTheme(c, p).Children(func() {
 		list := ui.List(c.Key("git-list-graph"), &g.historyList, len(rows)).Grow(1).MinHeight(0).
-			Padding(0, theme.ScrollbarGutter, theme.Space4, 0).
+			TrackScroll(&g.historyScroll).Padding(0, theme.ScrollbarGutter, theme.Space4, 0).
 			Label(locales.GitGroupGraph())
 		if list.Focused() && list.Shortcut(0, ui.KeyEnter) && *selected >= 0 && *selected < len(rows) {
 			w.activateGitGraphRow(rows[*selected])

@@ -116,11 +116,13 @@ type gitRow struct {
 // statusResult is the status read in the background: seq orders the
 // reads, which apply only when newer than the last applied.
 type statusResult struct {
-	seq     uint64
-	st      gitx.Status
-	err     error
-	last    gitx.Commit
-	lastErr error
+	seq           uint64
+	st            gitx.Status
+	err           error
+	last          gitx.Commit
+	lastErr       error
+	rebaseOnto    string
+	rebaseRefsErr error
 }
 
 // gitState is the Git view's state: the repository of the folder open,
@@ -147,22 +149,27 @@ type gitState struct {
 	// the repository ("." for its root).
 	wsRoot, real, sub string
 
-	stash   gitStashViewState
-	status  gitx.Status
-	loaded  bool
-	last    gitx.Commit
-	hasLast bool
+	stash      gitStashViewState
+	status     gitx.Status
+	loaded     bool
+	rebaseOnto string
+	last       gitx.Commit
+	hasLast    bool
 	// readErr is why the status last failed to read.
 	readErr string
 	// marks are the changed files by their paths; dirs the folders with
 	// changes in them; byRel the files by their paths in the repository.
-	marks          map[string]gitMark
-	dirs           map[string]markKind
-	byRel          map[string]gitx.FileStatus
-	rows           []gitRow
-	conflictFiles  []gitx.FileStatus
-	trackedFiles   []gitx.FileStatus
-	untrackedFiles []gitx.FileStatus
+	marks               map[string]gitMark
+	dirs                map[string]markKind
+	byRel               map[string]gitx.FileStatus
+	rows                []gitRow
+	conflictFiles       []gitx.FileStatus
+	conflictDialog      *gitConflictDialog
+	conflictUnavailable map[string]string
+	mergeRead           uint64
+	mergeLoading        string
+	trackedFiles        []gitx.FileStatus
+	untrackedFiles      []gitx.FileStatus
 	// staged counts the files staged, tracked those of the changes that
 	// Git tracks (which committing all takes), conflicts those
 	// conflicting.
@@ -181,6 +188,7 @@ type gitState struct {
 
 	// msg is the commit message; focusMsg asks for its box's focus.
 	msg      string
+	opMsg    string
 	msgInput ui.Handle
 	focusMsg bool
 
@@ -205,20 +213,23 @@ type gitState struct {
 	splitInit          bool
 
 	// Commit history graph state.
-	historyScope    gitx.LogScope
-	history         []gitx.LogCommit
-	historyGraph    []gitx.GraphRow
-	historyMore     bool
-	historyLoaded   bool
-	historyLoading  bool
-	historyMoreBusy bool
-	historyErr      string
-	historyKey      string
-	historyDirty    atomic.Bool
-	historyGen      uint64
-	historyList     ui.ListState
-	locateHash      string
-	updatePrefs     gitUpdatePreferences
+	historyScope      gitx.LogScope
+	historyShownScope gitx.LogScope
+	history           []gitx.LogCommit
+	historyGraph      []gitx.GraphRow
+	historyMore       bool
+	historyLoaded     bool
+	historyLoading    bool
+	historyMoreBusy   bool
+	historyErr        string
+	historyKey        string
+	historyDirty      atomic.Bool
+	historyGen        uint64
+	historyList       ui.ListState
+	historyScroll     ui.ScrollState
+	historyLocateHead bool
+	locateHash        string
+	updatePrefs       gitUpdatePreferences
 
 	// Expanded commit inspection state.
 	expandedHash  string
@@ -243,6 +254,10 @@ func (g *gitState) read(ctx context.Context, repo *gitx.Repo) statusResult {
 	r.st, r.err = repo.Status(ctx)
 	if r.err == nil {
 		r.last, r.lastErr = repo.LastCommit(ctx)
+		if op := r.st.Operation; op.Kind == gitx.OpRebase && op.Onto != "" {
+			branches, err := repo.Branches(ctx)
+			r.rebaseOnto, r.rebaseRefsErr = rebaseOntoLabel(op.Onto, branches), err
+		}
 	}
 	return r
 }
@@ -404,6 +419,7 @@ func (w *Workbench) setRepo(repo *gitx.Repo) {
 // closeRepo forgets the repository open, stopping what runs on it.
 func (w *Workbench) closeRepo() {
 	g := &w.git
+	defer w.continueClose()
 	g.gen++
 	if g.sched != nil {
 		g.sched.Close()
@@ -415,7 +431,9 @@ func (w *Workbench) closeRepo() {
 	}
 	g.repo, g.opening, g.loaded, g.hasLast = nil, false, false, false
 	g.stash = gitStashViewState{}
-	g.status, g.last, g.readErr = gitx.Status{}, gitx.Commit{}, ""
+	g.status, g.last, g.readErr, g.rebaseOnto = gitx.Status{}, gitx.Commit{}, "", ""
+	g.opMsg, g.conflictDialog, g.conflictUnavailable = "", nil, nil
+	g.mergeLoading = ""
 	g.marks, g.dirs, g.byRel, g.rows = nil, nil, nil, nil
 	g.conflictFiles, g.trackedFiles, g.untrackedFiles = nil, nil, nil
 	g.changesRows = [3][]gitChangeRow{}
@@ -441,7 +459,10 @@ func (w *Workbench) closeRepo() {
 	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy = false, false, false, false
 	g.historyErr, g.historyKey = "", ""
 	g.historyDirty.Store(false)
+	g.historyScroll.X, g.historyScroll.Y = 0, 0
+	g.historyList.Key = nil
 	g.historyList.ScrollTo(0, ui.Start)
+	g.historyLocateHead = false
 	g.locateHash = ""
 	g.detailGen++
 	g.expandedHash, g.detailLoading, g.detailErr = "", false, ""
@@ -452,6 +473,9 @@ func (w *Workbench) closeRepo() {
 		w.form = nil
 	}
 	for _, t := range w.tabs {
+		if t.merge != nil {
+			t.merge.saving = false
+		}
 		if t.st != nil {
 			t.st.DiffBase = nil
 		}
@@ -582,9 +606,24 @@ func (w *Workbench) applyStatus(res statusResult) {
 		return
 	}
 	g.readErr = ""
-	g.status, g.loaded = res.st, true
+	g.updateOperationDraft(res.st)
+	if g.status.Operation != res.st.Operation || g.status.Head != res.st.Head {
+		g.conflictUnavailable = nil
+	}
+	g.status, g.loaded, g.rebaseOnto = res.st, true, res.rebaseOnto
+	if res.rebaseRefsErr != nil && !errors.Is(res.rebaseRefsErr, context.Canceled) {
+		w.logf(outputGit, true, locales.OutputGitCommandFailed("for-each-ref", gitMessage(res.rebaseRefsErr)))
+	}
 	g.last, g.hasLast = res.last, res.lastErr == nil
 	w.indexStatus()
+	for rel := range g.conflictUnavailable {
+		if !g.byRel[rel].Conflict {
+			delete(g.conflictUnavailable, rel)
+		}
+	}
+	if d := g.conflictDialog; d != nil {
+		w.refreshConflictDialog(d)
+	}
 	w.loadGitLineCounts()
 	w.loadGitStash()
 	if !g.headRead || g.head != res.st.Head {
@@ -616,8 +655,12 @@ func (w *Workbench) loadGitHistory(reset bool) {
 	g.historyGen++
 	hGen := g.historyGen
 	scope := g.historyScope
-	skip := 0
+	skip, limit := 0, gitHistoryPageSize
+	sameScope := g.historyLoaded && scope == g.historyShownScope
 	if reset {
+		if sameScope {
+			limit = max(limit, len(g.history))
+		}
 		g.historyLoading = true
 		g.historyMoreBusy = false
 		g.historyErr = ""
@@ -630,7 +673,7 @@ func (w *Workbench) loadGitHistory(reset bool) {
 		res, err := repo.Log(ctx, gitx.LogOptions{
 			Scope: scope,
 			Skip:  skip,
-			Limit: gitHistoryPageSize,
+			Limit: limit,
 		})
 		w.update(func() {
 			g := &w.git
@@ -644,6 +687,7 @@ func (w *Workbench) loadGitHistory(reset bool) {
 					return
 				}
 				g.historyErr = shortMessage(err)
+				g.historyLocateHead = false
 				if g.locateHash != "" {
 					g.locateHash = ""
 					w.toast(locales.GitComparisonCommitMissing())
@@ -653,6 +697,7 @@ func (w *Workbench) loadGitHistory(reset bool) {
 			}
 			g.historyErr = ""
 			g.historyLoaded = true
+			g.historyShownScope = scope
 			if reset {
 				g.history = res.Commits
 			} else {
@@ -676,7 +721,18 @@ func (w *Workbench) loadGitHistory(reset bool) {
 				g.detailLoading = false
 				g.detailErr = ""
 			}
+			previousRows := g.graphRows
 			w.rebuildGraphRows()
+			if reset {
+				if sameScope {
+					g.restoreGraphView(previousRows)
+				} else {
+					g.historyList.ScrollTo(0, ui.Start)
+				}
+			}
+			if g.historyLocateHead {
+				w.locateHeadCommit()
+			}
 			w.continueGitCommitLocation()
 		})
 	}()
@@ -690,6 +746,8 @@ func (w *Workbench) toggleHistoryScope() {
 	} else {
 		g.historyScope = gitx.LogAll
 	}
+	g.historyScroll.Y = 0
+	g.historyLocateHead = false
 	g.historyList.ScrollTo(0, ui.Start)
 	w.loadGitHistory(true)
 }
@@ -697,6 +755,7 @@ func (w *Workbench) toggleHistoryScope() {
 // locateHeadCommit scrolls the history graph to the current HEAD commit.
 func (w *Workbench) locateHeadCommit() {
 	g := &w.git
+	g.historyLocateHead = g.historyLoading
 	for i, r := range g.graphRows {
 		if r.kind == graphRowCommit && r.commitIdx < len(g.history) && g.history[r.commitIdx].IsHead {
 			g.historyList.ScrollTo(i, ui.Start)
@@ -771,7 +830,7 @@ func (w *Workbench) toggleCommitExpand(hash string) {
 // expanded commit row.
 func (w *Workbench) rebuildGraphRows() {
 	g := &w.git
-	rows := g.graphRows[:0]
+	rows := make([]gitGraphRow, 0, len(g.history)+1)
 	for i, c := range g.history {
 		rows = append(rows, gitGraphRow{
 			kind:      graphRowCommit,
@@ -1196,6 +1255,18 @@ func (w *Workbench) commit(mode commitMode) {
 		w.showView(viewGit)
 		return
 	}
+	if g.conflicts > 0 {
+		w.toast(locales.GitCommitConflicted())
+		return
+	}
+	if g.integrationBlocked() {
+		if mode == commitPlain {
+			w.continueGitOperation()
+		} else {
+			w.toast(locales.GitOperationInProgress())
+		}
+		return
+	}
 	msg := g.msg
 	if strings.TrimSpace(msg) == "" {
 		w.showView(viewGit)
@@ -1236,7 +1307,7 @@ func (w *Workbench) commit(mode commitMode) {
 // it is pushed.
 func (w *Workbench) undoCommit() {
 	g := &w.git
-	if g.repo == nil || g.busy || !g.hasLast {
+	if g.repo == nil || g.busy || !g.hasLast || g.integrationBlocked() || g.conflicts > 0 {
 		return
 	}
 	subject := g.last.Subject

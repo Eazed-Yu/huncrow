@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"path"
 	"strings"
 	"time"
 
@@ -94,31 +93,9 @@ func (w *Workbench) gitConflictToast(message string) {
 	gen := w.git.gen
 	w.toastAction(message, locales.GitViewConflicts(), func() {
 		if gen == w.git.gen {
-			w.focusFirstGitConflict()
+			w.openGitConflicts(nil)
 		}
 	})
-}
-
-func (w *Workbench) focusFirstGitConflict() {
-	w.showView(viewGit)
-	g := &w.git
-	g.conflictCollapsed = false
-	if len(g.conflictFiles) == 0 {
-		return
-	}
-	file := g.conflictFiles[0].Path
-	for dir := path.Dir(file); dir != "."; dir = path.Dir(dir) {
-		delete(g.changesCollapsed, dir)
-	}
-	g.rebuildChangeRows()
-	g.changesSelection.choose([]string{file}, 0, false, false)
-	for i, row := range g.changesRows[0] {
-		if !row.directory() && row.path == file {
-			g.conflictList.ScrollIntoView(i)
-			g.conflictList.Handle.Focus()
-			break
-		}
-	}
 }
 
 func (w *Workbench) offerGitTerminal(dir, line string) {

@@ -63,6 +63,13 @@ func branchLabel(st gitx.Status) string {
 	return st.Branch
 }
 
+func branchDisplayLabel(st gitx.Status) string {
+	if st.Detached && st.Operation.Kind == gitx.OpRebase {
+		return locales.GitRebaseBranch(nonempty(st.Operation.Head, branchLabel(st)))
+	}
+	return branchLabel(st)
+}
+
 func (w *Workbench) toggleBranches() {
 	b := &w.branches
 	if b.open {

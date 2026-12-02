@@ -99,6 +99,8 @@ func snapshotReload(t *docTab) reloadSnapshot {
 	}
 	if t.st != nil {
 		s.version = t.st.Buffer.Version()
+	} else if t.merge != nil {
+		s.version = t.merge.buffer().Version()
 	}
 	return s
 }
@@ -385,7 +387,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 // it changed: one changed loads again unless t has unsaved changes, which
 // the banner asks about, and one deleted strikes the tab through.
 func (w *Workbench) check(t *docTab) {
-	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings || t.kind == kindDiff {
+	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings || t.kind == kindDiff || t.kind == kindMerge {
 		return
 	}
 	if saving := w.savingTab(t); saving != nil {
@@ -773,6 +775,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 	case kindLoading:
 		ui.Box(c).Grow(1).MinHeight(0)
 	case kindText:
+		w.gitMarkerBanner(c, p, t)
 		w.configure(t, p)
 		w.syncColumnDrag(t)
 		if t.preview && t.dirty() {
@@ -819,6 +822,8 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		w.settingsView(c, p)
 	case kindDiff:
 		w.diffArea(c, p, t)
+	case kindMerge:
+		w.gitMergeView(c, p, t)
 	}
 }
 
@@ -1041,7 +1046,7 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			w.setActiveGroup(gi)
 			w.wrap = !w.wrap
 		})
-		hasFileMenu := t != nil && t.kind != kindSettings && (t.diff == nil || t.diff.mode != diffCompare)
+		hasFileMenu := t != nil && t.kind != kindSettings && t.kind != kindMerge && (t.diff == nil || t.diff.mode != diffCompare)
 		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: !hasFileMenu}.
 			Build(c.Key("editor-tools-" + gs))
 		if hasFileMenu {

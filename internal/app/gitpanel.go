@@ -114,6 +114,7 @@ func (w *Workbench) gitView(c *ui.Context, p *theme.Palette) {
 	}
 	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		w.branchCard(c, p)
+		w.gitOperationStrip(c, p, true)
 		w.gitSummary(c, p)
 		w.gitSections(c, p)
 		w.commitBox(c, p)
@@ -163,7 +164,7 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 	}
 	card.Children(func() {
 		ui.Icon(c, icons.Branch).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
-		ui.Text(c, branchLabel(st)).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
+		ui.Text(c, branchDisplayLabel(st)).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
 		if st.Ahead > 0 || st.Behind > 0 {
 			var parts []string
 			if st.Ahead > 0 {
@@ -424,60 +425,68 @@ func (w *Workbench) gitChangesArea(c *ui.Context, p *theme.Palette, trackedOpen,
 					Across: true,
 					Label:  locales.GitResizeSections(),
 				}
-				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, split.Size(), false)
+				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), &g.trackedList, &g.trackedCollapsed, split.Size(), false)
 				split.Build(c.Key("split-git-sections"))
 				if availH > 0 {
 					g.trackedRatio = max(0.1, min(0.9, g.trackedPx/availH))
 				}
-				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
+				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), &g.untrackedList, &g.untrackedCollapsed, 0, true)
 			case trackedOpen:
-				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), g.trackedFiles, &g.trackedList, &g.trackedCollapsed, false, 0, true)
+				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), &g.trackedList, &g.trackedCollapsed, 0, true)
 				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 				w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
 			case untrackedOpen:
 				w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
 				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), g.untrackedFiles, &g.untrackedList, &g.untrackedCollapsed, false, 0, true)
+				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), &g.untrackedList, &g.untrackedCollapsed, 0, true)
 			}
 		})
 }
 
+const gitConflictViewportRows = int(theme.GitConflictMax-theme.Space4) / int(theme.GitRowHeight)
+
 func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	col := ui.Column(c.Key("git-pane-conflicts")).Shrink(0).AlignItems(ui.Stretch)
+	rows := g.changesRows[0]
+	height := theme.GitGroupHeight
 	if !g.conflictCollapsed {
-		bodyH := min(float32(len(g.conflictFiles))*theme.GitRowHeight+theme.Space8, theme.GitConflictMax)
-		col.Height(theme.GitGroupHeight + bodyH)
+		height += float32(min(len(rows), gitConflictViewportRows))*theme.GitRowHeight + theme.Space4
 	}
-	col.Children(func() {
-		w.gitSectionHeader(c.Key("git-head-conflicts"), p, locales.GitGroupConflicts(), len(g.conflictFiles), &g.conflictCollapsed, true)
-		if g.conflictCollapsed {
-			return
-		}
-		w.gitFileList(c.Key("git-list-conflicts"), p, g.changesRows[0], &g.conflictList, locales.GitGroupConflicts())
-	})
+	w.gitChangePane(c.Key("git-pane-conflicts"), p, locales.GitGroupConflicts(), &g.conflictList, &g.conflictCollapsed, height, false)
 }
 
-func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string, files []gitx.FileStatus, list *ui.ListState, collapsed *bool, conflict bool, fixedH float32, grow bool) {
+func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string, list *ui.ListState, collapsed *bool, fixedH float32, grow bool) {
+	g := &w.git
+	section := 1
+	switch list {
+	case &g.conflictList:
+		section = 0
+	case &g.untrackedList:
+		section = 2
+	}
+	files := [3][]gitx.FileStatus{g.conflictFiles, g.trackedFiles, g.untrackedFiles}
 	pane := ui.Column(c).AlignItems(ui.Stretch).MinHeight(0)
 	if grow {
 		pane.Grow(1)
 	} else {
 		pane.Height(fixedH).Shrink(0)
 	}
+	headerKey, listKey := "head", "list"
+	if section == 0 {
+		headerKey, listKey = "git-head-conflicts", "git-list-conflicts"
+	}
 	pane.Children(func() {
-		w.gitSectionHeader(c.Key("head"), p, title, len(files), collapsed, conflict)
-		if len(files) == 0 {
+		w.gitSectionHeader(c.Key(headerKey), p, title, len(files[section]), collapsed, section == 0)
+		if *collapsed {
+			return
+		}
+		if len(files[section]) == 0 {
 			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(theme.Space8).Children(func() {
 				ui.Text(c, locales.GitSectionEmpty()).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
 			})
 			return
 		}
-		rows := w.git.changesRows[1]
-		if list == &w.git.untrackedList {
-			rows = w.git.changesRows[2]
-		}
-		w.gitFileList(c.Key("list"), p, rows, list, title)
+		w.gitFileList(c.Key(listKey), p, g.changesRows[section], list, title)
 	})
 }
 
@@ -522,10 +531,16 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 			if s := w.shortcut("git.commit"); !s.IsZero() {
 				keys = s.Text
 			}
-			in := ui.TextAreaBase(c.Key("commit-msg"), &g.msg).Bind(&g.msgInput).Grow(1).
+			msg, label, placeholder := &g.msg, locales.GitCommitMessage(), locales.GitCommitPlaceholder(keys)
+			op := g.status.Operation.Kind
+			if operationContinuesWithMessage(op) {
+				msg, label, placeholder = &g.opMsg, locales.GitOpMessage(operationName(op)), locales.GitOpMessagePlaceholder()
+				ui.Text(c, label).FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine()
+			}
+			in := ui.TextAreaBase(c.Key("commit-msg"), msg).Bind(&g.msgInput).Grow(1).
 				Padding(0, theme.ScrollbarGutter, 0, 0).
-				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(locales.GitCommitPlaceholder(keys)).
-				PlaceholderColor(p.Text3).Label(locales.GitCommitMessage())
+				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(placeholder).
+				PlaceholderColor(p.Text3).Label(label)
 			if in.Focused() {
 				box.BorderColor(p.Accent)
 			}
@@ -541,13 +556,8 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 		}
 		ui.Row(c).Gap(theme.Space6).Children(func() {
 			w.commitButton(c, p)
-			moreBtn := IconButton{Icon: icons.ChevronDown, Label: locales.GitCommitOptions(), Framed: true, Disabled: g.busy}.
+			moreBtn := IconButton{Icon: icons.ChevronDown, Label: locales.GitCommitOptions(), Framed: true, Disabled: g.busy || g.integrationBlocked() || g.conflicts > 0}.
 				Build(c.Key("commit-more"))
-			if g.busy {
-				moreBtn.Cursor(ui.CursorDefault)
-			} else {
-				moreBtn.Cursor(ui.CursorPointer)
-			}
 			w.popupMenu(c, p, moreBtn, popupMenuOptions{
 				ID:           "commit-more",
 				At:           ui.AnchorTopEnd,
@@ -564,33 +574,41 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	label := locales.GitCommitFiles(g.staged)
 	switch {
+	case g.integrationBlocked():
+		label = locales.GitOpContinueNamed(operationName(g.status.Operation.Kind))
 	case g.busy:
 		label = locales.GitCommitting()
 	case g.staged == 0 && g.tracked > 0:
 		label = locales.GitCommitAll(g.tracked)
 	}
-	disabled := g.busy || g.staged == 0 && g.tracked == 0
-	b := ui.ButtonBase(c.Key("commit")).Height(theme.CommitButtonH).Grow(1).MinWidth(0).Justify(ui.Center).
-		Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Accent).Label(label).Disabled(disabled)
-	color := p.OnAccent
-	if disabled {
-		b.Background(p.Hover)
-		color = p.Text3
-	} else {
-		b.Cursor(ui.CursorPointer)
-		if b.Hovered() || b.Pressed() {
-			b.Background(p.Hover.Over(p.Accent))
+	disabled := g.writeBlocked() || g.conflicts > 0 || !g.integrationBlocked() && g.staged == 0 && g.tracked == 0
+	anchor := ui.Row(c.Key("commit-tooltip")).Grow(1).MinWidth(0)
+	if g.conflicts > 0 {
+		anchor.Tooltip(locales.GitCommitConflicted())
+	}
+	anchor.Children(func() {
+		b := ui.ButtonBase(c.Key("commit")).Height(theme.CommitButtonH).Grow(1).MinWidth(0).Justify(ui.Center).
+			Gap(theme.Space6).Radius(theme.RadiusM).Background(p.Accent).Label(label).Disabled(disabled)
+		color := p.OnAccent
+		if disabled {
+			b.Background(p.Hover)
+			color = p.Text3
+		} else {
+			b.Cursor(ui.CursorPointer)
+			if b.Hovered() || b.Pressed() {
+				b.Background(p.Hover.Over(p.Accent))
+			}
 		}
-	}
-	if s := w.shortcut("git.commit"); !s.IsZero() {
-		b.Tooltip(locales.TooltipWithShortcut(label, s.Text))
-	}
-	b.Children(func() {
-		ui.Icon(c, icons.Check).FontSize(theme.IconSize).TextColor(color)
-		ui.Text(c, label).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(color).SingleLine().
-			MinWidth(0).Shrink(1)
+		if s := w.shortcut("git.commit"); !s.IsZero() && !disabled {
+			b.Tooltip(locales.TooltipWithShortcut(label, s.Text))
+		}
+		b.Children(func() {
+			ui.Icon(c, icons.Check).FontSize(theme.IconSize).TextColor(color)
+			ui.Text(c, label).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(color).SingleLine().
+				MinWidth(0).Shrink(1)
+		})
+		b.OnClick(func() { w.commit(commitPlain) })
 	})
-	b.OnClick(func() { w.commit(commitPlain) })
 }
 
 // commitMenuEntries builds the menu beside the commit button: committing and
@@ -598,30 +616,31 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) commitMenuEntries() []menuEntry {
 	g := &w.git
 	none := g.staged == 0 && g.tracked == 0
+	blocked := g.writeBlocked() || g.integrationBlocked() || g.conflicts > 0
 	return []menuEntry{
 		{
 			Icon:     icons.Push,
 			Label:    locales.GitCommitAndPush(),
-			Disabled: none,
+			Disabled: blocked || none,
 			Do:       func() { w.commit(commitAndPush) },
 		},
 		{
 			Icon:     icons.Commit,
 			Label:    locales.GitAmend(),
-			Disabled: !g.hasLast,
+			Disabled: blocked || !g.hasLast,
 			Do:       func() { w.commit(commitAmend) },
 		},
 		{
 			Icon:     icons.Signoff,
 			Label:    locales.GitCommitSignoff(),
-			Disabled: none,
+			Disabled: blocked || none,
 			Do:       func() { w.commit(commitSignoff) },
 		},
 		{Sep: true},
 		{
 			Icon:     icons.Discard,
 			Label:    locales.GitUndoCommitLabel(),
-			Disabled: !g.hasLast,
+			Disabled: blocked || !g.hasLast,
 			Do:       w.undoCommit,
 		},
 	}

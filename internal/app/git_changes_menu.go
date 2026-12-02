@@ -41,25 +41,29 @@ func (w *Workbench) changeRowMenu(row gitChangeRow) []menuEntry {
 func (w *Workbench) gitChangeMenu(files []gitx.FileStatus) []menuEntry {
 	cap := gitCapabilities(files)
 	busy := w.git.busy
-	return []menuEntry{
-		{Icon: icons.Add, Label: locales.GitStage(), Disabled: busy || !cap.stage, Do: func() { w.stageChanges(files, false) }},
-		{Icon: icons.Minus, Label: locales.GitUnstage(), Disabled: busy || !cap.unstage, Do: func() { w.stageChanges(files, true) }},
-		{Icon: icons.Diff, Label: locales.GitShowDiff(), Shortcut: w.shortcut("git.showChangesDiff").Text, Disabled: !cap.diff, Do: func() { w.showGitChangeDiffs(files) }},
-		{Icon: icons.OpenFile, Label: locales.GitOpenFile(), Shortcut: w.shortcut("git.openChangesFile").Text, Disabled: !cap.open, Do: func() { w.openGitChangeFiles(files) }},
-		{Icon: icons.Recent, Label: locales.GitStashSelected(), Disabled: busy || len(files) == 0, Do: func() {
+	entries := w.gitConflictMenu(files)
+	if len(entries) > 0 {
+		entries = append(entries, menuEntry{Sep: true})
+	}
+	return append(entries,
+		menuEntry{Icon: icons.Add, Label: locales.GitStage(), Disabled: busy || !cap.stage, Do: func() { w.stageChanges(files, false) }},
+		menuEntry{Icon: icons.Minus, Label: locales.GitUnstage(), Disabled: busy || !cap.unstage, Do: func() { w.stageChanges(files, true) }},
+		menuEntry{Icon: icons.Diff, Label: locales.GitShowDiff(), Shortcut: w.shortcut("git.showChangesDiff").Text, Disabled: !cap.diff, Do: func() { w.showGitChangeDiffs(files) }},
+		menuEntry{Icon: icons.OpenFile, Label: locales.GitOpenFile(), Shortcut: w.shortcut("git.openChangesFile").Text, Disabled: !cap.open, Do: func() { w.openGitChangeFiles(files) }},
+		menuEntry{Icon: icons.Recent, Label: locales.GitStashSelected(), Disabled: busy || len(files) == 0, Do: func() {
 			w.openStashForm(stashChangePaths(files))
 		}},
-		{Icon: icons.Discard, Label: locales.GitRollbackMenu(), Shortcut: w.shortcut("git.rollbackChanges").Text, Danger: true, Disabled: busy || !cap.rollback, Do: func() { w.rollbackGitChanges(files) }},
-		{Sep: true},
-		{Icon: icons.Copy, Label: locales.ActionCopyPath(), Disabled: len(files) == 0, Do: func() { w.copyGitChangePaths(files, true) }},
-		{Icon: icons.Copy, Label: locales.ActionCopyRelativePath(), Disabled: len(files) == 0, Do: func() { w.copyGitChangePaths(files, false) }},
-		{Icon: icons.Files, Label: locales.ActionRevealInFiles(), Disabled: !cap.reveal, Do: func() { w.revealGitChanges(files) }},
-		{Label: locales.GitIgnore(), Disabled: busy || !cap.ignore, Sub: []menuEntry{
+		menuEntry{Icon: icons.Discard, Label: locales.GitRollbackMenu(), Shortcut: w.shortcut("git.rollbackChanges").Text, Danger: true, Disabled: busy || !cap.rollback, Do: func() { w.rollbackGitChanges(files) }},
+		menuEntry{Sep: true},
+		menuEntry{Icon: icons.Copy, Label: locales.ActionCopyPath(), Disabled: len(files) == 0, Do: func() { w.copyGitChangePaths(files, true) }},
+		menuEntry{Icon: icons.Copy, Label: locales.ActionCopyRelativePath(), Disabled: len(files) == 0, Do: func() { w.copyGitChangePaths(files, false) }},
+		menuEntry{Icon: icons.Files, Label: locales.ActionRevealInFiles(), Disabled: !cap.reveal, Do: func() { w.revealGitChanges(files) }},
+		menuEntry{Label: locales.GitIgnore(), Disabled: busy || !cap.ignore, Sub: []menuEntry{
 			{Label: locales.GitIgnoreFile(), Do: func() { w.ignoreGitChanges(files, false) }},
 			{Label: locales.GitIgnoreExtension(), Disabled: !cap.extension, Do: func() { w.ignoreGitChanges(files, true) }},
 		}},
-		{Icon: icons.Delete, Label: locales.ActionDelete(), Disabled: busy || !cap.delete, Danger: true, Do: func() { w.deleteGitChanges(files) }},
-	}
+		menuEntry{Icon: icons.Delete, Label: locales.ActionDelete(), Disabled: busy || !cap.delete, Danger: true, Do: func() { w.deleteGitChanges(files) }},
+	)
 }
 
 func stashChangePaths(files []gitx.FileStatus) []string {

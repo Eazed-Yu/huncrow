@@ -157,7 +157,7 @@ func gitCapabilities(files []gitx.FileStatus) gitChangeCapabilities {
 		cap.stage = cap.stage || !f.Conflict && checkOf(f) != ui.CheckOn
 		cap.unstage = cap.unstage || !f.Conflict && !untracked && f.Index != '.'
 		cap.diff = true
-		cap.open = cap.open || gitChangeHasWorktree(f)
+		cap.open = cap.open || f.Conflict || gitChangeHasWorktree(f)
 		cap.rollback = cap.rollback || !f.Conflict
 		cap.reveal = cap.reveal || gitChangeHasWorktree(f)
 		cap.ignore = cap.ignore || untracked

@@ -37,6 +37,7 @@ const (
 	kindSettings
 	// kindDiff is a diff of a file, whose path diffPath makes.
 	kindDiff
+	kindMerge
 )
 
 // tabInfo is a note on how a text file opened, which the info banner
@@ -79,17 +80,21 @@ type docTab struct {
 	access documentAccess
 	// preview is the tab a single click opens, which the next one
 	// replaces, until it is edited or double-clicked.
-	preview      bool
-	kind         tabKind
-	err          error
-	st           *editor.State
-	tabHandle    ui.Handle
-	editorHandle ui.Handle
-	editorBounds ui.Rect
-	gutterGen    uint64
-	img          ui.ImageSource
-	animated     bool
-	media        tabMedia
+	preview       bool
+	kind          tabKind
+	merge         *gitMergeTab
+	markerBuf     *editor.Buffer
+	markerVersion uint64
+	hasMarkers    bool
+	err           error
+	st            *editor.State
+	tabHandle     ui.Handle
+	editorHandle  ui.Handle
+	editorBounds  ui.Rect
+	gutterGen     uint64
+	img           ui.ImageSource
+	animated      bool
+	media         tabMedia
 	// imgW and imgH are the image's size in pixels, 0 when unknown.
 	imgW, imgH int
 	info       tabInfo
@@ -175,6 +180,9 @@ type docTab struct {
 }
 
 func (t *docTab) dirty() bool {
+	if t.merge != nil {
+		return t.merge.model.changed || t.merge.buffer().Modified()
+	}
 	if t.recovered {
 		return true
 	}
@@ -224,6 +232,8 @@ func (t *docTab) name() string {
 		return locales.SettingsTitle()
 	case kindDiff:
 		return diffTabName(t.diff)
+	case kindMerge:
+		return mergeTabName(t)
 	}
 	return filepath.Base(t.path)
 }
@@ -235,6 +245,8 @@ func (t *docTab) file() string {
 		return ""
 	case kindDiff:
 		return t.diff.file
+	case kindMerge:
+		return t.merge.file
 	}
 	return t.path
 }
@@ -311,7 +323,7 @@ func (w *Workbench) place() navEntry {
 	if t == nil {
 		return navEntry{}
 	}
-	if t.kind == kindDiff {
+	if t.kind == kindDiff || t.kind == kindMerge {
 		return navEntry{}
 	}
 	e := navEntry{Path: t.path, access: t.access}
@@ -718,7 +730,7 @@ func (w *Workbench) tabOverflowMenuEntriesFor(gi int) []menuEntry {
 		switch t.kind {
 		case kindSettings:
 			entry.Icon = icons.Settings
-		case kindDiff:
+		case kindDiff, kindMerge:
 			entry.Icon = icons.Diff
 		default:
 			entry.Image = fileicons.Lookup(name, false, false)
@@ -752,7 +764,7 @@ func (w *Workbench) tabsMenuEntriesFor(gi int) []menuEntry {
 			Icon:     icons.SplitEditor,
 			Label:    splitLabelSplitRight(),
 			Shortcut: w.shortcut("editor.split").Text,
-			Disabled: activeID == 0,
+			Disabled: activeID == 0 || w.activeTabIn(gi).merge != nil,
 			Do: func() {
 				if id := w.activeTabIDIn(gi); id != 0 {
 					w.setActiveGroup(gi)
@@ -944,6 +956,7 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 			Icon:     icons.SplitEditor,
 			Label:    splitLabelSplitRight(),
 			Shortcut: w.shortcut("editor.split").Text,
+			Disabled: t.merge != nil,
 			Do:       func() { w.splitTab(id) },
 		},
 		menuEntry{
@@ -1031,6 +1044,8 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 	switch t.kind {
 	case kindSettings:
 		b.Tooltip(name)
+	case kindMerge:
+		b.Tooltip(w.relPath(t.merge.file))
 	case kindDiff:
 		if t.diff.mode == diffCompare {
 			b.Tooltip(name)
@@ -1067,7 +1082,7 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		switch t.kind {
 		case kindSettings:
 			ui.Icon(c, icons.Settings).FontSize(theme.TabIconSize).TextColor(iconColor).Shrink(0)
-		case kindDiff:
+		case kindDiff, kindMerge:
 			ui.Icon(c, icons.Diff).FontSize(theme.TabIconSize).TextColor(iconColor).Shrink(0)
 		default:
 			ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.TabIconSize, theme.TabIconSize).Shrink(0)

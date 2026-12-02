@@ -157,18 +157,16 @@ func TestGitStashRefreshAndConflictAction(t *testing.T) {
 		t.Fatalf("selected stash paths = %v", got)
 	}
 	w := &Workbench{}
+	w.git.repo, w.git.conflicts = &gitx.Repo{}, 1
 	w.git.conflictFiles = []gitx.FileStatus{{Path: "dir/merge.txt", Conflict: true}}
-	w.git.changesCollapsed = map[string]bool{"dir": true}
-	w.git.changesTree, w.git.conflictCollapsed = true, true
-	w.git.rebuildChangeRows()
 	w.gitConflictToast(locales.GitStashConflict())
 	toast := w.toasts[0]
 	if toast.Title != locales.GitStashConflict() || toast.Action != locales.GitViewConflicts() || toast.Timeout <= 0 {
 		t.Fatalf("stash conflict toast = %+v", toast)
 	}
 	toast.OnAction()
-	if w.view != viewGit || w.git.conflictCollapsed || !w.git.changesSelection.paths["dir/merge.txt"] {
-		t.Fatal("conflict action did not expose and select the first conflict")
+	if d := w.git.conflictDialog; d == nil || !d.open || !slices.Equal(d.selected(), []string{"dir/merge.txt"}) {
+		t.Fatal("conflict action did not open the dialog and select the first conflict")
 	}
 }
 

@@ -159,7 +159,7 @@ func (w *Workbench) continueClose() {
 
 func (w *Workbench) closeBlockedByIO(ids []int) bool {
 	for _, id := range ids {
-		if t := w.tab(id); t != nil && (w.savingTab(t) != nil || w.tree.changingPath(t.path)) {
+		if t := w.tab(id); t != nil && (w.savingTab(t) != nil || t.merge != nil && t.merge.saving || w.tree.changingPath(t.path)) {
 			return true
 		}
 	}

@@ -15655,3 +15655,1041 @@ func GitCheckoutCommit() string { return In(i18n.Locale()).GitCheckoutCommit() }
 func (msgs Messages) GitCheckoutCommit() string {
 	return Catalog.Format(msgs.locale, "gitCheckoutCommit", nil)
 }
+
+// GitOpMerge says "Merge"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Merge
+func GitOpMerge() string { return In(i18n.Locale()).GitOpMerge() }
+
+// GitOpMerge says "Merge"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Merge
+func (msgs Messages) GitOpMerge() string {
+	return Catalog.Format(msgs.locale, "gitOpMerge", nil)
+}
+
+// GitOpRebase says "Rebase"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Rebase
+func GitOpRebase() string { return In(i18n.Locale()).GitOpRebase() }
+
+// GitOpRebase says "Rebase"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Rebase
+func (msgs Messages) GitOpRebase() string {
+	return Catalog.Format(msgs.locale, "gitOpRebase", nil)
+}
+
+// GitOpCherryPick says "Cherry-pick"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Cherry-pick
+func GitOpCherryPick() string { return In(i18n.Locale()).GitOpCherryPick() }
+
+// GitOpCherryPick says "Cherry-pick"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Cherry-pick
+func (msgs Messages) GitOpCherryPick() string {
+	return Catalog.Format(msgs.locale, "gitOpCherryPick", nil)
+}
+
+// GitOpRevert says "Revert"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Revert
+func GitOpRevert() string { return In(i18n.Locale()).GitOpRevert() }
+
+// GitOpRevert says "Revert"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Revert
+func (msgs Messages) GitOpRevert() string {
+	return Catalog.Format(msgs.locale, "gitOpRevert", nil)
+}
+
+// GitOpMerging says "Merging {source} into {target}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Merging {source} into {target}
+func GitOpMerging(source string, target string) string {
+	return In(i18n.Locale()).GitOpMerging(source, target)
+}
+
+// GitOpMerging says "Merging {source} into {target}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Merging {source} into {target}
+func (msgs Messages) GitOpMerging(source string, target string) string {
+	return Catalog.Format(msgs.locale, "gitOpMerging", map[string]any{"source": source, "target": target})
+}
+
+// GitOpRebasing says "Rebasing {head} onto {onto}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Rebasing {head} onto {onto}
+func GitOpRebasing(head string, onto string) string {
+	return In(i18n.Locale()).GitOpRebasing(head, onto)
+}
+
+// GitOpRebasing says "Rebasing {head} onto {onto}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Rebasing {head} onto {onto}
+func (msgs Messages) GitOpRebasing(head string, onto string) string {
+	return Catalog.Format(msgs.locale, "gitOpRebasing", map[string]any{"head": head, "onto": onto})
+}
+
+// GitOpRebasingStep says "Rebasing {head} onto {onto} (step {step}/{total})"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Rebasing {head} onto {onto} (step
+// {step}/{total})
+func GitOpRebasingStep(head string, onto string, step int, total int) string {
+	return In(i18n.Locale()).GitOpRebasingStep(head, onto, step, total)
+}
+
+// GitOpRebasingStep says "Rebasing {head} onto {onto} (step {step}/{total})"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Rebasing {head} onto {onto} (step
+// {step}/{total})
+func (msgs Messages) GitOpRebasingStep(head string, onto string, step int, total int) string {
+	return Catalog.Format(msgs.locale, "gitOpRebasingStep", map[string]any{"head": head, "onto": onto, "step": step, "total": total})
+}
+
+// GitOpStopped says "Stopped at {commit} for editing"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Stopped at {commit} for editing
+func GitOpStopped(commit string) string { return In(i18n.Locale()).GitOpStopped(commit) }
+
+// GitOpStopped says "Stopped at {commit} for editing"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Stopped at {commit} for editing
+func (msgs Messages) GitOpStopped(commit string) string {
+	return Catalog.Format(msgs.locale, "gitOpStopped", map[string]any{"commit": commit})
+}
+
+// GitOpCherryPicking says "Cherry-picking"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Cherry-picking
+func GitOpCherryPicking() string { return In(i18n.Locale()).GitOpCherryPicking() }
+
+// GitOpCherryPicking says "Cherry-picking"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Cherry-picking
+func (msgs Messages) GitOpCherryPicking() string {
+	return Catalog.Format(msgs.locale, "gitOpCherryPicking", nil)
+}
+
+// GitOpReverting says "Reverting"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Reverting
+func GitOpReverting() string { return In(i18n.Locale()).GitOpReverting() }
+
+// GitOpReverting says "Reverting"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Reverting
+func (msgs Messages) GitOpReverting() string {
+	return Catalog.Format(msgs.locale, "gitOpReverting", nil)
+}
+
+// GitOpWithSubject says "{operation} · {subject}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. {operation} · {subject}
+func GitOpWithSubject(operation string, subject string) string {
+	return In(i18n.Locale()).GitOpWithSubject(operation, subject)
+}
+
+// GitOpWithSubject says "{operation} · {subject}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. {operation} · {subject}
+func (msgs Messages) GitOpWithSubject(operation string, subject string) string {
+	return Catalog.Format(msgs.locale, "gitOpWithSubject", map[string]any{"operation": operation, "subject": subject})
+}
+
+// GitOpMessage says "{operation} commit message"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. {operation} commit message
+func GitOpMessage(operation string) string { return In(i18n.Locale()).GitOpMessage(operation) }
+
+// GitOpMessage says "{operation} commit message"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. {operation} commit message
+func (msgs Messages) GitOpMessage(operation string) string {
+	return Catalog.Format(msgs.locale, "gitOpMessage", map[string]any{"operation": operation})
+}
+
+// GitOpMessagePlaceholder says "Describe this change"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Describe this change
+func GitOpMessagePlaceholder() string { return In(i18n.Locale()).GitOpMessagePlaceholder() }
+
+// GitOpMessagePlaceholder says "Describe this change"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Describe this change
+func (msgs Messages) GitOpMessagePlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitOpMessagePlaceholder", nil)
+}
+
+// GitOpContinue says "Continue"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Continue
+func GitOpContinue() string { return In(i18n.Locale()).GitOpContinue() }
+
+// GitOpContinue says "Continue"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Continue
+func (msgs Messages) GitOpContinue() string {
+	return Catalog.Format(msgs.locale, "gitOpContinue", nil)
+}
+
+// GitOpContinueNamed says "Continue {operation}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Continue {operation}
+func GitOpContinueNamed(operation string) string {
+	return In(i18n.Locale()).GitOpContinueNamed(operation)
+}
+
+// GitOpContinueNamed says "Continue {operation}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Continue {operation}
+func (msgs Messages) GitOpContinueNamed(operation string) string {
+	return Catalog.Format(msgs.locale, "gitOpContinueNamed", map[string]any{"operation": operation})
+}
+
+// GitOpSkip says "Skip this step"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Skip this step
+func GitOpSkip() string { return In(i18n.Locale()).GitOpSkip() }
+
+// GitOpSkip says "Skip this step"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Skip this step
+func (msgs Messages) GitOpSkip() string {
+	return Catalog.Format(msgs.locale, "gitOpSkip", nil)
+}
+
+// GitOpAbort says "Abort"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Abort
+func GitOpAbort() string { return In(i18n.Locale()).GitOpAbort() }
+
+// GitOpAbort says "Abort"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Abort
+func (msgs Messages) GitOpAbort() string {
+	return Catalog.Format(msgs.locale, "gitOpAbort", nil)
+}
+
+// GitOpAbortTitle says "Abort {operation}?"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Abort {operation}?
+func GitOpAbortTitle(operation string) string { return In(i18n.Locale()).GitOpAbortTitle(operation) }
+
+// GitOpAbortTitle says "Abort {operation}?"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Abort {operation}?
+func (msgs Messages) GitOpAbortTitle(operation string) string {
+	return Catalog.Format(msgs.locale, "gitOpAbortTitle", map[string]any{"operation": operation})
+}
+
+// GitOpAbortHint says "Git will restore the state from before this operation."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Git will restore the state from before this
+// operation.
+func GitOpAbortHint() string { return In(i18n.Locale()).GitOpAbortHint() }
+
+// GitOpAbortHint says "Git will restore the state from before this operation."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Git will restore the state from before this
+// operation.
+func (msgs Messages) GitOpAbortHint() string {
+	return Catalog.Format(msgs.locale, "gitOpAbortHint", nil)
+}
+
+// GitOpAborted says "{operation} aborted."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. {operation} aborted.
+func GitOpAborted(operation string) string { return In(i18n.Locale()).GitOpAborted(operation) }
+
+// GitOpAborted says "{operation} aborted."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. {operation} aborted.
+func (msgs Messages) GitOpAborted(operation string) string {
+	return Catalog.Format(msgs.locale, "gitOpAborted", map[string]any{"operation": operation})
+}
+
+// GitOpCompleted says "{operation} completed."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. {operation} completed.
+func GitOpCompleted(operation string) string { return In(i18n.Locale()).GitOpCompleted(operation) }
+
+// GitOpCompleted says "{operation} completed."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. {operation} completed.
+func (msgs Messages) GitOpCompleted(operation string) string {
+	return Catalog.Format(msgs.locale, "gitOpCompleted", map[string]any{"operation": operation})
+}
+
+// GitOpConflictedAgain says "The operation stopped at another conflict."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. The operation stopped at another conflict.
+func GitOpConflictedAgain() string { return In(i18n.Locale()).GitOpConflictedAgain() }
+
+// GitOpConflictedAgain says "The operation stopped at another conflict."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. The operation stopped at another conflict.
+func (msgs Messages) GitOpConflictedAgain() string {
+	return Catalog.Format(msgs.locale, "gitOpConflictedAgain", nil)
+}
+
+// GitCommitConflicted says "Resolve conflicts before committing."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Resolve conflicts before committing.
+func GitCommitConflicted() string { return In(i18n.Locale()).GitCommitConflicted() }
+
+// GitCommitConflicted says "Resolve conflicts before committing."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Resolve conflicts before committing.
+func (msgs Messages) GitCommitConflicted() string {
+	return Catalog.Format(msgs.locale, "gitCommitConflicted", nil)
+}
+
+// GitConflictCount says "{count, plural, one {# conflicting file} other {# conflicting files}}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. {count, plural, one {# conflicting file}
+// other {# conflicting files}}
+func GitConflictCount(count int) string { return In(i18n.Locale()).GitConflictCount(count) }
+
+// GitConflictCount says "{count, plural, one {# conflicting file} other {# conflicting files}}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. {count, plural, one {# conflicting file}
+// other {# conflicting files}}
+func (msgs Messages) GitConflictCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitConflictCount", map[string]any{"count": count})
+}
+
+// GitConflictBothModified says "Both modified"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Both modified
+func GitConflictBothModified() string { return In(i18n.Locale()).GitConflictBothModified() }
+
+// GitConflictBothModified says "Both modified"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Both modified
+func (msgs Messages) GitConflictBothModified() string {
+	return Catalog.Format(msgs.locale, "gitConflictBothModified", nil)
+}
+
+// GitConflictBothAdded says "Both added"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Both added
+func GitConflictBothAdded() string { return In(i18n.Locale()).GitConflictBothAdded() }
+
+// GitConflictBothAdded says "Both added"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Both added
+func (msgs Messages) GitConflictBothAdded() string {
+	return Catalog.Format(msgs.locale, "gitConflictBothAdded", nil)
+}
+
+// GitConflictDeletedByUs says "Deleted by us"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Deleted by us
+func GitConflictDeletedByUs() string { return In(i18n.Locale()).GitConflictDeletedByUs() }
+
+// GitConflictDeletedByUs says "Deleted by us"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Deleted by us
+func (msgs Messages) GitConflictDeletedByUs() string {
+	return Catalog.Format(msgs.locale, "gitConflictDeletedByUs", nil)
+}
+
+// GitConflictDeletedByThem says "Deleted by them"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Deleted by them
+func GitConflictDeletedByThem() string { return In(i18n.Locale()).GitConflictDeletedByThem() }
+
+// GitConflictDeletedByThem says "Deleted by them"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Deleted by them
+func (msgs Messages) GitConflictDeletedByThem() string {
+	return Catalog.Format(msgs.locale, "gitConflictDeletedByThem", nil)
+}
+
+// GitConflictAddedByUs says "Added by us"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Added by us
+func GitConflictAddedByUs() string { return In(i18n.Locale()).GitConflictAddedByUs() }
+
+// GitConflictAddedByUs says "Added by us"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Added by us
+func (msgs Messages) GitConflictAddedByUs() string {
+	return Catalog.Format(msgs.locale, "gitConflictAddedByUs", nil)
+}
+
+// GitConflictAddedByThem says "Added by them"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Added by them
+func GitConflictAddedByThem() string { return In(i18n.Locale()).GitConflictAddedByThem() }
+
+// GitConflictAddedByThem says "Added by them"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Added by them
+func (msgs Messages) GitConflictAddedByThem() string {
+	return Catalog.Format(msgs.locale, "gitConflictAddedByThem", nil)
+}
+
+// GitConflictBothDeleted says "Both deleted"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Both deleted
+func GitConflictBothDeleted() string { return In(i18n.Locale()).GitConflictBothDeleted() }
+
+// GitConflictBothDeleted says "Both deleted"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Both deleted
+func (msgs Messages) GitConflictBothDeleted() string {
+	return Catalog.Format(msgs.locale, "gitConflictBothDeleted", nil)
+}
+
+// GitConflictMissingSide says "This conflict can only be resolved by accepting one side."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. This conflict can only be resolved by
+// accepting one side.
+func GitConflictMissingSide() string { return In(i18n.Locale()).GitConflictMissingSide() }
+
+// GitConflictMissingSide says "This conflict can only be resolved by accepting one side."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. This conflict can only be resolved by
+// accepting one side.
+func (msgs Messages) GitConflictMissingSide() string {
+	return Catalog.Format(msgs.locale, "gitConflictMissingSide", nil)
+}
+
+// GitConflictNotText says "This file cannot be merged as text. Accept either side."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. This file cannot be merged as text. Accept
+// either side.
+func GitConflictNotText() string { return In(i18n.Locale()).GitConflictNotText() }
+
+// GitConflictNotText says "This file cannot be merged as text. Accept either side."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. This file cannot be merged as text. Accept
+// either side.
+func (msgs Messages) GitConflictNotText() string {
+	return Catalog.Format(msgs.locale, "gitConflictNotText", nil)
+}
+
+// GitConflictsResolved says "All conflicts resolved."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. All conflicts resolved.
+func GitConflictsResolved() string { return In(i18n.Locale()).GitConflictsResolved() }
+
+// GitConflictsResolved says "All conflicts resolved."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. All conflicts resolved.
+func (msgs Messages) GitConflictsResolved() string {
+	return Catalog.Format(msgs.locale, "gitConflictsResolved", nil)
+}
+
+// GitConflictOurs says "Ours"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Ours
+func GitConflictOurs() string { return In(i18n.Locale()).GitConflictOurs() }
+
+// GitConflictOurs says "Ours"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Ours
+func (msgs Messages) GitConflictOurs() string {
+	return Catalog.Format(msgs.locale, "gitConflictOurs", nil)
+}
+
+// GitConflictTheirs says "Theirs"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Theirs
+func GitConflictTheirs() string { return In(i18n.Locale()).GitConflictTheirs() }
+
+// GitConflictTheirs says "Theirs"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Theirs
+func (msgs Messages) GitConflictTheirs() string {
+	return Catalog.Format(msgs.locale, "gitConflictTheirs", nil)
+}
+
+// GitConflictOursLabel says "Ours: {name}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Ours: {name}
+func GitConflictOursLabel(name string) string { return In(i18n.Locale()).GitConflictOursLabel(name) }
+
+// GitConflictOursLabel says "Ours: {name}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Ours: {name}
+func (msgs Messages) GitConflictOursLabel(name string) string {
+	return Catalog.Format(msgs.locale, "gitConflictOursLabel", map[string]any{"name": name})
+}
+
+// GitConflictTheirsLabel says "Theirs: {name}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Theirs: {name}
+func GitConflictTheirsLabel(name string) string {
+	return In(i18n.Locale()).GitConflictTheirsLabel(name)
+}
+
+// GitConflictTheirsLabel says "Theirs: {name}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Theirs: {name}
+func (msgs Messages) GitConflictTheirsLabel(name string) string {
+	return Catalog.Format(msgs.locale, "gitConflictTheirsLabel", map[string]any{"name": name})
+}
+
+// GitConflictSelectOne says "Select one file to open the merge tool."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Select one file to open the merge tool.
+func GitConflictSelectOne() string { return In(i18n.Locale()).GitConflictSelectOne() }
+
+// GitConflictSelectOne says "Select one file to open the merge tool."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Select one file to open the merge tool.
+func (msgs Messages) GitConflictSelectOne() string {
+	return Catalog.Format(msgs.locale, "gitConflictSelectOne", nil)
+}
+
+// GitConflictAcceptOurs says "Accept Ours"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Accept Ours
+func GitConflictAcceptOurs() string { return In(i18n.Locale()).GitConflictAcceptOurs() }
+
+// GitConflictAcceptOurs says "Accept Ours"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Accept Ours
+func (msgs Messages) GitConflictAcceptOurs() string {
+	return Catalog.Format(msgs.locale, "gitConflictAcceptOurs", nil)
+}
+
+// GitConflictAcceptTheirs says "Accept Theirs"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Accept Theirs
+func GitConflictAcceptTheirs() string { return In(i18n.Locale()).GitConflictAcceptTheirs() }
+
+// GitConflictAcceptTheirs says "Accept Theirs"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Accept Theirs
+func (msgs Messages) GitConflictAcceptTheirs() string {
+	return Catalog.Format(msgs.locale, "gitConflictAcceptTheirs", nil)
+}
+
+// GitConflictMerge says "Merge…"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Merge…
+func GitConflictMerge() string { return In(i18n.Locale()).GitConflictMerge() }
+
+// GitConflictMerge says "Merge…"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Merge…
+func (msgs Messages) GitConflictMerge() string {
+	return Catalog.Format(msgs.locale, "gitConflictMerge", nil)
+}
+
+// GitConflictOpenMerge says "Open Merge Tool"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Open Merge Tool
+func GitConflictOpenMerge() string { return In(i18n.Locale()).GitConflictOpenMerge() }
+
+// GitConflictOpenMerge says "Open Merge Tool"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Open Merge Tool
+func (msgs Messages) GitConflictOpenMerge() string {
+	return Catalog.Format(msgs.locale, "gitConflictOpenMerge", nil)
+}
+
+// GitConflictMarkResolved says "Mark as Resolved"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Mark as Resolved
+func GitConflictMarkResolved() string { return In(i18n.Locale()).GitConflictMarkResolved() }
+
+// GitConflictMarkResolved says "Mark as Resolved"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Mark as Resolved
+func (msgs Messages) GitConflictMarkResolved() string {
+	return Catalog.Format(msgs.locale, "gitConflictMarkResolved", nil)
+}
+
+// GitConflictFileMarkers says "This file contains conflict markers."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. This file contains conflict markers.
+func GitConflictFileMarkers() string { return In(i18n.Locale()).GitConflictFileMarkers() }
+
+// GitConflictFileMarkers says "This file contains conflict markers."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. This file contains conflict markers.
+func (msgs Messages) GitConflictFileMarkers() string {
+	return Catalog.Format(msgs.locale, "gitConflictFileMarkers", nil)
+}
+
+// GitConflictForceTitle says "Mark as resolved with conflict markers?"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Mark as resolved with conflict markers?
+func GitConflictForceTitle() string { return In(i18n.Locale()).GitConflictForceTitle() }
+
+// GitConflictForceTitle says "Mark as resolved with conflict markers?"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Mark as resolved with conflict markers?
+func (msgs Messages) GitConflictForceTitle() string {
+	return Catalog.Format(msgs.locale, "gitConflictForceTitle", nil)
+}
+
+// GitConflictForceHint says "The result still contains conflict markers."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. The result still contains conflict markers.
+func GitConflictForceHint() string { return In(i18n.Locale()).GitConflictForceHint() }
+
+// GitConflictForceHint says "The result still contains conflict markers."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. The result still contains conflict markers.
+func (msgs Messages) GitConflictForceHint() string {
+	return Catalog.Format(msgs.locale, "gitConflictForceHint", nil)
+}
+
+// GitMergeTab says "Merge: {name}"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Merge: {name}
+func GitMergeTab(name string) string { return In(i18n.Locale()).GitMergeTab(name) }
+
+// GitMergeTab says "Merge: {name}"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Merge: {name}
+func (msgs Messages) GitMergeTab(name string) string {
+	return Catalog.Format(msgs.locale, "gitMergeTab", map[string]any{"name": name})
+}
+
+// GitMergeResult says "Result"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Result
+func GitMergeResult() string { return In(i18n.Locale()).GitMergeResult() }
+
+// GitMergeResult says "Result"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Result
+func (msgs Messages) GitMergeResult() string {
+	return Catalog.Format(msgs.locale, "gitMergeResult", nil)
+}
+
+// GitMergePrev says "Previous Difference"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Previous Difference
+func GitMergePrev() string { return In(i18n.Locale()).GitMergePrev() }
+
+// GitMergePrev says "Previous Difference"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Previous Difference
+func (msgs Messages) GitMergePrev() string {
+	return Catalog.Format(msgs.locale, "gitMergePrev", nil)
+}
+
+// GitMergeNext says "Next Difference"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Next Difference
+func GitMergeNext() string { return In(i18n.Locale()).GitMergeNext() }
+
+// GitMergeNext says "Next Difference"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Next Difference
+func (msgs Messages) GitMergeNext() string {
+	return Catalog.Format(msgs.locale, "gitMergeNext", nil)
+}
+
+// GitMergeApplyOurs says "Apply Ours"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Apply Ours
+func GitMergeApplyOurs() string { return In(i18n.Locale()).GitMergeApplyOurs() }
+
+// GitMergeApplyOurs says "Apply Ours"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Apply Ours
+func (msgs Messages) GitMergeApplyOurs() string {
+	return Catalog.Format(msgs.locale, "gitMergeApplyOurs", nil)
+}
+
+// GitMergeApplyTheirs says "Apply Theirs"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Apply Theirs
+func GitMergeApplyTheirs() string { return In(i18n.Locale()).GitMergeApplyTheirs() }
+
+// GitMergeApplyTheirs says "Apply Theirs"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Apply Theirs
+func (msgs Messages) GitMergeApplyTheirs() string {
+	return Catalog.Format(msgs.locale, "gitMergeApplyTheirs", nil)
+}
+
+// GitMergeIgnore says "Ignore Change"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Ignore Change
+func GitMergeIgnore() string { return In(i18n.Locale()).GitMergeIgnore() }
+
+// GitMergeIgnore says "Ignore Change"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Ignore Change
+func (msgs Messages) GitMergeIgnore() string {
+	return Catalog.Format(msgs.locale, "gitMergeIgnore", nil)
+}
+
+// GitMergeNonConflicting says "Apply Non-conflicting Changes"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Apply Non-conflicting Changes
+func GitMergeNonConflicting() string { return In(i18n.Locale()).GitMergeNonConflicting() }
+
+// GitMergeNonConflicting says "Apply Non-conflicting Changes"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Apply Non-conflicting Changes
+func (msgs Messages) GitMergeNonConflicting() string {
+	return Catalog.Format(msgs.locale, "gitMergeNonConflicting", nil)
+}
+
+// GitMergeNonConflictingAll says "Apply All"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Apply All
+func GitMergeNonConflictingAll() string { return In(i18n.Locale()).GitMergeNonConflictingAll() }
+
+// GitMergeNonConflictingAll says "Apply All"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Apply All
+func (msgs Messages) GitMergeNonConflictingAll() string {
+	return Catalog.Format(msgs.locale, "gitMergeNonConflictingAll", nil)
+}
+
+// GitMergeMagic says "Resolve Simple Conflicts"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Resolve Simple Conflicts
+func GitMergeMagic() string { return In(i18n.Locale()).GitMergeMagic() }
+
+// GitMergeMagic says "Resolve Simple Conflicts"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Resolve Simple Conflicts
+func (msgs Messages) GitMergeMagic() string {
+	return Catalog.Format(msgs.locale, "gitMergeMagic", nil)
+}
+
+// GitMergeRemaining says "{conflicts} conflicts, {changes} changes remaining"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. {conflicts} conflicts, {changes} changes
+// remaining
+func GitMergeRemaining(conflicts int, changes int) string {
+	return In(i18n.Locale()).GitMergeRemaining(conflicts, changes)
+}
+
+// GitMergeRemaining says "{conflicts} conflicts, {changes} changes remaining"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. {conflicts} conflicts, {changes} changes
+// remaining
+func (msgs Messages) GitMergeRemaining(conflicts int, changes int) string {
+	return Catalog.Format(msgs.locale, "gitMergeRemaining", map[string]any{"conflicts": conflicts, "changes": changes})
+}
+
+// GitMergeAcceptLeft says "Accept Left"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Accept Left
+func GitMergeAcceptLeft() string { return In(i18n.Locale()).GitMergeAcceptLeft() }
+
+// GitMergeAcceptLeft says "Accept Left"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Accept Left
+func (msgs Messages) GitMergeAcceptLeft() string {
+	return Catalog.Format(msgs.locale, "gitMergeAcceptLeft", nil)
+}
+
+// GitMergeAcceptRight says "Accept Right"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Accept Right
+func GitMergeAcceptRight() string { return In(i18n.Locale()).GitMergeAcceptRight() }
+
+// GitMergeAcceptRight says "Accept Right"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Accept Right
+func (msgs Messages) GitMergeAcceptRight() string {
+	return Catalog.Format(msgs.locale, "gitMergeAcceptRight", nil)
+}
+
+// GitMergeApply says "Apply"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Apply
+func GitMergeApply() string { return In(i18n.Locale()).GitMergeApply() }
+
+// GitMergeApply says "Apply"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Apply
+func (msgs Messages) GitMergeApply() string {
+	return Catalog.Format(msgs.locale, "gitMergeApply", nil)
+}
+
+// GitMergeDiscardTitle says "Discard the merge result?"
+// in the language the app shows.
+//
+// Git conflict-resolution UI. Discard the merge result?
+func GitMergeDiscardTitle() string { return In(i18n.Locale()).GitMergeDiscardTitle() }
+
+// GitMergeDiscardTitle says "Discard the merge result?"
+// in the language of msgs.
+//
+// Git conflict-resolution UI. Discard the merge result?
+func (msgs Messages) GitMergeDiscardTitle() string {
+	return Catalog.Format(msgs.locale, "gitMergeDiscardTitle", nil)
+}
+
+// GitMergeDiscardHint says "This merge tab contains unapplied changes."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. This merge tab contains unapplied changes.
+func GitMergeDiscardHint() string { return In(i18n.Locale()).GitMergeDiscardHint() }
+
+// GitMergeDiscardHint says "This merge tab contains unapplied changes."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. This merge tab contains unapplied changes.
+func (msgs Messages) GitMergeDiscardHint() string {
+	return Catalog.Format(msgs.locale, "gitMergeDiscardHint", nil)
+}
+
+// GitMergeOutdated says "The conflict has changed. Reopen it to merge the latest versions."
+// in the language the app shows.
+//
+// Git conflict-resolution UI. The conflict has changed. Reopen it to merge
+// the latest versions.
+func GitMergeOutdated() string { return In(i18n.Locale()).GitMergeOutdated() }
+
+// GitMergeOutdated says "The conflict has changed. Reopen it to merge the latest versions."
+// in the language of msgs.
+//
+// Git conflict-resolution UI. The conflict has changed. Reopen it to merge
+// the latest versions.
+func (msgs Messages) GitMergeOutdated() string {
+	return Catalog.Format(msgs.locale, "gitMergeOutdated", nil)
+}
+
+// GitRebaseBranch says "{branch} (rebasing)"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitRebaseBranch(branch string) string { return In(i18n.Locale()).GitRebaseBranch(branch) }
+
+// GitRebaseBranch says "{branch} (rebasing)"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitRebaseBranch(branch string) string {
+	return Catalog.Format(msgs.locale, "gitRebaseBranch", map[string]any{"branch": branch})
+}
+
+// GitConflictNameColumn says "Name"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitConflictNameColumn() string { return In(i18n.Locale()).GitConflictNameColumn() }
+
+// GitConflictNameColumn says "Name"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitConflictNameColumn() string {
+	return Catalog.Format(msgs.locale, "gitConflictNameColumn", nil)
+}
+
+// GitConflictOursColumn says "Ours ({name})"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitConflictOursColumn(name string) string { return In(i18n.Locale()).GitConflictOursColumn(name) }
+
+// GitConflictOursColumn says "Ours ({name})"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitConflictOursColumn(name string) string {
+	return Catalog.Format(msgs.locale, "gitConflictOursColumn", map[string]any{"name": name})
+}
+
+// GitConflictTheirsColumn says "Theirs ({name})"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitConflictTheirsColumn(name string) string {
+	return In(i18n.Locale()).GitConflictTheirsColumn(name)
+}
+
+// GitConflictTheirsColumn says "Theirs ({name})"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitConflictTheirsColumn(name string) string {
+	return Catalog.Format(msgs.locale, "gitConflictTheirsColumn", map[string]any{"name": name})
+}
+
+// GitConflictSideModified says "Modified"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitConflictSideModified() string { return In(i18n.Locale()).GitConflictSideModified() }
+
+// GitConflictSideModified says "Modified"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitConflictSideModified() string {
+	return Catalog.Format(msgs.locale, "gitConflictSideModified", nil)
+}
+
+// GitConflictSideDeleted says "Deleted"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitConflictSideDeleted() string { return In(i18n.Locale()).GitConflictSideDeleted() }
+
+// GitConflictSideDeleted says "Deleted"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitConflictSideDeleted() string {
+	return Catalog.Format(msgs.locale, "gitConflictSideDeleted", nil)
+}
+
+// GitConflictSideAdded says "Added"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitConflictSideAdded() string { return In(i18n.Locale()).GitConflictSideAdded() }
+
+// GitConflictSideAdded says "Added"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitConflictSideAdded() string {
+	return Catalog.Format(msgs.locale, "gitConflictSideAdded", nil)
+}
+
+// GitConflictSideAbsent says "—"
+// in the language the app shows.
+//
+// Label in the Git rebase or conflicts view.
+func GitConflictSideAbsent() string { return In(i18n.Locale()).GitConflictSideAbsent() }
+
+// GitConflictSideAbsent says "—"
+// in the language of msgs.
+//
+// Label in the Git rebase or conflicts view.
+func (msgs Messages) GitConflictSideAbsent() string {
+	return Catalog.Format(msgs.locale, "gitConflictSideAbsent", nil)
+}

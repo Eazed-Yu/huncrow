@@ -155,6 +155,7 @@ type keyIndex struct {
 	tree       []keyPress
 	commit     []keyPress
 	gitChanges []keyPress
+	merge      []keyPress
 }
 
 // treeFocus is the When condition of the file tree's bindings,
@@ -163,6 +164,7 @@ const (
 	treeFocus       = "treeFocus"
 	commitFocus     = "gitCommitFocus"
 	gitChangesFocus = "gitChangesFocus"
+	mergeFocus      = "mergeFocus"
 )
 
 func indexKeys(k *keymap.Keymap, goos string) keyIndex {
@@ -171,6 +173,7 @@ func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 	seenTree := map[keymap.Key]bool{}
 	seenCommit := map[keymap.Key]bool{}
 	seenChanges := map[keymap.Key]bool{}
+	seenMerge := map[keymap.Key]bool{}
 	for _, b := range k.Bindings() {
 		chord, err := keymap.Parse(b.Keys, goos)
 		if err != nil || len(chord) == 0 {
@@ -182,6 +185,17 @@ func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 		}
 		switch b.When {
 		case "":
+		case mergeFocus:
+			if !seenMerge[chord[0]] {
+				seenMerge[chord[0]] = true
+				idx.merge = append(idx.merge, keyPress{m, key, chord[0]})
+			}
+			if len(chord) > 1 {
+				if m, key, ok := uiKey(chord[1]); ok {
+					idx.then[chord[0]] = append(idx.then[chord[0]], keyPress{m, key, chord[1]})
+				}
+			}
+			continue
 		case treeFocus:
 			if len(chord) == 1 && !seenTree[chord[0]] {
 				seenTree[chord[0]] = true
@@ -244,6 +258,13 @@ func (w *Workbench) declareKeys(c *ui.Context) {
 	for _, p := range w.keyIdx.firsts {
 		c.OnWindowShortcut(p.mods, p.key, func() { w.press(p.km, false) })
 	}
+	if t := w.activeTab(); t != nil && t.merge != nil && !w.omni.open {
+		for _, p := range w.keyIdx.merge {
+			if !slices.ContainsFunc(w.keyIdx.firsts, func(f keyPress) bool { return f.km == p.km }) {
+				c.OnWindowShortcut(p.mods, p.key, func() { w.press(p.km, false) })
+			}
+		}
+	}
 	if len(w.pending) == 1 {
 		for _, p := range w.keyIdx.then[w.pending[0]] {
 			if slices.ContainsFunc(w.keyIdx.firsts, func(f keyPress) bool { return f.mods == p.mods && f.key == p.key }) {
@@ -270,7 +291,8 @@ func (w *Workbench) press(k keymap.Key, inEditor bool) bool {
 		return false
 	}
 	w.doubleShift.cancel()
-	ctx := keymap.Context{"editorFocus": inEditor, treeFocus: false}
+	t := w.activeTab()
+	ctx := keymap.Context{"editorFocus": inEditor, treeFocus: false, mergeFocus: t != nil && t.merge != nil && !w.omni.open}
 	if w.chordExpired() {
 		w.pending = nil
 	}

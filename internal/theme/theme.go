@@ -204,6 +204,10 @@ const (
 	GitDiffActionHeight    float32 = 18
 	GitGutterOffset        float32 = 62
 	GitGutterPreviewHeight float32 = 112
+	MergeLineHeight        float32 = 1.5
+	MergeGutterWidth       float32 = 2 * TabCloseSize
+	MergeBlockAlpha        float32 = 0.15
+	MergeHandledAlpha      float32 = 0.06
 	PathBarHeight          float32 = 28
 	StatusBarHeight        float32 = 26
 	DockHeadHeight         float32 = 40
