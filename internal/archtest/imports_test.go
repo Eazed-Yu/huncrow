@@ -15,7 +15,7 @@ const repoRoot = "../.."
 
 func TestLogicLayerImports(t *testing.T) {
 	logicPackages := []string{
-		"fsutil", "workspace", "document", "search", "gitx", "shellenv",
+		"fsutil", "workspace", "document", "search", "gitx", "gitmulti", "shellenv",
 		"termsvc", "lsp", "lspinstall", "completion", "keymap", "settings", "session", "langpack", "colortheme", "media", "textcol", "minimap",
 		"outline", "markdown",
 	}
