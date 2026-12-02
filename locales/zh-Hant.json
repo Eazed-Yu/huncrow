@@ -728,6 +728,8 @@
   "settingEditorIndentGuidesHint": "在編輯器中顯示代表縮排層級的垂直參考線。",
   "settingEditorScrollPastEnd": "允許捲動超過末行",
   "settingEditorScrollPastEndHint": "允許編輯器檢視捲動超過檔案最後一行。",
+  "settingEditorMinimap": "縮圖",
+  "settingEditorMinimapHint": "在編輯器右側顯示程式碼縮圖，點擊或拖曳可捲動。",
   "filesFolderEmpty": "此資料夾目前是空的。",
   "searchInvalidRegex": "規則運算式無效，請修改運算式或關閉「使用規則運算式」。",
   "actionRetry": "重試",

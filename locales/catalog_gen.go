@@ -10492,6 +10492,34 @@ func (msgs Messages) SettingEditorScrollPastEndHint() string {
 	return Catalog.Format(msgs.locale, "settingEditorScrollPastEndHint", nil)
 }
 
+// SettingEditorMinimap says "Minimap"
+// in the language the app shows.
+//
+// Name of the editor.minimap setting.
+func SettingEditorMinimap() string { return In(i18n.Locale()).SettingEditorMinimap() }
+
+// SettingEditorMinimap says "Minimap"
+// in the language of msgs.
+//
+// Name of the editor.minimap setting.
+func (msgs Messages) SettingEditorMinimap() string {
+	return Catalog.Format(msgs.locale, "settingEditorMinimap", nil)
+}
+
+// SettingEditorMinimapHint says "Show a minimap of the code beside the editor; click or drag it to scroll."
+// in the language the app shows.
+//
+// Description of the editor.minimap setting.
+func SettingEditorMinimapHint() string { return In(i18n.Locale()).SettingEditorMinimapHint() }
+
+// SettingEditorMinimapHint says "Show a minimap of the code beside the editor; click or drag it to scroll."
+// in the language of msgs.
+//
+// Description of the editor.minimap setting.
+func (msgs Messages) SettingEditorMinimapHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorMinimapHint", nil)
+}
+
 // FilesFolderEmpty says "This folder is empty."
 // in the language the app shows.
 //

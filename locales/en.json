@@ -3657,6 +3657,14 @@
   "@settingEditorScrollPastEndHint": {
     "description": "Description of the editor.scrollPastEnd setting."
   },
+  "settingEditorMinimap": "Minimap",
+  "@settingEditorMinimap": {
+    "description": "Name of the editor.minimap setting."
+  },
+  "settingEditorMinimapHint": "Show a minimap of the code beside the editor; click or drag it to scroll.",
+  "@settingEditorMinimapHint": {
+    "description": "Description of the editor.minimap setting."
+  },
   "filesFolderEmpty": "This folder is empty.",
   "@filesFolderEmpty": {
     "description": "Message for an open folder with no files."

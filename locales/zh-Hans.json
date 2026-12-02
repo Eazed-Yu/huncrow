@@ -728,6 +728,8 @@
   "settingEditorIndentGuidesHint": "在编辑器中显示表示缩进层级的垂直参考线。",
   "settingEditorScrollPastEnd": "允许滚动超过末行",
   "settingEditorScrollPastEndHint": "允许编辑器视图滚动超过文件最后一行。",
+  "settingEditorMinimap": "缩略图",
+  "settingEditorMinimapHint": "在编辑器右侧显示代码缩略图，点击或拖拽可滚动。",
   "filesFolderEmpty": "此文件夹为空。",
   "searchInvalidRegex": "正则表达式无效，请修改表达式或关闭“使用正则表达式”。",
   "actionRetry": "重试",
