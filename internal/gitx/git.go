@@ -30,6 +30,12 @@ var (
 	ErrAuthRequired = errors.New("gitx: authentication required")
 	ErrPushed       = errors.New("gitx: the last commit has been pushed")
 	ErrNoCommits    = errors.New("gitx: the repository has no commits")
+	// ErrPushRejected reports that a push was rejected and the remote should be fetched first.
+	ErrPushRejected = errors.New("gitx: the push was rejected; update first")
+	// ErrConflicts reports that an operation stopped with conflicts to resolve.
+	ErrConflicts = errors.New("gitx: the operation stopped with conflicts")
+	// ErrNotFastForward reports that an update could not fast-forward the branch.
+	ErrNotFastForward = errors.New("gitx: the branch cannot be fast-forwarded")
 )
 
 // Git describes an executable and the environment in which it runs. Treat its
@@ -266,6 +272,15 @@ func gitErrorKind(stderr string) error {
 		strings.Contains(message, "terminal prompts disabled"),
 		strings.Contains(message, "permission denied (publickey"):
 		return ErrAuthRequired
+	case strings.Contains(message, "[rejected]"),
+		strings.Contains(message, "non-fast-forward"), strings.Contains(message, "fetch first"):
+		return ErrPushRejected
+	case strings.HasPrefix(stderr, "CONFLICT"), strings.Contains(stderr, "\nCONFLICT"),
+		strings.Contains(message, "conflict ("),
+		strings.Contains(message, "automatic merge failed"), strings.Contains(message, "could not apply"):
+		return ErrConflicts
+	case strings.Contains(message, "not possible to fast-forward"):
+		return ErrNotFastForward
 	default:
 		return nil
 	}

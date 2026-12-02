@@ -4,15 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
 
-// RemoteOptions selects an optional remote and branch or refspec. Force sets
-// the force-with-lease option for pushes. Tags includes tags in the operation.
+// RemoteOptions selects the refs and options for a remote operation. Force
+// uses a push lease, and Tags is equivalent to TagsAll on pushes. With no
+// Source, push uses the current branch and accepts legacy Branch refspecs.
+// RemoteOptions values are safe to copy and share.
 type RemoteOptions struct {
 	Remote, Branch string
+	Source         string // Local branch or revision to push.
 	Force, Tags    bool
+	Prune          bool // Prune deleted refs on fetch.
+	AllRemotes     bool // Fetch every configured remote.
+	TagsMode       TagsMode
+	SetUpstream    bool // Set the pushed branch's upstream even if one exists.
 }
 
 // Fetch retrieves objects and updates remote-tracking refs. Progress runs
@@ -51,48 +62,41 @@ func (r *Repo) runRemote(ctx context.Context, op string, o RemoteOptions, progre
 		if err != nil {
 			return err
 		}
-		_, err = r.runWith(ctx, commandOptions{progress: progress}, slices.Insert(args, 1, "--progress")...)
-		return err
+		return r.runRemoteCommand(ctx, progress, args...)
 	})
 }
 
+// The caller holds the repository write lock.
+func (r *Repo) runRemoteCommand(ctx context.Context, progress func(string), args ...string) error {
+	_, err := r.runWith(ctx, commandOptions{progress: progress}, slices.Concat(args[:1], []string{"--progress"}, args[1:])...)
+	return err
+}
+
 func (r *Repo) remoteArgs(ctx context.Context, op string, o RemoteOptions) ([]string, error) {
-	if strings.HasPrefix(o.Remote, "-") || strings.HasPrefix(o.Branch, "-") {
-		return nil, errors.New("gitx: remote and branch cannot begin with a dash")
+	if err := validateRemoteOptions(o); err != nil {
+		return nil, err
 	}
 	args := []string{op}
 	switch op {
 	case "fetch":
+		if o.Prune {
+			args = append(args, "--prune")
+		}
+		if o.AllRemotes {
+			if o.Remote != "" || o.Branch != "" {
+				return nil, errors.New("gitx: fetching all remotes cannot specify a remote or branch")
+			}
+			args = append(args, "--all")
+		}
 	case "pull":
 		args = append(args, "--ff-only", "--no-rebase")
 	case "push":
-		if strings.HasPrefix(o.Branch, "+") {
-			return nil, errors.New("gitx: unconditional force push is not supported")
-		}
-		if o.Force {
-			args = append(args, "--force-with-lease")
-		}
+		return r.pushArgs(ctx, o)
 	default:
 		return nil, fmt.Errorf("gitx: unknown remote operation %q", op)
 	}
 	if o.Tags {
 		args = append(args, "--tags")
-	}
-	if op == "push" {
-		source, err := r.untrackedPushSource(ctx, o.Branch)
-		if err != nil {
-			return nil, err
-		}
-		if source != "" {
-			args = append(args, "--set-upstream")
-			if o.Branch == "" {
-				o.Branch = source
-				// A raw local ref name can start with an option or force marker.
-				if strings.HasPrefix(source, "-") || strings.HasPrefix(source, "+") {
-					o.Branch = localBranchPrefix + source
-				}
-			}
-		}
 	}
 	if o.Remote == "" && o.Branch != "" {
 		o.Remote = "origin"
@@ -104,6 +108,44 @@ func (r *Repo) remoteArgs(ctx context.Context, op string, o RemoteOptions) ([]st
 		args = append(args, o.Branch)
 	}
 	return args, nil
+}
+
+func validateRemoteOptions(o RemoteOptions) error {
+	if strings.HasPrefix(o.Remote, "-") || strings.HasPrefix(o.Branch, "-") {
+		return errors.New("gitx: remote and branch cannot begin with a dash")
+	}
+	if strings.IndexByte(o.Remote, 0) >= 0 || strings.IndexByte(o.Branch, 0) >= 0 {
+		return errors.New("gitx: remote and branch cannot contain NUL")
+	}
+	return nil
+}
+
+func legacyPushRefspec(branch string) bool {
+	return strings.Contains(branch, ":") || strings.HasPrefix(branch, "refs/")
+}
+
+func (r *Repo) legacyPushArgs(ctx context.Context, args []string, o RemoteOptions) ([]string, error) {
+	if o.Remote == "" {
+		o.Remote = "origin"
+	}
+	config, err := r.readPushConfig(ctx, o.Remote)
+	if err != nil {
+		return nil, err
+	}
+	if o.TagsMode == TagsNone && config.followTags {
+		args = append(args, "--no-follow-tags")
+	}
+	source, err := r.untrackedPushSource(ctx, o.Branch)
+	if err != nil {
+		return nil, err
+	}
+	if o.SetUpstream || source != "" {
+		args = append(args, "--set-upstream")
+	}
+	if !strings.Contains(o.Branch, ":") && config.explicitRefspec {
+		o.Branch += ":" + o.Branch
+	}
+	return append(args, o.Remote, o.Branch), nil
 }
 
 func (r *Repo) untrackedPushSource(ctx context.Context, refspec string) (string, error) {
@@ -141,4 +183,41 @@ func (r *Repo) untrackedPushSource(ctx context.Context, refspec string) (string,
 		}
 	}
 	return "", nil
+}
+
+type pushConfig struct {
+	explicitRefspec, followTags bool
+}
+
+func (r *Repo) readPushConfig(ctx context.Context, remote string) (pushConfig, error) {
+	pattern := `^push\.(default|followtags)$|^remote\.` + regexp.QuoteMeta(remote) + `\.(push|mirror)$`
+	out, err := r.run(ctx, "config", "--null", "--get-regexp", pattern)
+	if err != nil && !hasExitCode(err, 1) {
+		return pushConfig{}, err
+	}
+	var config pushConfig
+	for entry := range strings.SplitSeq(string(out), "\x00") {
+		if entry == "" {
+			continue
+		}
+		key, value, _ := strings.Cut(entry, "\n")
+		switch key {
+		case "push.default":
+			config.explicitRefspec = config.explicitRefspec || value != "simple"
+		case "push.followtags":
+			config.followTags = true
+		default:
+			// Git can turn an unqualified push into a forced refspec via remote config.
+			config.explicitRefspec = true
+		}
+	}
+	// Git also accepts Push: +<refspec> in the old remotes directory.
+	if !config.explicitRefspec && remote != "." && filepath.IsLocal(remote) && filepath.Base(remote) == remote {
+		_, err := os.Lstat(filepath.Join(r.commonDir, "remotes", remote))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return pushConfig{}, fmt.Errorf("gitx: inspect legacy remote %q: %w", remote, err)
+		}
+		config.explicitRefspec = err == nil
+	}
+	return config, nil
 }
