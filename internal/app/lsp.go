@@ -659,13 +659,6 @@ func (w *Workbench) activeLSPStatus() (lsp.ServerStatus, bool) {
 	return st, true
 }
 
-// activeHasLSP reports whether the active file has an active (starting or
-// ready) language server.
-func (w *Workbench) activeHasLSP() bool {
-	st, ok := w.activeLSPStatus()
-	return ok && (st.State == lsp.Ready || st.State == lsp.Starting)
-}
-
 // openLSPOutput opens the bottom panel's Output section on the LSP channel.
 func (w *Workbench) openLSPOutput() {
 	w.bottomOpen = true
