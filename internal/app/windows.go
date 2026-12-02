@@ -126,7 +126,7 @@ func (a *App) Open(req cli.Request) {
 
 func (a *App) route(req cli.Request) {
 	var target *appWindow
-	if !req.NewWindow && (req.ReuseWindow || len(req.Folders) == 0 && len(req.Files) == 0) {
+	if !req.NewWindow && (req.ReuseWindow || len(req.Folders) == 0) {
 		target = a.active()
 	}
 	if len(req.Folders) == 0 {

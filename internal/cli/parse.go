@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -53,6 +55,8 @@ var (
 // Usage returns the English command-line help for name.
 func Usage(name string) string {
 	return fmt.Sprintf(`Usage: %s [options] [path ...]
+
+File-only requests open in the active window by default, or a new one if none exists.
 
 Options:
   -g, --goto PATH[:LINE[:COLUMN]]  Open a file at the given location
@@ -141,7 +145,11 @@ func classifyPaths(req Request, targets []Target, wd string) (Request, error) {
 		if target.Path == "" {
 			return Request{}, &UsageError{Arg: target.Path}
 		}
-		absolute, err := absolutePath(target.Path, wd)
+		path, err := fileURIPath(target.Path)
+		if err != nil {
+			return Request{}, err
+		}
+		absolute, err := absolutePath(path, wd)
 		if err != nil {
 			return Request{}, err
 		}
@@ -166,6 +174,34 @@ func classifyPaths(req Request, targets []Target, wd string) (Request, error) {
 		}
 	}
 	return req, nil
+}
+
+// fileURIPath decodes local file URLs passed by desktop launchers.
+func fileURIPath(arg string) (string, error) {
+	scheme, _, ok := strings.Cut(arg, "://")
+	if !ok || !strings.EqualFold(scheme, "file") {
+		return arg, nil
+	}
+	u, err := url.Parse(arg)
+	if err != nil {
+		return "", err
+	}
+	if u.User != nil || (u.Host != "" && !strings.EqualFold(u.Host, "localhost")) {
+		return "", fmt.Errorf("file URI must identify a local path: %q", arg)
+	}
+	path := nativeURIPath(u.Path)
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("file URI requires an absolute path: %q", arg)
+	}
+	return path, nil
+}
+
+func nativeURIPath(path string) string {
+	path = filepath.FromSlash(path)
+	if runtime.GOOS == "windows" {
+		return strings.TrimPrefix(path, `\`) // file:///C:/path
+	}
+	return path
 }
 
 // Keep the user's path spelling so missing-path messages can display it.

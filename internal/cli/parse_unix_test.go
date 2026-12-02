@@ -9,6 +9,15 @@ import (
 	"testing"
 )
 
+func TestParseOtherURISchemeAsPath(t *testing.T) {
+	wd := t.TempDir()
+	arg := "https://example.test/report.go"
+	want := Request{Missing: []string{wd + "/" + arg}}
+	if got, err := Parse([]string{arg}, wd); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Parse(%q) = %#v, %v, want %#v", arg, got, err, want)
+	}
+}
+
 func TestParseUnixPathKinds(t *testing.T) {
 	wd := t.TempDir()
 	writeCLIFile(t, wd, "note:8:2")

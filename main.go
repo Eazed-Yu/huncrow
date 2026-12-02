@@ -17,6 +17,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/app"
 	"github.com/Licoy/huncrow/internal/cli"
+	"github.com/Licoy/huncrow/internal/fileassoc"
 	"github.com/Licoy/huncrow/internal/fonts"
 	"github.com/Licoy/huncrow/internal/langpack"
 	"github.com/Licoy/huncrow/internal/recovery"
@@ -30,13 +31,16 @@ import (
 var appConfig []byte
 
 func main() {
-	if code, ok := userpath.RunInstaller(os.Args[1:]); ok {
+	args := os.Args[1:]
+	if code, ok := userpath.RunInstaller(args); ok {
+		os.Exit(code)
+	}
+	if code, ok := fileassoc.RunInstaller(args, appConfig); ok {
 		os.Exit(code)
 	}
 	if err := fonts.Register(); err != nil {
 		log.Fatal(err)
 	}
-	args := os.Args[1:]
 	// The parser reports a missing cwd when it needs to resolve a relative path.
 	wd, _ := os.Getwd()
 	req, err := cli.Parse(args, wd)
@@ -68,20 +72,45 @@ func main() {
 		log.Fatal(err)
 	}
 	a := app.NewApp(launchOptions(version))
+	if err := registerOpenRequests(a, req, wd); err != nil {
+		log.Fatal(err)
+	}
+	if err := mygo.App.Run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func registerOpenRequests(a *app.App, req cli.Request, wd string) error {
+	var extensions []string
+	if mygo.App.IsPackaged() {
+		config, err := fileassoc.Parse(appConfig)
+		if err != nil {
+			return err
+		}
+		extensions = config.Extensions()
+	}
+	initialFiles := req.ArgumentOpenFiles(os.Args[1:], wd, extensions)
+	var launchFiles, forwardedFiles *cli.ArgumentOpenFiles
 	mygo.App.OnSecondInstance(func(args []string, wd string) {
+		forwardedFiles = nil
 		req, err := cli.Parse(args, wd)
 		if err != nil {
 			log.Printf("huncrow: second instance: %v", err)
 			return
 		}
 		a.Open(req)
+		// MyGo delivers the argument files before running another queued task.
+		if pending := req.ArgumentOpenFiles(args, wd, extensions); pending != nil {
+			forwardedFiles = pending
+			mygo.App.WhenReady(pending.Clear)
+		}
 	})
-	// macOS opens files and folders with the running app, or the one it
-	// launches, through OnOpenFile: those dropped on its Dock icon or opened
-	// from Finder. Windows and Linux pass them as arguments, which req and
-	// OnSecondInstance carry.
+	// MyGo also delivers files opened from Finder or the Dock via OnOpenFile.
 	ready := false
 	mygo.App.OnOpenFile(func(path string) {
+		if forwardedFiles.Consume(path) || launchFiles.Consume(path) {
+			return
+		}
 		r, err := cli.Parse([]string{"--", path}, wd)
 		if err != nil {
 			log.Printf("huncrow: open %s: %v", path, err)
@@ -93,17 +122,21 @@ func main() {
 			req.Missing = append(req.Missing, r.Missing...)
 			return
 		}
-		// Files open in the active window; folders in their own.
-		r.ReuseWindow = len(r.Folders) == 0
 		a.Open(r)
 	})
 	mygo.App.WhenReady(func() {
 		ready = true
 		a.Start(req)
+		if initialFiles != nil {
+			// MyGo queues launchArgs after this hook. Arm before that task and
+			// queue cleanup behind it so later Finder opens stay independent.
+			mygo.App.WhenReady(func() {
+				launchFiles = initialFiles
+				mygo.App.WhenReady(initialFiles.Clear)
+			})
+		}
 	})
-	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
-	}
+	return nil
 }
 
 func cliExit(err error) int {

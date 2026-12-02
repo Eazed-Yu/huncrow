@@ -139,9 +139,24 @@ func TestAppRoutesFoldersFilesAndDuplicates(t *testing.T) {
 	if len(a.created) != 2 || a.active().wb != w1 {
 		t.Fatal("an open workspace should receive focus without creating a window")
 	}
-	a.Open(cli.Request{Files: []cli.Target{file, {Path: filepath.Join(first, "other")}}})
-	if len(a.created) != 3 || len(a.created[2].files) != 2 || a.created[2].root != "" {
-		t.Fatal("a files-only request should open one standalone window containing both files")
+	other := cli.Target{Path: filepath.Join(first, "other")}
+	third := cli.Target{Path: filepath.Join(first, "third")}
+	a.Open(cli.Request{Files: []cli.Target{other, third}})
+	if len(a.created) != 2 || a.active().wb != w1 || !slices.Equal(w1.files, []cli.Target{file, other, third}) ||
+		!slices.Equal(w2.files, []cli.Target{file}) {
+		t.Fatal("a files-only request should open both files in the most recently active window")
+	}
+}
+
+func TestAppRoutesFilesWithNoWindow(t *testing.T) {
+	a := makeWindowTestApp(Options{})
+	a.Start(cli.Request{})
+	a.created[0].closed()
+
+	file := cli.Target{Path: filepath.Join(appTestFolder(t), "file")}
+	a.Open(cli.Request{Files: []cli.Target{file}})
+	if len(a.created) != 2 || a.active().wb != a.created[1] || !slices.Equal(a.created[1].files, []cli.Target{file}) {
+		t.Fatal("a files-only request without an active window should open the file in a new window")
 	}
 }
 
@@ -342,11 +357,15 @@ func TestAppPlaceNewWindow(t *testing.T) {
 		w1.min = true
 		w1.opts.X, w1.opts.Y, w1.opts.Width, w1.opts.Height = -32000, -32000, 160, 28
 
-		a.Open(cli.Request{Files: []cli.Target{{Path: "/b.txt"}}})
+		file := cli.Target{Path: "/b.txt"}
+		a.Open(cli.Request{NewWindow: true, Files: []cli.Target{file}})
 		if len(a.created) != 2 {
 			t.Fatalf("created %d windows, want 2", len(a.created))
 		}
 		w2 := a.created[1]
+		if a.active().wb != w2 || !slices.Equal(w2.files, []cli.Target{file}) {
+			t.Fatal("a new-window files request should open the file in the focused new window")
+		}
 		if w2.opts.X != 0 || w2.opts.Y != 0 {
 			t.Fatalf("second window placed at (%d, %d), want centered (0, 0)", w2.opts.X, w2.opts.Y)
 		}

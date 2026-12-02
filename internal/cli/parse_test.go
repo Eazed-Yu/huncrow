@@ -2,9 +2,11 @@ package cli
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -65,6 +67,33 @@ func TestParseEndOfOptions(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(req, want) {
 		t.Fatalf("Parse() = %#v, %v, want %#v", req, err, want)
 	}
+}
+
+func TestParseFileURI(t *testing.T) {
+	wd := t.TempDir()
+	name := "中文 #100%.go"
+	writeCLIFile(t, wd, name)
+	file := filepath.Join(wd, name)
+	uri := localFileURL(file)
+	uri.Host = "localhost"
+	args := []string{"--goto", uri.String() + ":8:3", "--", file}
+	want := Request{Files: []Target{{Path: file, Line: 8, Column: 3}}}
+	if got, err := Parse(args, wd); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Parse(%q) = %#v, %v, want %#v", args, got, err, want)
+	}
+	for _, arg := range []string{"file://", "file:///bad%xx.go", "file://remote.invalid/report.go"} {
+		if _, err := Parse([]string{arg}, wd); err == nil {
+			t.Errorf("Parse(%q) accepted an invalid local file URI", arg)
+		}
+	}
+}
+
+func localFileURL(path string) url.URL {
+	path = filepath.ToSlash(path)
+	if runtime.GOOS == "windows" {
+		path = "/" + path
+	}
+	return url.URL{Scheme: "file", Path: path}
 }
 
 func TestParseErrors(t *testing.T) {
@@ -133,7 +162,7 @@ func TestParseEmpty(t *testing.T) {
 
 func TestUsage(t *testing.T) {
 	usage := Usage("huncrow-test")
-	for _, option := range []string{"Usage: huncrow-test", "--goto", "--reuse-window", "--new-window", "--help", "--version"} {
+	for _, option := range []string{"Usage: huncrow-test", "active window by default", "--goto", "--reuse-window", "--new-window", "--help", "--version"} {
 		if !strings.Contains(usage, option) {
 			t.Errorf("Usage() omits %q", option)
 		}

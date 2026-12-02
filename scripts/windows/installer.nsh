@@ -1,7 +1,10 @@
 !include "WinMessages.nsh"
 
-; The executable is named after the "name" field in mygo.json.
-!define HUNCROW_EXE "Huncrow.exe"
+; Matches the "name" field in mygo.json.
+!define HUNCROW_NAME "Huncrow"
+!define HUNCROW_EXE "${HUNCROW_NAME}.exe"
+!define HUNCROW_CAPABILITIES "Software\${HUNCROW_NAME}\Capabilities"
+!define HUNCROW_REGISTERED_APPS "Software\RegisteredApplications"
 
 LangString HuncrowPathUpdateError ${LANG_ENGLISH} "Could not update the current user's PATH in HKCU\Environment."
 LangString HuncrowPathUpdateError ${LANG_SIMPCHINESE} "无法更新 HKCU\Environment 中当前用户的 PATH。"
@@ -15,6 +18,12 @@ LangString HuncrowPathExecutableMissing ${LANG_TRADCHINESE} "因為找不到 ${H
 LangString HuncrowOpenWith ${LANG_ENGLISH} "Open with Huncrow"
 LangString HuncrowOpenWith ${LANG_SIMPCHINESE} "通过 Huncrow 打开"
 LangString HuncrowOpenWith ${LANG_TRADCHINESE} "透過 Huncrow 開啟"
+LangString HuncrowFileAssocError ${LANG_ENGLISH} "Could not update the current user's file association registration."
+LangString HuncrowFileAssocError ${LANG_SIMPCHINESE} "无法更新当前用户的文件关联登记。"
+LangString HuncrowFileAssocError ${LANG_TRADCHINESE} "無法更新目前使用者的檔案關聯登記。"
+LangString HuncrowFileAssocCleanup ${LANG_ENGLISH} "File association entries were already absent or could not all be removed."
+LangString HuncrowFileAssocCleanup ${LANG_SIMPCHINESE} "文件关联登记已不存在，或未能完全清理。"
+LangString HuncrowFileAssocCleanup ${LANG_TRADCHINESE} "檔案關聯登記已不存在，或未能完全清理。"
 
 ; NSIS strings are limited to 1024 characters. Let the app edit longer PATH values.
 !macro HuncrowEditUserPath operation
@@ -41,6 +50,37 @@ LangString HuncrowOpenWith ${LANG_TRADCHINESE} "透過 Huncrow 開啟"
     IfErrors 0 huncrow_path_done
     DetailPrint "$(HuncrowPathBroadcastError)"
   huncrow_path_done:
+    Pop $0
+!macroend
+
+!macro HuncrowFileAssociations operation
+  Push $0
+  !if "${operation}" == "unregister"
+    IfFileExists "$INSTDIR\${HUNCROW_EXE}" huncrow_assoc_execute
+
+    ; The executable may already be gone. Clear just the registration it owns.
+    ClearErrors
+    ReadRegStr $0 HKCU "${HUNCROW_REGISTERED_APPS}" "${HUNCROW_NAME}"
+    StrCmp $0 "${HUNCROW_CAPABILITIES}" 0 huncrow_assoc_remove_capabilities
+    DeleteRegValue HKCU "${HUNCROW_REGISTERED_APPS}" "${HUNCROW_NAME}"
+  huncrow_assoc_remove_capabilities:
+    DeleteRegKey /ifnosubkeys HKCU "${HUNCROW_CAPABILITIES}\FileAssociations"
+    DeleteRegValue HKCU "${HUNCROW_CAPABILITIES}" "ApplicationName"
+    DeleteRegValue HKCU "${HUNCROW_CAPABILITIES}" "ApplicationDescription"
+    DeleteRegValue HKCU "${HUNCROW_CAPABILITIES}" "ApplicationIcon"
+    DeleteRegKey /ifempty HKCU "${HUNCROW_CAPABILITIES}"
+    IfErrors 0 huncrow_assoc_done
+    DetailPrint "$(HuncrowFileAssocCleanup)"
+    ClearErrors
+    Goto huncrow_assoc_done
+  huncrow_assoc_execute:
+  !endif
+
+  nsExec::Exec '"$INSTDIR\${HUNCROW_EXE}" --installer-file-assoc ${operation}'
+  Pop $0
+  StrCmp $0 "0" huncrow_assoc_done
+  DetailPrint "$(HuncrowFileAssocError) ($0)"
+  huncrow_assoc_done:
     Pop $0
 !macroend
 
@@ -71,10 +111,12 @@ LangString HuncrowOpenWith ${LANG_TRADCHINESE} "透過 Huncrow 開啟"
 
 !macro customInstall
   !insertmacro HuncrowEditUserPath add
+  !insertmacro HuncrowFileAssociations register
   !insertmacro HuncrowContextMenus
 !macroend
 
 !macro customUnInstall
   !insertmacro HuncrowEditUserPath remove
+  !insertmacro HuncrowFileAssociations unregister
   !insertmacro HuncrowRemoveContextMenus
 !macroend
