@@ -155,6 +155,8 @@ func (w *Workbench) sessionState() session.State {
 		SidebarOpen:           w.leftOpen,
 		StructureW:            w.structureWidth,
 		StructureOpen:         w.structureOpen,
+		AIW:                   w.aiWidth,
+		AIOpen:                w.aiOpen,
 		PanelH:                w.bottomHeight,
 		PanelOpen:             w.bottomOpen,
 		PanelView:             panelViewName(w.section),
@@ -182,6 +184,8 @@ func sessionEqual(a, b session.State) bool {
 		a.SidebarOpen == b.SidebarOpen &&
 		a.StructureW == b.StructureW &&
 		a.StructureOpen == b.StructureOpen &&
+		a.AIW == b.AIW &&
+		a.AIOpen == b.AIOpen &&
 		a.PanelH == b.PanelH &&
 		a.PanelOpen == b.PanelOpen &&
 		a.PanelView == b.PanelView &&
@@ -202,6 +206,7 @@ func sessionEqual(a, b session.State) bool {
 func hasSavedSession(st session.State) bool {
 	return st.SidebarW > 0 ||
 		st.StructureW > 0 ||
+		st.AIW > 0 ||
 		st.PanelH > 0 ||
 		st.View != "" ||
 		st.PanelView != "" ||
@@ -210,6 +215,7 @@ func hasSavedSession(st session.State) bool {
 		st.SearchQuery != "" ||
 		st.SidebarOpen ||
 		st.StructureOpen ||
+		st.AIOpen ||
 		st.PanelOpen ||
 		st.Split
 }
@@ -296,6 +302,8 @@ func (w *Workbench) restoreSession(st session.State) {
 		w.leftWidth = theme.LeftPanelWidth
 		w.structureOpen = false
 		w.structureWidth = theme.StructurePanelWidth
+		w.aiOpen = false
+		w.aiWidth = theme.AIPanelWidth
 		w.bottomOpen = false
 		w.bottomMax = false
 		w.bottomHeight = theme.BottomPanelHeight
@@ -317,6 +325,12 @@ func (w *Workbench) restoreSession(st session.State) {
 		w.structureWidth = max(theme.StructurePanelMin, min(st.StructureW, theme.StructurePanelMax))
 	} else {
 		w.structureWidth = theme.StructurePanelWidth
+	}
+	w.aiOpen = st.AIOpen
+	if st.AIW > 0 {
+		w.aiWidth = max(theme.AIPanelMin, min(st.AIW, theme.AIPanelMax))
+	} else {
+		w.aiWidth = theme.AIPanelWidth
 	}
 	w.section = parsePanelView(st.PanelView)
 	w.bottomOpen = st.PanelOpen

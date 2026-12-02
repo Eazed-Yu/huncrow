@@ -84,7 +84,7 @@ func checkPresetBindings(t *testing.T, goos string, defaults []Binding) {
 		t.Fatalf("preset warnings=%v, conflicts=%v", warnings, conflicts)
 	}
 	passToApp := []string{
-		"omnibar.files", "omnibar.commands", "view.files", "view.search", "view.git", "view.structure",
+		"omnibar.files", "omnibar.commands", "view.files", "view.search", "view.git", "view.structure", "view.ai",
 		"panel.left", "panel.bottom", "terminal.toggle", "terminal.new", "settings.open", "git.showLog",
 	}
 	for _, binding := range defaults {
@@ -181,6 +181,18 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		{PresetJetBrains, "darwin", "view.structure", []string{"mod+7"}},
 		{PresetJetBrains, "windows", "view.structure", []string{"alt+7"}},
 		{PresetJetBrains, "linux", "view.structure", []string{"alt+7"}},
+		{PresetVSCode, "darwin", "view.ai", []string{"ctrl+alt+i"}},
+		{PresetVSCode, "windows", "view.ai", []string{"ctrl+alt+i"}},
+		{PresetVSCode, "linux", "view.ai", []string{"ctrl+alt+i"}},
+		{PresetJetBrains, "darwin", "view.ai", []string{"mod+8"}},
+		{PresetJetBrains, "windows", "view.ai", []string{"alt+8"}},
+		{PresetJetBrains, "linux", "view.ai", []string{"alt+8"}},
+		{PresetVSCode, "darwin", "ai.togglePanelSide", nil},
+		{PresetVSCode, "windows", "ai.togglePanelSide", nil},
+		{PresetVSCode, "linux", "ai.togglePanelSide", nil},
+		{PresetJetBrains, "darwin", "ai.togglePanelSide", nil},
+		{PresetJetBrains, "windows", "ai.togglePanelSide", nil},
+		{PresetJetBrains, "linux", "ai.togglePanelSide", nil},
 	} {
 		km := New(tc.goos, PresetDefaults(tc.preset, tc.goos), nil)
 		var want []Chord

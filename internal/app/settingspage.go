@@ -43,6 +43,7 @@ const (
 	catGit
 	catTerminal
 	catLSP
+	catAI
 	catKeys
 	catUpdate
 	catAbout
@@ -64,6 +65,8 @@ func categoryOf(key string) settingsCategory {
 		return catTerminal
 	case "lsp":
 		return catLSP
+	case "ai":
+		return catAI
 	case "update":
 		return catUpdate
 	}
@@ -84,6 +87,8 @@ func categoryName(cat settingsCategory) string {
 		return locales.SettingsCatTerminal()
 	case catLSP:
 		return locales.SettingsCatLSP()
+	case catAI:
+		return locales.SettingsCatAI()
 	case catKeys:
 		return locales.SettingsCatKeys()
 	case catUpdate:
@@ -147,6 +152,7 @@ var settingTexts = map[string][2]func() string{
 	"lsp.enabled":                   {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
 	"update.autoCheck":              {locales.SettingUpdateAutoCheck, locales.SettingUpdateAutoCheckHint},
 	"update.checkInterval":          {locales.SettingUpdateCheckInterval, locales.SettingUpdateCheckIntervalHint},
+	"ai.panelSide":                  {locales.SettingAIPanelSide, locales.SettingAIPanelSideHint},
 }
 
 func settingName(key string) string {
@@ -218,6 +224,10 @@ func enumLabel(key, value string) string {
 		return locales.SettingUpdateEveryDay()
 	case "update.checkInterval=168h":
 		return locales.SettingUpdateEveryWeek()
+	case "ai.panelSide=right":
+		return locales.SettingAIPanelSideRight()
+	case "ai.panelSide=left":
+		return locales.SettingAIPanelSideLeft()
 	}
 	if key == "files.encoding" {
 		return encodingName(encodingOf(value))
@@ -487,7 +497,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	case "lsp.servers":
 		w.lspServersControl(c.Key("ctl"), p)
 		return
-	case "workbench.keymap", "git.updateMethod":
+	case "workbench.keymap", "git.updateMethod", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
 		return
 	case "workbench.theme":
@@ -859,6 +869,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.TerminalShell
 	case "update.checkInterval":
 		return &s.UpdateCheckInterval
+	case "ai.panelSide":
+		return &s.AIPanelSide
 	}
 	return nil
 }

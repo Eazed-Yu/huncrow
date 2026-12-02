@@ -86,6 +86,7 @@ var fields = [...]settingField{
 	field(aiAgentsKey, func(s *Settings) *map[string]AIAgent { return &s.AIAgents }, validateAIAgents),
 	field("update.autoCheck", func(s *Settings) *bool { return &s.UpdateAutoCheck }, nil),
 	enumField("update.checkInterval", func(s *Settings) *string { return &s.UpdateCheckInterval }, updateCheckIntervals...),
+	enumField("ai.panelSide", func(s *Settings) *string { return &s.AIPanelSide }, "right", "left"),
 }
 
 var fieldsByKey = func() map[string]settingField {

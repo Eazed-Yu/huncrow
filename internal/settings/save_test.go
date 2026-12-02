@@ -99,6 +99,29 @@ func TestSaveWorkbenchKeymapRoundTrip(t *testing.T) {
 	assertLoadedSettings(t, path, settings, nil)
 }
 
+func TestSaveAIPanelSideRoundTrip(t *testing.T) {
+	const source = `// Workbench settings
+{
+  "workbench.tabsWrap": true // keep tabs
+}
+`
+
+	path := writeSettings(t, source)
+	settings := Defaults()
+	settings.WorkbenchTabsWrap = true
+	settings.AIPanelSide = "left"
+	saveAndCheck(t, path, settings, `// Workbench settings
+{
+  "workbench.tabsWrap": true, // keep tabs
+  "ai.panelSide": "left"
+}
+`)
+	assertLoadedSettings(t, path, settings, nil)
+	settings.AIPanelSide = "right"
+	saveAndCheck(t, path, settings, source)
+	assertLoadedSettings(t, path, settings, nil)
+}
+
 func TestSavePreservesCommentsAndUnknownKeys(t *testing.T) {
 	path := writeSettings(t, `/* file note */
 {
@@ -299,6 +322,7 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		},
 
 		"git.repositoryScanMaxDepth": func(s *Settings) { s.GitRepositoryScanMaxDepth = 9 },
+		"ai.panelSide":               func(s *Settings) { s.AIPanelSide = "bottom" },
 	}
 	for key, change := range tests {
 		t.Run(key, func(t *testing.T) {

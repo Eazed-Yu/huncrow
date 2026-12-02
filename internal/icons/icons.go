@@ -45,6 +45,7 @@ var (
 	Files    = load("files")
 	Search   = load("search")
 	Git      = load("git-branch")
+	AI       = load("bot-message-square")
 	Terminal = load("terminal")
 	Settings = load("settings")
 )

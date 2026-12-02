@@ -1573,5 +1573,19 @@
   "gitCommitRepoOperationInProgress": "以下儲存庫有正在進行的 Git 操作：{repos}",
   "gitCommitRepoWriteInProgress": "以下儲存庫正在執行其他 Git 寫入操作：{repos}",
   "gitMultiRepoActionFailed": "以下儲存庫操作失敗：{repos}",
-  "outputGitRepoCommandFailed": "{repo}：git {command} 失敗：{error}"
+  "outputGitRepoCommandFailed": "{repo}：git {command} 失敗：{error}",
+  "viewAI": "AI 助手",
+  "actionViewAI": "開關 AI 助手",
+  "actionCloseAI": "關閉 AI 助手",
+  "actionAITogglePanelSide": "AI：切換面板位置",
+  "actionAIMoveToLeft": "移到左側",
+  "actionAIMoveToRight": "移到右側",
+  "actionOpenAISettings": "AI 設定",
+  "aiPanelEmptyHint": "即將推出對話功能。",
+  "resizeAIPanel": "調整 AI 面板大小",
+  "settingsCatAI": "AI 助手",
+  "settingAIPanelSide": "面板位置",
+  "settingAIPanelSideHint": "控制 AI 助手面板停靠在工作台的右側或左側。",
+  "settingAIPanelSideRight": "右側",
+  "settingAIPanelSideLeft": "左側"
 }

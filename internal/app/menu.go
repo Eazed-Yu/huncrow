@@ -37,6 +37,7 @@ type nativeMenuSnapshot struct {
 	hasTabs       bool
 	leftOpen      bool
 	structureOpen bool
+	aiOpen        bool
 	bottomOpen    bool
 	bottomMax     bool
 	wrap          bool
@@ -58,6 +59,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		hasTabs:       len(w.tabs) > 0,
 		leftOpen:      w.leftOpen,
 		structureOpen: w.structureOpen,
+		aiOpen:        w.aiOpen,
 		bottomOpen:    w.bottomOpen,
 		bottomMax:     w.bottomMax,
 		wrap:          w.wrap,
@@ -416,6 +418,13 @@ func (w *Workbench) nativeViewMenuItems() []*mygo.MenuItem {
 			Checked:     w.structureOpen,
 			Accelerator: w.nativeMenuAccel("view.structure"),
 			Click:       w.menuClick(func() { w.run("view.structure") }),
+		},
+		{
+			Label:       locales.ActionViewAI(),
+			Type:        mygo.MenuItemCheckbox,
+			Checked:     w.aiOpen,
+			Accelerator: w.nativeMenuAccel("view.ai"),
+			Click:       w.menuClick(func() { w.run("view.ai") }),
 		},
 		{
 			Label:       locales.ActionPanelBottom(),
@@ -894,6 +903,12 @@ func (w *Workbench) appViewMenuEntries() []menuEntry {
 			Shortcut: w.shortcut("view.structure").Text,
 			Checked:  w.structureOpen,
 			Do:       func() { w.run("view.structure") },
+		},
+		{
+			Label:    locales.ActionViewAI(),
+			Shortcut: w.shortcut("view.ai").Text,
+			Checked:  w.aiOpen,
+			Do:       func() { w.run("view.ai") },
 		},
 		{
 			Label:    locales.ActionPanelBottom(),

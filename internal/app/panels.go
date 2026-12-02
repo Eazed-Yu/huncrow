@@ -128,7 +128,10 @@ func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
 					if winW > 0 {
 						used := theme.RailWidth
 						if w.leftOpen {
-							used += w.leftWidth
+							used += w.leftSplitSize()
+						}
+						if w.aiOpen {
+							used += w.aiSplitter(winW, false).Size()
 						}
 						maxW = max(theme.StructurePanelMin, min(theme.StructurePanelMax, winW-used-theme.StructurePanelEditorMin))
 					}

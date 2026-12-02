@@ -22725,3 +22725,205 @@ func OutputGitRepoCommandFailed(repo string, command string, error string) strin
 func (msgs Messages) OutputGitRepoCommandFailed(repo string, command string, error string) string {
 	return Catalog.Format(msgs.locale, "outputGitRepoCommandFailed", map[string]any{"repo": repo, "command": command, "error": error})
 }
+
+// ViewAI says "AI Assistant"
+// in the language the app shows.
+//
+// The AI assistant panel: its rail button label, panel title, and empty
+// state heading.
+func ViewAI() string { return In(i18n.Locale()).ViewAI() }
+
+// ViewAI says "AI Assistant"
+// in the language of msgs.
+//
+// The AI assistant panel: its rail button label, panel title, and empty
+// state heading.
+func (msgs Messages) ViewAI() string {
+	return Catalog.Format(msgs.locale, "viewAI", nil)
+}
+
+// ActionViewAI says "Toggle AI Assistant"
+// in the language the app shows.
+//
+// Command and View menu item for showing or hiding the AI assistant panel.
+func ActionViewAI() string { return In(i18n.Locale()).ActionViewAI() }
+
+// ActionViewAI says "Toggle AI Assistant"
+// in the language of msgs.
+//
+// Command and View menu item for showing or hiding the AI assistant panel.
+func (msgs Messages) ActionViewAI() string {
+	return Catalog.Format(msgs.locale, "actionViewAI", nil)
+}
+
+// ActionCloseAI says "Close AI Assistant"
+// in the language the app shows.
+//
+// Button label and tooltip for closing the AI assistant panel.
+func ActionCloseAI() string { return In(i18n.Locale()).ActionCloseAI() }
+
+// ActionCloseAI says "Close AI Assistant"
+// in the language of msgs.
+//
+// Button label and tooltip for closing the AI assistant panel.
+func (msgs Messages) ActionCloseAI() string {
+	return Catalog.Format(msgs.locale, "actionCloseAI", nil)
+}
+
+// ActionAITogglePanelSide says "AI: Toggle Panel Side"
+// in the language the app shows.
+//
+// Command that moves the AI assistant panel between the left and right
+// sides of the workbench.
+func ActionAITogglePanelSide() string { return In(i18n.Locale()).ActionAITogglePanelSide() }
+
+// ActionAITogglePanelSide says "AI: Toggle Panel Side"
+// in the language of msgs.
+//
+// Command that moves the AI assistant panel between the left and right
+// sides of the workbench.
+func (msgs Messages) ActionAITogglePanelSide() string {
+	return Catalog.Format(msgs.locale, "actionAITogglePanelSide", nil)
+}
+
+// ActionAIMoveToLeft says "Move to Left"
+// in the language the app shows.
+//
+// AI panel menu item that docks the panel on the left side.
+func ActionAIMoveToLeft() string { return In(i18n.Locale()).ActionAIMoveToLeft() }
+
+// ActionAIMoveToLeft says "Move to Left"
+// in the language of msgs.
+//
+// AI panel menu item that docks the panel on the left side.
+func (msgs Messages) ActionAIMoveToLeft() string {
+	return Catalog.Format(msgs.locale, "actionAIMoveToLeft", nil)
+}
+
+// ActionAIMoveToRight says "Move to Right"
+// in the language the app shows.
+//
+// AI panel menu item that docks the panel on the right side.
+func ActionAIMoveToRight() string { return In(i18n.Locale()).ActionAIMoveToRight() }
+
+// ActionAIMoveToRight says "Move to Right"
+// in the language of msgs.
+//
+// AI panel menu item that docks the panel on the right side.
+func (msgs Messages) ActionAIMoveToRight() string {
+	return Catalog.Format(msgs.locale, "actionAIMoveToRight", nil)
+}
+
+// ActionOpenAISettings says "AI Settings"
+// in the language the app shows.
+//
+// AI panel menu item that opens Settings on the AI Assistant category.
+func ActionOpenAISettings() string { return In(i18n.Locale()).ActionOpenAISettings() }
+
+// ActionOpenAISettings says "AI Settings"
+// in the language of msgs.
+//
+// AI panel menu item that opens Settings on the AI Assistant category.
+func (msgs Messages) ActionOpenAISettings() string {
+	return Catalog.Format(msgs.locale, "actionOpenAISettings", nil)
+}
+
+// AiPanelEmptyHint says "AI chat is coming soon."
+// in the language the app shows.
+//
+// Placeholder hint shown in the AI assistant panel before chat is
+// implemented.
+func AiPanelEmptyHint() string { return In(i18n.Locale()).AiPanelEmptyHint() }
+
+// AiPanelEmptyHint says "AI chat is coming soon."
+// in the language of msgs.
+//
+// Placeholder hint shown in the AI assistant panel before chat is
+// implemented.
+func (msgs Messages) AiPanelEmptyHint() string {
+	return Catalog.Format(msgs.locale, "aiPanelEmptyHint", nil)
+}
+
+// ResizeAIPanel says "Resize AI Panel"
+// in the language the app shows.
+//
+// Accessible label for the divider resizing the AI assistant panel.
+func ResizeAIPanel() string { return In(i18n.Locale()).ResizeAIPanel() }
+
+// ResizeAIPanel says "Resize AI Panel"
+// in the language of msgs.
+//
+// Accessible label for the divider resizing the AI assistant panel.
+func (msgs Messages) ResizeAIPanel() string {
+	return Catalog.Format(msgs.locale, "resizeAIPanel", nil)
+}
+
+// SettingsCatAI says "AI Assistant"
+// in the language the app shows.
+//
+// Settings category for AI assistant preferences and agents.
+func SettingsCatAI() string { return In(i18n.Locale()).SettingsCatAI() }
+
+// SettingsCatAI says "AI Assistant"
+// in the language of msgs.
+//
+// Settings category for AI assistant preferences and agents.
+func (msgs Messages) SettingsCatAI() string {
+	return Catalog.Format(msgs.locale, "settingsCatAI", nil)
+}
+
+// SettingAIPanelSide says "Panel Side"
+// in the language the app shows.
+//
+// Title of the ai.panelSide setting.
+func SettingAIPanelSide() string { return In(i18n.Locale()).SettingAIPanelSide() }
+
+// SettingAIPanelSide says "Panel Side"
+// in the language of msgs.
+//
+// Title of the ai.panelSide setting.
+func (msgs Messages) SettingAIPanelSide() string {
+	return Catalog.Format(msgs.locale, "settingAIPanelSide", nil)
+}
+
+// SettingAIPanelSideHint says "Controls whether the AI Assistant panel docks on the right or left side of the workbench."
+// in the language the app shows.
+//
+// Description of the ai.panelSide setting.
+func SettingAIPanelSideHint() string { return In(i18n.Locale()).SettingAIPanelSideHint() }
+
+// SettingAIPanelSideHint says "Controls whether the AI Assistant panel docks on the right or left side of the workbench."
+// in the language of msgs.
+//
+// Description of the ai.panelSide setting.
+func (msgs Messages) SettingAIPanelSideHint() string {
+	return Catalog.Format(msgs.locale, "settingAIPanelSideHint", nil)
+}
+
+// SettingAIPanelSideRight says "Right"
+// in the language the app shows.
+//
+// Option label for docking the AI Assistant panel on the right.
+func SettingAIPanelSideRight() string { return In(i18n.Locale()).SettingAIPanelSideRight() }
+
+// SettingAIPanelSideRight says "Right"
+// in the language of msgs.
+//
+// Option label for docking the AI Assistant panel on the right.
+func (msgs Messages) SettingAIPanelSideRight() string {
+	return Catalog.Format(msgs.locale, "settingAIPanelSideRight", nil)
+}
+
+// SettingAIPanelSideLeft says "Left"
+// in the language the app shows.
+//
+// Option label for docking the AI Assistant panel on the left.
+func SettingAIPanelSideLeft() string { return In(i18n.Locale()).SettingAIPanelSideLeft() }
+
+// SettingAIPanelSideLeft says "Left"
+// in the language of msgs.
+//
+// Option label for docking the AI Assistant panel on the left.
+func (msgs Messages) SettingAIPanelSideLeft() string {
+	return Catalog.Format(msgs.locale, "settingAIPanelSideLeft", nil)
+}

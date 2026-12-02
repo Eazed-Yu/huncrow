@@ -37,6 +37,10 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 			}
 			b.Build(c.Key(v.key)).OnClick(func() { w.pickView(v.view) })
 		}
+		IconButton{
+			Icon: icons.AI, Label: locales.ViewAI(), Keys: w.shortcut("view.ai"),
+			Size: Regular, Quiet: true, On: w.aiOpen,
+		}.Build(c.Key("rail-ai")).OnClick(w.toggleAI)
 		ui.Spacer(c)
 		IconButton{
 			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: w.shortcut("terminal.toggle"),

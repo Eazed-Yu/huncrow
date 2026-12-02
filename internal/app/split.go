@@ -668,6 +668,9 @@ func (w *Workbench) editorSplitArea(c *ui.Context, p *theme.Palette) {
 		if w.structureOpen {
 			est -= w.structureWidth
 		}
+		if w.aiOpen {
+			est -= w.aiSplitter(winW, false).Size()
+		}
 		if est > 0 {
 			availW = est
 		}

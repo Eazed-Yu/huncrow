@@ -26,6 +26,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`git.commitSign=false`, `git.blameInline=true`, `git.hostingKind={}`, `terminal.shell=""`,
 		`terminal.fontSize=13`, `terminal.env={}`, `lsp.servers={}`, `lsp.enabled=true`,
 		`update.autoCheck=true`, `update.checkInterval="6h"`,
+		`ai.panelSide="right"`,
 	}
 	enums := map[string][]string{
 		"workbench.theme":         {"system", "light", "dark"},
@@ -38,6 +39,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		"files.autoSave":          {"off", "afterDelay", "onFocusChange"},
 		"git.updateMethod":        {"merge", "rebase", "ffOnly"},
 		"update.checkInterval":    {"1h", "6h", "12h", "24h", "168h"},
+		"ai.panelSide":            {"right", "left"},
 	}
 	var got []string
 	for _, key := range keys {
@@ -201,6 +203,36 @@ func TestLoadWorkbenchKeymap(t *testing.T) {
 			if test.wantWarning {
 				if len(warnings) != 1 || warnings[0].Key != "workbench.keymap" || warnings[0].Line != 3 || warnings[0].Msg == "" {
 					t.Fatalf("Load warnings = %v, want workbench.keymap on line 3", warnings)
+				}
+			} else if len(warnings) != 0 {
+				t.Fatalf("Load warnings = %v, want none", warnings)
+			}
+		})
+	}
+}
+
+func TestLoadAIPanelSide(t *testing.T) {
+	tests := []struct {
+		value       string
+		want        string
+		wantWarning bool
+	}{
+		{`"left"`, "left", false},
+		{`"right"`, "right", false},
+		{`"top"`, "right", true},
+		{`123`, "right", true},
+		{`null`, "right", true},
+	}
+	for _, test := range tests {
+		t.Run(test.value, func(t *testing.T) {
+			const source = "{\n  \"ai.panelSide\": \"left\",\n  \"ai.panelSide\": "
+			got, warnings, err := Load(writeSettings(t, source+test.value+"\n}\n"))
+			if err != nil || got.AIPanelSide != test.want {
+				t.Fatalf("Load AIPanelSide = %q, error = %v, want %q", got.AIPanelSide, err, test.want)
+			}
+			if test.wantWarning {
+				if len(warnings) != 1 || warnings[0].Key != "ai.panelSide" || warnings[0].Line != 3 || warnings[0].Msg == "" {
+					t.Fatalf("Load warnings = %v, want ai.panelSide on line 3", warnings)
 				}
 			} else if len(warnings) != 0 {
 				t.Fatalf("Load warnings = %v, want none", warnings)

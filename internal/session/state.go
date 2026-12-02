@@ -50,6 +50,9 @@ type State struct {
 	StructureW    float32 `json:"structureW"` // Zero uses the default width.
 	StructureOpen bool    `json:"structureOpen"`
 
+	AIW    float32 `json:"aiW"` // Zero uses the default width.
+	AIOpen bool    `json:"aiOpen"`
+
 	PanelH      float32  `json:"panelH"`
 	PanelOpen   bool     `json:"panelOpen"`
 	PanelView   string   `json:"panelView"`

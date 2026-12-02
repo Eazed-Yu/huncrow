@@ -91,6 +91,8 @@ type Settings struct {
 	GitRepositoryScanMaxDepth int
 	GitDetectSubmodules       bool
 	GitIgnoredRepositories    []string
+
+	AIPanelSide string
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -139,6 +141,8 @@ func Defaults() Settings {
 		GitRepositoryScanMaxDepth: 1,
 		GitDetectSubmodules:       true,
 		GitIgnoredRepositories:    []string{},
+
+		AIPanelSide: "right",
 	}
 }
 

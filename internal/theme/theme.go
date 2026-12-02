@@ -228,6 +228,11 @@ const (
 	StructurePanelMax       float32 = 480
 	StructurePanelEditorMin float32 = 240
 
+	AIPanelWidth     float32 = 380
+	AIPanelMin       float32 = 300
+	AIPanelMax       float32 = 720
+	AIPanelEditorMin float32 = 240
+
 	BottomPanelHeight float32 = 200
 	BottomPanelMin    float32 = 100
 	// BottomPanelEditorMin is the room the editor keeps above the bottom

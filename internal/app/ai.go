@@ -1,0 +1,118 @@
+package app
+
+import (
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+const (
+	aiPanelSideRight = "right"
+	aiPanelSideLeft  = "left"
+)
+
+func (w *Workbench) toggleAI() {
+	w.aiOpen = !w.aiOpen
+}
+
+func (w *Workbench) aiPanelSide() string {
+	if w.set.AIPanelSide == aiPanelSideLeft {
+		return aiPanelSideLeft
+	}
+	return aiPanelSideRight
+}
+
+func (w *Workbench) toggleAIPanelSide() {
+	if w.aiPanelSide() == aiPanelSideLeft {
+		w.set.AIPanelSide = aiPanelSideRight
+	} else {
+		w.set.AIPanelSide = aiPanelSideLeft
+	}
+	w.commitSettings()
+}
+
+func (w *Workbench) openAISettings() {
+	w.openSettingsPage()
+	w.page.cat, w.page.filter = catAI, ""
+}
+
+func (w *Workbench) leftSplitSize() float32 {
+	return max(theme.LeftPanelMin, min(w.leftWidth, theme.LeftPanelMax))
+}
+
+func (w *Workbench) aiPanelMaxWidth(winW float32) float32 {
+	maxW := theme.AIPanelMax
+	if winW > 0 {
+		used := theme.RailWidth
+		if w.leftOpen {
+			used += w.leftSplitSize()
+		}
+		if w.structureOpen && !(w.bottomOpen && w.bottomMax) {
+			used += max(theme.StructurePanelMin, min(w.structureWidth, theme.StructurePanelMax))
+		}
+		maxW = max(theme.AIPanelMin, min(theme.AIPanelMax, winW-used-theme.AIPanelEditorMin))
+	}
+	return maxW
+}
+
+func (w *Workbench) aiSplitter(winW float32, reverse bool) Splitter {
+	return Splitter{
+		Value:   &w.aiWidth,
+		Min:     theme.AIPanelMin,
+		Max:     w.aiPanelMaxWidth(winW),
+		Reset:   theme.AIPanelWidth,
+		Reverse: reverse,
+		Label:   locales.ResizeAIPanel(),
+	}
+}
+
+func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
+	ui.Column(c.Key("ai-panel")).Width(width).Shrink(0).MinHeight(0).AlignItems(ui.Stretch).
+		Background(p.Base).Role(ui.RoleComplementary).Label(locales.ViewAI()).Children(func() {
+		ui.Row(c).Height(theme.DockHeadHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space10).Gap(theme.Space4).
+			Children(func() {
+				ui.Text(c, locales.ViewAI()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
+					TextColor(p.Text).Padding(0, 0, 0, theme.Space4).SingleLine()
+				ui.Spacer(c)
+				ui.Row(c).Children(func() {
+					moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("ai-more"))
+					w.popupMenu(c, p, moreBtn, popupMenuOptions{
+						ID:        "ai-more",
+						At:        ui.AnchorBottomEnd,
+						Self:      ui.AnchorTopEnd,
+						MarginTop: theme.Space4,
+					}, w.aiMenuEntries)
+					IconButton{
+						Icon:  icons.Close,
+						Label: locales.ActionCloseAI(),
+						Keys:  w.shortcut("view.ai"),
+					}.Build(c.Key("ai-close")).OnClick(func() { w.aiOpen = false })
+				})
+			})
+		emptyState(c, p, icons.AI, locales.ViewAI(), locales.AiPanelEmptyHint())
+	})
+}
+
+func (w *Workbench) aiMenuEntries() []menuEntry {
+	moveLabel := locales.ActionAIMoveToLeft()
+	moveIcon := icons.ArrowLeft
+	if w.aiPanelSide() == aiPanelSideLeft {
+		moveLabel = locales.ActionAIMoveToRight()
+		moveIcon = icons.ArrowRight
+	}
+	return []menuEntry{
+		{
+			Icon:  moveIcon,
+			Label: moveLabel,
+			Do:    w.toggleAIPanelSide,
+		},
+		{Sep: true},
+		{
+			Icon:  icons.Settings,
+			Label: locales.ActionOpenAISettings(),
+			Do:    w.openAISettings,
+		},
+	}
+}

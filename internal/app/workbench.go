@@ -132,13 +132,16 @@ type Workbench struct {
 
 	view     leftView
 	leftOpen bool
-	// leftWidth, structureWidth and bottomHeight are the panels' sizes, kept
+	// leftWidth, structureWidth, aiWidth and bottomHeight are the panels' sizes, kept
 	// while they are hidden.
 	leftWidth float32
 
 	structureOpen  bool
 	structureWidth float32
 	structure      structurePanelState
+
+	aiOpen  bool
+	aiWidth float32
 
 	bottomOpen   bool
 	bottomMax    bool
@@ -311,6 +314,7 @@ func New(o Options) *Workbench {
 		leftOpen:       true,
 		leftWidth:      theme.LeftPanelWidth,
 		structureWidth: theme.StructurePanelWidth,
+		aiWidth:        theme.AIPanelWidth,
 		bottomOpen:     false,
 		bottomHeight:   theme.BottomPanelHeight,
 		nextID:         1,
@@ -462,7 +466,19 @@ func (w *Workbench) View(c *ui.Context) {
 				w.leftPanel(c, p, split.Size())
 				split.Build(c.Key("split-left"))
 			}
+			winW, _ := c.Size()
+			leftSide := w.aiPanelSide() == aiPanelSideLeft
+			if w.aiOpen && leftSide {
+				split := w.aiSplitter(winW, false)
+				w.aiPanel(c, p, split.Size())
+				split.Build(c.Key("split-ai-left"))
+			}
 			w.center(c, p)
+			if w.aiOpen && !leftSide {
+				split := w.aiSplitter(winW, true)
+				split.Build(c.Key("split-ai-right"))
+				w.aiPanel(c, p, split.Size())
+			}
 		})
 		w.statusBar(c, p)
 	})

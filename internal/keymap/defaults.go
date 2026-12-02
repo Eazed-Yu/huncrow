@@ -145,6 +145,9 @@ var actionDefaults = [...]struct {
 	{"git.openChangesFile", platformKeys{{"mod+down"}, {"mod+down"}}, platformKeys{{"f4", "mod+down"}, {"f4", "mod+down"}}, gitChangesFocus, false},
 	{"git.rollbackChanges", platformKeys{{"delete", "backspace"}, {"delete", "backspace"}}, platformKeys{{"delete", "backspace"}, {"delete", "backspace"}}, gitChangesFocus, false},
 
+	{"view.ai", platformKeys{{"ctrl+alt+i"}, {"ctrl+alt+i"}}, platformKeys{{"mod+8"}, {"alt+8"}}, "", true},
+	{"ai.togglePanelSide", platformKeys{}, platformKeys{}, "", false},
+
 	{"onboarding.show", platformKeys{}, platformKeys{}, "", false},
 	{"import.vscode", platformKeys{}, platformKeys{}, "", false},
 
