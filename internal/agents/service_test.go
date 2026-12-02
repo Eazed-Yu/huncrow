@@ -153,6 +153,23 @@ func TestServiceResetAgentRestartsProcess(t *testing.T) {
 	}
 }
 
+func TestSessionsInFiltersOtherProjects(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "proj")
+	got := sessionsIn(root, []acp.SessionSummary{
+		{SessionID: "here", CWD: root},
+		{SessionID: "slash", CWD: root + string(filepath.Separator)},
+		{SessionID: "other", CWD: filepath.Join(root, "..", "other")},
+		{SessionID: "unknown"},
+	})
+	var ids []string
+	for _, s := range got {
+		ids = append(ids, s.SessionID)
+	}
+	if strings.Join(ids, ",") != "here,slash,unknown" {
+		t.Fatalf("sessionsIn = %v", ids)
+	}
+}
+
 func TestServiceShutdown(t *testing.T) {
 	ctx := newServiceTestContext(t)
 	host := newServiceTestHost(t)

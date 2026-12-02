@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"sync"
 
 	"github.com/Licoy/huncrow/internal/acp"
+	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
 // ChatID identifies a local conversation independently of ACP session IDs.
@@ -185,7 +187,7 @@ func (s *Service) Sessions(ctx context.Context, agent Agent, ws Workspace) ([]ac
 		if err != nil {
 			return nil, err
 		}
-		sessions = append(sessions, page.Sessions...)
+		sessions = append(sessions, sessionsIn(c.root, page.Sessions)...)
 		if page.NextCursor == "" {
 			return sessions, nil
 		}
@@ -251,6 +253,15 @@ func (s *Service) Shutdown() {
 	s.mu.Unlock()
 	s.workers.Wait()
 	s.callbacks.Wait()
+}
+
+// sessionsIn keeps the sessions of root. Some agents ignore the cwd filter of
+// session/list and return every project's sessions; a session without a
+// cwd is kept.
+func sessionsIn(root string, sessions []acp.SessionSummary) []acp.SessionSummary {
+	return slices.DeleteFunc(slices.Clone(sessions), func(s acp.SessionSummary) bool {
+		return s.CWD != "" && !fsutil.EqualPath(filepath.Clean(s.CWD), filepath.Clean(root))
+	})
 }
 
 func (s *Service) liveChat(id ChatID) (*serviceChat, error) {
