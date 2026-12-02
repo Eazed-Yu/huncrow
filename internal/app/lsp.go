@@ -387,7 +387,7 @@ func (w *Workbench) stopLSP() {
 		t.diagVer = 0
 		if t.st != nil {
 			t.st.SetDiagnostics(t.st.Buffer.Version(), nil)
-			t.st.SetInlays(nil)
+			t.syncGitEditorInlays()
 			t.st.LineBackgrounds = nil
 		}
 	}

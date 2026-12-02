@@ -149,6 +149,27 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 	g := &w.git
 	ready := g.repo != nil && g.loaded
 	switch action {
+	case "git.annotate":
+		reason = w.annotateDisabled(w.activeTab())
+		return reason != "", reason
+	case "git.fileHistory", "git.compareWithRevision", "git.compareWithBranch", "git.compareWithStaged", "git.compareWithHead":
+		target := w.activeGitFileTarget()
+		reason = target.reason
+		if reason == "" && target.directory && action != "git.fileHistory" && action != "git.compareWithBranch" {
+			reason = locales.GitCompareFileOnly()
+		}
+		return reason != "", reason
+	case "git.selectionHistory", "git.openOnHosting", "git.copyHostingLink":
+		t := w.activeTab()
+		target := w.activeGitFileTarget()
+		reason = target.reason
+		if reason == "" && (t == nil || t.kind != kindText || t.st == nil) {
+			reason = locales.GitBlameTextOnly()
+		}
+		if reason == "" && action != "git.selectionHistory" && w.editorHostingURL(t, target) == "" {
+			reason = locales.GitHostingUnavailable()
+		}
+		return reason != "", reason
 	case "git.showLog":
 		return g.repo == nil, ""
 	case "git.log.focusFilter":

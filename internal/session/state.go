@@ -36,6 +36,7 @@ type Tab struct {
 
 // State holds a workspace snapshot. Mutation must be confined to one goroutine.
 type State struct {
+	GitBlame    GitBlame `json:"gitBlame,omitzero"`
 	GitLog      GitLog   `json:"gitLog,omitzero"`
 	Version     int      `json:"version"`
 	Root        string   `json:"root"` // Absolute workspace root.
@@ -57,6 +58,15 @@ type State struct {
 	GitUpdateMethod     string `json:"gitUpdateMethod,omitempty"`
 	GitUpdateAutoStash  bool   `json:"gitUpdateAutoStash,omitempty"`
 	GitUpdateSkipDialog bool   `json:"gitUpdateSkipDialog,omitempty"`
+}
+
+// GitBlame stores the annotation display and matching preferences for a workspace.
+type GitBlame struct {
+	IgnoreWhitespace bool `json:"ignoreWhitespace,omitempty"`
+	DetectMoves      bool `json:"detectMoves,omitempty"`
+	HideAuthor       bool `json:"hideAuthor,omitempty"`
+	HideDate         bool `json:"hideDate,omitempty"`
+	ShowHash         bool `json:"showHash,omitempty"`
 }
 
 // GitLog stores the Git log filters and splitter ratios for one workspace.

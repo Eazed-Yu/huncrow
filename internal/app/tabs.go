@@ -38,6 +38,8 @@ const (
 	// kindDiff is a diff of a file, whose path diffPath makes.
 	kindDiff
 	kindMerge
+	kindRevision
+	kindSelectionHistory
 )
 
 // tabInfo is a note on how a text file opened, which the info banner
@@ -80,21 +82,26 @@ type docTab struct {
 	access documentAccess
 	// preview is the tab a single click opens, which the next one
 	// replaces, until it is edited or double-clicked.
-	preview       bool
-	kind          tabKind
-	merge         *gitMergeTab
-	markerBuf     *editor.Buffer
-	markerVersion uint64
-	hasMarkers    bool
-	err           error
-	st            *editor.State
-	tabHandle     ui.Handle
-	editorHandle  ui.Handle
-	editorBounds  ui.Rect
-	gutterGen     uint64
-	img           ui.ImageSource
-	animated      bool
-	media         tabMedia
+	preview          bool
+	kind             tabKind
+	merge            *gitMergeTab
+	markerBuf        *editor.Buffer
+	markerVersion    uint64
+	hasMarkers       bool
+	err              error
+	st               *editor.State
+	tabHandle        ui.Handle
+	editorHandle     ui.Handle
+	editorBounds     ui.Rect
+	gutterGen        uint64
+	blame            blameViewState
+	gitTracking      gitTracking
+	revision         *gitRevisionFile
+	afterGitTextLoad func(*docTab)
+	selectionHistory *gitSelectionHistory
+	img              ui.ImageSource
+	animated         bool
+	media            tabMedia
 	// imgW and imgH are the image's size in pixels, 0 when unknown.
 	imgW, imgH int
 	info       tabInfo
@@ -160,7 +167,8 @@ type docTab struct {
 	hasScroll bool
 	// baseGen is the generation of the read of the gutter's base, the
 	// file's version in HEAD.
-	baseGen uint64
+	baseGen  uint64
+	baseHead string
 	// diff is what a diff tab compares.
 	diff *diffDoc
 
@@ -230,6 +238,10 @@ func (t *docTab) name() string {
 	switch t.kind {
 	case kindSettings:
 		return locales.SettingsTitle()
+	case kindRevision:
+		return locales.GitRevisionTitle(filepath.Base(t.revision.rel), gitLogShort(t.revision.hash))
+	case kindSelectionHistory:
+		return locales.GitSelectionHistory()
 	case kindDiff:
 		return diffTabName(t.diff)
 	case kindMerge:
@@ -241,7 +253,7 @@ func (t *docTab) name() string {
 // file is the file t shows, or compares; "" for none.
 func (t *docTab) file() string {
 	switch t.kind {
-	case kindSettings:
+	case kindSettings, kindRevision, kindSelectionHistory:
 		return ""
 	case kindDiff:
 		return t.diff.file
@@ -323,7 +335,7 @@ func (w *Workbench) place() navEntry {
 	if t == nil {
 		return navEntry{}
 	}
-	if t.kind == kindDiff || t.kind == kindMerge {
+	if t.kind == kindDiff || t.kind == kindMerge || t.kind == kindRevision || t.kind == kindSelectionHistory {
 		return navEntry{}
 	}
 	e := navEntry{Path: t.path, access: t.access}
@@ -764,7 +776,7 @@ func (w *Workbench) tabsMenuEntriesFor(gi int) []menuEntry {
 			Icon:     icons.SplitEditor,
 			Label:    splitLabelSplitRight(),
 			Shortcut: w.shortcut("editor.split").Text,
-			Disabled: activeID == 0 || w.activeTabIn(gi).merge != nil,
+			Disabled: activeID == 0 || !w.activeTabIn(gi).canSplit(),
 			Do: func() {
 				if id := w.activeTabIDIn(gi); id != 0 {
 					w.setActiveGroup(gi)
@@ -802,6 +814,9 @@ func (w *Workbench) tabsMenuEntriesFor(gi int) []menuEntry {
 			Disabled: len(gt) == 0,
 			Do:       func() { w.closeTabs(w.groupTabIDs(gi)) },
 		},
+	}
+	if t := w.activeTabIn(gi); t != nil && (t.file() != "" || t.kind == kindRevision) {
+		entries = append(entries, menuEntry{Sep: true}, w.annotateEntry(t))
 	}
 	if w.splitOpen {
 		entries = append(entries,
@@ -956,7 +971,7 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 			Icon:     icons.SplitEditor,
 			Label:    splitLabelSplitRight(),
 			Shortcut: w.shortcut("editor.split").Text,
-			Disabled: t.merge != nil,
+			Disabled: !t.canSplit(),
 			Do:       func() { w.splitTab(id) },
 		},
 		menuEntry{
@@ -1042,7 +1057,7 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 		gu.tabRevealID = 0
 	}
 	switch t.kind {
-	case kindSettings:
+	case kindSettings, kindRevision, kindSelectionHistory:
 		b.Tooltip(name)
 	case kindMerge:
 		b.Tooltip(w.relPath(t.merge.file))

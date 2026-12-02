@@ -398,8 +398,15 @@ const (
 	GitLogPathWidth        float32 = 120
 	GitLogBranchRatio      float32 = 20
 	GitLogDetailRatio      float32 = 65
+	GitSelectionListRatio  float32 = 35
 	GitLogPanelHeight      float32 = 370
 	GitLogPathPickerHeight float32 = 180
+	GitRevisionListHeight          = 9 * GitRowHeight
+	BlameMinWidth          float32 = 104
+	BlameMaxWidth          float32 = 216
+	BlameLoadingLines              = 2000
+	BlameWorkingAlpha      float32 = 0.13
+	BlameInlayGap                  = "  "
 	GitLogMetadataHeight   float32 = 120
 	GitRebaseListHeight    float32 = 300
 	GitRebaseActionWidth   float32 = 180
@@ -697,3 +704,6 @@ func WindowBackground() string {
 }
 
 func hex(c ui.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B) }
+
+// BlameAgeAlpha grades annotation backgrounds from newest to oldest.
+var BlameAgeAlpha = [...]float32{0.14, 0.09, 0.05}

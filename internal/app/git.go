@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -129,7 +130,10 @@ type statusResult struct {
 // the status last read, and what runs on it. Its methods run on the main
 // thread, but for seq, which the reads take in the background.
 type gitState struct {
-	repo *gitx.Repo
+	repo         *gitx.Repo
+	blame        session.GitBlame
+	fileHosting  editorGitHosting
+	treeTracking gitTracking
 	// failure tells why there is no repository, failMsg in Git's words.
 	failure gitFailure
 	failMsg string
@@ -431,6 +435,8 @@ func (w *Workbench) closeRepo() {
 		g.cancel = nil
 	}
 	g.repo, g.opening, g.loaded, g.hasLast = nil, false, false, false
+	g.fileHosting = editorGitHosting{}
+	g.treeTracking = gitTracking{}
 	g.stash = gitStashViewState{}
 	g.status, g.last, g.readErr, g.rebaseOnto = gitx.Status{}, gitx.Commit{}, "", ""
 	g.opMsg, g.conflictDialog, g.conflictUnavailable = "", nil, nil
@@ -480,6 +486,10 @@ func (w *Workbench) closeRepo() {
 		}
 		if t.st != nil {
 			t.st.DiffBase = nil
+			t.baseHead = ""
+			t.blame.open = false
+			t.blame.reset(blameKey{})
+			t.setBlameInlay(nil)
 		}
 		if d := t.diff; d != nil {
 			switch d.mode {
@@ -490,7 +500,7 @@ func (w *Workbench) closeRepo() {
 						compare.result.err = gitx.ErrNotRepo
 					}
 				}
-			case diffCompareFile:
+			case diffCompareFile, diffRevisionWorking:
 				if d.loading {
 					d.loading = false
 					d.err = locales.GitNotRepoTitle()
@@ -613,6 +623,7 @@ func (w *Workbench) applyStatus(res statusResult) {
 	if g.status.Operation != res.st.Operation || g.status.Head != res.st.Head {
 		g.conflictUnavailable = nil
 	}
+	changedFiles := !slices.Equal(g.status.Files, res.st.Files)
 	g.status, g.loaded, g.rebaseOnto = res.st, true, res.rebaseOnto
 	if res.rebaseRefsErr != nil && !errors.Is(res.rebaseRefsErr, context.Canceled) {
 		w.logf(outputGit, true, locales.OutputGitCommandFailed("for-each-ref", gitMessage(res.rebaseRefsErr)))
@@ -638,12 +649,20 @@ func (w *Workbench) applyStatus(res statusResult) {
 	}
 	key := historyStatusKey(res.st)
 	dirty := g.historyDirty.Swap(false)
+	if dirty {
+		w.invalidateEditorGitHosting()
+	}
 	if !g.historyLoaded || g.historyKey != key || dirty {
 		g.historyKey = key
 		w.loadGitHistory(true)
 		w.invalidateGitLog()
 	}
 	w.refreshDiffs()
+	if changedFiles {
+		if tab := w.tabFor(gitComparisonPath); tab != nil && tab.diff.comparison.rightRef == "" {
+			w.refreshGitComparison()
+		}
+	}
 }
 
 // loadGitHistory reads a page of commits in the background. When reset is

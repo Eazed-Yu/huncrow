@@ -79,6 +79,15 @@ func (w *Workbench) commands() map[string]func() {
 				w.form.trySubmit()
 			}
 		},
+		"git.annotate":              func() { w.gitFileAction("git.annotate") },
+		"git.fileHistory":           func() { w.gitFileAction("git.fileHistory") },
+		"git.selectionHistory":      func() { w.gitFileAction("git.selectionHistory") },
+		"git.compareWithRevision":   func() { w.gitFileAction("git.compareWithRevision") },
+		"git.compareWithBranch":     func() { w.gitFileAction("git.compareWithBranch") },
+		"git.compareWithStaged":     func() { w.gitFileAction("git.compareWithStaged") },
+		"git.compareWithHead":       func() { w.gitFileAction("git.compareWithHead") },
+		"git.openOnHosting":         func() { w.gitFileAction("git.openOnHosting") },
+		"git.copyHostingLink":       func() { w.gitFileAction("git.copyHostingLink") },
 		"git.showLog":               w.showGitLog,
 		"git.log.focusFilter":       w.focusGitLogFilter,
 		"git.log.copyHash":          func() { w.copyGitLogHashes(w.git.log.selectedCommits()) },

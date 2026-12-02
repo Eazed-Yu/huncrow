@@ -28,6 +28,8 @@ const (
 )
 
 type gitLogState struct {
+	historyDiff                                      *historyDiff
+	historyLocal, historyPath, appliedFollowPath     string
 	state                                            session.GitLog
 	loaded, loading, more, dirty                     bool
 	err                                              string

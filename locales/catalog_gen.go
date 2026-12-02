@@ -4958,16 +4958,16 @@ func (msgs Messages) SettingGitBlameInline() string {
 	return Catalog.Format(msgs.locale, "settingGitBlameInline", nil)
 }
 
-// SettingGitBlameInlineHint says "Saves whether to show the author and time of the last change at the end of the current line. This preference takes ef…"
+// SettingGitBlameInlineHint says "Shows the author, relative time, and title of the last change at the end of the current line."
 // in the language the app shows.
 //
-// Explains the purpose and availability of the inline Git blame preference.
+// Explains what the inline Git blame setting shows.
 func SettingGitBlameInlineHint() string { return In(i18n.Locale()).SettingGitBlameInlineHint() }
 
-// SettingGitBlameInlineHint says "Saves whether to show the author and time of the last change at the end of the current line. This preference takes ef…"
+// SettingGitBlameInlineHint says "Shows the author, relative time, and title of the last change at the end of the current line."
 // in the language of msgs.
 //
-// Explains the purpose and availability of the inline Git blame preference.
+// Explains what the inline Git blame setting shows.
 func (msgs Messages) SettingGitBlameInlineHint() string {
 	return Catalog.Format(msgs.locale, "settingGitBlameInlineHint", nil)
 }
@@ -18156,4 +18156,840 @@ func GitLogCombineTargetInvalid() string { return In(i18n.Locale()).GitLogCombin
 // Target revision invalid for the Fixup or Squash dialog.
 func (msgs Messages) GitLogCombineTargetInvalid() string {
 	return Catalog.Format(msgs.locale, "gitLogCombineTargetInvalid", nil)
+}
+
+// GitMenu says "Git"
+// in the language the app shows.
+//
+// Git editor and history wording for git menu.
+func GitMenu() string { return In(i18n.Locale()).GitMenu() }
+
+// GitMenu says "Git"
+// in the language of msgs.
+//
+// Git editor and history wording for git menu.
+func (msgs Messages) GitMenu() string {
+	return Catalog.Format(msgs.locale, "gitMenu", nil)
+}
+
+// GitFileUnavailable says "Open or select a file first."
+// in the language the app shows.
+//
+// Git editor and history wording for git file unavailable.
+func GitFileUnavailable() string { return In(i18n.Locale()).GitFileUnavailable() }
+
+// GitFileUnavailable says "Open or select a file first."
+// in the language of msgs.
+//
+// Git editor and history wording for git file unavailable.
+func (msgs Messages) GitFileUnavailable() string {
+	return Catalog.Format(msgs.locale, "gitFileUnavailable", nil)
+}
+
+// GitFileOutsideRepo says "This path is outside the Git repository."
+// in the language the app shows.
+//
+// Git editor and history wording for git file outside repo.
+func GitFileOutsideRepo() string { return In(i18n.Locale()).GitFileOutsideRepo() }
+
+// GitFileOutsideRepo says "This path is outside the Git repository."
+// in the language of msgs.
+//
+// Git editor and history wording for git file outside repo.
+func (msgs Messages) GitFileOutsideRepo() string {
+	return Catalog.Format(msgs.locale, "gitFileOutsideRepo", nil)
+}
+
+// GitFileUntracked says "This file is not tracked by Git."
+// in the language the app shows.
+//
+// Git editor and history wording for git file untracked.
+func GitFileUntracked() string { return In(i18n.Locale()).GitFileUntracked() }
+
+// GitFileUntracked says "This file is not tracked by Git."
+// in the language of msgs.
+//
+// Git editor and history wording for git file untracked.
+func (msgs Messages) GitFileUntracked() string {
+	return Catalog.Format(msgs.locale, "gitFileUntracked", nil)
+}
+
+// GitFileSaveBeforeStage says "Save the file before staging it."
+// in the language the app shows.
+//
+// Git editor and history wording for git file save before stage.
+func GitFileSaveBeforeStage() string { return In(i18n.Locale()).GitFileSaveBeforeStage() }
+
+// GitFileSaveBeforeStage says "Save the file before staging it."
+// in the language of msgs.
+//
+// Git editor and history wording for git file save before stage.
+func (msgs Messages) GitFileSaveBeforeStage() string {
+	return Catalog.Format(msgs.locale, "gitFileSaveBeforeStage", nil)
+}
+
+// GitBlameTextOnly says "Git blame is available for text files."
+// in the language the app shows.
+//
+// Git editor and history wording for git blame text only.
+func GitBlameTextOnly() string { return In(i18n.Locale()).GitBlameTextOnly() }
+
+// GitBlameTextOnly says "Git blame is available for text files."
+// in the language of msgs.
+//
+// Git editor and history wording for git blame text only.
+func (msgs Messages) GitBlameTextOnly() string {
+	return Catalog.Format(msgs.locale, "gitBlameTextOnly", nil)
+}
+
+// GitAnnotate says "Annotate with Git Blame"
+// in the language the app shows.
+//
+// Git editor and history wording for git annotate.
+func GitAnnotate() string { return In(i18n.Locale()).GitAnnotate() }
+
+// GitAnnotate says "Annotate with Git Blame"
+// in the language of msgs.
+//
+// Git editor and history wording for git annotate.
+func (msgs Messages) GitAnnotate() string {
+	return Catalog.Format(msgs.locale, "gitAnnotate", nil)
+}
+
+// GitAnnotateHide says "Hide Git Blame"
+// in the language the app shows.
+//
+// Git editor and history wording for git annotate hide.
+func GitAnnotateHide() string { return In(i18n.Locale()).GitAnnotateHide() }
+
+// GitAnnotateHide says "Hide Git Blame"
+// in the language of msgs.
+//
+// Git editor and history wording for git annotate hide.
+func (msgs Messages) GitAnnotateHide() string {
+	return Catalog.Format(msgs.locale, "gitAnnotateHide", nil)
+}
+
+// GitBlameLoading says "Loading Git blame…"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame loading.
+func GitBlameLoading() string { return In(i18n.Locale()).GitBlameLoading() }
+
+// GitBlameLoading says "Loading Git blame…"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame loading.
+func (msgs Messages) GitBlameLoading() string {
+	return Catalog.Format(msgs.locale, "gitBlameLoading", nil)
+}
+
+// GitBlameFailed says "Could not load Git blame: {error}"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame failed.
+func GitBlameFailed(error string) string { return In(i18n.Locale()).GitBlameFailed(error) }
+
+// GitBlameFailed says "Could not load Git blame: {error}"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame failed.
+func (msgs Messages) GitBlameFailed(error string) string {
+	return Catalog.Format(msgs.locale, "gitBlameFailed", map[string]any{"error": error})
+}
+
+// GitBlameUncommitted says "Uncommitted"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame uncommitted.
+func GitBlameUncommitted() string { return In(i18n.Locale()).GitBlameUncommitted() }
+
+// GitBlameUncommitted says "Uncommitted"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame uncommitted.
+func (msgs Messages) GitBlameUncommitted() string {
+	return Catalog.Format(msgs.locale, "gitBlameUncommitted", nil)
+}
+
+// GitBlameUncommittedChanges says "Uncommitted changes"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame uncommitted changes.
+func GitBlameUncommittedChanges() string { return In(i18n.Locale()).GitBlameUncommittedChanges() }
+
+// GitBlameUncommittedChanges says "Uncommitted changes"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame uncommitted changes.
+func (msgs Messages) GitBlameUncommittedChanges() string {
+	return Catalog.Format(msgs.locale, "gitBlameUncommittedChanges", nil)
+}
+
+// GitBlameShortDateLayout says "01/02/2006"
+// in the language the app shows.
+//
+// Go time layout for a compact, localized date in the blame gutter.
+// Preserve the digits of Go's reference date.
+func GitBlameShortDateLayout() string { return In(i18n.Locale()).GitBlameShortDateLayout() }
+
+// GitBlameShortDateLayout says "01/02/2006"
+// in the language of msgs.
+//
+// Go time layout for a compact, localized date in the blame gutter.
+// Preserve the digits of Go's reference date.
+func (msgs Messages) GitBlameShortDateLayout() string {
+	return Catalog.Format(msgs.locale, "gitBlameShortDateLayout", nil)
+}
+
+// GitBlameLongDateLayout says "Jan 2, 2006 15:04"
+// in the language the app shows.
+//
+// Go time layout for a localized date with time in Git history and blame
+// details. Preserve the digits of Go's reference date.
+func GitBlameLongDateLayout() string { return In(i18n.Locale()).GitBlameLongDateLayout() }
+
+// GitBlameLongDateLayout says "Jan 2, 2006 15:04"
+// in the language of msgs.
+//
+// Go time layout for a localized date with time in Git history and blame
+// details. Preserve the digits of Go's reference date.
+func (msgs Messages) GitBlameLongDateLayout() string {
+	return Catalog.Format(msgs.locale, "gitBlameLongDateLayout", nil)
+}
+
+// GitBlameInlineIdentity says "{author}, {date}"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame inline identity.
+func GitBlameInlineIdentity(author string, date string) string {
+	return In(i18n.Locale()).GitBlameInlineIdentity(author, date)
+}
+
+// GitBlameInlineIdentity says "{author}, {date}"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame inline identity.
+func (msgs Messages) GitBlameInlineIdentity(author string, date string) string {
+	return Catalog.Format(msgs.locale, "gitBlameInlineIdentity", map[string]any{"author": author, "date": date})
+}
+
+// GitBlameInlineLine says "{author}, {date} • {title}"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame inline line.
+func GitBlameInlineLine(author string, date string, title string) string {
+	return In(i18n.Locale()).GitBlameInlineLine(author, date, title)
+}
+
+// GitBlameInlineLine says "{author}, {date} • {title}"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame inline line.
+func (msgs Messages) GitBlameInlineLine(author string, date string, title string) string {
+	return Catalog.Format(msgs.locale, "gitBlameInlineLine", map[string]any{"author": author, "date": date, "title": title})
+}
+
+// GitBlameTooltip says "{hash}\n{author} <{email}>\n{date}\n{title}"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame tooltip.
+func GitBlameTooltip(hash string, author string, email string, date string, title string) string {
+	return In(i18n.Locale()).GitBlameTooltip(hash, author, email, date, title)
+}
+
+// GitBlameTooltip says "{hash}\n{author} <{email}>\n{date}\n{title}"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame tooltip.
+func (msgs Messages) GitBlameTooltip(hash string, author string, email string, date string, title string) string {
+	return Catalog.Format(msgs.locale, "gitBlameTooltip", map[string]any{"hash": hash, "author": author, "email": email, "date": date, "title": title})
+}
+
+// GitBlameShowInLog says "Show in Git Log"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame show in log.
+func GitBlameShowInLog() string { return In(i18n.Locale()).GitBlameShowInLog() }
+
+// GitBlameShowInLog says "Show in Git Log"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame show in log.
+func (msgs Messages) GitBlameShowInLog() string {
+	return Catalog.Format(msgs.locale, "gitBlameShowInLog", nil)
+}
+
+// GitBlamePrevious says "Annotate Previous Revision"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame previous.
+func GitBlamePrevious() string { return In(i18n.Locale()).GitBlamePrevious() }
+
+// GitBlamePrevious says "Annotate Previous Revision"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame previous.
+func (msgs Messages) GitBlamePrevious() string {
+	return Catalog.Format(msgs.locale, "gitBlamePrevious", nil)
+}
+
+// GitBlameIgnoreWhitespace says "Ignore Whitespace"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame ignore whitespace.
+func GitBlameIgnoreWhitespace() string { return In(i18n.Locale()).GitBlameIgnoreWhitespace() }
+
+// GitBlameIgnoreWhitespace says "Ignore Whitespace"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame ignore whitespace.
+func (msgs Messages) GitBlameIgnoreWhitespace() string {
+	return Catalog.Format(msgs.locale, "gitBlameIgnoreWhitespace", nil)
+}
+
+// GitBlameDetectMoves says "Detect Moved Lines"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame detect moves.
+func GitBlameDetectMoves() string { return In(i18n.Locale()).GitBlameDetectMoves() }
+
+// GitBlameDetectMoves says "Detect Moved Lines"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame detect moves.
+func (msgs Messages) GitBlameDetectMoves() string {
+	return Catalog.Format(msgs.locale, "gitBlameDetectMoves", nil)
+}
+
+// GitBlameDisplayOptions says "Annotation Fields"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame display options.
+func GitBlameDisplayOptions() string { return In(i18n.Locale()).GitBlameDisplayOptions() }
+
+// GitBlameDisplayOptions says "Annotation Fields"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame display options.
+func (msgs Messages) GitBlameDisplayOptions() string {
+	return Catalog.Format(msgs.locale, "gitBlameDisplayOptions", nil)
+}
+
+// GitBlameShowAuthor says "Show Author"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame show author.
+func GitBlameShowAuthor() string { return In(i18n.Locale()).GitBlameShowAuthor() }
+
+// GitBlameShowAuthor says "Show Author"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame show author.
+func (msgs Messages) GitBlameShowAuthor() string {
+	return Catalog.Format(msgs.locale, "gitBlameShowAuthor", nil)
+}
+
+// GitBlameShowDate says "Show Date"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame show date.
+func GitBlameShowDate() string { return In(i18n.Locale()).GitBlameShowDate() }
+
+// GitBlameShowDate says "Show Date"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame show date.
+func (msgs Messages) GitBlameShowDate() string {
+	return Catalog.Format(msgs.locale, "gitBlameShowDate", nil)
+}
+
+// GitBlameShowHash says "Show Hash"
+// in the language the app shows.
+//
+// Git editor and history wording for git blame show hash.
+func GitBlameShowHash() string { return In(i18n.Locale()).GitBlameShowHash() }
+
+// GitBlameShowHash says "Show Hash"
+// in the language of msgs.
+//
+// Git editor and history wording for git blame show hash.
+func (msgs Messages) GitBlameShowHash() string {
+	return Catalog.Format(msgs.locale, "gitBlameShowHash", nil)
+}
+
+// GitRevisionTitle says "{name} at {hash}"
+// in the language the app shows.
+//
+// Git editor and history wording for git revision title.
+func GitRevisionTitle(name string, hash string) string {
+	return In(i18n.Locale()).GitRevisionTitle(name, hash)
+}
+
+// GitRevisionTitle says "{name} at {hash}"
+// in the language of msgs.
+//
+// Git editor and history wording for git revision title.
+func (msgs Messages) GitRevisionTitle(name string, hash string) string {
+	return Catalog.Format(msgs.locale, "gitRevisionTitle", map[string]any{"name": name, "hash": hash})
+}
+
+// GitFileHistory says "Show History"
+// in the language the app shows.
+//
+// Git editor and history wording for git file history.
+func GitFileHistory() string { return In(i18n.Locale()).GitFileHistory() }
+
+// GitFileHistory says "Show History"
+// in the language of msgs.
+//
+// Git editor and history wording for git file history.
+func (msgs Messages) GitFileHistory() string {
+	return Catalog.Format(msgs.locale, "gitFileHistory", nil)
+}
+
+// GitHistoryShowFile says "Show File at This Revision"
+// in the language the app shows.
+//
+// Git editor and history wording for git history show file.
+func GitHistoryShowFile() string { return In(i18n.Locale()).GitHistoryShowFile() }
+
+// GitHistoryShowFile says "Show File at This Revision"
+// in the language of msgs.
+//
+// Git editor and history wording for git history show file.
+func (msgs Messages) GitHistoryShowFile() string {
+	return Catalog.Format(msgs.locale, "gitHistoryShowFile", nil)
+}
+
+// GitHistoryCompareLocal says "Compare with Local"
+// in the language the app shows.
+//
+// Git editor and history wording for git history compare local.
+func GitHistoryCompareLocal() string { return In(i18n.Locale()).GitHistoryCompareLocal() }
+
+// GitHistoryCompareLocal says "Compare with Local"
+// in the language of msgs.
+//
+// Git editor and history wording for git history compare local.
+func (msgs Messages) GitHistoryCompareLocal() string {
+	return Catalog.Format(msgs.locale, "gitHistoryCompareLocal", nil)
+}
+
+// GitHistoryGetRevision says "Get from This Revision"
+// in the language the app shows.
+//
+// Git editor and history wording for git history get revision.
+func GitHistoryGetRevision() string { return In(i18n.Locale()).GitHistoryGetRevision() }
+
+// GitHistoryGetRevision says "Get from This Revision"
+// in the language of msgs.
+//
+// Git editor and history wording for git history get revision.
+func (msgs Messages) GitHistoryGetRevision() string {
+	return Catalog.Format(msgs.locale, "gitHistoryGetRevision", nil)
+}
+
+// GitHistoryCannotReplace says "The editor changed or is not writable. Review the file and try again."
+// in the language the app shows.
+//
+// Git editor and history wording for git history cannot replace.
+func GitHistoryCannotReplace() string { return In(i18n.Locale()).GitHistoryCannotReplace() }
+
+// GitHistoryCannotReplace says "The editor changed or is not writable. Review the file and try again."
+// in the language of msgs.
+//
+// Git editor and history wording for git history cannot replace.
+func (msgs Messages) GitHistoryCannotReplace() string {
+	return Catalog.Format(msgs.locale, "gitHistoryCannotReplace", nil)
+}
+
+// GitHistorySaveToApply says "Revision loaded into the editor. Save to apply it."
+// in the language the app shows.
+//
+// Git editor and history wording for git history save to apply.
+func GitHistorySaveToApply() string { return In(i18n.Locale()).GitHistorySaveToApply() }
+
+// GitHistorySaveToApply says "Revision loaded into the editor. Save to apply it."
+// in the language of msgs.
+//
+// Git editor and history wording for git history save to apply.
+func (msgs Messages) GitHistorySaveToApply() string {
+	return Catalog.Format(msgs.locale, "gitHistorySaveToApply", nil)
+}
+
+// GitSelectionHistory says "Selection History"
+// in the language the app shows.
+//
+// Git editor and history wording for git selection history.
+func GitSelectionHistory() string { return In(i18n.Locale()).GitSelectionHistory() }
+
+// GitSelectionHistory says "Selection History"
+// in the language of msgs.
+//
+// Git editor and history wording for git selection history.
+func (msgs Messages) GitSelectionHistory() string {
+	return Catalog.Format(msgs.locale, "gitSelectionHistory", nil)
+}
+
+// GitSelectionHistoryLine says "{file}:{line}"
+// in the language the app shows.
+//
+// Selection history heading for a single 1-based line in the editor.
+func GitSelectionHistoryLine(file string, line int) string {
+	return In(i18n.Locale()).GitSelectionHistoryLine(file, line)
+}
+
+// GitSelectionHistoryLine says "{file}:{line}"
+// in the language of msgs.
+//
+// Selection history heading for a single 1-based line in the editor.
+func (msgs Messages) GitSelectionHistoryLine(file string, line int) string {
+	return Catalog.Format(msgs.locale, "gitSelectionHistoryLine", map[string]any{"file": file, "line": line})
+}
+
+// GitSelectionHistoryRange says "{file}:{first}–{last}"
+// in the language the app shows.
+//
+// Selection history heading for an inclusive 1-based range in the editor.
+func GitSelectionHistoryRange(file string, first int, last int) string {
+	return In(i18n.Locale()).GitSelectionHistoryRange(file, first, last)
+}
+
+// GitSelectionHistoryRange says "{file}:{first}–{last}"
+// in the language of msgs.
+//
+// Selection history heading for an inclusive 1-based range in the editor.
+func (msgs Messages) GitSelectionHistoryRange(file string, first int, last int) string {
+	return Catalog.Format(msgs.locale, "gitSelectionHistoryRange", map[string]any{"file": file, "first": first, "last": last})
+}
+
+// GitSelectionHistoryMenu says "Show Selection History"
+// in the language the app shows.
+//
+// Git editor and history wording for git selection history menu.
+func GitSelectionHistoryMenu() string { return In(i18n.Locale()).GitSelectionHistoryMenu() }
+
+// GitSelectionHistoryMenu says "Show Selection History"
+// in the language of msgs.
+//
+// Git editor and history wording for git selection history menu.
+func (msgs Messages) GitSelectionHistoryMenu() string {
+	return Catalog.Format(msgs.locale, "gitSelectionHistoryMenu", nil)
+}
+
+// GitSelectionHistorySelectLines says "Select lines to show their history."
+// in the language the app shows.
+//
+// Git editor and history wording for git selection history select lines.
+func GitSelectionHistorySelectLines() string {
+	return In(i18n.Locale()).GitSelectionHistorySelectLines()
+}
+
+// GitSelectionHistorySelectLines says "Select lines to show their history."
+// in the language of msgs.
+//
+// Git editor and history wording for git selection history select lines.
+func (msgs Messages) GitSelectionHistorySelectLines() string {
+	return Catalog.Format(msgs.locale, "gitSelectionHistorySelectLines", nil)
+}
+
+// GitSelectionHistoryUncommitted says "The selected lines have not been committed."
+// in the language the app shows.
+//
+// Git editor and history wording for git selection history uncommitted.
+func GitSelectionHistoryUncommitted() string {
+	return In(i18n.Locale()).GitSelectionHistoryUncommitted()
+}
+
+// GitSelectionHistoryUncommitted says "The selected lines have not been committed."
+// in the language of msgs.
+//
+// Git editor and history wording for git selection history uncommitted.
+func (msgs Messages) GitSelectionHistoryUncommitted() string {
+	return Catalog.Format(msgs.locale, "gitSelectionHistoryUncommitted", nil)
+}
+
+// GitSelectionHistoryHeadChanged says "HEAD changed while loading selection history. Run the command again."
+// in the language the app shows.
+//
+// Git editor and history wording for git selection history head changed.
+func GitSelectionHistoryHeadChanged() string {
+	return In(i18n.Locale()).GitSelectionHistoryHeadChanged()
+}
+
+// GitSelectionHistoryHeadChanged says "HEAD changed while loading selection history. Run the command again."
+// in the language of msgs.
+//
+// Git editor and history wording for git selection history head changed.
+func (msgs Messages) GitSelectionHistoryHeadChanged() string {
+	return Catalog.Format(msgs.locale, "gitSelectionHistoryHeadChanged", nil)
+}
+
+// GitCompareFileOnly says "Choose a file to use this comparison."
+// in the language the app shows.
+//
+// Git editor and history wording for git compare file only.
+func GitCompareFileOnly() string { return In(i18n.Locale()).GitCompareFileOnly() }
+
+// GitCompareFileOnly says "Choose a file to use this comparison."
+// in the language of msgs.
+//
+// Git editor and history wording for git compare file only.
+func (msgs Messages) GitCompareFileOnly() string {
+	return Catalog.Format(msgs.locale, "gitCompareFileOnly", nil)
+}
+
+// GitCompareRevisionMenu says "Compare with Revision…"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare revision menu.
+func GitCompareRevisionMenu() string { return In(i18n.Locale()).GitCompareRevisionMenu() }
+
+// GitCompareRevisionMenu says "Compare with Revision…"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare revision menu.
+func (msgs Messages) GitCompareRevisionMenu() string {
+	return Catalog.Format(msgs.locale, "gitCompareRevisionMenu", nil)
+}
+
+// GitCompareBranchMenu says "Compare with Branch…"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare branch menu.
+func GitCompareBranchMenu() string { return In(i18n.Locale()).GitCompareBranchMenu() }
+
+// GitCompareBranchMenu says "Compare with Branch…"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare branch menu.
+func (msgs Messages) GitCompareBranchMenu() string {
+	return Catalog.Format(msgs.locale, "gitCompareBranchMenu", nil)
+}
+
+// GitCompareWithStaged says "Compare with Staged"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare with staged.
+func GitCompareWithStaged() string { return In(i18n.Locale()).GitCompareWithStaged() }
+
+// GitCompareWithStaged says "Compare with Staged"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare with staged.
+func (msgs Messages) GitCompareWithStaged() string {
+	return Catalog.Format(msgs.locale, "gitCompareWithStaged", nil)
+}
+
+// GitCompareWithHead says "Compare with HEAD"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare with head.
+func GitCompareWithHead() string { return In(i18n.Locale()).GitCompareWithHead() }
+
+// GitCompareWithHead says "Compare with HEAD"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare with head.
+func (msgs Messages) GitCompareWithHead() string {
+	return Catalog.Format(msgs.locale, "gitCompareWithHead", nil)
+}
+
+// GitCompareRevisionTitle says "Compare with Revision"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare revision title.
+func GitCompareRevisionTitle() string { return In(i18n.Locale()).GitCompareRevisionTitle() }
+
+// GitCompareRevisionTitle says "Compare with Revision"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare revision title.
+func (msgs Messages) GitCompareRevisionTitle() string {
+	return Catalog.Format(msgs.locale, "gitCompareRevisionTitle", nil)
+}
+
+// GitCompareBranchTitle says "Compare with Branch"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare branch title.
+func GitCompareBranchTitle() string { return In(i18n.Locale()).GitCompareBranchTitle() }
+
+// GitCompareBranchTitle says "Compare with Branch"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare branch title.
+func (msgs Messages) GitCompareBranchTitle() string {
+	return Catalog.Format(msgs.locale, "gitCompareBranchTitle", nil)
+}
+
+// GitCompareConfirm says "Compare"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare confirm.
+func GitCompareConfirm() string { return In(i18n.Locale()).GitCompareConfirm() }
+
+// GitCompareConfirm says "Compare"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare confirm.
+func (msgs Messages) GitCompareConfirm() string {
+	return Catalog.Format(msgs.locale, "gitCompareConfirm", nil)
+}
+
+// GitCompareSearch says "Search revisions"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare search.
+func GitCompareSearch() string { return In(i18n.Locale()).GitCompareSearch() }
+
+// GitCompareSearch says "Search revisions"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare search.
+func (msgs Messages) GitCompareSearch() string {
+	return Catalog.Format(msgs.locale, "gitCompareSearch", nil)
+}
+
+// GitCompareRevisionPlaceholder says "Branch, tag, or commit hash"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare revision placeholder.
+func GitCompareRevisionPlaceholder() string { return In(i18n.Locale()).GitCompareRevisionPlaceholder() }
+
+// GitCompareRevisionPlaceholder says "Branch, tag, or commit hash"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare revision placeholder.
+func (msgs Messages) GitCompareRevisionPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitCompareRevisionPlaceholder", nil)
+}
+
+// GitCompareBranchPlaceholder says "Local or remote branch"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare branch placeholder.
+func GitCompareBranchPlaceholder() string { return In(i18n.Locale()).GitCompareBranchPlaceholder() }
+
+// GitCompareBranchPlaceholder says "Local or remote branch"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare branch placeholder.
+func (msgs Messages) GitCompareBranchPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitCompareBranchPlaceholder", nil)
+}
+
+// GitCompareNoMatchingItems says "No matches"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare no matching items.
+func GitCompareNoMatchingItems() string { return In(i18n.Locale()).GitCompareNoMatchingItems() }
+
+// GitCompareNoMatchingItems says "No matches"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare no matching items.
+func (msgs Messages) GitCompareNoMatchingItems() string {
+	return Catalog.Format(msgs.locale, "gitCompareNoMatchingItems", nil)
+}
+
+// GitCompareInvalidRevision says "Could not resolve revision: {error}"
+// in the language the app shows.
+//
+// Git editor and history wording for git compare invalid revision.
+func GitCompareInvalidRevision(error string) string {
+	return In(i18n.Locale()).GitCompareInvalidRevision(error)
+}
+
+// GitCompareInvalidRevision says "Could not resolve revision: {error}"
+// in the language of msgs.
+//
+// Git editor and history wording for git compare invalid revision.
+func (msgs Messages) GitCompareInvalidRevision(error string) string {
+	return Catalog.Format(msgs.locale, "gitCompareInvalidRevision", map[string]any{"error": error})
+}
+
+// GitLogIndex says "Index"
+// in the language the app shows.
+//
+// Git editor and history wording for git log index.
+func GitLogIndex() string { return In(i18n.Locale()).GitLogIndex() }
+
+// GitLogIndex says "Index"
+// in the language of msgs.
+//
+// Git editor and history wording for git log index.
+func (msgs Messages) GitLogIndex() string {
+	return Catalog.Format(msgs.locale, "gitLogIndex", nil)
+}
+
+// GitOpenOnHosting says "Open File on Hosting Platform"
+// in the language the app shows.
+//
+// Git editor and history wording for git open on hosting.
+func GitOpenOnHosting() string { return In(i18n.Locale()).GitOpenOnHosting() }
+
+// GitOpenOnHosting says "Open File on Hosting Platform"
+// in the language of msgs.
+//
+// Git editor and history wording for git open on hosting.
+func (msgs Messages) GitOpenOnHosting() string {
+	return Catalog.Format(msgs.locale, "gitOpenOnHosting", nil)
+}
+
+// GitCopyHostingLink says "Copy Hosting Link"
+// in the language the app shows.
+//
+// Git editor and history wording for git copy hosting link.
+func GitCopyHostingLink() string { return In(i18n.Locale()).GitCopyHostingLink() }
+
+// GitCopyHostingLink says "Copy Hosting Link"
+// in the language of msgs.
+//
+// Git editor and history wording for git copy hosting link.
+func (msgs Messages) GitCopyHostingLink() string {
+	return Catalog.Format(msgs.locale, "gitCopyHostingLink", nil)
+}
+
+// GitHostingUnavailable says "This file has no supported hosting link."
+// in the language the app shows.
+//
+// Git editor and history wording for git hosting unavailable.
+func GitHostingUnavailable() string { return In(i18n.Locale()).GitHostingUnavailable() }
+
+// GitHostingUnavailable says "This file has no supported hosting link."
+// in the language of msgs.
+//
+// Git editor and history wording for git hosting unavailable.
+func (msgs Messages) GitHostingUnavailable() string {
+	return Catalog.Format(msgs.locale, "gitHostingUnavailable", nil)
+}
+
+// TimeMonthsAgo says "{count, plural, one {# month ago} other {# months ago}}"
+// in the language the app shows.
+//
+// Git editor and history wording for time months ago.
+func TimeMonthsAgo(count int) string { return In(i18n.Locale()).TimeMonthsAgo(count) }
+
+// TimeMonthsAgo says "{count, plural, one {# month ago} other {# months ago}}"
+// in the language of msgs.
+//
+// Git editor and history wording for time months ago.
+func (msgs Messages) TimeMonthsAgo(count int) string {
+	return Catalog.Format(msgs.locale, "timeMonthsAgo", map[string]any{"count": count})
+}
+
+// TimeYearsAgo says "{count, plural, one {# year ago} other {# years ago}}"
+// in the language the app shows.
+//
+// Git editor and history wording for time years ago.
+func TimeYearsAgo(count int) string { return In(i18n.Locale()).TimeYearsAgo(count) }
+
+// TimeYearsAgo says "{count, plural, one {# year ago} other {# years ago}}"
+// in the language of msgs.
+//
+// Git editor and history wording for time years ago.
+func (msgs Messages) TimeYearsAgo(count int) string {
+	return Catalog.Format(msgs.locale, "timeYearsAgo", map[string]any{"count": count})
 }

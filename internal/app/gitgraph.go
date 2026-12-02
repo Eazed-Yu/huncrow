@@ -174,13 +174,17 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 	})
 }
 
-func gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile) ui.Element {
+func gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile, selected ...bool) ui.Element {
 	b := gitChangedFileStyle(ui.ButtonBase(c)).Label(f.Path).Tooltip(f.Path)
-	if b.Hovered() || b.Pressed() {
+	color := markColor(p, commitFileMark(f.Status).kind)
+	switch {
+	case len(selected) > 0 && selected[0]:
+		color = p.AccentText
+	case b.Hovered() || b.Pressed():
 		b.Background(p.Hover)
 	}
 	b.Children(func() {
-		gitChangedFileContent(c, p, f, f.Path, markColor(p, commitFileMark(f.Status).kind))
+		gitChangedFileContent(c, p, f, f.Path, color)
 	})
 	return b
 }

@@ -88,6 +88,10 @@ func (w *Workbench) loadGitLog(reset, newFilter bool) {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("log", s.err))
 				return
 			}
+			s.appliedFollowPath = ""
+			if opts.Follow {
+				s.appliedFollowPath = opts.Paths[0]
+			}
 			s.applyPage(res, reset, newFilter)
 			if s.jumpExact {
 				s.jumpExact = false

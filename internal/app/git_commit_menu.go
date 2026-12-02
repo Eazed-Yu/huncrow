@@ -198,6 +198,9 @@ func (w *Workbench) gitCommitEntries(commits []gitx.LogCommit, check *gitCommitC
 		{Icon: icons.Copy, Label: locales.GitCopyMessage(), Do: func() { w.copyGitLogMessages(commits) }},
 	}
 	single := len(commits) == 1
+	if single {
+		entries = append(entries, w.gitFileHistoryMenu(cm)...)
+	}
 	if single && check != nil {
 		if url := check.host.CommitURL(cm.Hash); url != "" {
 			entries = append(entries, menuEntry{Icon: icons.ExternalLink, Label: locales.GitLogOpenHosting(), Do: func() { w.services.OpenURL(url) }})

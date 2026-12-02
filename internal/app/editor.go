@@ -211,6 +211,9 @@ func (w *Workbench) finishReload(t *docTab, before reloadSnapshot, result loadRe
 		}
 	}
 	w.loaded(t, result.doc, result.err, result.long, result.preview, keep)
+	if !keep {
+		w.finishGitTextLoad(t)
+	}
 }
 
 func (w *Workbench) markDiskDeleted(t *docTab, deleted bool) {
@@ -347,6 +350,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.wordsReady = sharedPeer.wordsReady
 		t.wordsVer = sharedPeer.wordsVer
 		if sharedPeer.st.DiffBase != nil {
+			t.baseHead = sharedPeer.baseHead
 			w.setBase(t, sharedPeer.st.DiffBase)
 		} else {
 			w.loadBase(t)
@@ -387,7 +391,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 // it changed: one changed loads again unless t has unsaved changes, which
 // the banner asks about, and one deleted strikes the tab through.
 func (w *Workbench) check(t *docTab) {
-	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings || t.kind == kindDiff || t.kind == kindMerge {
+	if t.kind == kindLoading || t.kind == kindFailed || t.kind == kindSettings || t.kind == kindDiff || t.kind == kindMerge || t.kind == kindRevision || t.kind == kindSelectionHistory {
 		return
 	}
 	if saving := w.savingTab(t); saving != nil {
@@ -460,6 +464,12 @@ func (w *Workbench) savingTab(t *docTab) *docTab {
 // saveActive saves the active tab.
 func (w *Workbench) saveActive() {
 	if t := w.activeTab(); t != nil {
+		if d := t.diff; d != nil && d.linked != nil {
+			if source := w.diffEditorSource(d); source != nil && source.st.Buffer == d.linked {
+				w.save(source)
+			}
+			return
+		}
 		w.save(t)
 	}
 }
@@ -774,6 +784,10 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 	switch t.kind {
 	case kindLoading:
 		ui.Box(c).Grow(1).MinHeight(0)
+	case kindRevision:
+		w.gitRevisionView(c, p, t)
+	case kindSelectionHistory:
+		w.selectionHistoryView(c, p, t)
 	case kindText:
 		w.gitMarkerBanner(c, p, t)
 		w.configure(t, p)
@@ -790,8 +804,7 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		case mdModePreview:
 			w.markdownPreviewPane(c, p, t, true)
 		default:
-			editor.View(c.Key("editor-"+strconv.Itoa(t.id)), t.st).Bind(&t.editorHandle).Grow(1).MinHeight(0)
-			t.editorBounds = t.editorHandle.Bounds(c)
+			w.codeEditorView(c, p, t, "editor-"+strconv.Itoa(t.id))
 			if w.focusGroupPending == gi+1 {
 				w.focusGroupPending = 0
 				t.editorHandle.Focus(c)
@@ -1046,7 +1059,7 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			w.setActiveGroup(gi)
 			w.wrap = !w.wrap
 		})
-		hasFileMenu := t != nil && t.kind != kindSettings && t.kind != kindMerge && (t.diff == nil || t.diff.mode != diffCompare)
+		hasFileMenu := t != nil && (t.file() != "" || t.kind == kindRevision) && t.kind != kindMerge
 		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: !hasFileMenu}.
 			Build(c.Key("editor-tools-" + gs))
 		if hasFileMenu {
@@ -1112,8 +1125,13 @@ func (w *Workbench) crumbsFor(c *ui.Context, p *theme.Palette, t *docTab, gs str
 
 // fileMenuEntries builds the menu of the path bar's More button, for t's file.
 func (w *Workbench) fileMenuEntries(t *docTab) []menuEntry {
+	if t.revision != nil {
+		return []menuEntry{w.annotateEntry(t)}
+	}
 	file := t.file()
 	return []menuEntry{
+		w.annotateEntry(t),
+		{Sep: true},
 		{
 			Icon:     icons.Focus,
 			Label:    locales.ActionRevealInFiles(),

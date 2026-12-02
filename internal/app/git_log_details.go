@@ -54,7 +54,9 @@ func (w *Workbench) gitLogDetails(c *ui.Context, p *theme.Palette) {
 			ui.Text(c, locales.GitCommitLoading()).FontSize(theme.FontUI).TextColor(p.Text2).Padding(theme.Space8)
 		default:
 			w.gitLogDetailMessage(c, p, s.detail)
-			w.gitLogDetailFiles(c, p, s.detail)
+			if !w.gitFileHistoryDetail(c, p, s.detail) {
+				w.gitLogDetailFiles(c, p, s.detail)
+			}
 		}
 	})
 }
@@ -127,6 +129,11 @@ func (w *Workbench) jumpGitLogParent(hash string) {
 
 func (w *Workbench) gitLogDetailFiles(c *ui.Context, p *theme.Palette, d gitx.CommitDetail) {
 	s := &w.git.log
+	if folder := historyFolder(s.state); folder != "" && folder != "." {
+		d.Files = slices.DeleteFunc(slices.Clone(d.Files), func(file gitx.CommitFile) bool {
+			return !historyPathWithin(file.Path, folder) && !historyPathWithin(file.OrigPath, folder)
+		})
+	}
 	ui.Row(c.Key("git-log-file-tools")).Shrink(0).Height(theme.GitRowHeight).Padding(0, theme.Space8).
 		BorderWidth(theme.Hairline, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 		gitLogCell(c, p.Text2, locales.GitLogChangedFiles(), 0)
@@ -213,6 +220,12 @@ func (w *Workbench) openFirstGitLogFile() {
 	d := s.detail
 	rows := s.tableCommits()
 	if i := *keyboardRows(&s.list); i < 0 || i >= len(rows) || rows[i].Hash != d.Hash {
+		return
+	}
+	if cm, ok := s.fileHistoryDetailCommit(d.Hash); ok {
+		if f, found := historyCommitFile(d.Files, cm.Path); found {
+			w.openCommitDiff(d, f)
+		}
 		return
 	}
 	if len(d.Files) > 0 {

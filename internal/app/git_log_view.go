@@ -209,7 +209,7 @@ func (w *Workbench) gitLogTableHeader(c *ui.Context, p *theme.Palette) {
 		gitLogCell(c, p.Text2, locales.GitLogAuthor(), theme.GitLogAuthorWidth)
 		gitLogCell(c, p.Text2, locales.GitLogDate(), theme.GitLogDateWidth)
 		gitLogCell(c, p.Text2, locales.GitLogHash(), theme.GitLogHashWidth)
-		if gitLogCanFollow(s.state.Paths) && s.state.Follow {
+		if gitLogCanFollow(s.state.Paths) && s.state.Follow || historyFolder(s.state) != "" {
 			gitLogCell(c, p.Text2, locales.GitLogPath(), theme.GitLogPathWidth)
 		}
 	})
@@ -251,6 +251,8 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, cm gitx.Lo
 		gitLogCell(c, color, cm.Short, theme.GitLogHashWidth).Font(theme.CodeFont)
 		if s.state.Follow && gitLogCanFollow(s.state.Paths) {
 			gitLogCell(c, color, cm.Path, theme.GitLogPathWidth)
+		} else if folder := historyFolder(s.state); folder != "" {
+			gitLogCell(c, color, folder, theme.GitLogPathWidth)
 		}
 	})
 	w.contextMenu(line, func() []menuEntry {

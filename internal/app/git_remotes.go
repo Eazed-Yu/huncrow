@@ -112,6 +112,7 @@ func (w *Workbench) applyRemoteForm(d *formDialog, old *gitx.Remote, next gitx.R
 			w.gitFailed(err, "remote configure")
 			return
 		}
+		w.invalidateEditorGitHosting()
 		w.toast(locales.GitRemoteSaved(next.Name))
 		w.openRemotesForm()
 	})
@@ -125,6 +126,7 @@ func (w *Workbench) askRemoveGitRemote(d *formDialog, name string) {
 		w.submitGitForm(d, "remote remove", false, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.RemoveRemote(ctx, name)
 		}, func() {
+			w.invalidateEditorGitHosting()
 			w.toast(locales.GitRemoteRemoved(name))
 			w.openRemotesForm()
 		})

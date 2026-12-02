@@ -320,6 +320,7 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 	case kindText:
 		if src.st != nil && src.st.Buffer != nil {
 			dst.kind = kindText
+			dst.baseHead = src.baseHead
 			dst.st = &editor.State{
 				Buffer:   src.st.Buffer,
 				OnInput:  func(ev ui.InputEvent) bool { return w.editorInputFor(dst, ev) },
@@ -363,16 +364,19 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 		dst.kind = kindDiff
 		if src.diff != nil {
 			dst.diff = &diffDoc{
-				mode:        src.diff.mode,
-				modeChoice:  int(src.diff.mode),
-				file:        src.diff.file,
-				commitHash:  src.diff.commitHash,
-				commitShort: src.diff.commitShort,
-				parentHash:  src.diff.parentHash,
-				relPath:     src.diff.relPath,
-				origPath:    src.diff.origPath,
-				fileStatus:  src.diff.fileStatus,
-				goLine:      -1,
+				mode:          src.diff.mode,
+				modeChoice:    int(src.diff.mode),
+				file:          src.diff.file,
+				commitHash:    src.diff.commitHash,
+				commitShort:   src.diff.commitShort,
+				parentHash:    src.diff.parentHash,
+				relPath:       src.diff.relPath,
+				origPath:      src.diff.origPath,
+				fileStatus:    src.diff.fileStatus,
+				repoGen:       src.diff.repoGen,
+				revisionLabel: src.diff.revisionLabel,
+				findRename:    src.diff.findRename,
+				goLine:        -1,
 			}
 			w.loadDiff(dst)
 		}
@@ -441,9 +445,14 @@ func (w *Workbench) splitActiveEditor() {
 
 // splitTab opens tab id in the opposite editor group, opening split mode if
 // closed, sharing *editor.Buffer for text files, and activating the other group.
+func (t *docTab) canSplit() bool {
+	return t != nil && t.merge == nil && (t.diff == nil || t.diff.mode != diffCompare) &&
+		t.kind != kindRevision && t.kind != kindSelectionHistory
+}
+
 func (w *Workbench) splitTab(id int) {
 	src := w.tab(id)
-	if src == nil || src.merge != nil || src.diff != nil && src.diff.mode == diffCompare {
+	if !src.canSplit() {
 		return
 	}
 	dst := 1 - src.group

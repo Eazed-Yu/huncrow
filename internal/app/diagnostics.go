@@ -140,7 +140,7 @@ func (w *Workbench) onDiagnostics(path string, version int, diags []lsp.Diagnost
 		}
 		t.st.SetDiagnostics(diagBufVer, edDiags)
 		moved := t.st.Diagnostics()
-		t.st.SetInlays(buildInlineDiagnostics(t.st.Buffer, moved))
+		t.syncGitEditorInlays()
 		// LineBackgrounds depend on the active palette and are synced in configure;
 		// invalidate cached version so the next frame refreshes them immediately.
 		t.diagBgVer = ^uint64(0)

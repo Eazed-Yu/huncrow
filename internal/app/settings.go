@@ -210,6 +210,14 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 			w.win.Invalidate()
 		}
 	}
+	if s.GitBlameInline != old.GitBlameInline {
+		for _, t := range w.tabs {
+			t.setBlameInlay(nil)
+		}
+		if w.win != nil {
+			w.win.Invalidate()
+		}
+	}
 	if s.Locale != old.Locale {
 		setLocale(s.Locale)
 	}

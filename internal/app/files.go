@@ -451,7 +451,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 		}
 	}
 	itemPath := path
-	w.contextMenu(row, func() []menuEntry { return w.treeRowMenuEntries(itemPath) })
+	w.contextMenu(row, func() []menuEntry { return w.liveTreeRowMenu(itemPath) })
 }
 
 // treeInput is the input of a name typed in a row: Enter, or leaving it,
@@ -500,6 +500,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 		return w.treeRootMenuEntries(path)
 	}
 	return []menuEntry{
+		w.treeGitMenu(path, w.isDir(path)),
+		{Sep: true},
 		{
 			Icon:  icons.NewFile,
 			Label: locales.ActionNewFile(),
@@ -553,6 +555,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 // empty space below the file tree.
 func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 	return []menuEntry{
+		w.treeGitMenu(root, true),
+		{Sep: true},
 		{
 			Icon:  icons.NewFile,
 			Label: locales.ActionNewFile(),

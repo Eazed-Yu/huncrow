@@ -93,7 +93,7 @@ func (w *Workbench) sessionState() session.State {
 	active := [2]int{-1, -1}
 	activeIDs := [2]int{w.activeTabIDIn(0), w.activeTabIDIn(1)}
 	for _, t := range w.tabs {
-		if t.kind == kindSettings || t.kind == kindDiff || t.kind == kindMerge || t.path == "" || t.access == standaloneDocument {
+		if t.kind == kindSettings || t.kind == kindDiff || t.kind == kindMerge || t.kind == kindRevision || t.kind == kindSelectionHistory || t.path == "" || t.access == standaloneDocument {
 			continue
 		}
 		g := t.group
@@ -161,6 +161,7 @@ func (w *Workbench) sessionState() session.State {
 		SearchQuery:         w.search.query,
 		GitChangesTree:      w.git.changesTree,
 		GitLog:              cloneGitLogState(w.git.log.state),
+		GitBlame:            w.git.blame,
 		GitUpdateMethod:     w.git.updatePrefs.method,
 		GitUpdateAutoStash:  w.git.updatePrefs.autoStash,
 		GitUpdateSkipDialog: w.git.updatePrefs.skip,
@@ -182,6 +183,7 @@ func sessionEqual(a, b session.State) bool {
 		a.SearchQuery == b.SearchQuery &&
 		a.GitChangesTree == b.GitChangesTree &&
 		gitLogStatesEqual(a.GitLog, b.GitLog) &&
+		a.GitBlame == b.GitBlame &&
 		a.GitUpdateMethod == b.GitUpdateMethod &&
 		a.GitUpdateAutoStash == b.GitUpdateAutoStash &&
 		a.GitUpdateSkipDialog == b.GitUpdateSkipDialog &&
@@ -272,6 +274,7 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.git.changesCollapsed = nil
 	w.git.changesTree = st.GitChangesTree
 	w.git.log.state = cloneGitLogState(st.GitLog)
+	w.git.blame = st.GitBlame
 	w.git.updatePrefs = gitUpdatePreferences{method: st.GitUpdateMethod, autoStash: st.GitUpdateAutoStash, skip: st.GitUpdateSkipDialog}
 	if !hasSavedSession(st) {
 		w.view = viewFiles

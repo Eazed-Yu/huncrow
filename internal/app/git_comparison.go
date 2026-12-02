@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"slices"
 
 	"github.com/egoist/mygo/ui"
 
@@ -17,11 +18,13 @@ type gitComparison struct {
 	left, right       string
 	leftRef, rightRef string
 	repoRoot          string
+	folder            string
 	loading           bool
 	which             int
 	generation        uint64
 	result            gitComparisonResult
 	list, files       ui.ListState
+	fileScroll        ui.ScrollState
 }
 
 type gitComparisonResult struct {
@@ -34,10 +37,14 @@ type gitComparisonResult struct {
 }
 
 func (w *Workbench) openGitComparison(a, b, left, right string) {
+	w.openGitComparisonForPath(a, b, left, right, "")
+}
+
+func (w *Workbench) openGitComparisonForPath(a, b, left, right, folder string) {
 	if w.git.repo == nil {
 		return
 	}
-	d := &gitComparison{left: left, right: right, leftRef: a, rightRef: b, repoRoot: w.git.repo.Root()}
+	d := &gitComparison{left: left, right: right, leftRef: a, rightRef: b, repoRoot: w.git.repo.Root(), folder: folder}
 	t := w.tabFor(gitComparisonPath)
 	if t == nil {
 		t = &docTab{id: w.nextID, group: w.activeGroup, path: gitComparisonPath, kind: kindDiff}
@@ -52,7 +59,7 @@ func (w *Workbench) openGitComparison(a, b, left, right string) {
 func (w *Workbench) refreshGitComparison() {
 	if t := w.tabFor(gitComparisonPath); t != nil && t.diff != nil {
 		d := t.diff.comparison
-		if d != nil && w.git.repo.Root() == d.repoRoot && (d.leftRef == "HEAD" || d.result.err == gitx.ErrNotRepo) {
+		if d != nil && w.git.repo.Root() == d.repoRoot && (d.leftRef == "HEAD" || d.rightRef == "" || d.result.err == gitx.ErrNotRepo) {
 			w.loadGitComparison(t, d)
 		}
 	}
@@ -62,14 +69,20 @@ func (w *Workbench) loadGitComparison(t *docTab, d *gitComparison) {
 	d.loading = true
 	d.generation++
 	seq, previous := d.generation, d.result
-	a, b := d.leftRef, d.rightRef
+	a, b, folder := d.leftRef, d.rightRef, d.folder
 	repo, ctx, gen := w.git.repo, w.git.ctx, w.git.gen
 	go func() {
 		result := readGitComparison(ctx, repo, a, b, previous)
+		if folder != "" && folder != "." {
+			result.files = slices.DeleteFunc(slices.Clone(result.files), func(file gitx.CommitFile) bool {
+				return !historyPathWithin(file.Path, folder) && !historyPathWithin(file.OrigPath, folder)
+			})
+		}
 		w.update(func() {
 			if gen != w.git.gen || !w.hasTab(t) || t.diff == nil || t.diff.comparison != d || seq != d.generation {
 				return
 			}
+			restoreComparisonFiles(d, result.files)
 			d.loading, d.result = false, result
 			if a == "HEAD" && result.left != "" && w.git.status.Head == result.left {
 				d.left = branchLabel(w.git.status)
@@ -140,12 +153,53 @@ func (w *Workbench) gitComparisonCommits(c *ui.Context, p *theme.Palette, d *git
 		ui.Text(c, locales.GitComparisonNoCommits()).FontSize(theme.FontUI).TextColor(p.Text2)
 		return
 	}
-	ui.List(c.Key("comparison-commits"), &d.list, len(commits)).MaxHeight(theme.DialogListMax).Shrink(0).
-		ItemKey(func(i int) any { return commits[i].Hash }).Rows(func(row ui.ListRow) {
-		cm := commits[row.Index]
-		branchMenuButton(row.Context, p, menuEntry{Label: cm.Short + "  " + cm.Subject, Icon: icons.Commit}).
-			OnClick(func() { w.locateGitCommit(cm.Hash) })
+	keyboardRows(&d.list)
+	listTheme(c, p).Shrink(0).Children(func() {
+		list := ui.List(c.Key("comparison-commits"), &d.list, len(commits)).MaxHeight(theme.DialogListMax).Shrink(0).
+			ItemKey(func(i int) any { return commits[i].Hash })
+		list.OnShortcut(0, ui.KeyEnter, func() {
+			if i := *keyboardRows(&d.list); i >= 0 && i < len(commits) {
+				w.locateGitCommit(commits[i].Hash)
+			}
+		})
+		list.Rows(func(row ui.ListRow) {
+			cm := commits[row.Index]
+			color := p.Text
+			if row.Selected() {
+				color = p.AccentText
+			}
+			c := row.Context
+			line := ui.Row(c.Key("comparison-commit-"+cm.Hash)).Height(theme.GitRowHeight).
+				Padding(0, theme.Space6).Gap(theme.Space6).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+			line.Children(func() {
+				ui.Icon(c, icons.Commit).FontSize(theme.IconSmall).TextColor(color).Shrink(0)
+				ui.Text(c, cm.Short+"  "+cm.Subject).FontSize(theme.FontUI).TextColor(color).SingleLine()
+			})
+			if line.RowClicked() {
+				w.locateGitCommit(cm.Hash)
+			}
+		})
 	})
+}
+
+func restoreComparisonFiles(d *gitComparison, files []gitx.CommitFile) {
+	first, last := d.files.Visible()
+	key := d.files.Key
+	if len(files) == 0 || key == nil || last < first {
+		return
+	}
+	anchor := key(first)
+	if first < len(files) && anchor == files[first].Path && key(0) == files[0].Path {
+		return
+	}
+	target := 0
+	if d.fileScroll.Y > 0 {
+		target = slices.IndexFunc(files, func(file gitx.CommitFile) bool { return file.Path == anchor })
+		if target < 0 {
+			target = min(first, len(files)-1)
+		}
+	}
+	d.files.ScrollTo(target, ui.Start)
 }
 
 func (w *Workbench) gitComparisonFiles(c *ui.Context, p *theme.Palette, d *gitComparison) {
@@ -158,11 +212,35 @@ func (w *Workbench) gitComparisonFiles(c *ui.Context, p *theme.Palette, d *gitCo
 		ui.Text(c, locales.GitComparisonNoFiles()).FontSize(theme.FontUI).TextColor(p.Text2)
 		return
 	}
-	left, right := d.result.left, d.result.right
-	ui.List(c.Key("comparison-files"), &d.files, len(files)).Grow(1).MinHeight(0).
-		ItemKey(func(i int) any { return files[i].Path }).Rows(func(row ui.ListRow) {
-		f := files[row.Index]
-		gitChangedFileButton(row.Context, p, f).OnClick(func() { w.openComparisonDiff(left, right, f) })
+	open := func(i int) {
+		if i < 0 || i >= len(files) {
+			return
+		}
+		file := files[i]
+		abs := w.git.absPath(file.Path)
+		if d.folder != "" && d.result.right == "" && file.Status != 'D' && w.ws != nil && inside(abs, w.ws.Root()) {
+			path := file.Path
+			if file.OrigPath != "" {
+				path = file.OrigPath
+			}
+			w.openWorktreeComparison(abs, gitCompareSource{revision: d.result.left, path: path, label: d.left})
+			return
+		}
+		w.openComparisonDiff(d.result.left, d.result.right, file)
+	}
+	at := keyboardRows(&d.files)
+	listTheme(c, p).Children(func() {
+		list := ui.List(c.Key("comparison-files"), &d.files, len(files)).Grow(1).MinHeight(0).
+			ItemKey(func(i int) any { return files[i].Path }).TrackScroll(&d.fileScroll).
+			Padding(0, theme.ScrollbarGutter, 0, 0)
+		list.OnShortcut(0, ui.KeyEnter, func() { open(*at) })
+		list.Rows(func(row ui.ListRow) {
+			file := files[row.Index]
+			gitChangedFileButton(row.Context.Key("comparison-file-"+file.Path), p, file, row.Selected()).OnClick(func() {
+				d.files.Choose(row.Index)
+				open(row.Index)
+			})
+		})
 	})
 }
 

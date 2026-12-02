@@ -147,6 +147,7 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 		menuEntry{
 			Icon:     icons.SplitEditor,
 			Label:    editorMenuSplitRight(),
+			Disabled: !t.canSplit(),
 			Shortcut: w.shortcut("editor.split").Text,
 			Do:       func() { w.splitTab(tabID) },
 		},
@@ -194,7 +195,7 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 		)
 	}
 
-	return entries
+	return append(entries, menuEntry{Sep: true}, w.editorGitMenu(t))
 }
 
 func editorHasNonEmptySelection(st *editor.State) bool {

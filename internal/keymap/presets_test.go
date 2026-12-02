@@ -33,6 +33,16 @@ func TestPresetDefaults(t *testing.T) {
 		t.Fatalf("Actions = %v, want suffix %v", actions, newActions)
 	}
 	newScopes := map[string]string{"onboarding.show": "", "import.vscode": ""}
+	for _, action := range []string{
+		"git.annotate", "git.fileHistory", "git.selectionHistory", "git.compareWithRevision",
+		"git.compareWithBranch", "git.compareWithStaged", "git.compareWithHead",
+		"git.openOnHosting", "git.copyHostingLink",
+	} {
+		if !seen[action] {
+			t.Errorf("Actions is missing %q", action)
+		}
+		newScopes[action] = ""
+	}
 	for _, action := range newActions[2:] {
 		newScopes[action] = "editorFocus"
 	}
