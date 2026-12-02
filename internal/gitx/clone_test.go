@@ -78,14 +78,9 @@ func TestParallelCloneToSameDestination(t *testing.T) {
 	repo := newTestRepo(t)
 	repoGit(t, repo, "commit", "--allow-empty", "-m", "initial")
 	target := filepath.Join(t.TempDir(), "target")
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	source, err := filepath.Rel(cwd, repo.Root())
-	if err != nil {
-		t.Fatal(err)
-	}
+	// A relative source; filepath.Rel fails across Windows volumes.
+	t.Chdir(filepath.Dir(repo.Root()))
+	source := filepath.Base(repo.Root())
 	start := make(chan struct{})
 	results := make(chan error, 2)
 	ctx := t.Context()

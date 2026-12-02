@@ -65,7 +65,7 @@ func (r *Repo) runInteractiveRebase(ctx context.Context, todo, messages string, 
 		env: []string{"GIT_EDITOR=true", "GIT_SEQUENCE_EDITOR=" + rebaseSequenceEditor,
 			"HUNCROW_REBASE_TODO=" + filepath.ToSlash(todo), "HUNCROW_REBASE_FILES=" + filepath.ToSlash(messages)},
 		progress: func(line string) {
-			stashConflict = stashConflict || line == "Applying autostash resulted in conflicts."
+			stashConflict = stashConflict || isAutostashConflict(line)
 		},
 	}
 	_, err := r.runWith(ctx, options, args...)

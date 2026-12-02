@@ -103,14 +103,19 @@ func autostashArg(enabled bool) string {
 	return "--no-autostash"
 }
 
+// isAutostashConflict reports whether a progress line says the autostash was
+// kept because applying it conflicted. Git 2.56 reworded the message.
+func isAutostashConflict(line string) bool {
+	return line == "Applying autostash resulted in conflicts." ||
+		line == "Your local changes are stashed, however applying them"
+}
+
 func (r *Repo) runIntegration(ctx context.Context, args ...string) error {
 	var autostashConflict bool
 	options := commandOptions{
 		env: []string{"GIT_EDITOR=true", "GIT_SEQUENCE_EDITOR=true", "GIT_MERGE_AUTOEDIT=no", "GIT_MERGE_VERBOSITY=1"},
 		progress: func(line string) {
-			if line == "Applying autostash resulted in conflicts." {
-				autostashConflict = true
-			}
+			autostashConflict = autostashConflict || isAutostashConflict(line)
 		},
 	}
 	out, err := r.runWith(ctx, options, args...)
