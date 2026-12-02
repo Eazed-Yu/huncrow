@@ -1,0 +1,169 @@
+package acp
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+)
+
+// NewSessionRequest describes the workspace and optional MCP servers for a new session.
+// Each MCP server is a JSON object in the ACP schema.
+type NewSessionRequest struct {
+	CWD                   string            `json:"cwd"`
+	AdditionalDirectories []string          `json:"additionalDirectories,omitempty"`
+	MCPServers            []json.RawMessage `json:"mcpServers"`
+}
+
+// LoadSessionRequest describes the session and workspace to restore.
+// Each MCP server is a JSON object in the ACP schema.
+type LoadSessionRequest struct {
+	SessionID             string            `json:"sessionId"`
+	CWD                   string            `json:"cwd"`
+	AdditionalDirectories []string          `json:"additionalDirectories,omitempty"`
+	MCPServers            []json.RawMessage `json:"mcpServers"`
+}
+
+// SessionState is the initial state returned when a session is created or loaded.
+type SessionState struct {
+	SessionID     string         `json:"sessionId"`
+	ConfigOptions []ConfigOption `json:"configOptions"`
+	Modes         *ModeState     `json:"modes"`
+	Models        *ModelState    `json:"models"`
+}
+
+// ModeState describes the current and available modes in the legacy modes API.
+type ModeState struct {
+	CurrentModeID  string `json:"currentModeId"`
+	AvailableModes []Mode `json:"availableModes"`
+}
+
+// Mode is a selectable operating mode.
+type Mode struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// ModelState describes the current and available models in the legacy models API.
+type ModelState struct {
+	CurrentModelID  string  `json:"currentModelId"`
+	AvailableModels []Model `json:"availableModels"`
+}
+
+// Model is a selectable model.
+type Model struct {
+	ModelID     string `json:"modelId"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// StopReason describes why the agent ended a prompt turn.
+type StopReason string
+
+const (
+	// StopEndTurn indicates the agent completed the turn.
+	StopEndTurn StopReason = "end_turn"
+	// StopMaxTokens indicates the agent reached its token limit.
+	StopMaxTokens StopReason = "max_tokens"
+	// StopMaxTurnRequests indicates the agent reached its request limit.
+	StopMaxTurnRequests StopReason = "max_turn_requests"
+	// StopRefusal indicates the agent refused to continue.
+	StopRefusal StopReason = "refusal"
+	// StopCancelled indicates the agent cancelled the turn.
+	StopCancelled StopReason = "cancelled"
+)
+
+// NewSession starts a new conversation using an absolute working directory.
+func (c *Conn) NewSession(ctx context.Context, req NewSessionRequest) (SessionState, error) {
+	dirs, err := c.sessionDirectories(req.CWD, req.AdditionalDirectories)
+	if err != nil {
+		return SessionState{}, err
+	}
+	params := req
+	params.AdditionalDirectories = dirs
+	if params.MCPServers == nil {
+		params.MCPServers = []json.RawMessage{}
+	}
+	var result SessionState
+	if err := c.call(ctx, "session/new", params, &result); err != nil {
+		return SessionState{}, err
+	}
+	if result.SessionID == "" {
+		return SessionState{}, fmt.Errorf("acp: session/new response is missing sessionId")
+	}
+	return result, nil
+}
+
+// LoadSession restores an existing conversation. The agent streams replayed
+// history through the Client's SessionUpdate callback.
+func (c *Conn) LoadSession(ctx context.Context, req LoadSessionRequest) (SessionState, error) {
+	if !c.agent.AgentCapabilities.LoadSession {
+		return SessionState{}, ErrNotSupported
+	}
+	dirs, err := c.sessionDirectories(req.CWD, req.AdditionalDirectories)
+	if err != nil {
+		return SessionState{}, err
+	}
+	params := req
+	params.AdditionalDirectories = dirs
+	if params.MCPServers == nil {
+		params.MCPServers = []json.RawMessage{}
+	}
+	var result SessionState
+	if err := c.call(ctx, "session/load", params, &result); err != nil {
+		return SessionState{}, err
+	}
+	result.SessionID = req.SessionID
+	return result, nil
+}
+
+func (c *Conn) sessionDirectories(cwd string, additional []string) ([]string, error) {
+	if !filepath.IsAbs(cwd) {
+		return nil, fmt.Errorf("acp: cwd must be absolute: %q", cwd)
+	}
+	if c.agent.AgentCapabilities.SessionCapabilities.AdditionalDirectories == nil {
+		return nil, nil
+	}
+	for _, dir := range additional {
+		if !filepath.IsAbs(dir) {
+			return nil, fmt.Errorf("acp: additional directory must be absolute: %q", dir)
+		}
+	}
+	return additional, nil
+}
+
+// Prompt starts a prompt turn and waits for the agent's stop reason. A session
+// can have one active prompt at a time. Select optional content types using
+// the agent's negotiated PromptCapabilities.
+func (c *Conn) Prompt(ctx context.Context, sessionID string, blocks []ContentBlock) (StopReason, error) {
+	finish, err := c.beginPrompt(ctx, sessionID)
+	if err != nil {
+		return "", err
+	}
+	defer finish()
+	if blocks == nil {
+		blocks = []ContentBlock{}
+	}
+	params := map[string]any{"sessionId": sessionID, "prompt": blocks}
+	var result struct {
+		StopReason StopReason `json:"stopReason"`
+	}
+	if err := c.call(ctx, "session/prompt", params, &result); err != nil {
+		return "", err
+	}
+	if result.StopReason == "" {
+		return "", fmt.Errorf("acp: session/prompt response is missing stopReason")
+	}
+	return result.StopReason, nil
+}
+
+// SetMode selects an operating mode through the legacy session API.
+func (c *Conn) SetMode(ctx context.Context, sessionID, modeID string) error {
+	return c.call(ctx, "session/set_mode", map[string]string{"sessionId": sessionID, "modeId": modeID}, nil)
+}
+
+// SetModel selects a model through the legacy unstable session API.
+func (c *Conn) SetModel(ctx context.Context, sessionID, modelID string) error {
+	return c.call(ctx, "session/set_model", map[string]string{"sessionId": sessionID, "modelId": modelID}, nil)
+}
