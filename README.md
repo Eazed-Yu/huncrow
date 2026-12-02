@@ -8,6 +8,31 @@
 
 Huncrow (from *hunger crow*) is a fast, lightweight native code editor built in Go with [mygo](https://github.com/egoist/mygo) for macOS, Windows and Linux. Rendered purely in native Go with no WebView, it brings editing, LSP intelligence, Git workflow, Markdown preview and an integrated terminal into one desktop app.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/editor.webp" alt="Editor and file explorer" width="100%"><br>
+      Editor and file explorer
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/source-control.webp" alt="Source control and commit graph" width="100%"><br>
+      Source control and commit graph
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/settings.webp" alt="Appearance settings and color themes" width="100%"><br>
+      Appearance settings and color themes
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/diff-viewer.webp" alt="Side-by-side diff viewer" width="100%"><br>
+      Side-by-side diff viewer
+    </td>
+  </tr>
+</table>
+
 ## Features
 
 - **Editing & files**

@@ -8,6 +8,31 @@
 
 Huncrow（源自 *hunger crow*，饥饿的乌鸦）是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的轻量极速原生代码编辑器，支持 macOS、Windows 和 Linux。采用纯 Go 原生渲染、无 WebView，将代码编辑、LSP 语言智能、Git 工作流、Markdown 预览与集成终端集于一体。
 
+## 截图
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/editor-zh.webp" alt="编辑器与文件树" width="100%"><br>
+      编辑器与文件树
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/source-control-zh.webp" alt="源代码管理与提交图" width="100%"><br>
+      源代码管理与提交图
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/settings-zh.webp" alt="外观设置与配色主题" width="100%"><br>
+      外观设置与配色主题
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/diff-viewer-zh.webp" alt="并排差异对比" width="100%"><br>
+      并排差异对比
+    </td>
+  </tr>
+</table>
+
 ## 功能
 
 - **编辑与文件**
