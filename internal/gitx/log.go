@@ -3,10 +3,8 @@ package gitx
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -21,11 +19,20 @@ const (
 	LogHead
 )
 
-// LogOptions configures Repo.Log.
+// LogOptions configures Repo.Log. Keep the slices immutable while Log runs.
 type LogOptions struct {
-	Scope LogScope
-	Skip  int
-	Limit int
+	Scope     LogScope
+	Skip      int
+	Limit     int
+	Refs      []string
+	Authors   []string
+	Since     time.Time
+	Until     time.Time
+	Paths     []string
+	Text      string
+	Regex     bool
+	MatchCase bool
+	Follow    bool
 }
 
 // CommitRefKind classifies a branch, remote, tag, or HEAD ref on a commit.
@@ -44,7 +51,7 @@ type CommitRef struct {
 	Kind CommitRefKind
 }
 
-// LogCommit is one commit entry returned by Repo.Log.
+// LogCommit is one history entry. Keep its slices immutable when sharing it.
 type LogCommit struct {
 	Hash    string
 	Short   string
@@ -55,12 +62,17 @@ type LogCommit struct {
 	When    time.Time
 	Refs    []CommitRef
 	IsHead  bool
+	Path    string // The file path at this commit when following renames or lines.
 }
 
-// LogResult is a page of commits returned by Repo.Log.
+// LogResult is a page of commits returned by Repo.Log. Keep its commits
+// immutable when sharing it.
 type LogResult struct {
 	Commits []LogCommit
 	HasMore bool
+	// Exact is the commit resolved from a hexadecimal Text prefix, if any.
+	// It is independent of path, scope, other filters, and pagination.
+	Exact *LogCommit
 }
 
 // CommitFile describes a file changed by a commit.
@@ -84,6 +96,7 @@ type CommitDetail struct {
 }
 
 const defaultLogLimit = 100
+const logRecordFormat = "%H%x00%h%x00%P%x00%an%x00%ae%x00%aI%x00%D%x00%s"
 
 // Log reads a page of commit history in topological order.
 func (r *Repo) Log(ctx context.Context, opts LogOptions) (LogResult, error) {
@@ -93,95 +106,76 @@ func (r *Repo) Log(ctx context.Context, opts LogOptions) (LogResult, error) {
 	}
 	skip := max(opts.Skip, 0)
 
-	head, headErr := r.head(ctx)
-	if headErr != nil && !errors.Is(headErr, ErrNoCommits) {
-		return LogResult{}, headErr
-	}
-
-	args := []string{
-		"log",
-		"--no-show-signature",
-		"--topo-order",
-		"--decorate=full",
-		"-z",
-		"-n", strconv.Itoa(limit + 1),
-	}
-	if skip > 0 {
-		args = append(args, "--skip="+strconv.Itoa(skip))
-	}
-	args = append(args, "--format=format:%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%D%x1f%s")
-
-	switch opts.Scope {
-	case LogHead:
-		if errors.Is(headErr, ErrNoCommits) {
-			return LogResult{}, nil
+	for _, rel := range opts.Paths {
+		if err := validateHistoryPath(rel, false); err != nil {
+			return LogResult{}, err
 		}
-		args = append(args, head, "--")
-	default:
-		if errors.Is(headErr, ErrNoCommits) {
-			refs, err := r.run(ctx, "for-each-ref", "--count=1", "--format=%(objectname)")
-			if err != nil {
-				return LogResult{}, err
-			}
-			if len(bytes.TrimSpace(refs)) == 0 {
-				return LogResult{}, nil
-			}
-		}
-		args = append(args, "--all", "--")
 	}
-
-	out, err := r.run(ctx, args...)
+	filters, err := logFilters(opts)
 	if err != nil {
 		return LogResult{}, err
 	}
-	commits, err := parseLogOutput(out, head)
+	head, tips, err := r.logTips(ctx, opts)
 	if err != nil {
 		return LogResult{}, err
 	}
-	hasMore := false
-	if len(commits) > limit {
-		hasMore = true
+	exact, err := r.logExact(ctx, opts.Text, head)
+	if err != nil || len(tips) == 0 {
+		return LogResult{Exact: exact}, err
+	}
+
+	var commits []LogCommit
+	query := logQuery{head: head, tips: tips, paths: opts.Paths, filters: filters, skip: skip, limit: limit}
+	if opts.Follow && len(opts.Paths) == 1 && opts.Paths[0] != "." && !strings.HasSuffix(opts.Paths[0], "/") {
+		commits, err = r.followLogPage(ctx, query)
+	} else {
+		commits, err = r.logPage(ctx, query)
+	}
+	if err != nil {
+		return LogResult{}, err
+	}
+	hasMore := len(commits) > limit
+	if hasMore {
 		commits = commits[:limit]
 	}
-	return LogResult{Commits: commits, HasMore: hasMore}, nil
+	return LogResult{Commits: commits, HasMore: hasMore, Exact: exact}, nil
 }
 
 func parseLogOutput(out []byte, head string) ([]LogCommit, error) {
-	if len(out) == 0 {
-		return nil, nil
-	}
-	records := bytes.Split(out, []byte{0})
-	commits := make([]LogCommit, 0, len(records))
-	for _, rec := range records {
-		if len(rec) == 0 {
-			continue
+	var commits []LogCommit
+	for record := range bytes.SplitSeq(out, []byte{0}) {
+		if len(record) > 0 {
+			fields := strings.SplitN(string(record), "\x1f", 8)
+			if len(fields) != 8 {
+				return nil, fmt.Errorf("gitx: unexpected git log record %q", record)
+			}
+			commit, err := parseLogFields(fields, head)
+			if err != nil {
+				return nil, err
+			}
+			commits = append(commits, commit)
 		}
-		fields := strings.SplitN(string(rec), "\x1f", 8)
-		if len(fields) != 8 {
-			return nil, fmt.Errorf("gitx: unexpected git log record %q", rec)
-		}
-		when, err := time.Parse(time.RFC3339, fields[5])
-		if err != nil {
-			return nil, fmt.Errorf("gitx: parse commit author date: %w", err)
-		}
-		var parents []string
-		if fields[2] != "" {
-			parents = strings.Fields(fields[2])
-		}
-		refs, hasHeadRef := parseDecorations(fields[6])
-		commits = append(commits, LogCommit{
-			Hash:    fields[0],
-			Short:   fields[1],
-			Parents: parents,
-			Author:  fields[3],
-			Email:   fields[4],
-			When:    when,
-			Refs:    refs,
-			Subject: fields[7],
-			IsHead:  hasHeadRef || (head != "" && fields[0] == head),
-		})
 	}
 	return commits, nil
+}
+
+func parseLogFields(fields []string, head string) (LogCommit, error) {
+	when, err := time.Parse(time.RFC3339, fields[5])
+	if err != nil {
+		return LogCommit{}, fmt.Errorf("gitx: parse commit author date: %w", err)
+	}
+	refs, hasHeadRef := parseDecorations(fields[6])
+	return LogCommit{
+		Hash:    fields[0],
+		Short:   fields[1],
+		Parents: strings.Fields(fields[2]),
+		Author:  fields[3],
+		Email:   fields[4],
+		When:    when,
+		Refs:    refs,
+		Subject: fields[7],
+		IsHead:  hasHeadRef || (head != "" && fields[0] == head),
+	}, nil
 }
 
 func parseDecorations(raw string) ([]CommitRef, bool) {
