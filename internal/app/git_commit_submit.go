@@ -31,7 +31,6 @@ type commitPlan struct {
 	canAmend    bool
 	amendReason string
 	canPush     bool
-	pushReason  string
 }
 
 func (p commitPlan) anyBusy() bool {
@@ -47,6 +46,7 @@ type multiCommitRequest struct {
 	targets []commitTarget
 	message string
 	options gitx.CommitOptions
+	mode    commitMode
 }
 
 func repoRootPath(rs *repoState) string {
@@ -191,8 +191,7 @@ func computeCommitPlan(repos []*repoState, active *repoState, amendRequested boo
 		plan.canAmend = false
 		plan.amend = false
 		plan.amendReason = locales.GitCommitAmendSingleRepoOnly()
-		plan.canPush = false
-		plan.pushReason = locales.GitCommitPushSingleRepoOnly()
+		plan.canPush = true
 	}
 	return plan
 }
@@ -352,10 +351,14 @@ func (w *Workbench) finishCommitFor(rs *repoState, req commitRequest, outcome co
 	subject, _, _ := strings.Cut(strings.TrimSpace(req.message), "\n")
 	w.toast(locales.GitCommitDone(subject))
 	if req.mode == commitAndPush {
+		if len(w.git.multiPushEligibleRepos()) >= 2 {
+			w.openMultiPushForm([]*repoState{rs})
+			return
+		}
 		if rs != nil && !w.git.isActiveRepoState(rs) && rs.repo != nil && !rs.closed {
 			w.openDiscoveredRepo(rs.target, false)
 		}
-		w.openPushForm("", false)
+		w.openPushFormFor(rs, "", false)
 	}
 }
 
@@ -365,7 +368,7 @@ func (w *Workbench) runMultiCommit(req multiCommitRequest) {
 	}
 	if len(req.targets) == 1 {
 		t := req.targets[0]
-		w.runCommitFor(t.repo, commitRequest{message: req.message, head: t.head, options: req.options, mode: commitPlain})
+		w.runCommitFor(t.repo, commitRequest{message: req.message, head: t.head, options: req.options, mode: req.mode})
 		return
 	}
 	if reason := preflightCommitTargets(req.targets); reason != "" {
@@ -491,6 +494,15 @@ func (w *Workbench) finishMultiCommit(req multiCommitRequest, results gitmulti.R
 		w.toast(locales.GitCommitDoneMulti(len(results), subject))
 	} else {
 		w.toast(locales.GitCommitDone(subject))
+	}
+	if req.mode == commitAndPush {
+		committed := make([]*repoState, 0, len(req.targets))
+		for _, t := range req.targets {
+			if w.git.repoValid(t.repo, t.gen) {
+				committed = append(committed, t.repo)
+			}
+		}
+		w.openMultiPushForm(committed)
 	}
 }
 

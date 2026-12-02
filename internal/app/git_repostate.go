@@ -205,6 +205,32 @@ func (g *gitState) isMultiRepoOpen() bool {
 	return len(g.openRepoStates()) >= 2
 }
 
+// multiPushEligibleRepos returns all open, non-placeholder, loaded repositories
+// in discovery order with submodules following their parent.
+func (g *gitState) multiPushEligibleRepos() []*repoState {
+	var out []*repoState
+	for _, rs := range g.orderedOpenRepos() {
+		if rs != nil && !rs.closed && rs.repo != nil && rs.loaded {
+			out = append(out, rs)
+		}
+	}
+	return out
+}
+
+// activeRemoteOp returns the active repository's in-flight remote operation,
+// falling back to any other open repository's remote operation during a batch.
+func (g *gitState) activeRemoteOp() *remoteOp {
+	if g.repoState != nil && g.repoState.remote != nil {
+		return g.repoState.remote
+	}
+	for _, rs := range g.openRepoStates() {
+		if rs.remote != nil {
+			return rs.remote
+		}
+	}
+	return nil
+}
+
 // orderedOpenRepos returns all open repositories in discovery order with
 // submodules immediately following their parent repository.
 func (g *gitState) orderedOpenRepos() []*repoState {
@@ -1256,5 +1282,9 @@ func (w *Workbench) closeAllRepos() {
 			w.closeRepoState(rs)
 		}
 	}
+	if w.form != nil && (w.form.id == "multi-push-dialog" || w.form.id == "multi-push-result-dialog" || w.form.id == "multi-update-dialog") {
+		w.form = nil
+	}
+	g.multiPush = nil
 	w.closeRepo()
 }

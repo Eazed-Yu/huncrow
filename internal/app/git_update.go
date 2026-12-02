@@ -45,6 +45,14 @@ func storeGitUpdateOptions(s *settings.Settings, o gitx.UpdateOptions) {
 }
 
 func (w *Workbench) updateGit(forceOptions bool) {
+	if len(w.git.orderedOpenRepos()) >= 2 {
+		if forceOptions {
+			w.openMultiUpdateForm()
+			return
+		}
+		w.runMultiGitUpdate(gitUpdateOptions(w.set))
+		return
+	}
 	w.updateGitFor(w.git.repoState, forceOptions)
 }
 

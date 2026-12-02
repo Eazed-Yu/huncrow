@@ -389,9 +389,8 @@ func TestGitMultiRepoCommitPlanAndPreflight(t *testing.T) {
 			t.Fatalf("multi-repo amend should be disabled with reason: canAmend=%v amend=%v reason=%q",
 				plan.canAmend, plan.amend, plan.amendReason)
 		}
-		if plan.canPush || plan.pushReason == "" {
-			t.Fatalf("multi-repo commit-and-push should be disabled with reason: canPush=%v reason=%q",
-				plan.canPush, plan.pushReason)
+		if !plan.canPush {
+			t.Fatalf("multi-repo commit-and-push should be enabled: %+v", plan)
 		}
 	})
 
@@ -407,8 +406,8 @@ func TestGitMultiRepoCommitPlanAndPreflight(t *testing.T) {
 		if plan.targets[0].repo != rsSub || plan.targets[1].repo != rsParent {
 			t.Fatalf("submodule must precede parent in commit-all: [%s, %s]", plan.targets[0].name, plan.targets[1].name)
 		}
-		if plan.canAmend || plan.canPush {
-			t.Fatalf("multi-repo tracked plan should disable amend and push: %+v", plan)
+		if plan.canAmend || !plan.canPush {
+			t.Fatalf("multi-repo tracked plan should disable amend and enable push: %+v", plan)
 		}
 	})
 

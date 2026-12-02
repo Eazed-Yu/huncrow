@@ -22706,22 +22706,6 @@ func (msgs Messages) GitCommitAmendSingleRepoOnly() string {
 	return Catalog.Format(msgs.locale, "gitCommitAmendSingleRepoOnly", nil)
 }
 
-// GitCommitPushSingleRepoOnly says "Commit and Push is only available when committing a single repository."
-// in the language the app shows.
-//
-// Tooltip explaining why Commit and Push is disabled when multiple
-// repositories are involved in a commit.
-func GitCommitPushSingleRepoOnly() string { return In(i18n.Locale()).GitCommitPushSingleRepoOnly() }
-
-// GitCommitPushSingleRepoOnly says "Commit and Push is only available when committing a single repository."
-// in the language of msgs.
-//
-// Tooltip explaining why Commit and Push is disabled when multiple
-// repositories are involved in a commit.
-func (msgs Messages) GitCommitPushSingleRepoOnly() string {
-	return Catalog.Format(msgs.locale, "gitCommitPushSingleRepoOnly", nil)
-}
-
 // GitCommitDoneMulti says "Committed to {count} repositories: {subject}"
 // in the language the app shows.
 //
@@ -25462,4 +25446,594 @@ func GitSubmoduleCompareNotOpen() string { return In(i18n.Locale()).GitSubmodule
 // repository is not currently open.
 func (msgs Messages) GitSubmoduleCompareNotOpen() string {
 	return Catalog.Format(msgs.locale, "gitSubmoduleCompareNotOpen", nil)
+}
+
+// GitMultiPushExpandCommits says "Show outgoing commits for {repo}"
+// in the language the app shows.
+//
+// Accessible label and tooltip for expanding a repository's outgoing
+// commits list in the multi-repository push dialog.
+func GitMultiPushExpandCommits(repo string) string {
+	return In(i18n.Locale()).GitMultiPushExpandCommits(repo)
+}
+
+// GitMultiPushExpandCommits says "Show outgoing commits for {repo}"
+// in the language of msgs.
+//
+// Accessible label and tooltip for expanding a repository's outgoing
+// commits list in the multi-repository push dialog.
+func (msgs Messages) GitMultiPushExpandCommits(repo string) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushExpandCommits", map[string]any{"repo": repo})
+}
+
+// GitMultiPushCollapseCommits says "Hide outgoing commits for {repo}"
+// in the language the app shows.
+//
+// Accessible label and tooltip for collapsing a repository's outgoing
+// commits list in the multi-repository push dialog.
+func GitMultiPushCollapseCommits(repo string) string {
+	return In(i18n.Locale()).GitMultiPushCollapseCommits(repo)
+}
+
+// GitMultiPushCollapseCommits says "Hide outgoing commits for {repo}"
+// in the language of msgs.
+//
+// Accessible label and tooltip for collapsing a repository's outgoing
+// commits list in the multi-repository push dialog.
+func (msgs Messages) GitMultiPushCollapseCommits(repo string) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushCollapseCommits", map[string]any{"repo": repo})
+}
+
+// GitMultiPushCommitsCount says "{count, plural, one {# commit} other {# commits}}"
+// in the language the app shows.
+//
+// Badge showing the number of outgoing commits for one repository in the
+// multi-repository push dialog.
+func GitMultiPushCommitsCount(count int) string {
+	return In(i18n.Locale()).GitMultiPushCommitsCount(count)
+}
+
+// GitMultiPushCommitsCount says "{count, plural, one {# commit} other {# commits}}"
+// in the language of msgs.
+//
+// Badge showing the number of outgoing commits for one repository in the
+// multi-repository push dialog.
+func (msgs Messages) GitMultiPushCommitsCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushCommitsCount", map[string]any{"count": count})
+}
+
+// GitMultiPushCommitsCountMore says "{count}+ commits"
+// in the language the app shows.
+//
+// Badge showing that a repository has more outgoing commits than the
+// preview limit in the multi-repository push dialog.
+func GitMultiPushCommitsCountMore(count int) string {
+	return In(i18n.Locale()).GitMultiPushCommitsCountMore(count)
+}
+
+// GitMultiPushCommitsCountMore says "{count}+ commits"
+// in the language of msgs.
+//
+// Badge showing that a repository has more outgoing commits than the
+// preview limit in the multi-repository push dialog.
+func (msgs Messages) GitMultiPushCommitsCountMore(count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushCommitsCountMore", map[string]any{"count": count})
+}
+
+// GitMultiPushDivergedBadge says "Diverged"
+// in the language the app shows.
+//
+// Badge marking a repository whose target branch has diverged from the
+// remote in the multi-repository push dialog.
+func GitMultiPushDivergedBadge() string { return In(i18n.Locale()).GitMultiPushDivergedBadge() }
+
+// GitMultiPushDivergedBadge says "Diverged"
+// in the language of msgs.
+//
+// Badge marking a repository whose target branch has diverged from the
+// remote in the multi-repository push dialog.
+func (msgs Messages) GitMultiPushDivergedBadge() string {
+	return Catalog.Format(msgs.locale, "gitMultiPushDivergedBadge", nil)
+}
+
+// GitMultiPushNeedsSubmodule says "Requires pushing submodule {sub} together."
+// in the language the app shows.
+//
+// Warning on a parent repository row when its checked push depends on
+// unchecked submodules.
+func GitMultiPushNeedsSubmodule(sub string) string {
+	return In(i18n.Locale()).GitMultiPushNeedsSubmodule(sub)
+}
+
+// GitMultiPushNeedsSubmodule says "Requires pushing submodule {sub} together."
+// in the language of msgs.
+//
+// Warning on a parent repository row when its checked push depends on
+// unchecked submodules.
+func (msgs Messages) GitMultiPushNeedsSubmodule(sub string) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushNeedsSubmodule", map[string]any{"sub": sub})
+}
+
+// GitMultiPushCheckTogether says "Check Together"
+// in the language the app shows.
+//
+// Quick action button beside a parent repository warning that checks its
+// required submodules for pushing.
+func GitMultiPushCheckTogether() string { return In(i18n.Locale()).GitMultiPushCheckTogether() }
+
+// GitMultiPushCheckTogether says "Check Together"
+// in the language of msgs.
+//
+// Quick action button beside a parent repository warning that checks its
+// required submodules for pushing.
+func (msgs Messages) GitMultiPushCheckTogether() string {
+	return Catalog.Format(msgs.locale, "gitMultiPushCheckTogether", nil)
+}
+
+// GitMultiPushSubmoduleUnpushed says "Recorded commit in submodule {sub} has not been pushed."
+// in the language the app shows.
+//
+// Warning and disabled tooltip on a parent repository row when its recorded
+// submodule commit is neither on the remote nor included in the push.
+func GitMultiPushSubmoduleUnpushed(sub string) string {
+	return In(i18n.Locale()).GitMultiPushSubmoduleUnpushed(sub)
+}
+
+// GitMultiPushSubmoduleUnpushed says "Recorded commit in submodule {sub} has not been pushed."
+// in the language of msgs.
+//
+// Warning and disabled tooltip on a parent repository row when its recorded
+// submodule commit is neither on the remote nor included in the push.
+func (msgs Messages) GitMultiPushSubmoduleUnpushed(sub string) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushSubmoduleUnpushed", map[string]any{"sub": sub})
+}
+
+// GitMultiPushForceTitle says "{count, plural, one {Force push # repository?} other {Force push # repositories?}}"
+// in the language the app shows.
+//
+// Confirmation dialog title before force pushing one or more repositories
+// in the multi-repository push dialog.
+func GitMultiPushForceTitle(count int) string { return In(i18n.Locale()).GitMultiPushForceTitle(count) }
+
+// GitMultiPushForceTitle says "{count, plural, one {Force push # repository?} other {Force push # repositories?}}"
+// in the language of msgs.
+//
+// Confirmation dialog title before force pushing one or more repositories
+// in the multi-repository push dialog.
+func (msgs Messages) GitMultiPushForceTitle(count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushForceTitle", map[string]any{"count": count})
+}
+
+// GitMultiPushForceProtected says "Protected branches affected: {targets}. This could overwrite shared history."
+// in the language the app shows.
+//
+// Extra warning in the multi-repository force push confirmation listing
+// repositories pushing to protected branch names.
+func GitMultiPushForceProtected(targets string) string {
+	return In(i18n.Locale()).GitMultiPushForceProtected(targets)
+}
+
+// GitMultiPushForceProtected says "Protected branches affected: {targets}. This could overwrite shared history."
+// in the language of msgs.
+//
+// Extra warning in the multi-repository force push confirmation listing
+// repositories pushing to protected branch names.
+func (msgs Messages) GitMultiPushForceProtected(targets string) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushForceProtected", map[string]any{"targets": targets})
+}
+
+// GitRemoteRepoProgress says "{repo}: {progress}"
+// in the language the app shows.
+//
+// Progress text in the Git branch card prefixing a remote progress line
+// with the repository name.
+func GitRemoteRepoProgress(repo string, progress string) string {
+	return In(i18n.Locale()).GitRemoteRepoProgress(repo, progress)
+}
+
+// GitRemoteRepoProgress says "{repo}: {progress}"
+// in the language of msgs.
+//
+// Progress text in the Git branch card prefixing a remote progress line
+// with the repository name.
+func (msgs Messages) GitRemoteRepoProgress(repo string, progress string) string {
+	return Catalog.Format(msgs.locale, "gitRemoteRepoProgress", map[string]any{"repo": repo, "progress": progress})
+}
+
+// GitMultiPushDone says "{count, plural, one {Pushed # repository.} other {Pushed # repositories.}}"
+// in the language the app shows.
+//
+// Toast shown after all selected repositories are pushed successfully.
+func GitMultiPushDone(count int) string { return In(i18n.Locale()).GitMultiPushDone(count) }
+
+// GitMultiPushDone says "{count, plural, one {Pushed # repository.} other {Pushed # repositories.}}"
+// in the language of msgs.
+//
+// Toast shown after all selected repositories are pushed successfully.
+func (msgs Messages) GitMultiPushDone(count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushDone", map[string]any{"count": count})
+}
+
+// GitMultiPushResultTitle says "Push Results"
+// in the language the app shows.
+//
+// Title of the result dialog shown when a multi-repository push has one or
+// more failures.
+func GitMultiPushResultTitle() string { return In(i18n.Locale()).GitMultiPushResultTitle() }
+
+// GitMultiPushResultTitle says "Push Results"
+// in the language of msgs.
+//
+// Title of the result dialog shown when a multi-repository push has one or
+// more failures.
+func (msgs Messages) GitMultiPushResultTitle() string {
+	return Catalog.Format(msgs.locale, "gitMultiPushResultTitle", nil)
+}
+
+// GitMultiPushItemRejected says "Push rejected. The remote has new commits."
+// in the language the app shows.
+//
+// Per-repository status in the multi-repository push result dialog when the
+// push was rejected as non-fast-forward.
+func GitMultiPushItemRejected() string { return In(i18n.Locale()).GitMultiPushItemRejected() }
+
+// GitMultiPushItemRejected says "Push rejected. The remote has new commits."
+// in the language of msgs.
+//
+// Per-repository status in the multi-repository push result dialog when the
+// push was rejected as non-fast-forward.
+func (msgs Messages) GitMultiPushItemRejected() string {
+	return Catalog.Format(msgs.locale, "gitMultiPushItemRejected", nil)
+}
+
+// GitMultiPushItemBlocked says "Blocked by unpushed submodule: {sub}"
+// in the language the app shows.
+//
+// Per-repository status in the multi-repository push result dialog when
+// pushing was blocked by an unpushed submodule.
+func GitMultiPushItemBlocked(sub string) string {
+	return In(i18n.Locale()).GitMultiPushItemBlocked(sub)
+}
+
+// GitMultiPushItemBlocked says "Blocked by unpushed submodule: {sub}"
+// in the language of msgs.
+//
+// Per-repository status in the multi-repository push result dialog when
+// pushing was blocked by an unpushed submodule.
+func (msgs Messages) GitMultiPushItemBlocked(sub string) string {
+	return Catalog.Format(msgs.locale, "gitMultiPushItemBlocked", map[string]any{"sub": sub})
+}
+
+// GitMultiPushItemBlockedGeneric says "Blocked because a required submodule commit has not been pushed."
+// in the language the app shows.
+//
+// Fallback per-repository status in the multi-repository push result dialog
+// when submodule push checks failed without specific paths.
+func GitMultiPushItemBlockedGeneric() string {
+	return In(i18n.Locale()).GitMultiPushItemBlockedGeneric()
+}
+
+// GitMultiPushItemBlockedGeneric says "Blocked because a required submodule commit has not been pushed."
+// in the language of msgs.
+//
+// Fallback per-repository status in the multi-repository push result dialog
+// when submodule push checks failed without specific paths.
+func (msgs Messages) GitMultiPushItemBlockedGeneric() string {
+	return Catalog.Format(msgs.locale, "gitMultiPushItemBlockedGeneric", nil)
+}
+
+// GitMultiPushItemCanceled says "Canceled"
+// in the language the app shows.
+//
+// Per-repository status in the multi-repository push result dialog when the
+// push was canceled before completion.
+func GitMultiPushItemCanceled() string { return In(i18n.Locale()).GitMultiPushItemCanceled() }
+
+// GitMultiPushItemCanceled says "Canceled"
+// in the language of msgs.
+//
+// Per-repository status in the multi-repository push result dialog when the
+// push was canceled before completion.
+func (msgs Messages) GitMultiPushItemCanceled() string {
+	return Catalog.Format(msgs.locale, "gitMultiPushItemCanceled", nil)
+}
+
+// GitMultiUpdateAllUpToDate says "All repositories are up to date."
+// in the language the app shows.
+//
+// Toast shown after updating all open repositories when none had incoming
+// commits, skips, or failures.
+func GitMultiUpdateAllUpToDate() string { return In(i18n.Locale()).GitMultiUpdateAllUpToDate() }
+
+// GitMultiUpdateAllUpToDate says "All repositories are up to date."
+// in the language of msgs.
+//
+// Toast shown after updating all open repositories when none had incoming
+// commits, skips, or failures.
+func (msgs Messages) GitMultiUpdateAllUpToDate() string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateAllUpToDate", nil)
+}
+
+// GitMultiUpdateUpToDate says "Up to date"
+// in the language the app shows.
+//
+// Summary segment used when updated repositories had no new commits
+// alongside skipped or failed repositories.
+func GitMultiUpdateUpToDate() string { return In(i18n.Locale()).GitMultiUpdateUpToDate() }
+
+// GitMultiUpdateUpToDate says "Up to date"
+// in the language of msgs.
+//
+// Summary segment used when updated repositories had no new commits
+// alongside skipped or failed repositories.
+func (msgs Messages) GitMultiUpdateUpToDate() string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateUpToDate", nil)
+}
+
+// GitMultiUpdateSummaryUpdatedCount says "{repos, plural, one {Updated # repository} other {Updated # repositories}}, {commits, plural, one {# new commit} othe…"
+// in the language the app shows.
+//
+// Summary segment in the multi-repository update toast showing updated
+// repository count and total incoming commits.
+func GitMultiUpdateSummaryUpdatedCount(repos int, commits int) string {
+	return In(i18n.Locale()).GitMultiUpdateSummaryUpdatedCount(repos, commits)
+}
+
+// GitMultiUpdateSummaryUpdatedCount says "{repos, plural, one {Updated # repository} other {Updated # repositories}}, {commits, plural, one {# new commit} othe…"
+// in the language of msgs.
+//
+// Summary segment in the multi-repository update toast showing updated
+// repository count and total incoming commits.
+func (msgs Messages) GitMultiUpdateSummaryUpdatedCount(repos int, commits int) string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSummaryUpdatedCount", map[string]any{"repos": repos, "commits": commits})
+}
+
+// GitMultiUpdateSummaryUpdatedMore says "{repos, plural, one {Updated # repository} other {Updated # repositories}}, {commits}+ new commits"
+// in the language the app shows.
+//
+// Summary segment in the multi-repository update toast when the incoming
+// commit count exceeds the counting cap.
+func GitMultiUpdateSummaryUpdatedMore(repos int, commits int) string {
+	return In(i18n.Locale()).GitMultiUpdateSummaryUpdatedMore(repos, commits)
+}
+
+// GitMultiUpdateSummaryUpdatedMore says "{repos, plural, one {Updated # repository} other {Updated # repositories}}, {commits}+ new commits"
+// in the language of msgs.
+//
+// Summary segment in the multi-repository update toast when the incoming
+// commit count exceeds the counting cap.
+func (msgs Messages) GitMultiUpdateSummaryUpdatedMore(repos int, commits int) string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSummaryUpdatedMore", map[string]any{"repos": repos, "commits": commits})
+}
+
+// GitMultiUpdateSummaryUpdatedPlain says "{repos, plural, one {Updated # repository} other {Updated # repositories}}"
+// in the language the app shows.
+//
+// Fallback summary segment in the multi-repository update toast when
+// incoming commit counts could not be read.
+func GitMultiUpdateSummaryUpdatedPlain(repos int) string {
+	return In(i18n.Locale()).GitMultiUpdateSummaryUpdatedPlain(repos)
+}
+
+// GitMultiUpdateSummaryUpdatedPlain says "{repos, plural, one {Updated # repository} other {Updated # repositories}}"
+// in the language of msgs.
+//
+// Fallback summary segment in the multi-repository update toast when
+// incoming commit counts could not be read.
+func (msgs Messages) GitMultiUpdateSummaryUpdatedPlain(repos int) string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSummaryUpdatedPlain", map[string]any{"repos": repos})
+}
+
+// GitMultiUpdateSummarySkipped says "skipped {count}"
+// in the language the app shows.
+//
+// Summary segment in the multi-repository update toast showing how many
+// repositories were skipped.
+func GitMultiUpdateSummarySkipped(count int) string {
+	return In(i18n.Locale()).GitMultiUpdateSummarySkipped(count)
+}
+
+// GitMultiUpdateSummarySkipped says "skipped {count}"
+// in the language of msgs.
+//
+// Summary segment in the multi-repository update toast showing how many
+// repositories were skipped.
+func (msgs Messages) GitMultiUpdateSummarySkipped(count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSummarySkipped", map[string]any{"count": count})
+}
+
+// GitMultiUpdateSummarySkippedOnly says "{count, plural, one {Skipped # repository ({details})} other {Skipped # repositories ({details})}}"
+// in the language the app shows.
+//
+// Toast shown when every repository in a multi-repository update was
+// skipped, including the reasons.
+func GitMultiUpdateSummarySkippedOnly(count int, details string) string {
+	return In(i18n.Locale()).GitMultiUpdateSummarySkippedOnly(count, details)
+}
+
+// GitMultiUpdateSummarySkippedOnly says "{count, plural, one {Skipped # repository ({details})} other {Skipped # repositories ({details})}}"
+// in the language of msgs.
+//
+// Toast shown when every repository in a multi-repository update was
+// skipped, including the reasons.
+func (msgs Messages) GitMultiUpdateSummarySkippedOnly(count int, details string) string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSummarySkippedOnly", map[string]any{"count": count, "details": details})
+}
+
+// GitMultiUpdateSummaryFailed says "failed: {repos}"
+// in the language the app shows.
+//
+// Summary segment in the multi-repository update toast listing repositories
+// that failed to update.
+func GitMultiUpdateSummaryFailed(repos string) string {
+	return In(i18n.Locale()).GitMultiUpdateSummaryFailed(repos)
+}
+
+// GitMultiUpdateSummaryFailed says "failed: {repos}"
+// in the language of msgs.
+//
+// Summary segment in the multi-repository update toast listing repositories
+// that failed to update.
+func (msgs Messages) GitMultiUpdateSummaryFailed(repos string) string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSummaryFailed", map[string]any{"repos": repos})
+}
+
+// GitMultiUpdateFailedOnly says "Update failed: {repos}"
+// in the language the app shows.
+//
+// Toast shown when a multi-repository update had only failed repositories.
+func GitMultiUpdateFailedOnly(repos string) string {
+	return In(i18n.Locale()).GitMultiUpdateFailedOnly(repos)
+}
+
+// GitMultiUpdateFailedOnly says "Update failed: {repos}"
+// in the language of msgs.
+//
+// Toast shown when a multi-repository update had only failed repositories.
+func (msgs Messages) GitMultiUpdateFailedOnly(repos string) string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateFailedOnly", map[string]any{"repos": repos})
+}
+
+// GitMultiSummaryJoin says "; "
+// in the language the app shows.
+//
+// Separator joining segments in a multi-repository summary toast.
+func GitMultiSummaryJoin() string { return In(i18n.Locale()).GitMultiSummaryJoin() }
+
+// GitMultiSummaryJoin says "; "
+// in the language of msgs.
+//
+// Separator joining segments in a multi-repository summary toast.
+func (msgs Messages) GitMultiSummaryJoin() string {
+	return Catalog.Format(msgs.locale, "gitMultiSummaryJoin", nil)
+}
+
+// GitMultiUpdateSkipDetached says "detached HEAD"
+// in the language the app shows.
+//
+// Skip reason when a repository is on a detached HEAD during
+// multi-repository update.
+func GitMultiUpdateSkipDetached() string { return In(i18n.Locale()).GitMultiUpdateSkipDetached() }
+
+// GitMultiUpdateSkipDetached says "detached HEAD"
+// in the language of msgs.
+//
+// Skip reason when a repository is on a detached HEAD during
+// multi-repository update.
+func (msgs Messages) GitMultiUpdateSkipDetached() string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSkipDetached", nil)
+}
+
+// GitMultiUpdateSkipNoUpstream says "no upstream"
+// in the language the app shows.
+//
+// Skip reason when a repository's current branch has no configured upstream
+// during multi-repository update.
+func GitMultiUpdateSkipNoUpstream() string { return In(i18n.Locale()).GitMultiUpdateSkipNoUpstream() }
+
+// GitMultiUpdateSkipNoUpstream says "no upstream"
+// in the language of msgs.
+//
+// Skip reason when a repository's current branch has no configured upstream
+// during multi-repository update.
+func (msgs Messages) GitMultiUpdateSkipNoUpstream() string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSkipNoUpstream", nil)
+}
+
+// GitMultiUpdateSkipBusy says "operation in progress"
+// in the language the app shows.
+//
+// Skip reason when a repository is busy or has an active Git operation
+// during multi-repository update.
+func GitMultiUpdateSkipBusy() string { return In(i18n.Locale()).GitMultiUpdateSkipBusy() }
+
+// GitMultiUpdateSkipBusy says "operation in progress"
+// in the language of msgs.
+//
+// Skip reason when a repository is busy or has an active Git operation
+// during multi-repository update.
+func (msgs Messages) GitMultiUpdateSkipBusy() string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSkipBusy", nil)
+}
+
+// GitMultiUpdateSkipNotLoaded says "status not loaded"
+// in the language the app shows.
+//
+// Skip reason when a repository's status has not finished loading during
+// multi-repository update.
+func GitMultiUpdateSkipNotLoaded() string { return In(i18n.Locale()).GitMultiUpdateSkipNotLoaded() }
+
+// GitMultiUpdateSkipNotLoaded says "status not loaded"
+// in the language of msgs.
+//
+// Skip reason when a repository's status has not finished loading during
+// multi-repository update.
+func (msgs Messages) GitMultiUpdateSkipNotLoaded() string {
+	return Catalog.Format(msgs.locale, "gitMultiUpdateSkipNotLoaded", nil)
+}
+
+// OutputGitRepoUpdateSkipped says "{repo}: update skipped ({reason})"
+// in the language the app shows.
+//
+// Output panel Git channel line recording a repository skipped during
+// multi-repository update and its reason.
+func OutputGitRepoUpdateSkipped(repo string, reason string) string {
+	return In(i18n.Locale()).OutputGitRepoUpdateSkipped(repo, reason)
+}
+
+// OutputGitRepoUpdateSkipped says "{repo}: update skipped ({reason})"
+// in the language of msgs.
+//
+// Output panel Git channel line recording a repository skipped during
+// multi-repository update and its reason.
+func (msgs Messages) OutputGitRepoUpdateSkipped(repo string, reason string) string {
+	return Catalog.Format(msgs.locale, "outputGitRepoUpdateSkipped", map[string]any{"repo": repo, "reason": reason})
+}
+
+// GitMultiFetchDone says "{count, plural, one {Fetched # repository.} other {Fetched # repositories.}}"
+// in the language the app shows.
+//
+// Toast shown after fetching all open repositories successfully.
+func GitMultiFetchDone(count int) string { return In(i18n.Locale()).GitMultiFetchDone(count) }
+
+// GitMultiFetchDone says "{count, plural, one {Fetched # repository.} other {Fetched # repositories.}}"
+// in the language of msgs.
+//
+// Toast shown after fetching all open repositories successfully.
+func (msgs Messages) GitMultiFetchDone(count int) string {
+	return Catalog.Format(msgs.locale, "gitMultiFetchDone", map[string]any{"count": count})
+}
+
+// GitMultiFetchPartial says "{count, plural, one {Fetched # repository} other {Fetched # repositories}}; failed: {repos}"
+// in the language the app shows.
+//
+// Toast shown when fetching multiple repositories partially succeeded and
+// partially failed.
+func GitMultiFetchPartial(count int, repos string) string {
+	return In(i18n.Locale()).GitMultiFetchPartial(count, repos)
+}
+
+// GitMultiFetchPartial says "{count, plural, one {Fetched # repository} other {Fetched # repositories}}; failed: {repos}"
+// in the language of msgs.
+//
+// Toast shown when fetching multiple repositories partially succeeded and
+// partially failed.
+func (msgs Messages) GitMultiFetchPartial(count int, repos string) string {
+	return Catalog.Format(msgs.locale, "gitMultiFetchPartial", map[string]any{"count": count, "repos": repos})
+}
+
+// GitMultiFetchFailed says "Fetch failed: {repos}"
+// in the language the app shows.
+//
+// Toast shown when fetching all repositories in a multi-repository fetch
+// failed.
+func GitMultiFetchFailed(repos string) string { return In(i18n.Locale()).GitMultiFetchFailed(repos) }
+
+// GitMultiFetchFailed says "Fetch failed: {repos}"
+// in the language of msgs.
+//
+// Toast shown when fetching all repositories in a multi-repository fetch
+// failed.
+func (msgs Messages) GitMultiFetchFailed(repos string) string {
+	return Catalog.Format(msgs.locale, "gitMultiFetchFailed", map[string]any{"repos": repos})
 }

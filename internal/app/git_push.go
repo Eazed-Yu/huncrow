@@ -77,6 +77,10 @@ func (s *gitPushForm) targetRepo(w *Workbench) *repoState {
 }
 
 func (w *Workbench) openPushForm(name string, isCommit bool) {
+	if name == "" && !isCommit && len(w.git.multiPushEligibleRepos()) >= 2 {
+		w.openMultiPushForm(nil)
+		return
+	}
 	w.openPushFormFor(w.git.repoState, name, isCommit)
 }
 

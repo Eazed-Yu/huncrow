@@ -792,8 +792,12 @@ func enumSelect(c *ui.Context, p *theme.Palette, k settings.KeyInfo, value *stri
 }
 
 func selectControl(c *ui.Context, p *theme.Palette, label string, value *string, choices []string, display func(string) string, disabled bool) ui.Element {
+	return selectControlWidth(c, p, theme.SettingControl, label, value, choices, display, disabled)
+}
+
+func selectControlWidth(c *ui.Context, p *theme.Palette, width float32, label string, value *string, choices []string, display func(string) string, disabled bool) ui.Element {
 	sel := ui.SelectBase(c, value)
-	sel.Trigger.Width(theme.SettingControl).Height(theme.ButtonHeight).Padding(0, theme.Space10).Gap(theme.Space6).
+	sel.Trigger.Width(width).Height(theme.ButtonHeight).Padding(0, theme.Space10).Gap(theme.Space6).
 		Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(label)
 	setButtonDisabled(sel.Trigger, disabled)
 	if disabled {
@@ -806,7 +810,7 @@ func selectControl(c *ui.Context, p *theme.Palette, label string, value *string,
 		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3)
 	})
 	sel.Popup(func(panel ui.Element) {
-		theme.ShadowPopover.On(panel, p).Width(theme.SettingControl).Margin(theme.Space4, 0, 0, 0).
+		theme.ShadowPopover.On(panel, p).Width(width).Margin(theme.Space4, 0, 0, 0).
 			Padding(theme.Space4).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
 		for _, v := range choices {
 			item := sel.Item(v).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Radius(theme.RadiusS).

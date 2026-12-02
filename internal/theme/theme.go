@@ -366,12 +366,16 @@ const (
 	// ScrimAlpha dims the window behind a dialog, in the shadow color.
 	ScrimAlpha float32 = 0.28
 	// TreeDotAlpha fades the dot of a folder of the tree with changes.
-	TreeDotAlpha       float32 = 0.6
-	DialogWidth        float32 = 420
-	GitWideDialogWidth float32 = 760
-	GitPushListHeight  float32 = 200
-	LSPFormAreaHeight  float32 = 72
-	LSPStderrMaxHeight float32 = 144
+	TreeDotAlpha            float32 = 0.6
+	DialogWidth             float32 = 420
+	GitWideDialogWidth      float32 = 760
+	GitPushListHeight       float32 = 200
+	GitMultiPushListMax     float32 = 380
+	GitMultiPushRemoteWidth float32 = 120
+	GitMultiPushTargetMin   float32 = 110
+	GitMultiPushNameMax     float32 = 140
+	LSPFormAreaHeight       float32 = 72
+	LSPStderrMaxHeight      float32 = 144
 	// DialogListMax is the height the list of files in a dialog scrolls
 	// past.
 	DialogListMax              float32 = 160

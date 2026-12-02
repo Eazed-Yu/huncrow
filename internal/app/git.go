@@ -187,6 +187,7 @@ type gitState struct {
 
 	rows           []gitRow
 	conflictDialog *gitConflictDialog
+	multiPush      *gitMultiPushForm
 	mergeRead      uint64
 	mergeLoading   string
 
@@ -1608,10 +1609,6 @@ func (w *Workbench) commit(mode commitMode) {
 		w.toast(locales.GitNothingToCommit())
 		return
 	}
-	if mode == commitAndPush && !plan.canPush {
-		w.toast(plan.pushReason)
-		return
-	}
 	if reason := preflightCommitTargets(plan.targets); reason != "" {
 		w.toast(reason)
 		return
@@ -1642,7 +1639,7 @@ func (w *Workbench) commit(mode commitMode) {
 		w.runCommitFor(t.repo, commitRequest{message: msg, options: o, mode: mode, head: t.head})
 		return
 	}
-	w.runMultiCommit(multiCommitRequest{targets: plan.targets, message: msg, options: o})
+	w.runMultiCommit(multiCommitRequest{targets: plan.targets, message: msg, options: o, mode: mode})
 }
 
 // undoCommit undoes the last commit, keeping its changes staged, unless
@@ -1753,7 +1750,7 @@ func remoteRunning(kind remoteKind) string {
 
 // cancelRemote stops the exchange with the remote under way.
 func (w *Workbench) cancelRemote() {
-	if op := w.git.remote; op != nil {
+	if op := w.git.activeRemoteOp(); op != nil {
 		op.cancel()
 	}
 }

@@ -97,7 +97,7 @@ func (w *Workbench) commands() map[string]func() {
 		"git.manageRemotes":       w.openRemotesForm,
 		"git.clone":               w.openCloneForm,
 		"git.worktrees":           w.openWorktreesForm,
-		"git.fetch":               func() { w.runRemote(remoteFetch) },
+		"git.fetch":               w.fetchGit,
 		"git.pull":                func() { w.runRemote(remotePull) },
 		"git.newBranch":           func() { w.openBranchForm("", "") },
 		"git.submitPush": func() {

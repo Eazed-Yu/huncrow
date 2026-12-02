@@ -312,7 +312,36 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 			return true, locales.GitOperationInProgress()
 		}
 		return !ready || g.writeBlocked(), ""
-	case "git.push", "git.pull", "git.update", "git.updateWithOptions", "git.checkoutRevision":
+	case "git.push", "git.update", "git.updateWithOptions":
+		if open := g.openRepoStates(); len(open) >= 2 {
+			loaded := 0
+			avail := 0
+			allIntBlocked := true
+			for _, rs := range open {
+				if rs.repo == nil || !rs.loaded {
+					continue
+				}
+				loaded++
+				if !rs.integrationBlocked() {
+					allIntBlocked = false
+					if !rs.writeBlocked() {
+						avail++
+					}
+				}
+			}
+			if loaded == 0 {
+				return true, ""
+			}
+			if allIntBlocked {
+				return true, locales.GitOperationInProgress()
+			}
+			return avail == 0, ""
+		}
+		if g.integrationBlocked() {
+			return true, locales.GitOperationInProgress()
+		}
+		return !ready || g.writeBlocked(), ""
+	case "git.pull", "git.checkoutRevision":
 		if g.integrationBlocked() {
 			return true, locales.GitOperationInProgress()
 		}
@@ -327,7 +356,17 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 			return true, ""
 		}
 		return !ready || g.writeBlocked() || len(g.status.Files) == 0, ""
-	case "git.fetch", "git.newBranch":
+	case "git.fetch":
+		if open := g.openRepoStates(); len(open) >= 2 {
+			for _, rs := range open {
+				if rs.repo != nil && rs.loaded && !rs.writeBlocked() {
+					return false, ""
+				}
+			}
+			return true, ""
+		}
+		return !ready || g.writeBlocked(), ""
+	case "git.newBranch":
 		return !ready || g.writeBlocked(), ""
 	case "git.manageRemotes", "git.worktrees":
 		if g.isMultiRepoOpen() {

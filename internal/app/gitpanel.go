@@ -207,7 +207,7 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 				Shrink(0).Label(locales.GitAheadBehind(st.Ahead, st.Behind))
 		}
 		ui.Spacer(c)
-		if op := g.remote; op != nil {
+		if op := g.activeRemoteOp(); op != nil {
 			progress := op.progress
 			if progress == "" {
 				progress = remoteRunning(op.kind)
@@ -655,9 +655,7 @@ func (w *Workbench) commitMenuEntries() []menuEntry {
 	amendMissingLast := len(plan.targets) == 1 && g.commitOptions.Amend && !plan.targets[0].repo.hasLast
 	pushDisabled := !plan.canPush || preflight != "" || g.integrationBlocked() || amendMissingLast
 	pushTooltip := ""
-	if len(plan.targets) > 1 {
-		pushTooltip = plan.pushReason
-	} else if preflight != "" {
+	if preflight != "" {
 		pushTooltip = preflight
 	}
 	return []menuEntry{
