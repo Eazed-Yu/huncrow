@@ -4,20 +4,21 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 )
 
 type fakeDefaultBackend struct {
-	count func(context.Context) (int, int, error)
-	make  func(context.Context) (Outcome, error)
+	status func(context.Context) ([]GroupStatus, error)
+	make   func(context.Context, Progress) (Outcome, error)
 }
 
-func (b fakeDefaultBackend) countDefaults(ctx context.Context) (int, int, error) {
-	return b.count(ctx)
+func (b fakeDefaultBackend) groupStatuses(ctx context.Context) ([]GroupStatus, error) {
+	return b.status(ctx)
 }
 
-func (b fakeDefaultBackend) makeDefault(ctx context.Context) (Outcome, error) {
-	return b.make(ctx)
+func (b fakeDefaultBackend) makeDefault(ctx context.Context, progress Progress) (Outcome, error) {
+	return b.make(ctx, progress)
 }
 
 func TestDefaulterStatus(t *testing.T) {
@@ -48,18 +49,58 @@ func TestDefaulterStatus(t *testing.T) {
 				if tc.state == StateUnavailable && tc.err != queryErr {
 					return nil, tc.err
 				}
-				return fakeDefaultBackend{count: func(context.Context) (int, int, error) {
+				return fakeDefaultBackend{status: func(context.Context) ([]GroupStatus, error) {
 					if tc.err != nil {
-						return 0, 0, tc.err
+						return nil, tc.err
 					}
-					return tc.count, tc.total, nil
+					return []GroupStatus{{Default: tc.count, Total: tc.total}}, nil
 				}}, nil
 			}
-			want := Status{State: tc.state, Default: tc.count, Total: tc.total}
+			want := Status{State: tc.state, Default: tc.count, Total: tc.total, Confirm: defaultConfirm}
+			if tc.state != StateUnavailable && tc.total > 0 {
+				want.Groups = []GroupStatus{{State: tc.state, Default: tc.count, Total: tc.total}}
+			}
 			if got, err := d.Status(t.Context()); !reflect.DeepEqual(got, want) || !errors.Is(err, tc.err) {
 				t.Fatalf("Status() = %+v, %v, want %+v, %v", got, err, want, tc.err)
 			}
 		})
+	}
+}
+
+func TestDefaulterStatusGroups(t *testing.T) {
+	d := NewDefaulter(Config{Associations: []Association{
+		{Name: "Go", Ext: []string{"go"}},
+		{Name: "Shell", Ext: []string{"sh", "bash"}},
+		{Name: "TypeScript", Ext: []string{"ts", "mts"}},
+		{Name: "JSON", Ext: []string{"json"}},
+	}})
+	d.open = func(_ context.Context, cfg Config) (defaultBackend, error) {
+		return fakeDefaultBackend{status: func(context.Context) ([]GroupStatus, error) {
+			goSource, shell, typeScript, jsonGroup := cfg.Associations[0], cfg.Associations[1], cfg.Associations[2], cfg.Associations[3]
+			return []GroupStatus{
+				{Name: goSource.Name, Ext: goSource.Ext, Default: 1, Total: 1},
+				{Name: shell.Name, Ext: shell.Ext, Default: 1, Total: 2, Pending: 1},
+				{Name: typeScript.Name},
+				{Name: jsonGroup.Name, Ext: jsonGroup.Ext, Total: 1, Pending: 1},
+			}, nil
+		}}, nil
+	}
+	want := Status{
+		State: StatePartial, Default: 2, Total: 4, Confirm: defaultConfirm,
+		Groups: []GroupStatus{
+			{Name: "Go", Ext: []string{"go"}, State: StateAll, Default: 1, Total: 1},
+			{Name: "Shell", Ext: []string{"sh", "bash"}, State: StatePartial, Default: 1, Total: 2, Pending: 1},
+			{Name: "JSON", Ext: []string{"json"}, State: StateNone, Total: 1, Pending: 1},
+		},
+	}
+	got, err := d.Status(t.Context())
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Status() = %+v, %v, want %+v", got, err, want)
+	}
+	got.Groups[0].Ext[0] = "mutated"
+	got.Groups[1] = GroupStatus{}
+	if got, err := d.Status(t.Context()); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Status() after mutating the previously returned groups = %+v, %v, want %+v", got, err, want)
 	}
 }
 
@@ -86,9 +127,12 @@ func TestDefaulterMakeDefault(t *testing.T) {
 				case openErr:
 					return nil, openErr
 				}
-				return fakeDefaultBackend{make: func(ctx context.Context) (Outcome, error) {
+				return fakeDefaultBackend{make: func(ctx context.Context, progress Progress) (Outcome, error) {
 					if ctx != t.Context() {
 						t.Error("backend did not receive caller's context")
+					}
+					if progress != nil {
+						t.Error("backend did not receive nil progress")
 					}
 					return tc.outcome, tc.err
 				}}, nil
@@ -100,6 +144,56 @@ func TestDefaulterMakeDefault(t *testing.T) {
 	}
 }
 
+func TestDefaulterMakeDefaultSelection(t *testing.T) {
+	associations := []Association{
+		{Name: "Go", Ext: []string{"go"}},
+		{Name: "JSON", Ext: []string{"json"}},
+		{Name: "Markdown", Ext: []string{"md", "markdown"}},
+	}
+	for _, tc := range []struct {
+		name  string
+		names []string
+		want  []Association
+	}{
+		{name: "all", want: associations},
+		{name: "subset in config order", names: []string{"Markdown", "Go", "Markdown"}, want: []Association{associations[0], associations[2]}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := NewDefaulter(Config{Name: "Huncrow", Identifier: "com.huncrow.app", Associations: associations})
+			d.open = func(_ context.Context, cfg Config) (defaultBackend, error) {
+				want := Config{Name: "Huncrow", Identifier: "com.huncrow.app", Associations: tc.want}
+				if !reflect.DeepEqual(cfg, want) {
+					t.Fatalf("backend config = %+v, want %+v", cfg, want)
+				}
+				return fakeDefaultBackend{make: func(_ context.Context, progress Progress) (Outcome, error) {
+					progress(1, 2)
+					progress(2, 2)
+					return OutcomeApplied, nil
+				}}, nil
+			}
+			var updates [][2]int
+			progress := func(done, total int) { updates = append(updates, [2]int{done, total}) }
+			if got, err := d.MakeDefault(t.Context(), tc.names, progress); got != OutcomeApplied || err != nil {
+				t.Fatalf("MakeDefault() = %v, %v, want OutcomeApplied, nil", got, err)
+			}
+			if want := [][2]int{{1, 2}, {2, 2}}; !reflect.DeepEqual(updates, want) {
+				t.Fatalf("progress = %v, want %v", updates, want)
+			}
+		})
+	}
+}
+
+func TestDefaulterMakeDefaultUnknownName(t *testing.T) {
+	d := NewDefaulter(Config{Associations: []Association{{Name: "Go", Ext: []string{"go"}}}})
+	d.open = func(context.Context, Config) (defaultBackend, error) {
+		t.Fatal("unknown association opened platform backend")
+		return nil, nil
+	}
+	if _, err := d.MakeDefault(t.Context(), []string{"Go", "go"}, nil); err == nil || !strings.Contains(err.Error(), `unknown association "go"`) {
+		t.Fatalf("MakeDefault() error = %v, want unknown association error", err)
+	}
+}
+
 func TestDefaulterCanceled(t *testing.T) {
 	d := NewDefaulter(Config{Associations: []Association{{Ext: []string{"go"}}}})
 	d.open = func(context.Context, Config) (defaultBackend, error) {
@@ -108,7 +202,7 @@ func TestDefaulterCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if got, err := d.Status(ctx); !reflect.DeepEqual(got, Status{State: StateUnavailable, Total: 1}) || !errors.Is(err, context.Canceled) {
+	if got, err := d.Status(ctx); !reflect.DeepEqual(got, Status{State: StateUnavailable, Total: 1, Confirm: defaultConfirm}) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Status() = %+v, %v, want unavailable and context.Canceled", got, err)
 	}
 	if _, err := d.MakeDefault(ctx, nil, nil); !errors.Is(err, context.Canceled) {
@@ -121,12 +215,12 @@ func TestDefaulterCanceledDuringQuery(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	d.open = func(context.Context, Config) (defaultBackend, error) {
-		return fakeDefaultBackend{count: func(context.Context) (int, int, error) {
+		return fakeDefaultBackend{status: func(context.Context) ([]GroupStatus, error) {
 			cancel()
-			return 1, 1, nil
+			return []GroupStatus{{Default: 1, Total: 1}}, nil
 		}}, nil
 	}
-	if got, err := d.Status(ctx); !reflect.DeepEqual(got, Status{State: StateUnavailable, Total: 2}) || !errors.Is(err, context.Canceled) {
+	if got, err := d.Status(ctx); !reflect.DeepEqual(got, Status{State: StateUnavailable, Total: 2, Confirm: defaultConfirm}) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Status() = %+v, %v, want unavailable and context.Canceled", got, err)
 	}
 }

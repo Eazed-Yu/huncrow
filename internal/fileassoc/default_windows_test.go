@@ -3,6 +3,7 @@ package fileassoc
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -39,7 +40,7 @@ func TestWindowsDefaultRegistration(t *testing.T) {
 	}
 }
 
-func TestWindowsDefaultCount(t *testing.T) {
+func TestWindowsDefaultGroups(t *testing.T) {
 	const prefix = `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.`
 	values := map[string]string{
 		`go\UserChoiceLatest\ProgId`:    "COM.HUNCROW.APP.GO",
@@ -52,8 +53,12 @@ func TestWindowsDefaultCount(t *testing.T) {
 	}
 	b := &windowsDefaultBackend{
 		cfg: Config{
-			Identifier:   "com.huncrow.app",
-			Associations: []Association{{Ext: []string{"go", "txt", "md", "missing", "empty"}}},
+			Identifier: "com.huncrow.app",
+			Associations: []Association{
+				{Name: "Go", Ext: []string{"go"}},
+				{Name: "Documents", Ext: []string{"txt", "md"}},
+				{Name: "Other", Ext: []string{"missing", "empty"}},
+			},
 		},
 		read: func(key, name string) (string, error) {
 			path, ok := strings.CutPrefix(key, prefix)
@@ -66,8 +71,18 @@ func TestWindowsDefaultCount(t *testing.T) {
 			return "", registry.ErrNotExist
 		},
 	}
-	if count, total, err := b.countDefaults(t.Context()); count != 2 || total != 5 || err != nil {
-		t.Fatalf("countDefaults() = %d, %d, %v, want 2, 5, nil", count, total, err)
+	d := NewDefaulter(b.cfg)
+	d.open = func(context.Context, Config) (defaultBackend, error) { return b, nil }
+	want := Status{
+		State: StatePartial, Default: 2, Total: 5, Confirm: ConfirmSystemSettings,
+		Groups: []GroupStatus{
+			{Name: "Go", Ext: []string{"go"}, State: StateAll, Default: 1, Total: 1},
+			{Name: "Documents", Ext: []string{"txt", "md"}, State: StatePartial, Default: 1, Total: 2},
+			{Name: "Other", Ext: []string{"missing", "empty"}, State: StateNone, Total: 2},
+		},
+	}
+	if got, err := d.Status(t.Context()); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("Status() = %+v, %v, want %+v, nil", got, err, want)
 	}
 }
 
@@ -82,29 +97,51 @@ func TestWindowsDefaultModernChoiceError(t *testing.T) {
 				return "", want
 			},
 		}
-		if _, _, err := b.countDefaults(t.Context()); !errors.Is(err, want) {
-			t.Fatalf("countDefaults() returned %v, want %v", err, want)
+		if _, err := b.groupStatuses(t.Context()); !errors.Is(err, want) {
+			t.Fatalf("groupStatuses() returned %v, want %v", err, want)
 		}
 	}
 }
 
 func TestWindowsDefaultSettings(t *testing.T) {
+	const appName = "Huncrow + 文档&?=%/#"
+	d := NewDefaulter(Config{Name: appName, Associations: []Association{
+		{Name: "Go", Ext: []string{"go"}},
+		{Name: "Markdown", Ext: []string{"md"}},
+	}})
 	var launchErr error
-	b := &windowsDefaultBackend{
-		cfg: Config{Name: "Huncrow + 文档&?=%/#"},
-		launch: func(_ context.Context, uri string) error {
-			const want = "ms-settings:defaultapps?registeredAppUser=Huncrow%20%2B%20%E6%96%87%E6%A1%A3%26%3F%3D%25%2F%23"
-			if uri != want {
-				t.Fatalf("URI = %q, want %q", uri, want)
-			}
-			return launchErr
-		},
+	launches := 0
+	d.open = func(ctx context.Context, cfg Config) (defaultBackend, error) {
+		b := &windowsDefaultBackend{
+			cfg: cfg,
+			read: func(key, name string) (string, error) {
+				if key != RegisteredApplicationsKey || name != appName {
+					t.Fatalf("unexpected read of %q value %q", key, name)
+				}
+				return `Software\Huncrow\Capabilities`, nil
+			},
+			launch: func(_ context.Context, uri string) error {
+				const want = "ms-settings:defaultapps?registeredAppUser=Huncrow%20%2B%20%E6%96%87%E6%A1%A3%26%3F%3D%25%2F%23"
+				if uri != want {
+					t.Fatalf("URI = %q, want %q", uri, want)
+				}
+				launches++
+				return launchErr
+			},
+		}
+		return b.whenRegistered(ctx)
 	}
-	if got, err := b.makeDefault(t.Context()); got != OutcomeSystemSettings || err != nil {
-		t.Fatalf("makeDefault() = %v, %v, want OutcomeSystemSettings, nil", got, err)
+	progress := func(int, int) { t.Fatal("Windows reported progress for opening settings") }
+	for _, names := range [][]string{nil, {"Markdown"}} {
+		if got, err := d.MakeDefault(t.Context(), names, progress); got != OutcomeSystemSettings || err != nil {
+			t.Fatalf("MakeDefault(%v) = %v, %v, want OutcomeSystemSettings, nil", names, got, err)
+		}
+	}
+	if launches != 2 {
+		t.Fatalf("settings launched %d times, want 2", launches)
 	}
 	launchErr = windows.ERROR_ACCESS_DENIED
-	if _, err := b.makeDefault(t.Context()); !errors.Is(err, launchErr) {
-		t.Fatalf("makeDefault() returned %v, want %v", err, launchErr)
+	if _, err := d.MakeDefault(t.Context(), nil, nil); !errors.Is(err, launchErr) {
+		t.Fatalf("MakeDefault() returned %v, want %v", err, launchErr)
 	}
 }

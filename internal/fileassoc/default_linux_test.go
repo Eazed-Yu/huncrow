@@ -51,24 +51,70 @@ case "$1:$3" in
     query:text/markdown) printf ' huncrow.desktop\n' ;;
     query:text/x-go)
         if [ -f "$TEST_FILEASSOC_LOG.applied" ]; then printf 'huncrow.desktop\n'; fi ;;
-    default:text/markdown) printf 'applied\n' > "$TEST_FILEASSOC_LOG.applied" ;;
+    default:text/x-go) printf 'applied\n' > "$TEST_FILEASSOC_LOG.applied" ;;
     *) exit 9 ;;
 esac`)
 	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_DIRS"))
 	d := NewDefaulter(linuxTestConfig())
-	want := Status{State: StatePartial, Default: 2, Total: 3}
+	want := Status{State: StatePartial, Default: 2, Total: 3, Confirm: ConfirmNone, Groups: []GroupStatus{
+		{Name: "Markdown", Ext: []string{"md", "markdown"}, State: StateAll, Default: 2, Total: 2},
+		{Name: "Go", Ext: []string{"go"}, State: StateNone, Total: 1, Pending: 1},
+	}}
 	if got, err := d.Status(t.Context()); !reflect.DeepEqual(got, want) || err != nil {
 		t.Fatalf("Status() = %+v, %v, want %+v", got, err, want)
 	}
 	if got, err := d.MakeDefault(t.Context(), nil, nil); got != OutcomeApplied || err != nil {
 		t.Fatalf("MakeDefault() = %v, %v, want OutcomeApplied", got, err)
 	}
+	if got, err := d.MakeDefault(t.Context(), nil, func(done, total int) {
+		t.Errorf("progress(%d, %d) with all MIME types already default", done, total)
+	}); got != OutcomeApplied || err != nil {
+		t.Fatalf("MakeDefault() after applying = %v, %v, want OutcomeApplied", got, err)
+	}
 	checkLinuxCommands(t, log, []string{
 		"query default text/markdown",
 		"query default text/x-go",
-		"default huncrow.desktop text/markdown text/x-go",
 		"query default text/markdown",
 		"query default text/x-go",
+		"default huncrow.desktop text/x-go",
+		"query default text/x-go",
+		"query default text/markdown",
+		"query default text/x-go",
+	})
+}
+
+func TestLinuxSelectedDefaults(t *testing.T) {
+	log := fakeXDGMime(t, `
+case "$*" in
+    'query default text/x-go'|'query default application/json')
+        if [ -f "$TEST_FILEASSOC_LOG.applied" ]; then printf 'huncrow.desktop\n'; fi ;;
+    'default huncrow.desktop text/x-go application/json')
+        printf 'applied\n' > "$TEST_FILEASSOC_LOG.applied" ;;
+    *) exit 9 ;;
+esac`)
+	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_HOME"))
+	cfg := linuxTestConfig()
+	cfg.Associations = append(cfg.Associations,
+		Association{Name: "Go alias", Ext: []string{"gosrc"}, MimeType: "TEXT/X-GO"},
+		Association{Name: "JSON", Ext: []string{"json"}, MimeType: "application/json"},
+	)
+	d := NewDefaulter(cfg)
+	var calls [][2]int
+	got, err := d.MakeDefault(t.Context(), []string{"Go", "Go alias", "JSON"}, func(done, total int) {
+		calls = append(calls, [2]int{done, total})
+	})
+	if got != OutcomeApplied || err != nil {
+		t.Fatalf("MakeDefault() = %v, %v, want OutcomeApplied", got, err)
+	}
+	if want := [][2]int{{2, 2}}; !slices.Equal(calls, want) {
+		t.Errorf("progress calls = %v, want %v", calls, want)
+	}
+	checkLinuxCommands(t, log, []string{
+		"query default text/x-go",
+		"query default application/json",
+		"default huncrow.desktop text/x-go application/json",
+		"query default text/x-go",
+		"query default application/json",
 	})
 }
 
@@ -115,30 +161,47 @@ func TestLinuxDesktopEntryError(t *testing.T) {
 }
 
 func TestLinuxCommandError(t *testing.T) {
-	fakeXDGMime(t, `printf 'permission denied by xdg-mime\n' >&2; exit 5`)
+	log := fakeXDGMime(t, `
+case "$*" in
+    'query default text/x-go') exit 0 ;;
+esac
+printf 'permission denied by xdg-mime\n' >&2
+exit 5`)
 	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_HOME"))
 	d := NewDefaulter(linuxTestConfig())
 	_, queryErr := d.Status(t.Context())
-	_, setErr := d.MakeDefault(t.Context(), nil, nil)
+	_, setErr := d.MakeDefault(t.Context(), []string{"Go"}, nil)
 	for _, err := range []error{queryErr, setErr} {
 		if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 5 || !strings.Contains(err.Error(), "permission denied") {
 			t.Errorf("xdg-mime error = %v, want exit code 5 and stderr", err)
 		}
 	}
+	checkLinuxCommands(t, log, []string{
+		"query default text/markdown",
+		"query default text/x-go",
+		"default huncrow.desktop text/x-go",
+	})
 }
 
 func TestLinuxSetUnverifiedDefault(t *testing.T) {
 	log := fakeXDGMime(t, `
 case "$1:$3" in
-    query:text/x-go) printf 'huncrow.desktop\n' ;;
     query:text/markdown) printf 'other.desktop\n' ;;
+    query:text/x-go)
+        if [ -f "$TEST_FILEASSOC_LOG.applied" ]; then printf 'huncrow.desktop\n'; fi ;;
+    default:text/markdown) printf 'applied\n' > "$TEST_FILEASSOC_LOG.applied" ;;
+    *) exit 9 ;;
 esac`)
 	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_HOME"))
 	d := NewDefaulter(linuxTestConfig())
-	if _, err := d.MakeDefault(t.Context(), nil, nil); err == nil || !strings.Contains(err.Error(), "1 of 3 extensions") {
+	if _, err := d.MakeDefault(t.Context(), nil, func(done, total int) {
+		t.Errorf("progress(%d, %d) after verification failed", done, total)
+	}); err == nil || !strings.Contains(err.Error(), "did not set huncrow.desktop as default for text/markdown") {
 		t.Fatalf("MakeDefault() error = %v, want rejected default", err)
 	}
 	checkLinuxCommands(t, log, []string{
+		"query default text/markdown",
+		"query default text/x-go",
 		"default huncrow.desktop text/markdown text/x-go",
 		"query default text/markdown",
 		"query default text/x-go",
@@ -225,8 +288,8 @@ func TestLinuxQueuedSetCanceled(t *testing.T) {
 
 func linuxTestConfig() Config {
 	return Config{Name: "Huncrow", Associations: []Association{
-		{Ext: []string{"md", "markdown"}, MimeType: "text/markdown"},
-		{Ext: []string{"go"}, MimeType: "text/x-go"},
+		{Name: "Markdown", Ext: []string{"md", "markdown"}, MimeType: "text/markdown"},
+		{Name: "Go", Ext: []string{"go"}, MimeType: "text/x-go"},
 	}}
 }
 

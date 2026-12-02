@@ -13,6 +13,7 @@ import (
 )
 
 const (
+	defaultConfirm  = ConfirmSystemSettings
 	windowsFileExts = `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.`
 )
 
@@ -44,35 +45,46 @@ func (b *windowsDefaultBackend) whenRegistered(ctx context.Context) (defaultBack
 	return b, nil
 }
 
-func (b *windowsDefaultBackend) countDefaults(ctx context.Context) (int, int, error) {
-	count := 0
-	extensions := b.cfg.Extensions()
-	for _, ext := range extensions {
-		if err := ctx.Err(); err != nil {
-			return 0, 0, err
-		}
-		key := windowsFileExts + ext
-		progID, err := b.read(key+`\UserChoiceLatest\ProgId`, "ProgId")
-		if errors.Is(err, registry.ErrNotExist) {
-			if err := ctx.Err(); err != nil {
-				return 0, 0, err
+func (b *windowsDefaultBackend) groupStatuses(ctx context.Context) ([]GroupStatus, error) {
+	groups := make([]GroupStatus, 0, len(b.cfg.Associations))
+	for _, association := range b.cfg.Associations {
+		group := GroupStatus{Name: association.Name, Ext: association.Ext, Total: len(association.Ext)}
+		for _, ext := range association.Ext {
+			isDefault, err := b.isDefault(ctx, ext)
+			if err != nil {
+				return nil, err
 			}
-			progID, err = b.read(key+`\UserChoice`, "ProgId")
+			if isDefault {
+				group.Default++
+			}
 		}
-		if errors.Is(err, registry.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return 0, 0, err
-		}
-		if strings.EqualFold(progID, b.cfg.ProgID(ext)) {
-			count++
-		}
+		groups = append(groups, group)
 	}
-	return count, len(extensions), nil
+	return groups, nil
 }
 
-func (b *windowsDefaultBackend) makeDefault(ctx context.Context) (Outcome, error) {
+func (b *windowsDefaultBackend) isDefault(ctx context.Context, ext string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	key := windowsFileExts + ext
+	progID, err := b.read(key+`\UserChoiceLatest\ProgId`, "ProgId")
+	if errors.Is(err, registry.ErrNotExist) {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		progID, err = b.read(key+`\UserChoice`, "ProgId")
+	}
+	if errors.Is(err, registry.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return strings.EqualFold(progID, b.cfg.ProgID(ext)), nil
+}
+
+func (b *windowsDefaultBackend) makeDefault(ctx context.Context, _ Progress) (Outcome, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}

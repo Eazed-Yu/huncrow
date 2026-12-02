@@ -16,6 +16,8 @@ import (
 	"time"
 )
 
+const defaultConfirm = ConfirmNone
+
 type linuxDefaultBackend struct {
 	xdgMime      string
 	desktopID    string
@@ -92,25 +94,62 @@ func linuxDataDirs() []string {
 	return slices.DeleteFunc(dirs, func(dir string) bool { return !filepath.IsAbs(dir) })
 }
 
-func (b linuxDefaultBackend) countDefaults(ctx context.Context) (int, int, error) {
-	count := 0
-	total := 0
-	for _, a := range b.associations {
-		current, err := b.run(ctx, "query", "default", strings.ToLower(a.MimeType))
-		if err != nil {
-			return 0, 0, err
-		}
-		total += len(a.Ext)
-		if current == b.desktopID {
-			count += len(a.Ext)
-		}
+func (b linuxDefaultBackend) groupStatuses(ctx context.Context) ([]GroupStatus, error) {
+	defaults, err := b.readDefaults(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return count, total, nil
+	var groups []GroupStatus
+	for _, a := range b.associations {
+		if len(a.Ext) == 0 {
+			continue
+		}
+		group := GroupStatus{Name: a.Name, Ext: a.Ext, Total: len(a.Ext)}
+		if defaults[strings.ToLower(a.MimeType)] {
+			group.Default = group.Total
+		} else {
+			group.Pending = 1
+		}
+		groups = append(groups, group)
+	}
+	return groups, nil
 }
 
-func (b linuxDefaultBackend) makeDefault(ctx context.Context) (Outcome, error) {
+func (b linuxDefaultBackend) readDefaults(ctx context.Context) (map[string]bool, error) {
+	defaults := make(map[string]bool)
+	for _, a := range b.associations {
+		mediaType := strings.ToLower(a.MimeType)
+		if _, found := defaults[mediaType]; found || len(a.Ext) == 0 {
+			continue
+		}
+		isDefault, err := b.isDefault(ctx, mediaType)
+		if err != nil {
+			return nil, err
+		}
+		defaults[mediaType] = isDefault
+	}
+	return defaults, nil
+}
+
+func (b linuxDefaultBackend) isDefault(ctx context.Context, mediaType string) (bool, error) {
+	current, err := b.run(ctx, "query", "default", mediaType)
+	return current == b.desktopID, err
+}
+
+func (b linuxDefaultBackend) makeDefault(ctx context.Context, progress Progress) (Outcome, error) {
+	count, err := b.applyDefaults(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if count > 0 && progress != nil {
+		progress(count, count)
+	}
+	return OutcomeApplied, nil
+}
+
+func (b linuxDefaultBackend) applyDefaults(ctx context.Context) (int, error) {
 	if len(b.associations) == 0 {
-		return OutcomeApplied, ctx.Err()
+		return 0, ctx.Err()
 	}
 	select {
 	case linuxDefaultWrite <- struct{}{}:
@@ -118,23 +157,40 @@ func (b linuxDefaultBackend) makeDefault(ctx context.Context) (Outcome, error) {
 	case <-ctx.Done():
 		return 0, ctx.Err()
 	}
-	args := make([]string, 0, 2+len(b.associations))
-	args = append(args, "default", b.desktopID)
+	defaults, err := b.readDefaults(ctx)
+	if err != nil {
+		return 0, err
+	}
+	args := []string{"default", b.desktopID}
 	for _, a := range b.associations {
-		args = append(args, strings.ToLower(a.MimeType))
+		mediaType := strings.ToLower(a.MimeType)
+		if isDefault, found := defaults[mediaType]; found && !isDefault && len(a.Ext) > 0 {
+			args = append(args, mediaType)
+			delete(defaults, mediaType)
+		}
+	}
+	pending := args[2:]
+	if len(pending) == 0 {
+		return 0, ctx.Err()
 	}
 	if _, err := b.run(ctx, args...); err != nil {
 		return 0, err
 	}
 	// xdg-mime can exit successfully even if the new default was not saved.
-	count, total, err := b.countDefaults(ctx)
-	if err != nil {
-		return 0, err
+	var rejected []string
+	for _, mediaType := range pending {
+		isDefault, err := b.isDefault(ctx, mediaType)
+		if err != nil {
+			return 0, err
+		}
+		if !isDefault {
+			rejected = append(rejected, mediaType)
+		}
 	}
-	if count != total {
-		return 0, fmt.Errorf("fileassoc: xdg-mime set %s as default for %d of %d extensions", b.desktopID, count, total)
+	if len(rejected) > 0 {
+		return 0, fmt.Errorf("fileassoc: xdg-mime did not set %s as default for %s", b.desktopID, strings.Join(rejected, ", "))
 	}
-	return OutcomeApplied, nil
+	return len(pending), ctx.Err()
 }
 
 func (b linuxDefaultBackend) run(ctx context.Context, args ...string) (string, error) {

@@ -4,6 +4,8 @@ package fileassoc
 
 import "context"
 
+const defaultConfirm = ConfirmNone
+
 func openDefaultBackend(context.Context, Config) (defaultBackend, error) {
 	return nil, nil
 }

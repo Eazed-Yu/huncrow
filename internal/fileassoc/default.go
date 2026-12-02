@@ -3,14 +3,15 @@ package fileassoc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 )
 
 var errDefaultUnavailable = errors.New("fileassoc: setting default applications is unavailable")
 
 type defaultBackend interface {
-	countDefaults(context.Context) (defaultCount, total int, err error)
-	makeDefault(context.Context) (Outcome, error)
+	groupStatuses(context.Context) ([]GroupStatus, error)
+	makeDefault(context.Context, Progress) (Outcome, error)
 }
 
 // Defaulter reads and changes which app the system opens the associations
@@ -37,51 +38,91 @@ func NewDefaulter(cfg Config) *Defaulter {
 // It returns StateUnavailable and a nil error when the app can't be the
 // default here, for example if it isn't installed or platform tools are missing.
 func (d *Defaulter) Status(ctx context.Context) (Status, error) {
-	status := Status{State: StateUnavailable, Total: d.total}
-	backend, err := d.backend(ctx)
+	status := Status{State: StateUnavailable, Total: d.total, Confirm: defaultConfirm}
+	backend, err := d.backend(ctx, d.cfg)
 	if err != nil || backend == nil {
 		return status, err
 	}
-	count, total, err := backend.countDefaults(ctx)
+	groups, err := backend.groupStatuses(ctx)
 	if err != nil {
 		return status, err
 	}
 	if err := ctx.Err(); err != nil {
 		return status, err
 	}
-	status.Default = count
-	status.Total = total
+	status.Total = 0
+	for _, group := range groups {
+		if group.Total == 0 {
+			continue
+		}
+		group.State = defaultState(group.Default, group.Total)
+		group.Ext = slices.Clone(group.Ext)
+		status.Groups = append(status.Groups, group)
+		status.Default += group.Default
+		status.Total += group.Total
+	}
+	status.State = defaultState(status.Default, status.Total)
+	return status, nil
+}
+
+func defaultState(count, total int) State {
 	switch {
 	case count == 0:
-		status.State = StateNone
-	case count == status.Total:
-		status.State = StateAll
+		return StateNone
+	case count == total:
+		return StateAll
 	default:
-		status.State = StatePartial
+		return StatePartial
 	}
-	return status, nil
 }
 
 // MakeDefault makes this app the default for the associations with the
 // given names (all of them when names is empty), skipping file types it
 // already opens. progress may be nil.
 func (d *Defaulter) MakeDefault(ctx context.Context, names []string, progress Progress) (Outcome, error) {
-	_, _ = names, progress // TODO(B31-4)
-	backend, err := d.backend(ctx)
+	cfg, err := d.configForNames(names)
+	if err != nil {
+		return 0, err
+	}
+	backend, err := d.backend(ctx, cfg)
 	if err != nil {
 		return 0, err
 	}
 	if backend == nil {
 		return 0, errDefaultUnavailable
 	}
-	return backend.makeDefault(ctx)
+	return backend.makeDefault(ctx, progress)
 }
 
-func (d *Defaulter) backend(ctx context.Context) (defaultBackend, error) {
+func (d *Defaulter) configForNames(names []string) (Config, error) {
+	cfg := d.cfg
+	if len(names) == 0 {
+		return cfg, nil
+	}
+	selected := make(map[string]bool, len(names))
+	for _, name := range names {
+		selected[name] = false
+	}
+	cfg.Associations = nil
+	for _, association := range d.cfg.Associations {
+		if _, ok := selected[association.Name]; ok {
+			cfg.Associations = append(cfg.Associations, association)
+			selected[association.Name] = true
+		}
+	}
+	for _, name := range names {
+		if !selected[name] {
+			return Config{}, fmt.Errorf("fileassoc: unknown association %q", name)
+		}
+	}
+	return cfg, nil
+}
+
+func (d *Defaulter) backend(ctx context.Context, cfg Config) (defaultBackend, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	backend, err := d.open(ctx, d.cfg)
+	backend, err := d.open(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
