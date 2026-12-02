@@ -205,13 +205,12 @@ func updatedTool(tool ToolCall, u acp.UpdateToolCallUpdate) ToolCall {
 }
 
 // SetPermission attaches a pending decision to the corresponding tool entry.
-// The request supplies tool details when no update has created the entry yet.
+// The request's tool call is an update: fields it carries are merged into the
+// entry, creating it when no update has arrived yet.
 func (t *Transcript) SetPermission(ev EventPermission) {
 	u := ev.Request.ToolCall
-	entry, created := t.toolEntry(u.ToolCallID)
-	if created {
-		*entry.Tool = updatedTool(*entry.Tool, u)
-	}
+	entry, _ := t.toolEntry(u.ToolCallID)
+	*entry.Tool = updatedTool(*entry.Tool, u)
 	entry.Tool.Permission = &PendingPermission{ID: ev.ID, Options: slices.Clone(ev.Request.Options)}
 	t.revise(entry)
 }
@@ -226,6 +225,13 @@ func (t *Transcript) ClearPermission(id PermissionID) {
 			return
 		}
 	}
+}
+
+// SetOptions replaces the session options, e.g. with the list returned by
+// Service.SetOption.
+func (t *Transcript) SetOptions(opts []acp.ConfigOption) {
+	t.Options = slices.Clone(opts)
+	t.Rev++
 }
 
 // Begin marks the start of a prompt turn.

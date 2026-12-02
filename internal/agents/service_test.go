@@ -133,6 +133,26 @@ func TestServiceRestartsAfterAgentExit(t *testing.T) {
 	}
 }
 
+func TestServiceResetAgentRestartsProcess(t *testing.T) {
+	ctx := newServiceTestContext(t)
+	s := newTestService(t, nil)
+	agent := serviceFakeAgent(t, "lifecycle")
+	ws := Workspace{Root: t.TempDir()}
+	s.ResetAgent(agent.ID) // nothing running yet
+	old := openServiceChat(t, ctx, s, agent, ws)
+	s.ResetAgent(agent.ID)
+	fresh := openServiceChat(t, ctx, s, agent, ws)
+	if serviceTestProcess(t, fresh) == serviceTestProcess(t, old) {
+		t.Fatal("Open after ResetAgent reused the previous process")
+	}
+	if _, err := s.Prompt(ctx, old.ID, []acp.ContentBlock{acp.TextBlock("alive")}); !errors.Is(err, ErrChatDisconnected) {
+		t.Fatalf("chat on the reset process: %v", err)
+	}
+	if stop, err := s.Prompt(ctx, fresh.ID, []acp.ContentBlock{acp.TextBlock("alive")}); err != nil || stop != acp.StopEndTurn {
+		t.Fatalf("Prompt after reset = %q, %v", stop, err)
+	}
+}
+
 func TestServiceShutdown(t *testing.T) {
 	ctx := newServiceTestContext(t)
 	host := newServiceTestHost(t)

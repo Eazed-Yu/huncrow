@@ -228,6 +228,17 @@ func (s *Service) CloseChat(id ChatID) {
 	}
 }
 
+// ResetAgent stops the agent's process so the next Open or Resume starts a
+// fresh one, e.g. after the user signed in from a terminal. Chats on the old
+// process become disconnected. It is a no-op when no process is running.
+func (s *Service) ResetAgent(agentID string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if c := s.connections[agentID]; c != nil {
+		c.cancel()
+	}
+}
+
 // Shutdown cancels startup and shuts down and reaps every agent process.
 func (s *Service) Shutdown() {
 	s.mu.Lock()

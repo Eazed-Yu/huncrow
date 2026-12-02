@@ -114,13 +114,25 @@ func TestTranscriptPermissions(t *testing.T) {
 	tr.End(acp.StopCancelled, errors.New("turn interrupted"))
 	tr.ClearPermission("second")
 	tr.End(acp.StopEndTurn, nil)
-	if tr.Running || tr.Rev != 7 || tr.Entries[0].Tool.Status != "in_progress" || tr.Entries[1].Tool.Status != "pending" {
+	// The second request's tool details were merged into the existing entry.
+	if tr.Running || tr.Rev != 7 || tr.Entries[0].Tool.Status != "pending" || tr.Entries[0].Tool.Title != "Editing" ||
+		tr.Entries[1].Tool.Status != "pending" {
 		t.Fatalf("cancelled transcript = %+v", tr)
 	}
 	for _, entry := range tr.Entries {
 		if entry.Rev != tr.Rev || entry.Tool.Permission != nil {
 			t.Fatalf("tool %q has permission %#v at rev %d; want nil at rev %d", entry.Tool.ID, entry.Tool.Permission, entry.Rev, tr.Rev)
 		}
+	}
+}
+
+func TestTranscriptSetOptions(t *testing.T) {
+	var tr Transcript
+	opts := []acp.ConfigOption{{ID: "model", Category: "model", CurrentValue: "a"}}
+	tr.SetOptions(opts)
+	opts[0].ID = "changed"
+	if tr.Rev != 1 || len(tr.Options) != 1 || tr.Options[0].ID != "model" {
+		t.Fatalf("SetOptions = %#v at rev %d", tr.Options, tr.Rev)
 	}
 }
 
