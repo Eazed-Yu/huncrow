@@ -12,8 +12,9 @@ import (
 
 type initializeResult struct {
 	Capabilities struct {
-		PositionEncoding PosEncoding     `json:"positionEncoding"`
-		TextDocumentSync json.RawMessage `json:"textDocumentSync"`
+		PositionEncoding       PosEncoding     `json:"positionEncoding"`
+		TextDocumentSync       json.RawMessage `json:"textDocumentSync"`
+		DocumentSymbolProvider json.RawMessage `json:"documentSymbolProvider"`
 	} `json:"capabilities"`
 	ServerInfo serverInfo `json:"serverInfo"`
 }
@@ -38,6 +39,10 @@ func (info serverInfo) displayVersion() string {
 
 func initializeParams(root string, options json.RawMessage) map[string]any {
 	rootURI := fileURI(root)
+	symbolKinds := make([]SymbolKind, maxSymbolKind)
+	for i := range symbolKinds {
+		symbolKinds[i] = SymbolKind(i + 1)
+	}
 	params := map[string]any{
 		"processId": os.Getpid(),
 		"rootUri":   rootURI,
@@ -57,6 +62,10 @@ func initializeParams(root string, options json.RawMessage) map[string]any {
 				}},
 				"hover":      map[string]any{"contentFormat": []string{"markdown", "plaintext"}},
 				"definition": map[string]any{"linkSupport": true},
+				"documentSymbol": map[string]any{
+					"hierarchicalDocumentSymbolSupport": true,
+					"symbolKind":                        map[string]any{"valueSet": symbolKinds},
+				},
 			},
 		},
 	}
@@ -88,6 +97,8 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	if err != nil {
 		return err
 	}
+	provider := bytes.TrimSpace(result.Capabilities.DocumentSymbolProvider)
+	session.documentSymbols = len(provider) > 0 && (provider[0] == '{' || bytes.Equal(provider, []byte("true")))
 
 	m.mu.Lock()
 	defer m.mu.Unlock()

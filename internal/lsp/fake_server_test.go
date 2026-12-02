@@ -28,6 +28,8 @@ type fakeConfig struct {
 	ConfigurationDuringInitialize bool            `json:",omitempty"`
 	EnvironmentKeys               []string        `json:",omitempty"`
 	Capabilities                  json.RawMessage `json:",omitempty"`
+	DocumentSymbols               json.RawMessage `json:",omitempty"`
+	DocumentSymbolsGate           string          `json:",omitempty"`
 	InitializeEvents              []rpcMessage    `json:",omitempty"`
 	QueryEvents                   [][]rpcMessage  `json:",omitempty"`
 	ProbeMode                     string          `json:",omitempty"`
@@ -204,7 +206,8 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	const completion = "textDocument/completion"
 	const hover = "textDocument/hover"
 	const definition = "textDocument/definition"
-	if slices.Contains([]string{completion, hover, definition}, method) {
+	const documentSymbols = "textDocument/documentSymbol"
+	if slices.Contains([]string{completion, hover, definition, documentSymbols}, method) {
 		s.queries++
 		if s.queries == s.crashAt {
 			return errors.New("intentional request crash")
@@ -233,6 +236,11 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 			uri = params.TextDocument.URI
 		}
 		return s.respond(id, []map[string]any{{"uri": uri, "range": protocolRange{End: Position{Character: 1}}}})
+	case documentSymbols:
+		if err := waitFakeGate(s.config.DocumentSymbolsGate); err != nil {
+			return err
+		}
+		return s.respond(id, s.config.DocumentSymbols)
 	case "shutdown":
 		if !s.config.IgnoreShutdown {
 			return s.respond(id, nil)
@@ -250,15 +258,8 @@ func (s *fakeServer) initialize(id json.RawMessage) error {
 	if err := s.sendEvents(s.config.InitializeEvents); err != nil {
 		return err
 	}
-	if gate := s.config.Gate; gate != "" {
-		for {
-			if _, err := os.Stat(gate); err == nil {
-				break
-			} else if !errors.Is(err, os.ErrNotExist) {
-				return err
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
+	if err := waitFakeGate(s.config.Gate); err != nil {
+		return err
 	}
 	sync := s.config.Sync
 	if len(sync) == 0 || string(sync) == "null" {
@@ -277,6 +278,18 @@ func (s *fakeServer) initialize(id json.RawMessage) error {
 		"capabilities": capabilities,
 		"serverInfo":   map[string]string{"name": "test", "version": "1.2.3"},
 	})
+}
+
+func waitFakeGate(gate string) error {
+	if gate == "" {
+		return nil
+	}
+	for {
+		if _, err := os.Stat(gate); !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (s *fakeServer) requestConfiguration(id string) error {

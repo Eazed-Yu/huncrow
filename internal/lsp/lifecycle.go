@@ -25,9 +25,10 @@ type serverRun struct {
 }
 
 type serverSession struct {
-	rpc  *rpcClient
-	enc  PosEncoding
-	sync textSync
+	rpc             *rpcClient
+	enc             PosEncoding
+	sync            textSync
+	documentSymbols bool
 
 	progress      []workProgress
 	progressTimer *time.Timer

@@ -222,7 +222,11 @@ func replaceDocument(previous, full string, encoding PosEncoding) []contentChang
 }
 
 func (m *Manager) query(ctx context.Context, path string, offset int, method string) (json.RawMessage, string, PosEncoding, error) {
-	path = m.documentPath(path)
+	return m.documentRequest(ctx, m.documentPath(path), method, &offset)
+}
+
+// documentRequest takes a normalized path and omits position when offset is nil.
+func (m *Manager) documentRequest(ctx context.Context, path, method string, offset *int) (json.RawMessage, string, PosEncoding, error) {
 	m.mu.Lock()
 	doc := m.docs[path]
 	if doc != nil && doc.server == nil {
@@ -248,13 +252,20 @@ func (m *Manager) query(ctx context.Context, path string, offset int, method str
 		m.mu.Unlock()
 		return nil, "", "", errors.New("lsp: server is not ready")
 	}
+	if method == documentSymbolMethod && !session.documentSymbols {
+		m.mu.Unlock()
+		return nil, "", "", ErrUnsupported
+	}
 	text, enc := doc.text, session.enc
-	// Queue the request under the same lock as didChange. Its position and
-	// the document the server sees must refer to the same snapshot.
-	await, err := session.rpc.beginCall(ctx, method, map[string]any{
+	params := map[string]any{
 		"textDocument": map[string]string{"uri": fileURI(path)},
-		"position":     OffsetToPosition(text, offset, enc),
-	})
+	}
+	if offset != nil {
+		params["position"] = OffsetToPosition(text, *offset, enc)
+	}
+	// Queue under the same lock as didChange so this snapshot matches the
+	// document the server sees.
+	await, err := session.rpc.beginCall(ctx, method, params)
 	m.mu.Unlock()
 	if err != nil {
 		return nil, text, enc, err

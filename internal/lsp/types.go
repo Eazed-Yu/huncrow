@@ -39,6 +39,21 @@ type Location struct {
 	Range Range
 }
 
+// SymbolKind is an LSP SymbolKind (1 File .. 26 TypeParameter).
+type SymbolKind int
+
+const maxSymbolKind = 26
+
+// DocumentSymbol is one node of a document's symbol tree. Ranges are byte
+// offsets in the text returned by DocumentSymbols.
+type DocumentSymbol struct {
+	Name, Detail string
+	Kind         SymbolKind
+	Range        Range // whole extent
+	Selection    Range // the name
+	Children     []DocumentSymbol
+}
+
 // State is a language server's current lifecycle state.
 type State int
 
