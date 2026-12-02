@@ -222,6 +222,9 @@ func (w *Workbench) shutdown() {
 	}
 	w.shutDown = true
 	w.stopWindowCallbacks()
+	for _, t := range w.tabs {
+		releaseMedia(t)
+	}
 	w.stopSetup()
 	if err := w.flushDrafts(); err != nil {
 		slog.Error(locales.DraftWriteFailed(err.Error()))

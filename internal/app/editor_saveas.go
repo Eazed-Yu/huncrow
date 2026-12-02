@@ -125,6 +125,7 @@ func (w *Workbench) savedAs(t *docTab, path string, result saveResult) {
 		t.st.Buffer.SetLanguage(editor.LanguageFor(path))
 	}
 	for _, tab := range views {
+		releaseMedia(tab)
 		w.lspCloseTab(tab)
 		tab.path, tab.lossy, tab.preview = path, false, false
 		tab.scope = nil

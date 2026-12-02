@@ -308,6 +308,7 @@ const (
 	// past.
 	DialogListMax              float32 = 160
 	WelcomeWidth               float32 = 340
+	MediaControlsMaxWidth      float32 = 640
 	SetupDialogWidth           float32 = 600
 	SetupDialogMaxWidthPercent float32 = 90
 	SetupDialogBodyMax         float32 = 252

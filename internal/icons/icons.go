@@ -123,6 +123,17 @@ var (
 	TooLarge = load("file-exclamation-point")
 )
 
+// Media preview controls and placeholders.
+var (
+	Play        = load("play")
+	Pause       = load("pause")
+	Volume      = load("volume-2")
+	VolumeMuted = load("volume-x")
+	Repeat      = load("repeat")
+	Music       = load("music")
+	Film        = load("film")
+)
+
 // Search.
 var (
 	Replace       = load("replace")

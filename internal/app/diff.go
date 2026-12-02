@@ -150,6 +150,7 @@ func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 	var t *docTab
 	for _, p := range w.tabs {
 		if p.preview && !p.dirty() && !p.saving {
+			releaseMedia(p)
 			*p = docTab{id: p.id, path: path, preview: true}
 			t = p
 			break

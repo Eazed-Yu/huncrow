@@ -28,6 +28,8 @@ const (
 	kindLoading tabKind = iota
 	kindText
 	kindImage
+	kindVideo
+	kindAudio
 	kindBinary
 	kindTooLarge
 	kindFailed
@@ -85,6 +87,8 @@ type docTab struct {
 	editorHandle ui.Handle
 	editorBounds ui.Rect
 	img          ui.ImageSource
+	animated     bool
+	media        tabMedia
 	// imgW and imgH are the image's size in pixels, 0 when unknown.
 	imgW, imgH int
 	info       tabInfo
@@ -375,10 +379,11 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	}
 	w.nav.Visit(w.place())
 	peer := w.scopedTab(path, 1-gi, access)
-	canSharePeer := peer != nil && ((peer.kind == kindText && peer.st != nil && peer.st.Buffer != nil) || peer.kind == kindImage)
+	sharePeer := canSharePeer(peer)
 	if preview {
 		for _, t := range w.tabs {
 			if t.group == gi && t.preview && !t.needsClosePrompt() && w.savingTab(t) == nil && !w.tree.changingPath(t.path) {
+				releaseMedia(t)
 				if w.hasSurvivingPeer(t, map[int]bool{t.id: true}) {
 					w.cancelTabRequests(t)
 					t.lspOpen = false
@@ -389,7 +394,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 				w.activeGroup = gi
 				w.groupActive[gi] = t.id
 				w.active = t.id
-				if canSharePeer {
+				if sharePeer {
 					w.populatePeerTab(t, peer)
 				} else {
 					w.load(t, false)
@@ -405,7 +410,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	w.activeGroup = gi
 	w.groupActive[gi] = t.id
 	w.active = t.id
-	if canSharePeer {
+	if sharePeer {
 		w.populatePeerTab(t, peer)
 	} else {
 		w.load(t, false)
@@ -524,6 +529,7 @@ func (w *Workbench) dropTabs(ids []int) {
 		if !closing[t.id] {
 			continue
 		}
+		releaseMedia(t)
 		if w.hasSurvivingPeer(t, closing) {
 			w.cancelTabRequests(t)
 			t.lspOpen = false

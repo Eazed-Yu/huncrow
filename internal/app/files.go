@@ -975,7 +975,7 @@ func (w *Workbench) moved(old, new string) {
 			}
 			t.path = p
 			t.pathGen++
-			if t.kind == kindLoading {
+			if t.kind == kindLoading || t.isPlaybackMedia() {
 				w.load(t, false)
 			}
 		}

@@ -1914,6 +1914,192 @@ func (msgs Messages) ImageSize(width int, height int) string {
 	return Catalog.Format(msgs.locale, "imageSize", map[string]any{"width": width, "height": height})
 }
 
+// MediaPlay says "Play"
+// in the language the app shows.
+//
+// Playback control for starting or resuming media.
+func MediaPlay() string { return In(i18n.Locale()).MediaPlay() }
+
+// MediaPlay says "Play"
+// in the language of msgs.
+//
+// Playback control for starting or resuming media.
+func (msgs Messages) MediaPlay() string {
+	return Catalog.Format(msgs.locale, "mediaPlay", nil)
+}
+
+// MediaPause says "Pause"
+// in the language the app shows.
+//
+// Playback control for pausing media.
+func MediaPause() string { return In(i18n.Locale()).MediaPause() }
+
+// MediaPause says "Pause"
+// in the language of msgs.
+//
+// Playback control for pausing media.
+func (msgs Messages) MediaPause() string {
+	return Catalog.Format(msgs.locale, "mediaPause", nil)
+}
+
+// MediaMute says "Mute"
+// in the language the app shows.
+//
+// Playback control for silencing audio.
+func MediaMute() string { return In(i18n.Locale()).MediaMute() }
+
+// MediaMute says "Mute"
+// in the language of msgs.
+//
+// Playback control for silencing audio.
+func (msgs Messages) MediaMute() string {
+	return Catalog.Format(msgs.locale, "mediaMute", nil)
+}
+
+// MediaUnmute says "Unmute"
+// in the language the app shows.
+//
+// Playback control for restoring audio.
+func MediaUnmute() string { return In(i18n.Locale()).MediaUnmute() }
+
+// MediaUnmute says "Unmute"
+// in the language of msgs.
+//
+// Playback control for restoring audio.
+func (msgs Messages) MediaUnmute() string {
+	return Catalog.Format(msgs.locale, "mediaUnmute", nil)
+}
+
+// MediaLoop says "Loop"
+// in the language the app shows.
+//
+// Playback control for toggling loop mode.
+func MediaLoop() string { return In(i18n.Locale()).MediaLoop() }
+
+// MediaLoop says "Loop"
+// in the language of msgs.
+//
+// Playback control for toggling loop mode.
+func (msgs Messages) MediaLoop() string {
+	return Catalog.Format(msgs.locale, "mediaLoop", nil)
+}
+
+// MediaSeek says "Playback position"
+// in the language the app shows.
+//
+// Accessible name of the slider for seeking through media.
+func MediaSeek() string { return In(i18n.Locale()).MediaSeek() }
+
+// MediaSeek says "Playback position"
+// in the language of msgs.
+//
+// Accessible name of the slider for seeking through media.
+func (msgs Messages) MediaSeek() string {
+	return Catalog.Format(msgs.locale, "mediaSeek", nil)
+}
+
+// MediaTime says "{position} / {duration}"
+// in the language the app shows.
+//
+// Current playback position and total duration.
+func MediaTime(position string, duration string) string {
+	return In(i18n.Locale()).MediaTime(position, duration)
+}
+
+// MediaTime says "{position} / {duration}"
+// in the language of msgs.
+//
+// Current playback position and total duration.
+func (msgs Messages) MediaTime(position string, duration string) string {
+	return Catalog.Format(msgs.locale, "mediaTime", map[string]any{"position": position, "duration": duration})
+}
+
+// MediaLoading says "Loading media…"
+// in the language the app shows.
+//
+// Status shown while waiting for a video to load.
+func MediaLoading() string { return In(i18n.Locale()).MediaLoading() }
+
+// MediaLoading says "Loading media…"
+// in the language of msgs.
+//
+// Status shown while waiting for a video to load.
+func (msgs Messages) MediaLoading() string {
+	return Catalog.Format(msgs.locale, "mediaLoading", nil)
+}
+
+// MediaAudioInfo says "{format} · {duration}"
+// in the language the app shows.
+//
+// Format and duration shown below the name of an audio file.
+func MediaAudioInfo(format string, duration string) string {
+	return In(i18n.Locale()).MediaAudioInfo(format, duration)
+}
+
+// MediaAudioInfo says "{format} · {duration}"
+// in the language of msgs.
+//
+// Format and duration shown below the name of an audio file.
+func (msgs Messages) MediaAudioInfo(format string, duration string) string {
+	return Catalog.Format(msgs.locale, "mediaAudioInfo", map[string]any{"format": format, "duration": duration})
+}
+
+// NoticeVideoTitle says "Can't play this video"
+// in the language the app shows.
+//
+// Heading for a video the system media player could not open or play.
+func NoticeVideoTitle() string { return In(i18n.Locale()).NoticeVideoTitle() }
+
+// NoticeVideoTitle says "Can't play this video"
+// in the language of msgs.
+//
+// Heading for a video the system media player could not open or play.
+func (msgs Messages) NoticeVideoTitle() string {
+	return Catalog.Format(msgs.locale, "noticeVideoTitle", nil)
+}
+
+// NoticeVideoHint says "Your system may not support this video format or codec."
+// in the language the app shows.
+//
+// Explains why the system media player may fail to play a video.
+func NoticeVideoHint() string { return In(i18n.Locale()).NoticeVideoHint() }
+
+// NoticeVideoHint says "Your system may not support this video format or codec."
+// in the language of msgs.
+//
+// Explains why the system media player may fail to play a video.
+func (msgs Messages) NoticeVideoHint() string {
+	return Catalog.Format(msgs.locale, "noticeVideoHint", nil)
+}
+
+// NoticeAudioTitle says "Can't play this audio"
+// in the language the app shows.
+//
+// Heading for audio that none of the available decoders could open.
+func NoticeAudioTitle() string { return In(i18n.Locale()).NoticeAudioTitle() }
+
+// NoticeAudioTitle says "Can't play this audio"
+// in the language of msgs.
+//
+// Heading for audio that none of the available decoders could open.
+func (msgs Messages) NoticeAudioTitle() string {
+	return Catalog.Format(msgs.locale, "noticeAudioTitle", nil)
+}
+
+// NoticeAudioHint says "The built-in player can't decode this file. Formats such as Opus and HE-AAC aren't supported."
+// in the language the app shows.
+//
+// Explains which common codecs the built-in audio player cannot decode.
+func NoticeAudioHint() string { return In(i18n.Locale()).NoticeAudioHint() }
+
+// NoticeAudioHint says "The built-in player can't decode this file. Formats such as Opus and HE-AAC aren't supported."
+// in the language of msgs.
+//
+// Explains which common codecs the built-in audio player cannot decode.
+func (msgs Messages) NoticeAudioHint() string {
+	return Catalog.Format(msgs.locale, "noticeAudioHint", nil)
+}
+
 // SaveFailed says "Couldn't save {name}: {error}"
 // in the language the app shows.
 //

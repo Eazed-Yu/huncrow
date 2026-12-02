@@ -568,6 +568,66 @@
       }
     }
   },
+  "mediaPlay": "Play",
+  "@mediaPlay": {
+    "description": "Playback control for starting or resuming media."
+  },
+  "mediaPause": "Pause",
+  "@mediaPause": {
+    "description": "Playback control for pausing media."
+  },
+  "mediaMute": "Mute",
+  "@mediaMute": {
+    "description": "Playback control for silencing audio."
+  },
+  "mediaUnmute": "Unmute",
+  "@mediaUnmute": {
+    "description": "Playback control for restoring audio."
+  },
+  "mediaLoop": "Loop",
+  "@mediaLoop": {
+    "description": "Playback control for toggling loop mode."
+  },
+  "mediaSeek": "Playback position",
+  "@mediaSeek": {
+    "description": "Accessible name of the slider for seeking through media."
+  },
+  "mediaTime": "{position} / {duration}",
+  "@mediaTime": {
+    "description": "Current playback position and total duration.",
+    "placeholders": {
+      "position": { "type": "String", "example": "0:23" },
+      "duration": { "type": "String", "example": "3:45" }
+    }
+  },
+  "mediaLoading": "Loading media…",
+  "@mediaLoading": {
+    "description": "Status shown while waiting for a video to load."
+  },
+  "mediaAudioInfo": "{format} · {duration}",
+  "@mediaAudioInfo": {
+    "description": "Format and duration shown below the name of an audio file.",
+    "placeholders": {
+      "format": { "type": "String", "example": "FLAC" },
+      "duration": { "type": "String", "example": "3:45" }
+    }
+  },
+  "noticeVideoTitle": "Can't play this video",
+  "@noticeVideoTitle": {
+    "description": "Heading for a video the system media player could not open or play."
+  },
+  "noticeVideoHint": "Your system may not support this video format or codec.",
+  "@noticeVideoHint": {
+    "description": "Explains why the system media player may fail to play a video."
+  },
+  "noticeAudioTitle": "Can't play this audio",
+  "@noticeAudioTitle": {
+    "description": "Heading for audio that none of the available decoders could open."
+  },
+  "noticeAudioHint": "The built-in player can't decode this file. Formats such as Opus and HE-AAC aren't supported.",
+  "@noticeAudioHint": {
+    "description": "Explains which common codecs the built-in audio player cannot decode."
+  },
   "saveFailed": "Couldn't save {name}: {error}",
   "@saveFailed": {
     "description": "A toast when saving a file fails.",

@@ -72,7 +72,7 @@ func TestDeletedPreviewIsRetainedAndPromptsOnClose(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		w.finishReload(tab, before, doc, nil, false, nil, false)
+		w.finishReload(tab, before, loadResult{doc: doc}, false)
 		return tab
 	}
 	tab := openPreview(deleted)
@@ -81,7 +81,7 @@ func TestDeletedPreviewIsRetainedAndPromptsOnClose(t *testing.T) {
 	}
 	before := snapshotReload(tab)
 	doc, err := before.file.Load(document.LoadOptions{})
-	w.finishReload(tab, before, doc, err, false, nil, true)
+	w.finishReload(tab, before, loadResult{doc: doc, err: err}, true)
 	if !tab.deleted || tab.dirty() {
 		t.Fatalf("expected a clean deleted preview, got deleted=%t dirty=%t, reload error=%v", tab.deleted, tab.dirty(), err)
 	}

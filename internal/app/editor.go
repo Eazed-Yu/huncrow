@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/media"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/internal/workspace"
@@ -83,6 +85,13 @@ type reloadSnapshot struct {
 	deleted, conflict, force   bool
 }
 
+type loadResult struct {
+	doc     *document.Doc
+	err     error
+	long    bool
+	preview *preparedPreview
+}
+
 func snapshotReload(t *docTab) reloadSnapshot {
 	s := reloadSnapshot{
 		path: t.path, file: t.documentFile(), st: t.st, stamp: t.stamp, loadGen: t.loadGen, checkGen: t.checkGen, pathGen: t.pathGen,
@@ -100,40 +109,45 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 	if keep && w.savingTab(t) != nil {
 		return
 	}
+	playbackReload := t.isPlaybackMedia()
+	if playbackReload {
+		keep = false
+	}
+	releaseMedia(t)
 	w.gen++
 	t.loadGen = w.gen
-	if !keep {
+	if playbackReload {
+		t.media.loading = true
+	} else if !keep {
 		t.kind = kindLoading
 	}
 	before := snapshotReload(t)
 	o := document.LoadOptions{Encoding: enc, Fallback: w.fallbackEncoding()}
+	ctx, hasWindow := w.ctx, w.win != nil
 	// A file opened into view is waited for briefly, so one read in time
 	// replaces the previous file in the same frame instead of flashing
 	// the empty loading state (and the status bar without its items).
-	var handoff chan func()
+	var handoff chan loadResult
 	if !keep && w.openWait > 0 && w.activeTabIn(t.group) == t {
-		handoff = make(chan func(), 1)
+		handoff = make(chan loadResult, 1)
+	}
+	finish := func(result loadResult) {
+		w.finishReload(t, before, result, keep)
+	}
+	publish := func(result loadResult) {
+		if hasWindow {
+			w.update(func() { finish(result) })
+		} else {
+			result.preview.discardAudio()
+		}
 	}
 	go func() {
-		doc, err := before.file.Load(o)
-		long := false
-		var img ui.ImageSource
-		if err == nil {
-			switch doc.Kind {
-			case document.Text:
-				long = longestLine(doc.Text) > longLineSize
-			case document.Image:
-				if len(doc.Data) > 0 {
-					img, _ = ui.DecodeImage(doc.Data)
-				}
-			}
-		}
-		finish := func() { w.finishReload(t, before, doc, err, long, img, keep) }
+		result := readTabDocument(ctx, before.file, o)
 		if handoff != nil {
-			handoff <- finish
-			return
+			handoff <- result
+		} else {
+			publish(result)
 		}
-		w.update(finish)
 	}()
 	if handoff == nil {
 		return
@@ -141,15 +155,41 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 	timer := time.NewTimer(w.openWait)
 	defer timer.Stop()
 	select {
-	case finish := <-handoff:
-		finish()
+	case result := <-handoff:
+		if hasWindow && result.doc != nil && result.doc.Kind == document.Audio {
+			publish(result)
+		} else {
+			finish(result)
+		}
 	case <-timer.C:
-		go func() { w.update(<-handoff) }()
+		go func() { publish(<-handoff) }()
 	}
 }
 
-func (w *Workbench) finishReload(t *docTab, before reloadSnapshot, doc *document.Doc, err error, long bool, img ui.ImageSource, keep bool) {
-	if !w.hasTab(t) || t.path != before.path || t.loadGen != before.loadGen || t.pathGen != before.pathGen {
+func readTabDocument(ctx context.Context, file document.File, o document.LoadOptions) loadResult {
+	doc, err := file.Load(o)
+	result := loadResult{doc: doc, err: err}
+	if err != nil {
+		return result
+	}
+	switch doc.Kind {
+	case document.Text:
+		result.long = longestLine(doc.Text) > longLineSize
+	case document.Image:
+		result.preview = prepareImagePreview(file.Path, doc)
+	case document.Audio:
+		path := file.Path
+		if file.Workspace != nil && doc.Stamp.WorkspaceTarget != "" {
+			path = filepath.Join(file.Workspace.Root(), doc.Stamp.WorkspaceTarget)
+		}
+		result.preview, result.err = prepareAudioPreview(ctx, path)
+	}
+	return result
+}
+
+func (w *Workbench) finishReload(t *docTab, before reloadSnapshot, result loadResult, keep bool) {
+	defer result.preview.discardAudio()
+	if w.shutDown || !w.hasTab(t) || t.path != before.path || t.loadGen != before.loadGen || t.pathGen != before.pathGen {
 		return
 	}
 	if keep {
@@ -160,22 +200,34 @@ func (w *Workbench) finishReload(t *docTab, before reloadSnapshot, doc *document
 			return
 		}
 		if now.version != before.version || now.metaVer != before.metaVer {
-			if err == nil && doc.Stamp != before.stamp {
+			if result.doc != nil && result.doc.Stamp != before.stamp {
 				w.markDiskConflict(t)
-			} else if errors.Is(err, fs.ErrNotExist) {
+			} else if errors.Is(result.err, fs.ErrNotExist) {
 				w.markDiskDeleted(t, true)
 			}
 			return
 		}
 	}
-	w.loaded(t, doc, err, long, img, keep)
+	w.loaded(t, result.doc, result.err, result.long, result.preview, keep)
 }
 
 func (w *Workbench) markDiskDeleted(t *docTab, deleted bool) {
-	t.deleted = deleted
+	w.setTabDeleted(t, deleted)
 	for _, peer := range w.peerTabs(t) {
-		peer.deleted = deleted
+		w.setTabDeleted(peer, deleted)
 	}
+}
+
+func (w *Workbench) setTabDeleted(t *docTab, deleted bool) {
+	if deleted && !t.deleted && (t.isPlaybackMedia() || t.kind == kindLoading) {
+		releaseMedia(t)
+		w.gen++
+		t.loadGen = w.gen
+		if t.kind == kindLoading {
+			t.kind, t.err = kindFailed, fs.ErrNotExist
+		}
+	}
+	t.deleted = deleted
 }
 
 func (w *Workbench) markDiskConflict(t *docTab) {
@@ -185,9 +237,11 @@ func (w *Workbench) markDiskConflict(t *docTab) {
 	}
 }
 
-func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, img ui.ImageSource, keep bool) {
-	if err != nil {
-		if keep && errors.Is(err, fs.ErrNotExist) {
+func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, preview *preparedPreview, keep bool) {
+	releaseMedia(t)
+	unsupportedAudio := doc != nil && doc.Kind == document.Audio && errors.Is(err, media.ErrUnsupportedAudio)
+	if err != nil && !unsupportedAudio {
+		if (keep || t.isPlaybackMedia()) && errors.Is(err, fs.ErrNotExist) {
 			w.markDiskDeleted(t, true)
 			return
 		}
@@ -203,6 +257,7 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	t.savedEnc, t.savedEOL, t.metaDirty = doc.Encoding, doc.EOL, false
 	t.savedText, t.recovered = nil, false
 	t.lossy = doc.Lossy
+	t.animated = doc.Animated
 	t.metaVer++
 	t.deleted, t.conflict, t.force = false, false, false
 	if !keep {
@@ -212,10 +267,10 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, i
 	}
 	switch doc.Kind {
 	case document.Text:
-	case document.Image:
+	case document.Image, document.Video, document.Audio:
 		w.lspCloseTab(t)
-		t.kind, t.img, t.st = kindImage, img, nil
-		t.imgW, t.imgH = doc.Width, doc.Height
+		t.st = nil
+		w.installMediaPreview(t, doc, preview)
 		return
 	case document.TooLarge:
 		w.lspCloseTab(t)
@@ -362,8 +417,12 @@ func (w *Workbench) check(t *docTab) {
 			case document.Deleted:
 				w.markDiskDeleted(t, true)
 			case document.Modified:
-				preserve := t.dirty() || t.conflict || t.deleted
-				w.markDiskDeleted(t, false)
+				preserve := t.dirty() || t.conflict || t.deleted && !t.isPlaybackMedia()
+				if t.isPlaybackMedia() {
+					t.deleted = false
+				} else {
+					w.markDiskDeleted(t, false)
+				}
 				if t.force {
 					return
 				}
@@ -373,7 +432,12 @@ func (w *Workbench) check(t *docTab) {
 					w.load(t, true)
 				}
 			default:
-				w.markDiskDeleted(t, false)
+				if t.deleted && t.isPlaybackMedia() {
+					t.deleted = false
+					w.load(t, true)
+				} else if !t.isPlaybackMedia() {
+					w.markDiskDeleted(t, false)
+				}
 			}
 		})
 	}()
@@ -714,6 +778,10 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		}
 	case kindImage:
 		w.imagePreview(c, p, t)
+	case kindVideo:
+		w.videoPreview(c, p, t)
+	case kindAudio:
+		w.audioPreview(c, p, t)
 	case kindBinary:
 		notice(c, p, icons.Binary, locales.NoticeBinaryTitle(), locales.NoticeBinaryHint(), func() {
 			w.openExternally(c, p, t)
@@ -802,7 +870,7 @@ func (w *Workbench) openExternally(c *ui.Context, p *theme.Palette, t *docTab) {
 // fits, with its size in pixels; one MyGo cannot decode offers to open
 // it in another app.
 func (w *Workbench) imagePreview(c *ui.Context, p *theme.Palette, t *docTab) {
-	if t.img == nil {
+	if t.img == nil && t.media.animation == nil {
 		notice(c, p, icons.Image, locales.NoticeImageTitle(), locales.NoticeImageHint(), func() {
 			w.openExternally(c, p, t)
 		})
@@ -815,9 +883,17 @@ func (w *Workbench) imagePreview(c *ui.Context, p *theme.Palette, t *docTab) {
 	}
 	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Gap(theme.Space12).Padding(theme.Space24).Clip().
 		Children(func() {
-			ui.Image(c, t.img).Fit(ui.ScaleDown).Grow(1).MinHeight(0).Label(t.name())
-			ui.Text(c, locales.ImageSize(iw, ih)).FontSize(theme.FontSmall).TextColor(p.Text3).
-				TextAlign(ui.Center)
+			w.imageSurface(c, p, t)
+			switch {
+			case t.media.animation != nil:
+				ui.Row(c).Justify(ui.Center).Gap(theme.Space6).Children(func() {
+					mediaPlayButton(c.Key("animation-play"), t.media.animation)
+					ui.Text(c, locales.ImageSize(iw, ih)).FontSize(theme.FontSmall).TextColor(p.Text3)
+				})
+			case t.img != nil:
+				ui.Text(c, locales.ImageSize(iw, ih)).FontSize(theme.FontSmall).TextColor(p.Text3).
+					TextAlign(ui.Center)
+			}
 		})
 }
 

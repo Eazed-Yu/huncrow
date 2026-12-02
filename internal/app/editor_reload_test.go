@@ -27,7 +27,7 @@ func TestReloadPreservesNewerEditorState(t *testing.T) {
 			tc.change(tab)
 			wantText := tab.st.Buffer.String()
 			doc := &document.Doc{Text: "disk", Stamp: document.Stamp{Size: 4}}
-			w.finishReload(tab, before, doc, nil, false, nil, true)
+			w.finishReload(tab, before, loadResult{doc: doc}, true)
 			if tab.st.Buffer.String() != wantText || tab.conflict != tc.conflict {
 				t.Fatalf("text = %q, conflict = %v; want %q, %v", tab.st.Buffer.String(), tab.conflict, wantText, tc.conflict)
 			}

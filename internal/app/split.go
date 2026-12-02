@@ -300,9 +300,15 @@ func (dst *docTab) copyFileState(src *docTab) {
 	dst.info, dst.err, dst.saveErr = src.info, src.err, src.saveErr
 }
 
+func canSharePeer(t *docTab) bool {
+	return t != nil && (t.kind == kindText && t.st != nil && t.st.Buffer != nil ||
+		t.kind == kindImage && !t.animated)
+}
+
 // populatePeerTab copies the document into a separate editor view with its own
 // caret, selection and scroll position.
 func (w *Workbench) populatePeerTab(dst, src *docTab) {
+	releaseMedia(dst)
 	dst.path, dst.scope, dst.access = src.path, src.scope, src.access
 	dst.copyFileState(src)
 	dst.indentOverride = src.indentOverride
@@ -337,10 +343,17 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 			w.load(dst, false)
 		}
 	case kindImage:
+		if src.animated {
+			w.load(dst, false)
+			return
+		}
 		dst.kind = kindImage
+		dst.animated = false
 		dst.img = src.img
 		dst.imgW = src.imgW
 		dst.imgH = src.imgH
+	case kindVideo, kindAudio:
+		w.load(dst, false)
 	case kindBinary, kindTooLarge, kindFailed:
 		dst.kind = src.kind
 		dst.err = src.err
@@ -614,6 +627,7 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 // draggable vertical Splitter + Group 1 when w.splitOpen is true.
 func (w *Workbench) editorSplitArea(c *ui.Context, p *theme.Palette) {
 	w.syncGroupState()
+	w.syncMediaVisibility()
 	if !w.splitOpen {
 		w.paneFocused[0], w.paneFocused[1] = false, false
 		w.editorGroupPane(c, p, 0, 0, true)
