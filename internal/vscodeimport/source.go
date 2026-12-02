@@ -111,7 +111,7 @@ func Read(ctx context.Context, in Install, goos string) (*Source, error) {
 		return nil, err
 	}
 	readSourceFile(s, in.UserDir, "keybindings.json", '[', &s.rawBindings)
-	s.settingsCount = len(mapSettings(s.settings))
+	s.settingsCount = len(mapSettings(s.settings, goos))
 	bindings, _ := mapKeybindings(s.rawBindings, goos)
 	s.bindingsCount = len(bindings)
 	readRecent(ctx, s, in.UserDir, goos)

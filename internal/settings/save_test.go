@@ -294,6 +294,7 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		"editor.wordWrapColumn":   func(s *Settings) { s.EditorWordWrapColumn = 20 },
 		"editor.renderWhitespace": func(s *Settings) { s.EditorRenderWhitespace = "invalid" },
 		"editor.cursorShape":      func(s *Settings) { s.EditorCursorShape = "beam" },
+		"terminal.env":            func(s *Settings) { s.TerminalEnv["BAD=NAME"] = "value" },
 	}
 	for key, change := range tests {
 		t.Run(key, func(t *testing.T) {
@@ -312,13 +313,15 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 func TestSaveNilCollections(t *testing.T) {
 	settings := Defaults()
 	settings.FilesExclude = nil
+	settings.TerminalEnv = nil
 	settings.LSPServers["go"] = nil
 	path := filepath.Join(t.TempDir(), "settings.jsonc")
 	saveAndCheck(t, path, settings, "{\n  \"files.exclude\": [],\n  \"lsp.servers\": {\n    \"go\": []\n  }\n}\n")
-	if settings.FilesExclude != nil || settings.LSPServers["go"] != nil {
+	if settings.FilesExclude != nil || settings.TerminalEnv != nil || settings.LSPServers["go"] != nil {
 		t.Fatal("Save mutated input collections")
 	}
 	settings.FilesExclude = []string{}
+	settings.TerminalEnv = map[string]string{}
 	settings.LSPServers["go"] = []string{}
 	assertLoadedSettings(t, path, settings, nil)
 }

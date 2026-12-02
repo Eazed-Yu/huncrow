@@ -1,6 +1,7 @@
 package termsvc
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -159,6 +160,72 @@ func TestSessionEnvWindows(t *testing.T) {
 		"TERM_PROGRAM_VERSION=1.2.3", `PWD=D:\New Path`,
 		"PATH=last", "UserName=user", "LANG=C", "LC_ALL=POSIX", `=c:=C:\last`, `=D:=D:\other`,
 	})
+}
+
+func TestSessionEnvLayers(t *testing.T) {
+	for _, tc := range []struct {
+		goos, cwd  string
+		base, want []string
+		layers     []map[string]string
+	}{
+		{
+			goos: "linux", cwd: "/cwd",
+			base: []string{
+				"TERM=dumb", "PATH=/usr/bin", "PATH=/opt/bin", "KEEP=first", "KEEP=last", "NAME=${env:PATH}",
+				"VSCODE_FROM_BASE=hidden", "ITERM_SESSION_ID=hidden", "LANG=C", "pwd=/case-sensitive",
+			},
+			layers: []map[string]string{
+				{
+					"PATH": "/intermediate", "TERM": "vt100", "PWD": "/ignored", "LANG": "fr_FR.UTF-8",
+					"VSCODE_PYENV_ENV": "venv", "TERM_SESSION_ID": "allowed", "B_NEW": "second", "A-NEW": "first",
+				},
+				{
+					"PATH": "${env:PATH}:/project", "TERM": "xterm", "A": "from later layer",
+					"REFS": "${env:NAME}/${env:VSCODE_FROM_BASE}/${env:TERM}/${env:A-NEW}/${env:path}/${foo}/$HOME/${env:}",
+				},
+			},
+			want: []string{
+				"COLORTERM=truecolor", "TERM_PROGRAM=huncrow", "TERM_PROGRAM_VERSION=1.2.3", "PWD=/cwd",
+				"KEEP=last", "NAME=${env:PATH}", "pwd=/case-sensitive",
+				"A=from later layer", "A-NEW=first", "B_NEW=second", "LANG=fr_FR.UTF-8", "PATH=/opt/bin:/project",
+				"REFS=${env:PATH}/hidden/dumb///${foo}/$HOME/${env:}", "TERM=xterm", "TERM_SESSION_ID=allowed", "VSCODE_PYENV_ENV=venv",
+			},
+		},
+		{
+			goos: "windows", cwd: `D:\cwd`,
+			base: []string{"PATH=first", "Path=last", "Prøve=base", "PrØVE=last", "VSCode_PID=99", `=c:=C:\work`},
+			layers: []map[string]string{
+				{"pWd": "ignored", "TERM": "vt100", "term": "xterm", "path": "${env:PaTh};project"},
+				{"prøve": "${env:PRØVE}", "vscode_pid": "layer", "ORIGINAL": `${env:VSCODE_PID}:${env:=C:}`},
+			},
+			want: []string{
+				"COLORTERM=truecolor", "TERM_PROGRAM=huncrow", "TERM_PROGRAM_VERSION=1.2.3", `PWD=D:\cwd`, `=c:=C:\work`,
+				`ORIGINAL=99:C:\work`, "path=last;project", "prøve=last", "term=xterm", "vscode_pid=layer",
+			},
+		},
+	} {
+		t.Run(tc.goos, func(t *testing.T) {
+			baseBefore := slices.Clone(tc.base)
+			layersBefore := make([]map[string]string, len(tc.layers))
+			for i, layer := range tc.layers {
+				layersBefore[i] = maps.Clone(layer)
+			}
+			if got := sessionEnv(tc.goos, tc.base, tc.cwd, "1.2.3", tc.layers...); !slices.Equal(got, tc.want) {
+				t.Fatalf("environment = %q, want %q", got, tc.want)
+			}
+			if !slices.Equal(tc.base, baseBefore) || !slices.EqualFunc(tc.layers, layersBefore, maps.Equal) {
+				t.Fatal("SessionEnv mutated base or layers")
+			}
+		})
+	}
+}
+
+func TestSessionEnvInvalidLayerEntries(t *testing.T) {
+	base := []string{"LANG=C.UTF-8", "VALUE=valid"}
+	layer := map[string]string{"": "ignored", "PWD=other": "ignored", "VALUE\x00": "ignored", "VALUE": "invalid\x00value"}
+	if got, want := SessionEnv(base, "/cwd", "", layer), SessionEnv(base, "/cwd", ""); !slices.Equal(got, want) {
+		t.Fatalf("environment = %q, want %q", got, want)
+	}
 }
 
 func checkSessionEnv(t *testing.T, got, want []string) {

@@ -71,7 +71,7 @@ func Import(ctx context.Context, src *Source, parts Parts, dst Targets, goos str
 		result.importBindings(src.rawBindings, dst.KeybindingsPath, goos)
 	}
 	if (parts.Settings || parts.Theme) && ctx.Err() == nil {
-		result.importSettings(ctx, src, parts, dst)
+		result.importSettings(ctx, src, parts, dst, goos)
 	}
 	return result
 }
@@ -127,10 +127,10 @@ func (result *Result) importBindings(raw []json.RawMessage, path, goos string) {
 	result.BindingsSkipped += len(bindings) - added
 }
 
-func (result *Result) importSettings(ctx context.Context, src *Source, parts Parts, dst Targets) {
+func (result *Result) importSettings(ctx context.Context, src *Source, parts Parts, dst Targets, goos string) {
 	var mapped []mappedSetting
 	if parts.Settings {
-		mapped = mapSettings(src.settings)
+		mapped = mapSettings(src.settings, goos)
 	}
 	hasTheme := parts.Theme && (src.themePath != "" || src.builtinThemeID != "")
 	if len(mapped) == 0 && !hasTheme {

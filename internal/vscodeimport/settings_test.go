@@ -37,7 +37,7 @@ func TestMapSettingsFields(t *testing.T) {
 	}`)
 	current := settings.Defaults()
 	current.FilesExclude = []string{".user", ".dup", ".dup"}
-	mapped := mapSettings(raw)
+	mapped := mapSettings(raw, "linux")
 	if len(mapped) != 24 {
 		t.Fatalf("mapped %d values, want 24", len(mapped))
 	}
@@ -118,7 +118,7 @@ func TestMapSettingsModes(t *testing.T) {
 		{"editor.wordWrapColumn", `0`, func(s settings.Settings) any { return s.EditorWordWrapColumn }, 0},
 	} {
 		t.Run(tc.key+"/"+tc.raw, func(t *testing.T) {
-			mapped := mapSettings(map[string]json.RawMessage{tc.key: json.RawMessage(tc.raw)})
+			mapped := mapSettings(map[string]json.RawMessage{tc.key: json.RawMessage(tc.raw)}, "linux")
 			if len(mapped) != 1 {
 				t.Fatalf("mapped %d values, want 1", len(mapped))
 			}
@@ -165,6 +165,9 @@ func TestMapSettingsInvalid(t *testing.T) {
 		{"git.path", `[null, "git"]`},
 		{"git.path", `[1, "git"]`},
 		{"git.autofetch", `"true"`},
+		{"terminal.integrated.env.osx", `{"TEST":"mac"}`},
+		{"terminal.integrated.env.linux", `{"NULL":null,"NUMBER":1,"NUL":"\u0000","BAD=NAME":"value"}`},
+		{"terminal.integrated.env.linux", `["A=1"]`},
 		{"workbench.locale", `"zh-Hans"`},
 		{"workbench.theme", `"light"`},
 		{"workbench.keymap", `"vscode"`},
@@ -172,7 +175,7 @@ func TestMapSettingsInvalid(t *testing.T) {
 		{"unknown.key", `true`},
 	} {
 		t.Run(tc.key+"/"+tc.raw, func(t *testing.T) {
-			if got := mapSettings(map[string]json.RawMessage{tc.key: json.RawMessage(tc.raw)}); len(got) != 0 {
+			if got := mapSettings(map[string]json.RawMessage{tc.key: json.RawMessage(tc.raw)}, "linux"); len(got) != 0 {
 				t.Errorf("mapped %s: %s", tc.key, tc.raw)
 			}
 		})

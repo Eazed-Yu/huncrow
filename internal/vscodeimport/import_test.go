@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -17,6 +18,52 @@ import (
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/settings"
 )
+
+func TestImportTerminalEnv(t *testing.T) {
+	userDir := filepath.Join(t.TempDir(), "User")
+	writeSourceFixture(t, filepath.Join(userDir, "settings.json"), `{
+		"terminal.integrated.env.osx": {
+			"APP_ENV": "mac", "EMPTY": "", "NEW_EMPTY": "", "NULL": null, "NUMBER": 1,
+			"": "bad", "BAD=NAME": "bad", "BAD\u0000NAME": "bad", "NUL": "\u0000"
+		},
+		"terminal.integrated.env.linux": {"APP_ENV": "linux", "EMPTY": "", "NEW_EMPTY": ""},
+		"terminal.integrated.env.windows": {"APP_ENV": "win", "EMPTY": "", "NEW_EMPTY": ""},
+		"terminal.integrated.env.freebsd": {"APP_ENV": "ignored"}
+	}`)
+	for _, tc := range []struct{ goos, value string }{
+		{"darwin", "mac"}, {"linux", "linux"}, {"windows", "win"}, {"freebsd", ""},
+	} {
+		t.Run(tc.goos, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "settings.json")
+			writeSourceFixture(t, path, `{"terminal.env":{"APP_ENV":"old","KEEP":"keep","EMPTY":"old","NULL":"keep"}}`)
+			src, err := Read(t.Context(), Install{UserDir: userDir}, tc.goos)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{"APP_ENV": "old", "KEEP": "keep", "EMPTY": "old", "NULL": "keep"}
+			var wantKeys []string
+			if tc.value != "" {
+				want["APP_ENV"] = tc.value
+				want["EMPTY"] = ""
+				want["NEW_EMPTY"] = ""
+				wantKeys = []string{"terminal.env"}
+			}
+			if preview := src.Preview(); preview.Settings != len(wantKeys) || len(preview.Problems) != 0 {
+				t.Fatalf("Preview = %+v, want %d settings", preview, len(wantKeys))
+			}
+			parts, dst := Parts{Settings: true}, Targets{SettingsPath: path}
+			if result := Import(t.Context(), src, parts, dst, tc.goos); len(result.Errors) != 0 || !slices.Equal(result.SettingsKeys, wantKeys) {
+				t.Fatalf("Import = %+v, want settings keys %v", result, wantKeys)
+			}
+			if got := readImportSettings(t, path).TerminalEnv; !maps.Equal(got, want) {
+				t.Errorf("TerminalEnv = %v, want %v", got, want)
+			}
+			if result := Import(t.Context(), src, parts, dst, tc.goos); len(result.Errors) != 0 || len(result.SettingsKeys) != 0 {
+				t.Errorf("repeated import = %+v, want no changes", result)
+			}
+		})
+	}
+}
 
 func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")

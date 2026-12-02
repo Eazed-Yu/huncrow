@@ -55,6 +55,7 @@ type Settings struct {
 	GitAutoFetch           bool
 	TerminalShell          string
 	TerminalFontSize       float32
+	TerminalEnv            map[string]string
 	LSPServers             map[string][]string
 	LSPEnabled             bool
 	UpdateAutoCheck        bool
@@ -87,6 +88,7 @@ func Defaults() Settings {
 		SearchExclude:          []string{"**/node_modules", "**/dist", "**/build"},
 		SearchUseIgnore:        true,
 		TerminalFontSize:       13,
+		TerminalEnv:            map[string]string{},
 		LSPServers:             map[string][]string{},
 		LSPEnabled:             true,
 		UpdateAutoCheck:        true,

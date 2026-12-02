@@ -1,8 +1,11 @@
 package termsvc
 
 import (
+	"maps"
 	"path"
+	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -93,12 +96,16 @@ func commandWords(command string) ([]string, bool) {
 	return words, true
 }
 
-// SessionEnv returns a new environment for a terminal session.
-func SessionEnv(base []string, cwd, version string) []string {
-	return sessionEnv(runtime.GOOS, base, cwd, version)
+// SessionEnv returns a new environment for a terminal session. Each layer
+// overrides earlier ones and the base, except that PWD always uses cwd.
+// "${env:NAME}" in a layer value expands to NAME in base (empty when unset).
+// Entries with invalid environment variable names or values are skipped in layers.
+// Effective layer entries follow the remaining entries, sorted by their keys.
+func SessionEnv(base []string, cwd, version string, layers ...map[string]string) []string {
+	return sessionEnv(runtime.GOOS, base, cwd, version, layers...)
 }
 
-func sessionEnv(goos string, base []string, cwd, version string) []string {
+func sessionEnv(goos string, base []string, cwd, version string, layers ...map[string]string) []string {
 	windows := goos == "windows"
 	overrides := []string{
 		"TERM=xterm-256color",
@@ -110,18 +117,26 @@ func sessionEnv(goos string, base []string, cwd, version string) []string {
 	if !windows && defaultLocale(envValue(goos, base, "LANG")) && defaultLocale(envValue(goos, base, "LC_ALL")) {
 		overrides = append(overrides, "LANG=en_US.UTF-8")
 	}
-	return mergeSessionEnv(base, overrides, windows)
+	return mergeSessionEnv(base, overrides, windows, layers...)
 }
 
-func mergeSessionEnv(base, overrides []string, windows bool) []string {
+func mergeSessionEnv(base, overrides []string, windows bool, layers ...map[string]string) []string {
 	env := make([]string, 0, len(base)+len(overrides))
 	positions := make(map[string]int, len(base)+len(overrides))
 	env = append(env, overrides...)
 	for position, entry := range overrides {
-		positions[sessionEnvKey(entry, windows)] = position
+		key, _ := splitSessionEnv(entry, windows)
+		positions[key] = position
+	}
+	var baseValues map[string]string
+	if len(layers) != 0 {
+		baseValues = make(map[string]string, len(base))
 	}
 	for _, entry := range base {
-		key := sessionEnvKey(entry, windows)
+		key, value := splitSessionEnv(entry, windows)
+		if baseValues != nil && key != "" {
+			baseValues[key] = value
+		}
 		if key == "TERM_SESSION_ID" || key == "ITERM_SESSION_ID" || key == "ELECTRON_RUN_AS_NODE" || strings.HasPrefix(key, "VSCODE_") {
 			continue
 		}
@@ -131,19 +146,62 @@ func mergeSessionEnv(base, overrides []string, windows bool) []string {
 			}
 			continue
 		}
-		if windows && key != "" {
+		if (windows || baseValues != nil) && key != "" {
 			positions[key] = len(env)
 		}
 		env = append(env, entry)
 	}
+	if baseValues != nil {
+		return appendSessionEnvLayers(env, baseValues, windows, layers)
+	}
 	return env
+}
+
+func appendSessionEnvLayers(env []string, base map[string]string, windows bool, layers []map[string]string) []string {
+	type variable struct{ name, value string }
+	variables := make(map[string]variable)
+	for _, layer := range layers {
+		// On Windows the last spelling in key order wins within a layer.
+		for _, name := range slices.Sorted(maps.Keys(layer)) {
+			key := sessionEnvKey(name, windows)
+			value := layer[name]
+			if key == "PWD" || name == "" || strings.ContainsAny(name, "=\x00") || strings.ContainsRune(value, '\x00') {
+				continue
+			}
+			variables[key] = variable{name, value}
+		}
+	}
+	env = slices.DeleteFunc(env, func(entry string) bool {
+		key, _ := splitSessionEnv(entry, windows)
+		_, replaced := variables[key]
+		return replaced
+	})
+	ordered := slices.SortedFunc(maps.Values(variables), func(a, b variable) int {
+		return strings.Compare(a.name, b.name)
+	})
+	for _, entry := range ordered {
+		env = append(env, entry.name+"="+expandSessionEnv(entry.value, base, windows))
+	}
+	return env
+}
+
+var sessionEnvReference = regexp.MustCompile(`\$\{[^}]*\}`)
+
+func expandSessionEnv(value string, base map[string]string, windows bool) string {
+	return sessionEnvReference.ReplaceAllStringFunc(value, func(reference string) string {
+		name, ok := strings.CutPrefix(reference[2:len(reference)-1], "env:")
+		if !ok || name == "" {
+			return reference
+		}
+		return base[sessionEnvKey(name, windows)]
+	})
 }
 
 func defaultLocale(value string) bool {
 	return value == "" || value == "C" || value == "POSIX"
 }
 
-func sessionEnvKey(entry string, windows bool) string {
+func splitSessionEnv(entry string, windows bool) (string, string) {
 	start := 0
 	if windows && strings.HasPrefix(entry, "=") {
 		// Windows drive working-directory entries have names like "=C:".
@@ -151,13 +209,17 @@ func sessionEnvKey(entry string, windows bool) string {
 	}
 	end := strings.IndexByte(entry[start:], '=')
 	if end <= 0 {
-		return ""
+		return "", ""
 	}
-	key := entry[:start+end]
+	end += start
+	return sessionEnvKey(entry[:end], windows), entry[end+1:]
+}
+
+func sessionEnvKey(name string, windows bool) string {
 	if windows {
-		return strings.ToUpper(key)
+		return strings.ToUpper(name)
 	}
-	return key
+	return name
 }
 
 // Title returns the detected shell name or the custom executable's base name.

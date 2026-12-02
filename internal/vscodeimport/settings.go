@@ -3,7 +3,9 @@ package vscodeimport
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Licoy/huncrow/internal/settings"
 )
@@ -63,7 +65,7 @@ var settingEnums = func() map[string][]string {
 	return enums
 }()
 
-func mapSettings(raw map[string]json.RawMessage) []mappedSetting {
+func mapSettings(raw map[string]json.RawMessage, goos string) []mappedSetting {
 	var mapped []mappedSetting
 	for _, rule := range settingMappings {
 		if input, ok := raw[rule.source]; ok {
@@ -72,7 +74,55 @@ func mapSettings(raw map[string]json.RawMessage) []mappedSetting {
 			}
 		}
 	}
+	if env := decodeTerminalEnv(raw, goos); len(env) > 0 {
+		mapped = append(mapped, mappedSetting{"terminal.env", mergeTerminalEnv(env)})
+	}
 	return mapped
+}
+
+func decodeTerminalEnv(raw map[string]json.RawMessage, goos string) map[string]string {
+	const prefix = "terminal.integrated.env."
+	var key string
+	switch goos {
+	case "darwin":
+		key = prefix + "osx"
+	case "linux", "windows":
+		key = prefix + goos
+	default:
+		return nil
+	}
+	values, ok := decodeSetting[map[string]json.RawMessage](raw[key])
+	if !ok {
+		return nil
+	}
+	var env map[string]string
+	for name, value := range values {
+		if name == "" || strings.ContainsAny(name, "=\x00") {
+			continue
+		}
+		entry, ok := decodeSetting[string](value)
+		if !ok || strings.ContainsRune(entry, '\x00') {
+			continue
+		}
+		if env == nil {
+			env = make(map[string]string)
+		}
+		env[name] = entry
+	}
+	return env
+}
+
+func mergeTerminalEnv(incoming map[string]string) func(*settings.Settings) bool {
+	return func(s *settings.Settings) bool {
+		merged := make(map[string]string, len(s.TerminalEnv)+len(incoming))
+		maps.Copy(merged, s.TerminalEnv)
+		maps.Copy(merged, incoming)
+		if maps.Equal(s.TerminalEnv, merged) {
+			return false
+		}
+		s.TerminalEnv = merged
+		return true
+	}
 }
 
 func replaceSetting[T comparable](field func(*settings.Settings) *T, convert func(json.RawMessage) (T, bool)) func(json.RawMessage, string) func(*settings.Settings) bool {

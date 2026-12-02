@@ -59,6 +59,7 @@ var fields = [...]settingField{
 	field("git.autofetch", func(s *Settings) *bool { return &s.GitAutoFetch }, nil),
 	field("terminal.shell", func(s *Settings) *string { return &s.TerminalShell }, nil),
 	field("terminal.fontSize", func(s *Settings) *float32 { return &s.TerminalFontSize }, validateFontSize),
+	field("terminal.env", func(s *Settings) *map[string]string { return &s.TerminalEnv }, validateTerminalEnv),
 	field("lsp.servers", func(s *Settings) *map[string][]string { return &s.LSPServers }, nil),
 	field("lsp.enabled", func(s *Settings) *bool { return &s.LSPEnabled }, nil),
 	field("update.autoCheck", func(s *Settings) *bool { return &s.UpdateAutoCheck }, nil),
@@ -157,6 +158,18 @@ func normalizeCollections(value any) any {
 func validateColorTheme(value string, _ []byte) error {
 	if strings.TrimSpace(value) == "" {
 		return errors.New("expected a non-blank color theme")
+	}
+	return nil
+}
+
+func validateTerminalEnv(value map[string]string, _ []byte) error {
+	for key, entry := range value {
+		if key == "" || strings.ContainsAny(key, "=\x00") {
+			return errors.New("expected non-empty environment variable names without '=' or NUL")
+		}
+		if strings.ContainsRune(entry, '\x00') {
+			return errors.New("expected environment variable values without NUL")
+		}
 	}
 	return nil
 }

@@ -22,6 +22,11 @@ func readJSONC(path string, opener byte, target any) error {
 	if err != nil {
 		return err
 	}
+	return decodeJSONC(data, opener, target)
+}
+
+// decodeJSONC consumes data, masking comments and trailing commas in place.
+func decodeJSONC(data []byte, opener byte, target any) error {
 	clean := bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	if err := maskComments(clean); err != nil {
 		return err

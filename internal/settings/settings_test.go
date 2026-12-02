@@ -21,7 +21,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `terminal.shell=""`,
-		`terminal.fontSize=13`, `lsp.servers={}`, `lsp.enabled=true`,
+		`terminal.fontSize=13`, `terminal.env={}`, `lsp.servers={}`, `lsp.enabled=true`,
 		`update.autoCheck=true`, `update.checkInterval="6h"`,
 	}
 	enums := map[string][]string{
@@ -63,7 +63,8 @@ func TestDefaultsAndKeys(t *testing.T) {
 	settings.SearchExclude[0] = "mutated"
 	settings.LSPServers["go"] = []string{"gopls"}
 	settings.ColorCustomizations["editor.background"] = "#123456"
-	if defaults := Defaults(); defaults.FilesExclude[0] != ".git" || defaults.SearchExclude[0] != "**/node_modules" || len(defaults.LSPServers) != 0 || len(defaults.ColorCustomizations) != 0 {
+	settings.TerminalEnv["PATH"] = "changed"
+	if defaults := Defaults(); defaults.FilesExclude[0] != ".git" || defaults.SearchExclude[0] != "**/node_modules" || len(defaults.LSPServers) != 0 || len(defaults.ColorCustomizations) != 0 || len(defaults.TerminalEnv) != 0 {
 		t.Fatalf("Defaults returned shared data: %+v", defaults)
 	}
 }
