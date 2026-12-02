@@ -24,6 +24,7 @@ type stateEntry struct {
 type pendingInstall struct {
 	name, version, entry string
 	node                 nodeRuntime
+	args                 []string
 }
 
 // Installed reports the current installation, if its command is still usable.
@@ -89,7 +90,7 @@ func (in *Installer) validEntry(name string, entry stateEntry) bool {
 	if spec.kind != kindNPM {
 		return len(cmd) == 1 && entry.NodeVersion == "" && containsPath(dir, cmd[0])
 	}
-	if len(cmd) != 3 || !filepath.IsAbs(cmd[0]) || !containsPath(dir, cmd[1]) || cmd[2] != "--stdio" {
+	if len(cmd) != 2+len(spec.args) || !filepath.IsAbs(cmd[0]) || !containsPath(dir, cmd[1]) || !slices.Equal(cmd[2:], spec.args) {
 		return false
 	}
 	if entry.NodeVersion == "" {
@@ -116,7 +117,7 @@ func usableCommand(command []string) bool {
 	if _, err := shellenv.LookPath(nil, command[0]); err != nil {
 		return false
 	}
-	if len(command) == 3 {
+	if len(command) > 1 {
 		info, err := os.Stat(command[1])
 		return err == nil && info.Mode().IsRegular()
 	}
@@ -195,7 +196,7 @@ func (in *Installer) publish(ctx context.Context, staging string, pending pendin
 func (pending pendingInstall) command(dir string) []string {
 	entry := filepath.Join(dir, pending.entry)
 	if pending.node.path != "" {
-		return []string{pending.node.path, entry, "--stdio"}
+		return append([]string{pending.node.path, entry}, pending.args...)
 	}
 	return []string{entry}
 }

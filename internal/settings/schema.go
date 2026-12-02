@@ -15,6 +15,9 @@ const (
 	colorCustomizationsKey     = "workbench.colorCustomizations"
 	gitHostingKindKey          = "git.hostingKind"
 	lspServersKey              = "lsp.servers"
+	aiEnabledKey               = "ai.enabled"
+	aiDefaultAgentKey          = "ai.defaultAgent"
+	aiAgentsKey                = "ai.agents"
 	defaultUpdateCheckInterval = "6h"
 )
 
@@ -78,6 +81,9 @@ var fields = [...]settingField{
 	field("terminal.env", func(s *Settings) *map[string]string { return &s.TerminalEnv }, validateTerminalEnv),
 	field(lspServersKey, func(s *Settings) *map[string]LSPServer { return &s.LSPServers }, validateLSPServers),
 	field("lsp.enabled", func(s *Settings) *bool { return &s.LSPEnabled }, nil),
+	field(aiEnabledKey, func(s *Settings) *bool { return &s.AIEnabled }, nil),
+	field(aiDefaultAgentKey, func(s *Settings) *string { return &s.AIDefaultAgent }, validateAIDefaultAgent),
+	field(aiAgentsKey, func(s *Settings) *map[string]AIAgent { return &s.AIAgents }, validateAIAgents),
 	field("update.autoCheck", func(s *Settings) *bool { return &s.UpdateAutoCheck }, nil),
 	enumField("update.checkInterval", func(s *Settings) *string { return &s.UpdateCheckInterval }, updateCheckIntervals...),
 }
@@ -154,6 +160,10 @@ func normalizeCollections(value any) any {
 	case map[string]LSPServer:
 		if value == nil {
 			return map[string]LSPServer{}
+		}
+	case map[string]AIAgent:
+		if value == nil {
+			return map[string]AIAgent{}
 		}
 	}
 	return value

@@ -29,6 +29,8 @@ func (file document) editCommentedSetting(property property, value json.RawMessa
 			equivalent = equivalentString
 		case lspServersKey:
 			equivalent = equivalentLSPServer
+		case aiAgentsKey:
+			equivalent = equivalentAIAgent
 		}
 		if equivalent != nil {
 			edited, ok := editMapEntries(file.source[property.valueStart:property.end], value, equivalent)

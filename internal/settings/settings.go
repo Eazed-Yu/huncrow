@@ -4,6 +4,7 @@ package settings
 import (
 	"errors"
 	"io/fs"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -81,6 +82,9 @@ type Settings struct {
 	TerminalEnv            map[string]string
 	LSPServers             map[string]LSPServer
 	LSPEnabled             bool
+	AIEnabled              bool
+	AIDefaultAgent         string
+	AIAgents               map[string]AIAgent
 	UpdateAutoCheck        bool
 	UpdateCheckInterval    string
 
@@ -127,6 +131,8 @@ func Defaults() Settings {
 		TerminalEnv:            map[string]string{},
 		LSPServers:             map[string]LSPServer{},
 		LSPEnabled:             true,
+		AIEnabled:              true,
+		AIAgents:               map[string]AIAgent{},
 		UpdateAutoCheck:        true,
 		UpdateCheckInterval:    defaultUpdateCheckInterval,
 
@@ -134,6 +140,25 @@ func Defaults() Settings {
 		GitDetectSubmodules:       true,
 		GitIgnoredRepositories:    []string{},
 	}
+}
+
+// Clone returns an independent copy of the snapshot and its mutable fields.
+func (s Settings) Clone() Settings {
+	s.ColorCustomizations = maps.Clone(s.ColorCustomizations)
+	s.FilesExclude = slices.Clone(s.FilesExclude)
+	s.SearchExclude = slices.Clone(s.SearchExclude)
+	s.GitIgnoredRepositories = slices.Clone(s.GitIgnoredRepositories)
+	s.GitHostingKind = maps.Clone(s.GitHostingKind)
+	s.TerminalEnv = maps.Clone(s.TerminalEnv)
+	s.LSPServers = maps.Clone(s.LSPServers)
+	for name, server := range s.LSPServers {
+		s.LSPServers[name] = server.Clone()
+	}
+	s.AIAgents = maps.Clone(s.AIAgents)
+	for id, agent := range s.AIAgents {
+		s.AIAgents[id] = agent.Clone()
+	}
+	return s
 }
 
 // UpdateInterval returns the configured update check interval, or six hours if unsupported.
@@ -198,11 +223,16 @@ type KeyInfo struct {
 	Enum    []string
 }
 
-// Keys returns settings metadata in a stable order.
+// Keys returns metadata for the settings page in a stable order.
+// AI agent settings are currently available through JSONC.
 func Keys() []KeyInfo {
 	defaults := Defaults()
 	keys := make([]KeyInfo, 0, len(fields))
 	for _, field := range fields {
+		switch field.key {
+		case aiEnabledKey, aiDefaultAgentKey, aiAgentsKey:
+			continue
+		}
 		keys = append(keys, KeyInfo{field.key, string(defaultJSON(field, &defaults)), slices.Clone(field.enum)})
 	}
 	return keys

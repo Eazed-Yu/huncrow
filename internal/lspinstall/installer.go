@@ -1,4 +1,4 @@
-// Package lspinstall installs language servers into the application's data directory.
+// Package lspinstall installs language servers and ACP adapters into the application's data directory.
 package lspinstall
 
 import (
@@ -65,8 +65,8 @@ type Progress struct {
 	Done, Total int64
 }
 
-// Installer installs language servers under Root. Its methods are safe for
-// concurrent use, and operations on the same server are serialized. Use one
+// Installer installs packages under Root. Its methods are safe for
+// concurrent use, and operations on the same package are serialized. Use one
 // Installer per root.
 type Installer struct {
 	root     string
@@ -237,6 +237,7 @@ func (in *Installer) populate(ctx context.Context, input stageInput, report func
 			return pendingInstall{}, nil, err
 		}
 		pending.entry, pending.node, release = filepath.FromSlash(spec.entry), node, unpin
+		pending.args = spec.args
 	}
 	return pending, release, nil
 }

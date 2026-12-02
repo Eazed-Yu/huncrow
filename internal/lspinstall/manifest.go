@@ -14,6 +14,7 @@ type packageSpec struct {
 	assets         map[string]asset
 	packages       []string
 	entry, minNode string
+	args           []string // Arguments after the npm entry point.
 }
 
 type asset struct {
@@ -28,6 +29,8 @@ const (
 	pyrightVersion      = "1.1.414"
 	tsServerVersion     = "6.1.0"
 	typescriptVersion   = "6.0.3"
+	claudeACPVersion    = "0.114.0"
+	codexACPVersion     = "2.13.0"
 )
 
 // Archive digests come from the GitHub release asset metadata or Node's
@@ -63,6 +66,7 @@ var manifest = map[string]packageSpec{
 		packages: []string{"pyright@" + pyrightVersion},
 		entry:    "node_modules/pyright/langserver.index.js",
 		minNode:  "14.0.0",
+		args:     []string{"--stdio"},
 	},
 	"typescript-language-server": {
 		version:  tsServerVersion,
@@ -70,10 +74,36 @@ var manifest = map[string]packageSpec{
 		packages: []string{"typescript-language-server@" + tsServerVersion, "typescript@" + typescriptVersion},
 		entry:    "node_modules/typescript-language-server/lib/cli.mjs",
 		minNode:  "22.22.2",
+		args:     []string{"--stdio"},
 	},
 	"gopls": {
 		version: "v0.24.0",
 		kind:    kindGo,
+	},
+	"claude-agent-acp": {
+		version: claudeACPVersion,
+		kind:    kindArchive,
+		assets: map[string]asset{
+			// The ACP registry lists the Darwin and Linux digests. The GitHub
+			// release also provides Windows assets and declares all asset sizes.
+			"darwin/arm64":     claudeACPAsset("darwin-arm64", "zip", "claude-agent-acp", "d4067e15c865a7a1fdd0025bfd1623201378b7eae678402e2393c5a6a11aa508", 218393770),
+			"darwin/amd64":     claudeACPAsset("darwin-x64", "zip", "claude-agent-acp", "8c31a27c7f9a1784b557dbee3bccdd5c38727c58e94cebe95bda0b5b195c61b9", 229445376),
+			"linux/arm64/gnu":  claudeACPAsset("linux-arm64", "tar.gz", "claude-agent-acp", "bca4bd38c506ee625bb9b596c97cd943618ea242df36bd8d4a781b9c610379a0", 237010408),
+			"linux/amd64/gnu":  claudeACPAsset("linux-x64", "tar.gz", "claude-agent-acp", "330fdfdccb85218f0d301589cb0743a40685578092b7fc67e21601bc6a017ad1", 240819985),
+			"linux/arm64/musl": claudeACPAsset("linux-arm64-musl", "tar.gz", "claude-agent-acp", "301ee7421c0a87f5936549f4f8ca08326ba3739fdcb12339ff235a7efbd72ac5", 225962865),
+			"linux/amd64/musl": claudeACPAsset("linux-x64-musl", "tar.gz", "claude-agent-acp", "05c2258785f93ae65b7b7f24a7a6ff3d93ac8049c1cc62f3021c2ad06614f045", 229251073),
+			"windows/arm64":    claudeACPAsset("windows-arm64", "zip", "claude-agent-acp.exe", "936546505cc67d15a15374af328a230a43ae211f6ed7a461fb5d6d41eb8ee516", 241545840),
+			"windows/amd64":    claudeACPAsset("windows-x64", "zip", "claude-agent-acp.exe", "153aeaa2e63288eb9241fe76c99723f25e9d50559a852bc1f589a3c0396bc1b4", 250243356),
+		},
+	},
+	"codex-acp": {
+		version:  codexACPVersion,
+		kind:     kindNPM,
+		packages: []string{"@agentclientprotocol/codex-acp@" + codexACPVersion},
+		entry:    "node_modules/@agentclientprotocol/codex-acp/dist/index.js",
+		// The package omits engines.node. Use the Node 24 line tested by
+		// upstream, which supports Zstandard decompression for session replay.
+		minNode: "24.0.0",
 	},
 	"node": {
 		version: nodeVersion,
@@ -101,6 +131,11 @@ func rustAnalyzerAsset(triple, format, executable, digest string, size int64) as
 func clangdAsset(platform, executable, digest string, size int64) asset {
 	const prefix = "https://github.com/clangd/clangd/releases/download/" + clangdVersion + "/clangd-"
 	return asset{prefix + platform + "-" + clangdVersion + ".zip", digest, "zip", "clangd_" + clangdVersion + "/bin/" + executable, size}
+}
+
+func claudeACPAsset(platform, format, executable, digest string, size int64) asset {
+	const prefix = "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v" + claudeACPVersion + "/claude-agent-acp-"
+	return asset{prefix + platform + "." + format, digest, format, executable, size}
 }
 
 func nodeAsset(platform, format, executable, digest string, size int64) asset {

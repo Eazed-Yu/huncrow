@@ -1,0 +1,209 @@
+package settings
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+)
+
+func TestLoadAIAgentSettings(t *testing.T) {
+	defaults := Defaults()
+	if !defaults.AIEnabled || defaults.AIDefaultAgent != "" || defaults.AIAgents == nil || len(defaults.AIAgents) != 0 {
+		t.Fatalf("AI defaults = %t, %q, %v", defaults.AIEnabled, defaults.AIDefaultAgent, defaults.AIAgents)
+	}
+	path := writeSettings(t, `{
+  "ai.enabled": false,
+  "ai.defaultAgent": "my.agent_1",
+  "ai.agents": {
+    "claude-code": { "disabled": false },
+    "codex": { "env": {"CODEX_HOME": "/tmp/codex",}, },
+    "my.agent_1": { "name": "My Agent", "command": ["example", "--acp", "",], "disabled": true },
+  },
+}`)
+	defaults.AIEnabled = false
+	defaults.AIDefaultAgent = "my.agent_1"
+	defaults.AIAgents[AIAgentClaudeCode] = AIAgent{}
+	defaults.AIAgents[AIAgentCodex] = AIAgent{Env: map[string]string{"CODEX_HOME": "/tmp/codex"}}
+	defaults.AIAgents["my.agent_1"] = AIAgent{Name: "My Agent", Command: []string{"example", "--acp", ""}, Disabled: true}
+	assertLoadedSettings(t, path, defaults, nil)
+}
+
+func TestAIAgentSettingsAreJSONCOnly(t *testing.T) {
+	for _, key := range Keys() {
+		switch key.Key {
+		case aiEnabledKey, aiDefaultAgentKey, aiAgentsKey:
+			t.Errorf("JSONC-only setting %s appears in settings page metadata", key.Key)
+		}
+	}
+}
+
+func TestLoadInvalidAIAgentSettings(t *testing.T) {
+	for _, test := range []struct{ key, value, message string }{
+		{aiEnabledKey, `"no"`, "cannot unmarshal"},
+		{aiDefaultAgentKey, `"Codex"`, "agent ID"},
+		{aiAgentsKey, `null`, "null is not supported"},
+		{aiAgentsKey, `{"codex":{"env":{"NAME":null}}}`, "null is not supported"},
+		{aiAgentsKey, `{"":{}}`, ".id"},
+		{aiAgentsKey, `{"../agent":{}}`, ".id"},
+		{aiAgentsKey, `{"my-agent":{"disabled":true}}`, "custom agents require a command"},
+		{aiAgentsKey, `{"my-agent":{"command":[]}}`, "custom agents require a command"},
+		{aiAgentsKey, `{"codex":{"command":[""]}}`, "non-empty executable"},
+		{aiAgentsKey, `{"codex":{"command":["codex","\u0000"]}}`, "arguments without NUL"},
+		{aiAgentsKey, `{"codex":{"env":{"":"value"}}}`, "variable names"},
+		{aiAgentsKey, `{"codex":{"env":{"BAD=NAME":"value"}}}`, "variable names"},
+	} {
+		t.Run(test.key+"/"+test.value, func(t *testing.T) {
+			path := writeSettings(t, "{\n  \""+test.key+"\": "+test.value+"\n}")
+			assertLoadedSettings(t, path, Defaults(), []string{test.key})
+			_, warnings, _ := Load(path)
+			if warnings[0].Line != 2 || !strings.Contains(warnings[0].Msg, test.message) {
+				t.Fatalf("warning = %+v, want line 2 with %q", warnings[0], test.message)
+			}
+		})
+	}
+}
+
+func TestCloneAIAgentSettings(t *testing.T) {
+	set := Defaults()
+	set.AIAgents["custom"] = AIAgent{Command: []string{"original"}, Env: map[string]string{"MODE": "original"}}
+	clone := set.Clone()
+	clone.AIAgents["custom"].Command[0] = "changed"
+	clone.AIAgents["custom"].Env["MODE"] = "changed"
+	delete(clone.AIAgents, "custom")
+	agent := set.AIAgents["custom"]
+	if agent.Command[0] != "original" || agent.Env["MODE"] != "original" || len(Defaults().AIAgents) != 0 {
+		t.Fatalf("clone or defaults shared AI agent data: %+v", agent)
+	}
+}
+
+func TestSaveAIAgentPreservesJSONC(t *testing.T) {
+	const source = `// Workbench settings
+{
+  "ai.enabled": true, // keep explicit default
+  "ai.agents": {
+    "claude-code" : {"disabled": false}, // keep preset format
+    "custom": {
+      "command": ["old"], // keep command comment
+    }, // keep custom note
+  },
+  "editor.tabSize": 99, // keep invalid unrelated setting
+  "future.option": [ "preserved", ],
+}
+`
+	path := writeSettings(t, source)
+	want := Defaults()
+	want.AIAgents[AIAgentClaudeCode] = AIAgent{}
+	want.AIAgents["custom"] = AIAgent{Command: []string{"new", "--acp"}, Env: map[string]string{"MODE": "fast"}}
+	want.AIDefaultAgent = "custom"
+	if err := SaveAIAgent(path, "custom", want.AIAgents["custom"]); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveAIDefaultAgent(path, "custom"); err != nil {
+		t.Fatal(err)
+	}
+	warningKeys := []string{"editor.tabSize", "future.option"}
+	assertLoadedSettings(t, path, want, warningKeys)
+	if err := RemoveAIAgent(path, "custom"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveAIDefaultAgent(path, ""); err != nil {
+		t.Fatal(err)
+	}
+	delete(want.AIAgents, "custom")
+	want.AIDefaultAgent = ""
+	assertLoadedSettings(t, path, want, warningKeys)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kept := range []string{
+		`// Workbench settings`, `"ai.enabled": true, // keep explicit default`,
+		`"claude-code" : {"disabled": false}, // keep preset format`,
+		`// keep command comment`, `// keep custom note`,
+		`"editor.tabSize": 99, // keep invalid unrelated setting`, `"future.option": [ "preserved", ],`,
+	} {
+		if !strings.Contains(string(data), kept) {
+			t.Errorf("saved file lost %q:\n%s", kept, data)
+		}
+	}
+}
+
+func TestSaveAISettingsFromSnapshot(t *testing.T) {
+	const source = `{"ai.agents":{"codex":{"disabled":false},"custom":{"command":["old"]}}}`
+	path := writeSettings(t, source)
+	set := Defaults()
+	set.AIAgents[AIAgentCodex] = AIAgent{}
+	set.AIAgents["custom"] = AIAgent{Command: []string{"new"}}
+	saveAndCheck(t, path, set, strings.Replace(source, `"old"`, `"new"`, 1))
+	assertLoadedSettings(t, path, set, nil)
+}
+
+func TestSaveAIAgentReplacesInvalidOverride(t *testing.T) {
+	path := writeSettings(t, `{"ai.agents":{"codex":{"disabled":null}}}`)
+	if err := SaveAIAgent(path, AIAgentCodex, AIAgent{}); err != nil {
+		t.Fatal(err)
+	}
+	want := Defaults()
+	want.AIAgents[AIAgentCodex] = AIAgent{}
+	assertLoadedSettings(t, path, want, nil)
+}
+
+func TestSaveAISettingsMissingAndInvalidFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.jsonc")
+	if err := RemoveAIAgent(path, "custom"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("removing a missing agent created a settings file: %v", err)
+	}
+	if err := SaveAIAgent(path, AIAgentKimi, AIAgent{Disabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	want := Defaults()
+	want.AIAgents[AIAgentKimi] = AIAgent{Disabled: true}
+	want.AIAgents["custom"] = AIAgent{Command: []string{"example"}}
+	if err := SaveAIAgent(path, "custom", want.AIAgents["custom"]); err != nil {
+		t.Fatal(err)
+	}
+	assertLoadedSettings(t, path, want, nil)
+	if err := SaveAIAgent(path, "custom", AIAgent{}); err == nil || !strings.Contains(err.Error(), ".command") {
+		t.Fatalf("saving invalid agent = %v, want command validation error", err)
+	}
+	assertLoadedSettings(t, path, want, nil)
+	for _, id := range []string{AIAgentKimi, "custom"} {
+		if err := RemoveAIAgent(path, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertLoadedSettings(t, path, Defaults(), nil)
+
+	const malformed = "{ /* keep original file */\n"
+	path = writeSettings(t, malformed)
+	if err := SaveAIDefaultAgent(path, AIAgentKimi); err == nil {
+		t.Fatal("saving into a malformed file succeeded")
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != malformed {
+		t.Fatalf("malformed file changed: %s, %v", data, err)
+	}
+}
+
+func TestSaveAISettingsRejectsConcurrentChange(t *testing.T) {
+	path := writeSettings(t, "{}\n")
+	err := updateAISetting(path, aiDefaultAgentKey, func(json.RawMessage) (json.RawMessage, error) {
+		if err := SaveAIAgent(path, AIAgentCodex, AIAgent{Disabled: true}); err != nil {
+			return nil, err
+		}
+		return json.Marshal(AIAgentKimi)
+	})
+	if !errors.Is(err, fsutil.ErrDestinationChanged) {
+		t.Fatalf("saving from stale source = %v, want destination changed error", err)
+	}
+	want := Defaults()
+	want.AIAgents[AIAgentCodex] = AIAgent{Disabled: true}
+	assertLoadedSettings(t, path, want, nil)
+}

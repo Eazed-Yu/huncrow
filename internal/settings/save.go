@@ -152,7 +152,8 @@ func (file document) editProperty(property property, field settingField, value j
 	if value != nil && equivalentValue(property.value, field, value) {
 		return nil, true
 	}
-	if isColorSetting(property.key) || property.key == gitHostingKindKey || property.key == lspServersKey {
+	switch property.key {
+	case colorThemeKey, colorCustomizationsKey, gitHostingKindKey, lspServersKey, aiEnabledKey, aiDefaultAgentKey, aiAgentsKey:
 		return file.editCommentedSetting(property, value)
 	}
 	start := property.start

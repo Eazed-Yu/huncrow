@@ -15,9 +15,10 @@ import (
 )
 
 const (
-	testProcessEnv = "HUNCROW_LSPINSTALL_TEST_PROCESS"
-	testNPMEntry   = "node_modules/pyright/langserver.index.js"
-	testArgsFile   = "test-invocation.json"
+	testProcessEnv    = "HUNCROW_LSPINSTALL_TEST_PROCESS"
+	testNPMEntry      = "node_modules/pyright/langserver.index.js"
+	testCodexNPMEntry = "node_modules/@agentclientprotocol/codex-acp/dist/index.js"
+	testArgsFile      = "test-invocation.json"
 )
 
 type testInvocation struct {
@@ -56,7 +57,11 @@ func runInstallerTestProcess(mode string) error {
 		return writeInstallerInvocation(filepath.Dir(call.GOBIN), call)
 	case len(args) > 4 && filepath.Base(args[0]) == "npm-cli.js" && args[1] == "install" && args[2] == "--prefix":
 		prefix := args[3]
-		if err := writeInstallerTestFile(filepath.Join(prefix, filepath.FromSlash(testNPMEntry)), []byte("lsp entry")); err != nil {
+		entry := testNPMEntry
+		if strings.HasPrefix(args[len(args)-1], "@agentclientprotocol/codex-acp@") {
+			entry = testCodexNPMEntry
+		}
+		if err := writeInstallerTestFile(filepath.Join(prefix, filepath.FromSlash(entry)), []byte("npm entry")); err != nil {
 			return err
 		}
 		return writeInstallerInvocation(prefix, call)
@@ -227,7 +232,7 @@ func newInstallerNPMTest(t *testing.T, version string) (*Installer, packageSpec,
 		"PATH=" + bin, testProcessEnv + "=ok", "HUNCROW_LSPINSTALL_TEST_NODE_VERSION=" + version,
 		"npm_config_registry=https://registry.invalid", "GORACE=atexit_sleep_ms=0",
 	}})
-	npmSpec := packageSpec{kind: kindNPM, version: "1.2.3", packages: []string{"pyright@1.2.3", "typescript@6.0.3"}, entry: testNPMEntry, minNode: "14.0.0"}
+	npmSpec := packageSpec{kind: kindNPM, version: "1.2.3", packages: []string{"pyright@1.2.3", "typescript@6.0.3"}, entry: testNPMEntry, minNode: "14.0.0", args: []string{"--stdio"}}
 	in.packages = map[string]packageSpec{"pyright": npmSpec, "other": npmSpec,
 		"node": installerArchive(platform, "v26.14.0", asset{executable: testExecutable("node"), size: 64}),
 	}
