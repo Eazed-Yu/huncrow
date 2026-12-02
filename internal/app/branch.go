@@ -308,7 +308,7 @@ func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchIt
 		}
 		if row.Index == b.sel {
 			color = p.AccentText
-			r.TextColor(p.AccentText)
+			r.TextColor(p.AccentText).Background(p.Select)
 		}
 		r.Label(title).Children(func() {
 			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(color).Shrink(0)

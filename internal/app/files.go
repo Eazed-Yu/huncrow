@@ -304,6 +304,7 @@ func (w *Workbench) treeRootRow(c *ui.Context, p *theme.Palette, root string) {
 		color = p.Text
 	}
 	if selected {
+		row.Background(p.Select)
 		color = p.AccentText
 	}
 	if _, ok := ui.DragOver[treeDrag](row); ok {
@@ -458,7 +459,7 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 func (w *Workbench) treeInput(c *ui.Context, p *theme.Palette, ed *treeEdit) {
 	in := ui.TextInputBase(c, &ed.text).Bind(&ed.input).Grow(1).MinWidth(0).Height(theme.TreeInputHeight).
 		Padding(0, theme.Space4).Radius(theme.RadiusS).Background(p.Elev).Border(theme.Hairline, p.Accent).
-		FontSize(theme.FontBody).TextColor(p.Text).Label(editLabel(ed.kind)).AutoFocus()
+		FontSize(theme.FontBody).TextColor(p.Text).CaretColor(p.Accent).Label(editLabel(ed.kind)).AutoFocus()
 	if !ed.selected {
 		ed.selected = true
 		stem := ed.text

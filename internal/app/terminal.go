@@ -489,6 +489,7 @@ func (w *Workbench) termCapsule(c *ui.Context, p *theme.Palette, s *termSession)
 	}
 	color := p.Text2
 	if on {
+		b.Background(p.Select)
 		color = p.Text
 	}
 	if s.exited {

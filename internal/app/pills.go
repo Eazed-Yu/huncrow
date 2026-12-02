@@ -34,6 +34,7 @@ func Pills(c *ui.Context, label string, selected *int, items []Pill) ui.Element 
 				seg.Background(p.Hover)
 			}
 			if on {
+				seg.Background(p.Select)
 				color = p.AccentText
 			}
 			if it.Count > 0 {

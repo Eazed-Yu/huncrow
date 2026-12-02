@@ -261,6 +261,7 @@ func (w *Workbench) defPickerView(c *ui.Context, p *theme.Palette, anchor ui.Ele
 				}
 				color := p.Text
 				if i == dp.sel {
+					b.Background(p.Select)
 					color = p.AccentText
 				}
 				b.Children(func() {

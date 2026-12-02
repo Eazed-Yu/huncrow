@@ -635,6 +635,7 @@ func (w *Workbench) renderCompletions(t *docTab, c *ui.Context, panel ui.Element
 					iconColor := completionKindColor(kind, p)
 					if i == selected {
 						iconColor = p.AccentText
+						row.Background(p.Select)
 					}
 					row.Children(func() {
 						ui.Icon(c, completionKindIcon(kind)).FontSize(theme.CompletionIconSize).

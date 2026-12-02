@@ -610,6 +610,7 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 		if it.disabled {
 			color = p.Text3
 		} else if idx == o.sel {
+			b.Background(p.Select)
 			color, iconColor = p.AccentText, p.AccentText
 		}
 		b.Children(func() {

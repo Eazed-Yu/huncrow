@@ -300,6 +300,7 @@ func (w *Workbench) settingsView(c *ui.Context, p *theme.Palette) {
 					color = p.Text
 				}
 				if on {
+					b.Background(p.Select)
 					color = p.AccentText
 				}
 				b.Children(func() {
@@ -706,6 +707,7 @@ func selectControl(c *ui.Context, p *theme.Palette, label string, value *string,
 				item.Background(p.Hover)
 			}
 			if v == *value {
+				item.Background(p.Select)
 				color = p.AccentText
 			}
 			item.Children(func() { ui.Text(c, display(v)).FontSize(theme.FontUI).TextColor(color) })
