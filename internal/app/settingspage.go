@@ -457,12 +457,22 @@ func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyI
 			})
 			if !wide {
 				ui.Row(c).Shrink(0).Justify(ui.End).Children(func() { w.settingControl(c, p, k) })
+			} else {
+				w.settingHeaderActions(c, p, k.Key)
 			}
 		})
 		if wide {
 			w.settingControl(c, p, k)
 		}
 	})
+}
+
+func (w *Workbench) settingHeaderActions(c *ui.Context, _ *theme.Palette, key string) {
+	if key == "lsp.servers" {
+		ui.Row(c.Key("actions")).Shrink(0).Gap(theme.Space4).AlignItems(ui.Center).AlignSelf(ui.Start).Children(func() {
+			w.lspServersHeaderActions(c)
+		})
+	}
 }
 
 // settingControl is the control of a setting, by its kind: a switch, a

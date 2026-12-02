@@ -57,14 +57,15 @@ func TestLSPInstallSnapshotGeneration(t *testing.T) {
 
 func TestLSPInstallCompletionRefreshesSnapshot(t *testing.T) {
 	root := t.TempDir()
+	env := []string{"PATH=" + t.TempDir()}
 	installer := lspinstall.New(lspinstall.Options{
-		Root: root, Env: []string{"PATH=" + t.TempDir()},
+		Root: root, Env: env,
 		Platform: lspinstall.Platform{GOOS: "darwin", GOARCH: "arm64"},
 	})
 	state := &lspInstallState{
-		epoch:      &lspInstallEpoch{ctx: t.Context(), installer: installer},
+		epoch:      &lspInstallEpoch{env: env, ctx: t.Context(), installer: installer},
 		refreshGen: 1,
-		snapshot:   readLSPInstallSnapshot(t.Context(), installer),
+		snapshot:   readLSPInstallSnapshot(t.Context(), installer, env, nil),
 		jobs:       map[string]lspInstallJob{"clangd": {gen: 1, action: lspInstallRun}},
 	}
 	if len(state.snapshot.commands) != 0 {
@@ -90,7 +91,7 @@ func TestLSPInstallCompletionRefreshesSnapshot(t *testing.T) {
 	if state.refreshGen != 2 || !state.jobs["clangd"].finished {
 		t.Fatalf("installation completion did not queue a fresh read: generation=%d, jobs=%v", state.refreshGen, state.jobs)
 	}
-	snapshot := readLSPInstallSnapshot(t.Context(), installer)
+	snapshot := readLSPInstallSnapshot(t.Context(), installer, env, nil)
 	if got := snapshot.servers["clangd"]; got.installed.Version != "fixture" || !got.update || !got.available.Supported {
 		t.Fatalf("refreshed clangd = %+v, want an installed version with an update", got)
 	}
@@ -182,6 +183,8 @@ func TestLSPInstallCommandSources(t *testing.T) {
 
 func TestLSPInstallActions(t *testing.T) {
 	available := lspInstallServer{available: lspinstall.Availability{Supported: true}}
+	availableOnPath := available
+	availableOnPath.onPath = true
 	update := available
 	update.update = true
 	unsupported := lspInstallServer{available: lspinstall.Availability{Reason: lspinstall.ReasonNeedsGo}, update: true}
@@ -193,7 +196,9 @@ func TestLSPInstallActions(t *testing.T) {
 		want   lspInstallAction
 	}{
 		{"available", lsp.ServerSpec{Builtin: true}, available, lspInstallJob{}, lspInstallRun},
+		{"available on path", lsp.ServerSpec{Builtin: true}, availableOnPath, lspInstallJob{}, 0},
 		{"installed", lsp.ServerSpec{Builtin: true, Source: lsp.SourceInstalled}, available, lspInstallJob{}, lspInstallRemove},
+		{"installed on path", lsp.ServerSpec{Builtin: true, Source: lsp.SourceInstalled}, availableOnPath, lspInstallJob{}, lspInstallRemove},
 		{"new version", lsp.ServerSpec{Builtin: true, Source: lsp.SourceInstalled}, update, lspInstallJob{}, lspInstallUpdate | lspInstallRemove},
 		{"unsupported", lsp.ServerSpec{Builtin: true}, unsupported, lspInstallJob{}, 0},
 		{"unsupported update", lsp.ServerSpec{Builtin: true, Source: lsp.SourceInstalled}, unsupported, lspInstallJob{}, lspInstallRemove},
@@ -209,6 +214,29 @@ func TestLSPInstallActions(t *testing.T) {
 				t.Errorf("actions = %03b, want %03b", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestLSPInstallSnapshotOnPath(t *testing.T) {
+	binDir := t.TempDir()
+	name := "gopls"
+	if os.PathSeparator == '\\' {
+		name += ".exe"
+	}
+	if err := os.WriteFile(filepath.Join(binDir, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	env := []string{"PATH=" + binDir}
+	installer := lspinstall.New(lspinstall.Options{
+		Root: t.TempDir(), Env: env,
+		Platform: lspinstall.Platform{GOOS: "darwin", GOARCH: "arm64"},
+	})
+	snapshot := readLSPInstallSnapshot(t.Context(), installer, env, lsp.Builtin())
+	if !snapshot.servers["gopls"].onPath {
+		t.Fatal("gopls on PATH was not marked as onPath")
+	}
+	if snapshot.servers["clangd"].onPath {
+		t.Fatal("missing clangd was marked as onPath")
 	}
 }
 

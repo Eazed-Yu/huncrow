@@ -16,6 +16,7 @@ import (
 // menuEntry describes one item, separator, section header, or search box
 // in a custom-drawn popup or context menu.
 type menuEntry struct {
+	Key        string
 	Action     string
 	Icon       *ui.SVG
 	Image      ui.ImageSource
@@ -329,7 +330,11 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 				MaxHeight(opts.MaxHeight).Padding(0, theme.ScrollbarGutter, 0, 0).Rows(func(row ui.ListRow) {
 				idx := row.Index
 				ui.Column(row.Context).Padding(theme.Space1, 0).AlignItems(ui.Stretch).Children(func() {
-					r := w.menuItemRow(row.Context, p, items[idx], idx, false, hasIcons, row.Hovered(), &curPtrHover)
+					rc := row.Context
+					if items[idx].Key != "" {
+						rc = rc.Key(items[idx].Key)
+					}
+					r := w.menuItemRow(rc, p, items[idx], idx, false, hasIcons, row.Hovered(), &curPtrHover)
 					if idx == m.hi && !items[idx].Disabled && !m.inSub {
 						panel.ActiveDescendant(r)
 					}
@@ -339,7 +344,11 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 		}
 		buildRows := func() {
 			for i, e := range items {
-				r := w.menuItemRow(c.Key(i), p, e, i, false, hasIcons, false, &curPtrHover)
+				rc := c.Key(i)
+				if e.Key != "" {
+					rc = c.Key(e.Key)
+				}
+				r := w.menuItemRow(rc, p, e, i, false, hasIcons, false, &curPtrHover)
 				if i == m.hi && !e.Disabled && !m.inSub {
 					panel.ActiveDescendant(r)
 				}

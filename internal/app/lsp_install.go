@@ -96,6 +96,7 @@ func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch) {
 	s.refreshGen++
 	gen, epoch := s.refreshGen, s.epoch
 	installer, root := epoch.installer, filepath.Join(w.opts.UserData, "lsp")
+	specs := lsp.Specs(w.set.LSPServers)
 	epoch.workers.Go(func() {
 		if previous != nil {
 			previous.workers.Wait()
@@ -115,7 +116,7 @@ func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch) {
 				}
 			})
 		}
-		snapshot := readLSPInstallSnapshot(epoch.ctx, installer)
+		snapshot := readLSPInstallSnapshot(epoch.ctx, installer, epoch.env, specs)
 		w.update(func() {
 			if fresh, restart := s.applySnapshot(gen, snapshot); fresh {
 				epoch.installer = installer
@@ -125,13 +126,23 @@ func (w *Workbench) refreshLSPInstall(previous *lspInstallEpoch) {
 	})
 }
 
-func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer) lspInstallSnapshot {
+func readLSPInstallSnapshot(ctx context.Context, installer *lspinstall.Installer, env []string, specs []lsp.ServerSpec) lspInstallSnapshot {
+	if len(specs) == 0 {
+		specs = lsp.Builtin()
+	}
 	snapshot := lspInstallSnapshot{servers: make(map[string]lspInstallServer), commands: make(map[string][]string)}
-	for _, spec := range lsp.Builtin() {
+	for _, spec := range specs {
+		if !spec.Builtin {
+			continue
+		}
 		if ctx.Err() != nil {
 			break
 		}
-		server := lspInstallServer{available: installer.Available(spec.Name)}
+		_, err := lsp.LookCommand(env, spec)
+		server := lspInstallServer{
+			available: installer.Available(spec.Name),
+			onPath:    err == nil,
+		}
 		// For npm servers Available.Size only counts a possible Node download.
 		if spec.Name == "pyright" || spec.Name == "typescript-language-server" {
 			server.available.Size = 0

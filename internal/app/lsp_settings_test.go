@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"reflect"
 	"slices"
@@ -10,7 +11,9 @@ import (
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/lsp"
+	"github.com/Licoy/huncrow/internal/lspinstall"
 	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -177,5 +180,204 @@ func TestLSPServerSettingsSearch(t *testing.T) {
 		if want := query != "missing query"; got != want {
 			t.Errorf("lsp.servers search for %q = %t, want %t", query, got, want)
 		}
+	}
+}
+
+func TestLSPServerStatusFor(t *testing.T) {
+	p := &theme.Light
+	builtin := lsp.ServerSpec{Name: "gopls", Builtin: true, Command: []string{"gopls"}}
+	disabled := builtin
+	disabled.Disabled = true
+	customNoCmd := lsp.ServerSpec{Name: "lua-ls"}
+	needsGo := lspInstallServer{available: lspinstall.Availability{Reason: lspinstall.ReasonNeedsGo}}
+
+	for _, tc := range []struct {
+		name     string
+		spec     lsp.ServerSpec
+		server   lspInstallServer
+		job      lspInstallJob
+		failure  lspInstallFailure
+		statuses []lsp.ServerStatus
+		active   bool
+		wantKind lspStatusKind
+		wantTip  string
+		wantSpin bool
+	}{
+		{
+			name:     "disabled hides status",
+			spec:     disabled,
+			statuses: []lsp.ServerStatus{{Name: "gopls", State: lsp.Ready}},
+			active:   true,
+			wantKind: lspStatusNone,
+		},
+		{
+			name:     "stopped hides status",
+			spec:     builtin,
+			statuses: []lsp.ServerStatus{{Name: "gopls", State: lsp.Stopped}},
+			active:   true,
+			wantKind: lspStatusNone,
+		},
+		{
+			name:     "no manager status hides status",
+			spec:     builtin,
+			active:   true,
+			wantKind: lspStatusNone,
+		},
+		{
+			name:     "inactive workspace hides runtime status",
+			spec:     builtin,
+			statuses: []lsp.ServerStatus{{Name: "gopls", State: lsp.Ready}},
+			active:   false,
+			wantKind: lspStatusNone,
+		},
+		{
+			name:     "custom without command",
+			spec:     customNoCmd,
+			active:   false,
+			wantKind: lspStatusNoCommand,
+		},
+		{
+			name:     "running",
+			spec:     builtin,
+			statuses: []lsp.ServerStatus{{Name: "gopls", State: lsp.Ready}},
+			active:   true,
+			wantKind: lspStatusRunning,
+		},
+		{
+			name:     "starting",
+			spec:     builtin,
+			statuses: []lsp.ServerStatus{{Name: "gopls", State: lsp.Starting}},
+			active:   true,
+			wantKind: lspStatusStarting,
+			wantSpin: true,
+		},
+		{
+			name:     "missing uses install reason tooltip",
+			spec:     builtin,
+			server:   needsGo,
+			statuses: []lsp.ServerStatus{{Name: "gopls", State: lsp.Missing, Err: "not found"}},
+			active:   true,
+			wantKind: lspStatusMissing,
+			wantTip:  locales.LspInstallNeedsGo(),
+		},
+		{
+			name:     "crashed uses error tooltip",
+			spec:     builtin,
+			statuses: []lsp.ServerStatus{{Name: "gopls", State: lsp.Crashed, Err: "exit status 2"}},
+			active:   true,
+			wantKind: lspStatusCrashed,
+			wantTip:  "exit status 2",
+		},
+		{
+			name:     "installing overrides status",
+			spec:     disabled,
+			job:      lspInstallJob{action: lspInstallRun, cancel: func() {}},
+			active:   false,
+			wantKind: lspStatusProgress,
+			wantTip:  locales.LspInstallPreparing(),
+			wantSpin: true,
+		},
+		{
+			name:     "install failure",
+			spec:     builtin,
+			failure:  lspInstallFailure{action: lspInstallRun, err: errors.New("boom")},
+			active:   false,
+			wantKind: lspStatusInstallError,
+			wantTip:  "boom",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := lspServerStatusFor(tc.spec, tc.server, tc.job, tc.failure, tc.statuses, tc.active)
+			if got.kind != tc.wantKind || got.tooltip != tc.wantTip || got.spinner != tc.wantSpin {
+				t.Errorf("got %+v, want kind=%v tip=%q spin=%v", got, tc.wantKind, tc.wantTip, tc.wantSpin)
+			}
+			if tc.wantKind != lspStatusNone && got.text == "" {
+				t.Errorf("expected non-empty status text for kind %v", tc.wantKind)
+			}
+		})
+	}
+	if lspStatusColor(p, lspStatusRunning) != p.Added ||
+		lspStatusColor(p, lspStatusStarting) != p.AccentText ||
+		lspStatusColor(p, lspStatusMissing) != p.Warning ||
+		lspStatusColor(p, lspStatusNoCommand) != p.Warning ||
+		lspStatusColor(p, lspStatusCrashed) != p.Deleted ||
+		lspStatusColor(p, lspStatusInstallError) != p.Deleted {
+		t.Fatal("unexpected status color mapping")
+	}
+}
+
+func TestLSPServerMenuItems(t *testing.T) {
+	installedUpdate := lspInstallServer{
+		available: lspinstall.Availability{Supported: true, Version: "2.0"},
+		installed: lspinstall.Installed{Version: "1.0"},
+		update:    true,
+	}
+	for _, tc := range []struct {
+		name   string
+		spec   lsp.ServerSpec
+		server lspInstallServer
+		job    lspInstallJob
+		want   []lspServerMenuItem
+	}{
+		{
+			name: "builtin unmodified",
+			spec: lsp.ServerSpec{Name: "gopls", Builtin: true},
+			want: []lspServerMenuItem{
+				{action: lspMenuEdit},
+				{action: lspMenuOutput},
+			},
+		},
+		{
+			name: "builtin modified",
+			spec: lsp.ServerSpec{Name: "gopls", Builtin: true, Overridden: true},
+			want: []lspServerMenuItem{
+				{action: lspMenuEdit},
+				{action: lspMenuReset},
+				{action: lspMenuOutput},
+			},
+		},
+		{
+			name: "custom",
+			spec: lsp.ServerSpec{Name: "lua-ls"},
+			want: []lspServerMenuItem{
+				{action: lspMenuEdit},
+				{action: lspMenuOutput},
+				{action: lspMenuSep},
+				{action: lspMenuDelete, danger: true},
+			},
+		},
+		{
+			name:   "huncrow installed with update",
+			spec:   lsp.ServerSpec{Name: "clangd", Builtin: true, Source: lsp.SourceInstalled},
+			server: installedUpdate,
+			want: []lspServerMenuItem{
+				{action: lspMenuEdit},
+				{action: lspMenuUpdate},
+				{action: lspMenuOutput},
+				{action: lspMenuSep},
+				{action: lspMenuUninstall, danger: true},
+			},
+		},
+		{
+			name:   "busy disables write actions only",
+			spec:   lsp.ServerSpec{Name: "clangd", Builtin: true, Overridden: true, Source: lsp.SourceInstalled},
+			server: installedUpdate,
+			job:    lspInstallJob{action: lspInstallUpdate},
+			want: []lspServerMenuItem{
+				{action: lspMenuEdit, disabled: true},
+				{action: lspMenuUpdate, disabled: true},
+				{action: lspMenuReset, disabled: true},
+				{action: lspMenuOutput, disabled: false},
+				{action: lspMenuSep},
+				{action: lspMenuUninstall, disabled: true, danger: true},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := lspServerMenuItems(tc.spec, tc.server, tc.job)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("menu items = %+v, want %+v", got, tc.want)
+			}
+		})
 	}
 }

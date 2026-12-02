@@ -261,6 +261,8 @@ const (
 	IconSmall         float32 = 13
 	IconButtonSmall   float32 = 24
 	IconButtonRegular float32 = 26
+	SwitchSmallW      float32 = 28
+	SwitchSmallH      float32 = 16
 	FileIconSize      float32 = 16
 	TabIconSize       float32 = 15
 	EmptyIconSize     float32 = 28
@@ -555,6 +557,7 @@ const (
 
 // Font weights.
 const (
+	WeightMedium   = 500
 	WeightSemibold = 600
 	WeightBold     = 700
 )

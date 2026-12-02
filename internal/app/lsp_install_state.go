@@ -39,6 +39,7 @@ type lspInstallServer struct {
 	available lspinstall.Availability
 	installed lspinstall.Installed
 	update    bool
+	onPath    bool
 }
 
 type lspInstallSnapshot struct {
@@ -122,7 +123,7 @@ func lspInstallActionsFor(spec lsp.ServerSpec, server lspInstallServer, job lspI
 		}
 		return lspInstallRemove
 	}
-	if server.available.Supported {
+	if server.available.Supported && !server.onPath {
 		return lspInstallRun
 	}
 	return 0

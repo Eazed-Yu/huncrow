@@ -7608,6 +7608,34 @@ func (msgs Messages) LspServerEdit(name string) string {
 	return Catalog.Format(msgs.locale, "lspServerEdit", map[string]any{"name": name})
 }
 
+// LspServerMenuEdit says "Edit…"
+// in the language the app shows.
+//
+// Menu item opening the language server edit form.
+func LspServerMenuEdit() string { return In(i18n.Locale()).LspServerMenuEdit() }
+
+// LspServerMenuEdit says "Edit…"
+// in the language of msgs.
+//
+// Menu item opening the language server edit form.
+func (msgs Messages) LspServerMenuEdit() string {
+	return Catalog.Format(msgs.locale, "lspServerMenuEdit", nil)
+}
+
+// LspServerViewOutput says "View Output"
+// in the language the app shows.
+//
+// Menu item opening the LSP log channel in the Output panel.
+func LspServerViewOutput() string { return In(i18n.Locale()).LspServerViewOutput() }
+
+// LspServerViewOutput says "View Output"
+// in the language of msgs.
+//
+// Menu item opening the LSP log channel in the Output panel.
+func (msgs Messages) LspServerViewOutput() string {
+	return Catalog.Format(msgs.locale, "lspServerViewOutput", nil)
+}
+
 // LspServerEnable says "Enable {name}"
 // in the language the app shows.
 //
@@ -7680,36 +7708,6 @@ func (msgs Messages) LspServerCustom() string {
 	return Catalog.Format(msgs.locale, "lspServerCustom", nil)
 }
 
-// LspServerSummary says "{languages} · {fileTypes}"
-// in the language the app shows.
-//
-// Summary of a server's language IDs and file types.
-func LspServerSummary(languages string, fileTypes string) string {
-	return In(i18n.Locale()).LspServerSummary(languages, fileTypes)
-}
-
-// LspServerSummary says "{languages} · {fileTypes}"
-// in the language of msgs.
-//
-// Summary of a server's language IDs and file types.
-func (msgs Messages) LspServerSummary(languages string, fileTypes string) string {
-	return Catalog.Format(msgs.locale, "lspServerSummary", map[string]any{"languages": languages, "fileTypes": fileTypes})
-}
-
-// LspServerDisabled says "Disabled"
-// in the language the app shows.
-//
-// Settings status for a disabled server.
-func LspServerDisabled() string { return In(i18n.Locale()).LspServerDisabled() }
-
-// LspServerDisabled says "Disabled"
-// in the language of msgs.
-//
-// Settings status for a disabled server.
-func (msgs Messages) LspServerDisabled() string {
-	return Catalog.Format(msgs.locale, "lspServerDisabled", nil)
-}
-
 // LspServerNoCommand says "Command not configured"
 // in the language the app shows.
 //
@@ -7778,20 +7776,6 @@ func LspServerCrashed() string { return In(i18n.Locale()).LspServerCrashed() }
 // Settings status for a crashed server.
 func (msgs Messages) LspServerCrashed() string {
 	return Catalog.Format(msgs.locale, "lspServerCrashed", nil)
-}
-
-// LspServerStopped says "Not started"
-// in the language the app shows.
-//
-// Settings status for a server yet to start.
-func LspServerStopped() string { return In(i18n.Locale()).LspServerStopped() }
-
-// LspServerStopped says "Not started"
-// in the language of msgs.
-//
-// Settings status for a server yet to start.
-func (msgs Messages) LspServerStopped() string {
-	return Catalog.Format(msgs.locale, "lspServerStopped", nil)
 }
 
 // LspServerName says "Name"
@@ -8312,16 +8296,16 @@ func (msgs Messages) LspInstallLabelWithSize(name string, version string, size s
 	return Catalog.Format(msgs.locale, "lspInstallLabelWithSize", map[string]any{"name": name, "version": version, "size": size})
 }
 
-// LspInstallManaged says "Installed by Huncrow · {version}"
+// LspInstallManaged says "Huncrow · {version}"
 // in the language the app shows.
 //
-// Source and version of an app-managed language server.
+// Source and version tag of an app-managed language server.
 func LspInstallManaged(version string) string { return In(i18n.Locale()).LspInstallManaged(version) }
 
-// LspInstallManaged says "Installed by Huncrow · {version}"
+// LspInstallManaged says "Huncrow · {version}"
 // in the language of msgs.
 //
-// Source and version of an app-managed language server.
+// Source and version tag of an app-managed language server.
 func (msgs Messages) LspInstallManaged(version string) string {
 	return Catalog.Format(msgs.locale, "lspInstallManaged", map[string]any{"version": version})
 }
@@ -8343,31 +8327,17 @@ func (msgs Messages) LspInstallUpdateTo(version string) string {
 // LspInstallUninstall says "Uninstall"
 // in the language the app shows.
 //
-// Confirmation button for removing an app-managed language server.
+// Menu item and confirmation button for removing an app-managed language
+// server.
 func LspInstallUninstall() string { return In(i18n.Locale()).LspInstallUninstall() }
 
 // LspInstallUninstall says "Uninstall"
 // in the language of msgs.
 //
-// Confirmation button for removing an app-managed language server.
+// Menu item and confirmation button for removing an app-managed language
+// server.
 func (msgs Messages) LspInstallUninstall() string {
 	return Catalog.Format(msgs.locale, "lspInstallUninstall", nil)
-}
-
-// LspInstallUninstallServer says "Uninstall {name}"
-// in the language the app shows.
-//
-// Accessible label and tooltip for removing an app-managed language server.
-func LspInstallUninstallServer(name string) string {
-	return In(i18n.Locale()).LspInstallUninstallServer(name)
-}
-
-// LspInstallUninstallServer says "Uninstall {name}"
-// in the language of msgs.
-//
-// Accessible label and tooltip for removing an app-managed language server.
-func (msgs Messages) LspInstallUninstallServer(name string) string {
-	return Catalog.Format(msgs.locale, "lspInstallUninstallServer", map[string]any{"name": name})
 }
 
 // LspInstallUninstallConfirm says "Uninstall {name}?"

@@ -10,8 +10,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/icons"
-	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/lspinstall"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -86,63 +84,11 @@ func lspInstallSize(bytes int64) string {
 	return fmt.Sprintf("%.0f %s", size, units[unit])
 }
 
-func (w *Workbench) lspInstallDetails(c *ui.Context, p *theme.Palette, spec lsp.ServerSpec) {
-	s := w.lsp.install
-	if s == nil || !spec.Builtin {
-		return
+func lspInstallButtonLabel(name string, available lspinstall.Availability) string {
+	if available.Size > 0 {
+		return locales.LspInstallLabelWithSize(name, available.Version, lspInstallSize(available.Size))
 	}
-	key := "lsp-server-" + spec.Name
-	server := s.snapshot.servers[spec.Name]
-	if spec.Source == lsp.SourceInstalled {
-		label := locales.LspInstallManaged(server.installed.Version)
-		ui.Text(c.Key(key+"-managed"), label).FontSize(theme.FontSmall).TextColor(p.Text2).SingleLine().Tooltip(label)
-	}
-	if job, busy := s.jobs[spec.Name]; busy {
-		label := job.text()
-		ui.Text(c.Key(key+"-progress"), label).FontSize(theme.FontSmall).TextColor(p.AccentText).SingleLine().Tooltip(label)
-		return
-	}
-	if failure := s.failures[spec.Name]; failure.err != nil {
-		ui.Text(c.Key(key+"-error"), lspInstallFailureText(failure)).FontSize(theme.FontSmall).TextColor(p.Deleted).
-			SingleLine().Tooltip(failure.err.Error())
-	}
-	if spec.Source != lsp.SourceUser {
-		if reason := lspInstallReasonText(server.available.Reason); reason != "" {
-			ui.Text(c.Key(key+"-unsupported"), reason).FontSize(theme.FontSmall).TextColor(p.Text2).SingleLine().Tooltip(reason)
-		}
-	}
-}
-
-func (w *Workbench) lspInstallButtons(c *ui.Context, spec lsp.ServerSpec, key string) {
-	s := w.lsp.install
-	if s == nil || !spec.Builtin {
-		return
-	}
-	name := spec.Name
-	server := s.snapshot.servers[name]
-	job := s.jobs[name]
-	actions := lspInstallActionsFor(spec, server, job)
-	if actions&lspInstallCancel != 0 {
-		IconButton{Icon: icons.Close, Label: locales.LspInstallCancel(), Disabled: job.cancel == nil}.
-			Build(c.Key(key + "-cancel-install")).OnClick(func() { w.cancelLSPInstall(name) })
-	}
-	if actions&lspInstallRun != 0 {
-		a := server.available
-		label := locales.LspInstallLabel(name, a.Version)
-		if a.Size > 0 {
-			label = locales.LspInstallLabelWithSize(name, a.Version, lspInstallSize(a.Size))
-		}
-		IconButton{Icon: icons.Pull, Label: label}.Build(c.Key(key + "-install")).
-			OnClick(func() { w.startLSPInstallAction(name, lspInstallRun) })
-	}
-	if actions&lspInstallUpdate != 0 {
-		IconButton{Icon: icons.Refresh, Label: locales.LspInstallUpdateTo(server.available.Version)}.
-			Build(c.Key(key + "-update")).OnClick(func() { w.startLSPInstallAction(name, lspInstallUpdate) })
-	}
-	if actions&lspInstallRemove != 0 {
-		IconButton{Icon: icons.Delete, Label: locales.LspInstallUninstallServer(name), Danger: true}.
-			Build(c.Key(key + "-uninstall")).OnClick(func() { w.confirmLSPUninstall(name) })
-	}
+	return locales.LspInstallLabel(name, available.Version)
 }
 
 func (w *Workbench) confirmLSPUninstall(name string) {
