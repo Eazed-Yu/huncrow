@@ -207,6 +207,7 @@ type commandOptions struct {
 	stdin    io.Reader
 	progress func(string)
 	env      []string
+	isPush   bool
 }
 
 func (r *Repo) run(ctx context.Context, args ...string) ([]byte, error) {
@@ -237,16 +238,16 @@ func (g Git) run(ctx context.Context, dir string, opts commandOptions, args ...s
 	err := cmd.Run()
 	stderr.emit()
 	if err != nil {
-		return stdout.Bytes(), commandFailure(ctx, err, stderr.buffer.String())
+		return stdout.Bytes(), commandFailure(ctx, err, stderr.buffer.String(), opts.isPush)
 	}
 	return stdout.Bytes(), nil
 }
 
-func commandFailure(ctx context.Context, err error, stderr string) error {
+func commandFailure(ctx context.Context, err error, stderr string, isPush bool) error {
 	if exit, ok := err.(*exec.ExitError); ok {
 		exit.Stderr = []byte(stderr)
 	}
-	if kind := gitErrorKind(stderr); kind != nil {
+	if kind := gitErrorKind(stderr, isPush); kind != nil {
 		err = fmt.Errorf("%w: %w", kind, err)
 	}
 	if ctxErr := ctx.Err(); ctxErr != nil && !errors.Is(err, ctxErr) {
@@ -258,7 +259,7 @@ func commandFailure(ctx context.Context, err error, stderr string) error {
 	return fmt.Errorf("gitx: %w", err)
 }
 
-func gitErrorKind(stderr string) error {
+func gitErrorKind(stderr string, isPush bool) error {
 	message := strings.ToLower(stderr)
 	switch {
 	case strings.Contains(message, "fatal: not a git repository"),
@@ -272,8 +273,8 @@ func gitErrorKind(stderr string) error {
 		strings.Contains(message, "terminal prompts disabled"),
 		strings.Contains(message, "permission denied (publickey"):
 		return ErrAuthRequired
-	case strings.Contains(message, "[rejected]"),
-		strings.Contains(message, "non-fast-forward"), strings.Contains(message, "fetch first"):
+	case isPush && (strings.Contains(message, "[rejected]") ||
+		strings.Contains(message, "non-fast-forward") || strings.Contains(message, "fetch first")):
 		return ErrPushRejected
 	case strings.HasPrefix(stderr, "CONFLICT"), strings.Contains(stderr, "\nCONFLICT"),
 		strings.Contains(message, "conflict ("),

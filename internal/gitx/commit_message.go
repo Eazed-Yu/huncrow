@@ -66,7 +66,8 @@ func readCommitTemplate(name string) ([]byte, error) {
 }
 
 // RecentMessages returns up to n distinct messages authored by the configured
-// email, across all refs, newest first. With no email configured it returns none.
+// email, newest first, across all refs except refs/stash.
+// With no email configured it returns none.
 func (r *Repo) RecentMessages(ctx context.Context, n int) ([]string, error) {
 	if n <= 0 {
 		return nil, nil
@@ -76,7 +77,7 @@ func (r *Repo) RecentMessages(ctx context.Context, n int) ([]string, error) {
 		return nil, err
 	}
 	limit := min(n, math.MaxInt32/2) * 2
-	out, err := r.run(ctx, "log", "--all", "--no-show-signature", "--no-use-mailmap",
+	out, err := r.run(ctx, "log", "--exclude=refs/stash", "--all", "--no-show-signature", "--no-use-mailmap",
 		"--fixed-strings", "--author=<"+email+">", "-n", strconv.Itoa(limit), "--format=%B%x00", "--")
 	if err != nil {
 		return nil, err

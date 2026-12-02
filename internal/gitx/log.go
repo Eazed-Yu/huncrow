@@ -13,7 +13,7 @@ import (
 type LogScope int
 
 const (
-	// LogAll traverses commits reachable from all branches, tags, and HEAD.
+	// LogAll traverses commits reachable from HEAD and all refs except refs/stash.
 	LogAll LogScope = iota
 	// LogHead traverses only commits reachable from HEAD.
 	LogHead

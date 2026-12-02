@@ -204,7 +204,7 @@ func (r *Repo) logTips(ctx context.Context, opts LogOptions) (string, []string, 
 			return "", nil, nil
 		}
 	}
-	return head, []string{"--all"}, nil
+	return head, []string{"--exclude=refs/stash", "--all"}, nil
 }
 
 // Author is an author identity and its commit count. It is safe to share by value.
@@ -213,11 +213,12 @@ type Author struct {
 	Commits     int
 }
 
-// Authors lists authors of commits reachable from any ref, most frequent first.
+// Authors lists authors of commits reachable from refs other than refs/stash,
+// most frequent first.
 // A nonpositive limit returns all authors.
 func (r *Repo) Authors(ctx context.Context, limit int) ([]Author, error) {
 	out, err := r.run(ctx, "log", "--no-show-signature", "--no-follow", "-z",
-		"--format=tformat:%an%x00%ae", "--all", "--")
+		"--format=tformat:%an%x00%ae", "--exclude=refs/stash", "--all", "--")
 	if err != nil {
 		return nil, err
 	}

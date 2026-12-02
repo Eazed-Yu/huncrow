@@ -68,7 +68,8 @@ func (r *Repo) runRemote(ctx context.Context, op string, o RemoteOptions, progre
 
 // The caller holds the repository write lock.
 func (r *Repo) runRemoteCommand(ctx context.Context, progress func(string), args ...string) error {
-	_, err := r.runWith(ctx, commandOptions{progress: progress}, slices.Concat(args[:1], []string{"--progress"}, args[1:])...)
+	opts := commandOptions{progress: progress, isPush: args[0] == "push"}
+	_, err := r.runWith(ctx, opts, slices.Concat(args[:1], []string{"--progress"}, args[1:])...)
 	return err
 }
 

@@ -1,6 +1,8 @@
 package gitx
 
 import (
+	"errors"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -69,5 +71,46 @@ func TestRemoteSingleRefPush(t *testing.T) {
 	out := repoGit(t, repo, "--git-dir="+bare, "for-each-ref", "--format=%(refname)")
 	if refs := strings.TrimSpace(string(out)); refs != "refs/heads/main\nrefs/tags/same" {
 		t.Fatalf("unexpected remote refs: %q", refs)
+	}
+}
+
+func TestRemoteTagRejectionClassification(t *testing.T) {
+	repo := newTestRepo(t)
+	newPushTestRemote(t, repo, "origin")
+	commitEmptyBranchTest(t, repo, "remote")
+	repoGit(t, repo, "tag", "same")
+	repoGit(t, repo, "push", "origin", "refs/heads/main", "refs/tags/same")
+	commitEmptyBranchTest(t, repo, "local")
+	repoGit(t, repo, "tag", "--force", "same")
+
+	ctx := t.Context()
+	id, err := InspectWorkspace(repo.Root())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, err = repo.git.OpenTrusted(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := RemoteOptions{Remote: "origin", Branch: "main", Tags: true}
+	for _, tt := range []struct {
+		name         string
+		run          func() error
+		pushRejected bool
+	}{
+		{"fetch", func() error { return repo.Fetch(ctx, opts, nil) }, false},
+		{"pull", func() error { return repo.Pull(ctx, opts, nil) }, false},
+		{"push tag", func() error { return repo.PushTag(ctx, "origin", "same", nil) }, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.run()
+			var exit *exec.ExitError
+			if !errors.As(err, &exit) || !strings.Contains(string(exit.Stderr), "[rejected]") {
+				t.Fatalf("error = %v, want Git tag rejection", err)
+			}
+			if errors.Is(err, ErrPushRejected) != tt.pushRejected {
+				t.Fatalf("error = %v, want ErrPushRejected match %t", err, tt.pushRejected)
+			}
+		})
 	}
 }

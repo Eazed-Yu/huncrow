@@ -169,6 +169,52 @@ func TestResolveRevAndAuthors(t *testing.T) {
 	}
 }
 
+func TestHistoryExcludesStashRef(t *testing.T) {
+	repo := newTestRepo(t)
+	ctx := t.Context()
+	putGitFile(t, repo, "tracked.txt", "base\n")
+	base := historyFixtureCommit(t, repo, "", "base message", "")
+	putGitFile(t, repo, "tracked.txt", "staged change\n")
+	repoGit(t, repo, "add", "--", "tracked.txt")
+	putGitFile(t, repo, "untracked.txt", "untracked change\n")
+	repoGit(t, repo, "stash", "push", "-u", "-m", "local work")
+	stashHashes := strings.Fields(string(repoGit(t, repo, "rev-parse", "refs/stash", "refs/stash^2", "refs/stash^3")))
+	if len(stashHashes) != 3 {
+		t.Fatalf("stash fixture hashes = %q; want stash, index and untracked commits", stashHashes)
+	}
+
+	t.Run("LogAll", func(t *testing.T) {
+		page, err := repo.Log(t.Context(), LogOptions{Scope: LogAll})
+		if err != nil {
+			t.Fatal(err)
+		}
+		requireHistoryHashes(t, page.Commits, base)
+	})
+
+	page, err := repo.Log(ctx, LogOptions{Refs: []string{"refs/stash"}})
+	if err != nil || len(page.Commits) != 4 {
+		t.Fatalf("Log(refs/stash) = %+v, %v; want stash, index, untracked and base commits", page, err)
+	}
+	for _, hash := range append(stashHashes, base) {
+		if !slices.ContainsFunc(page.Commits, func(c LogCommit) bool { return c.Hash == hash }) {
+			t.Errorf("Log(refs/stash) missing commit %s", hash)
+		}
+	}
+	for _, commit := range page.Commits {
+		if commit.Hash == stashHashes[0] && len(commit.Refs) != 0 {
+			t.Errorf("stash tip has ref badges: %+v", commit.Refs)
+		}
+	}
+
+	wantAuthors := []Author{{Name: "Gitx Author", Email: "gitx@example.test", Commits: 1}}
+	if got, err := repo.Authors(ctx, 0); err != nil || !slices.Equal(got, wantAuthors) {
+		t.Errorf("Authors = %+v, %v; want %+v", got, err, wantAuthors)
+	}
+	if got, err := repo.RecentMessages(ctx, 10); err != nil || !slices.Equal(got, []string{"base message"}) {
+		t.Errorf("RecentMessages = %q, %v; want only the base message", got, err)
+	}
+}
+
 func TestLogPreservesDelimitedMetadata(t *testing.T) {
 	repo := newTestRepo(t)
 	const rel = "file.txt"
