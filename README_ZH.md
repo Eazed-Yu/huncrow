@@ -91,3 +91,11 @@ go tool mygo build -platform linux/amd64,linux/arm64,windows/amd64,windows/arm64
 ```
 
 开发约定见 [AGENTS.md](AGENTS.md)。
+
+## 社区支持
+
+- [LinuxDO](https://linux.do)
+
+## 开源协议
+
+Huncrow 基于 [GNU Affero General Public License v3.0](LICENSE) 开源。

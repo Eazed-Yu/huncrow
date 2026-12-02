@@ -91,3 +91,11 @@ go tool mygo build -platform linux/amd64,linux/arm64,windows/amd64,windows/arm64
 ```
 
 Contributor rules are in [AGENTS.md](AGENTS.md).
+
+## Community Support
+
+- [LinuxDO](https://linux.do)
+
+## License
+
+Huncrow is licensed under the [GNU Affero General Public License v3.0](LICENSE).
