@@ -4586,6 +4586,36 @@ func (msgs Messages) SettingTerminalFontSizeHint() string {
 	return Catalog.Format(msgs.locale, "settingTerminalFontSizeHint", nil)
 }
 
+// SettingTerminalEnv says "Environment Variables"
+// in the language the app shows.
+//
+// The name of the terminal environment variables setting.
+func SettingTerminalEnv() string { return In(i18n.Locale()).SettingTerminalEnv() }
+
+// SettingTerminalEnv says "Environment Variables"
+// in the language of msgs.
+//
+// The name of the terminal environment variables setting.
+func (msgs Messages) SettingTerminalEnv() string {
+	return Catalog.Format(msgs.locale, "settingTerminalEnv", nil)
+}
+
+// SettingTerminalEnvHint says "Applies to all new terminals. In trusted workspaces, terminal.integrated.env.* in .vscode/settings.json overrides var…"
+// in the language the app shows.
+//
+// Explains where terminal environment variables apply, how workspace
+// overrides work, and the syntax for referencing an inherited variable.
+func SettingTerminalEnvHint() string { return In(i18n.Locale()).SettingTerminalEnvHint() }
+
+// SettingTerminalEnvHint says "Applies to all new terminals. In trusted workspaces, terminal.integrated.env.* in .vscode/settings.json overrides var…"
+// in the language of msgs.
+//
+// Explains where terminal environment variables apply, how workspace
+// overrides work, and the syntax for referencing an inherited variable.
+func (msgs Messages) SettingTerminalEnvHint() string {
+	return Catalog.Format(msgs.locale, "settingTerminalEnvHint", nil)
+}
+
 // SettingLspServers says "Language Servers"
 // in the language the app shows.
 //
@@ -6336,6 +6366,38 @@ func TerminalStartFailed(error string) string { return In(i18n.Locale()).Termina
 // A toast and log message when a terminal session fails to start.
 func (msgs Messages) TerminalStartFailed(error string) string {
 	return Catalog.Format(msgs.locale, "terminalStartFailed", map[string]any{"error": error})
+}
+
+// TerminalWorkspaceEnvIgnored says "This workspace is untrusted. Terminal environment variables in .vscode/settings.json were ignored."
+// in the language the app shows.
+//
+// An Output log when restricted mode ignores project terminal environment
+// variables.
+func TerminalWorkspaceEnvIgnored() string { return In(i18n.Locale()).TerminalWorkspaceEnvIgnored() }
+
+// TerminalWorkspaceEnvIgnored says "This workspace is untrusted. Terminal environment variables in .vscode/settings.json were ignored."
+// in the language of msgs.
+//
+// An Output log when restricted mode ignores project terminal environment
+// variables.
+func (msgs Messages) TerminalWorkspaceEnvIgnored() string {
+	return Catalog.Format(msgs.locale, "terminalWorkspaceEnvIgnored", nil)
+}
+
+// WorkspaceSettingsReadFailed says "Couldn't read workspace settings at {path}: {error}"
+// in the language the app shows.
+//
+// An Output log when workspace settings cannot be read.
+func WorkspaceSettingsReadFailed(path string, error string) string {
+	return In(i18n.Locale()).WorkspaceSettingsReadFailed(path, error)
+}
+
+// WorkspaceSettingsReadFailed says "Couldn't read workspace settings at {path}: {error}"
+// in the language of msgs.
+//
+// An Output log when workspace settings cannot be read.
+func (msgs Messages) WorkspaceSettingsReadFailed(path string, error string) string {
+	return Catalog.Format(msgs.locale, "workspaceSettingsReadFailed", map[string]any{"path": path, "error": error})
 }
 
 // TerminalExited says "Process exited with code {code}. Press any key to close."

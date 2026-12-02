@@ -59,6 +59,7 @@ func cloneSettings(s settings.Settings) settings.Settings {
 	s.ColorCustomizations = maps.Clone(s.ColorCustomizations)
 	s.FilesExclude = slices.Clone(s.FilesExclude)
 	s.SearchExclude = slices.Clone(s.SearchExclude)
+	s.TerminalEnv = maps.Clone(s.TerminalEnv)
 	s.LSPServers = maps.Clone(s.LSPServers)
 	for k, v := range s.LSPServers {
 		s.LSPServers[k] = slices.Clone(v)

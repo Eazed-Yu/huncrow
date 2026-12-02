@@ -17,6 +17,7 @@ import (
 	"github.com/Licoy/huncrow/internal/completion"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/vscodeimport"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -34,6 +35,11 @@ type lspState struct {
 	defPicker     defPicker
 	defGen        uint64
 	defCancel     context.CancelFunc
+
+	settingsGen      uint64
+	settingsLoaded   bool
+	hasConfiguration bool
+	restartServers   []string
 }
 
 // lspInstallDialog shows installation instructions for a missing language server.
@@ -359,9 +365,7 @@ func (w *Workbench) startLSP() {
 		})
 	})
 
-	for _, t := range w.tabs {
-		w.lspOpenTab(t)
-	}
+	w.loadLSPWorkspaceSettings()
 }
 
 // stopLSP tears down the active lsp.Manager in the background, cancels pending
@@ -372,6 +376,8 @@ func (w *Workbench) stopLSP() {
 	w.lsp.defPicker.open = false
 	w.lsp.installDialog = nil
 	w.lsp.statuses = nil
+	w.lsp.settingsLoaded, w.lsp.hasConfiguration = false, false
+	w.lsp.restartServers = nil
 
 	for _, t := range w.tabs {
 		w.cancelTabRequests(t)
@@ -397,15 +403,82 @@ func (w *Workbench) stopLSP() {
 	}
 }
 
-// restartLSPServer asks the active Manager to restart the named server.
+// restartLSPServer reloads workspace settings before restarting the named server.
 func (w *Workbench) restartLSPServer(name string) {
-	if w.lsp.mgr == nil || name == "" {
+	if w.lsp.mgr == nil || !w.lsp.settingsLoaded || name == "" {
 		return
 	}
 	w.logf(outputLSP, false, locales.OutputLSPRestarting(name))
-	if err := w.lsp.mgr.Restart(name); err != nil {
-		w.logf(outputLSP, true, err.Error())
+	if !slices.Contains(w.lsp.restartServers, name) {
+		w.lsp.restartServers = append(w.lsp.restartServers, name)
 	}
+	w.loadLSPWorkspaceSettings()
+}
+
+type lspWorkspaceSettings struct {
+	lspGen, readGen uint64
+	root            string
+	configuration   json.RawMessage
+	err             error
+}
+
+func (w *Workbench) loadLSPWorkspaceSettings() {
+	w.lsp.settingsGen++
+	result := lspWorkspaceSettings{lspGen: w.lsp.gen, readGen: w.lsp.settingsGen, root: w.ws.Root()}
+	ctx, check, goos := w.trust.ctx, w.trustGuard(), w.goos
+	go func() {
+		if ctx.Err() != nil {
+			return
+		}
+		result.configuration, result.err = readLSPWorkspaceConfiguration(result.root, goos)
+		if result.err == nil {
+			result.err = check()
+		}
+		w.updateLive(func() {
+			if ctx.Err() == nil {
+				w.applyLSPWorkspaceSettings(result)
+			}
+		})
+	}()
+}
+
+func readLSPWorkspaceConfiguration(root, goos string) (json.RawMessage, error) {
+	workspace, err := vscodeimport.ReadWorkspace(root, goos)
+	if err != nil || workspace.PythonInterpreter == "" {
+		return nil, err
+	}
+	return json.Marshal(map[string]map[string]string{"python": {
+		"pythonPath":             workspace.PythonInterpreter,
+		"defaultInterpreterPath": workspace.PythonInterpreter,
+	}})
+}
+
+func (w *Workbench) applyLSPWorkspaceSettings(result lspWorkspaceSettings) {
+	if result.lspGen != w.lsp.gen || result.readGen != w.lsp.settingsGen {
+		return
+	}
+	mgr := w.lsp.mgr
+	if result.err != nil {
+		w.logWorkspaceSettingsReadError(result.root, result.err)
+	} else if result.configuration != nil || w.lsp.hasConfiguration {
+		if err := mgr.SetConfiguration(result.configuration); err != nil {
+			w.logf(outputLSP, true, err.Error())
+		} else {
+			w.lsp.hasConfiguration = result.configuration != nil
+		}
+	}
+	if !w.lsp.settingsLoaded {
+		w.lsp.settingsLoaded = true
+		for _, t := range w.tabs {
+			w.lspOpenTab(t)
+		}
+	}
+	for _, name := range w.lsp.restartServers {
+		if err := mgr.Restart(name); err != nil {
+			w.logf(outputLSP, true, err.Error())
+		}
+	}
+	w.lsp.restartServers = nil
 }
 
 // onLSPStatus updates cached server statuses and logs lifecycle transitions to
@@ -456,7 +529,7 @@ func (w *Workbench) lspOpenTab(t *docTab) {
 		t.wordsReady, t.wordsVer = true, ver
 		w.lsp.wordIdx.update(t.path, text)
 	}
-	if w.lsp.mgr == nil || t.lspOpen || t.access != workspaceDocument {
+	if w.lsp.mgr == nil || !w.lsp.settingsLoaded || t.lspOpen || t.access != workspaceDocument {
 		return
 	}
 	lang := lsp.LanguageForPath(t.path)

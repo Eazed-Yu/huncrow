@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"github.com/Licoy/huncrow/internal/shellenv"
 	"github.com/Licoy/huncrow/internal/termsvc"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/vscodeimport"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -69,6 +71,8 @@ type termState struct {
 	focus bool
 	// rename is the capsule being renamed, nil for none.
 	rename *termRename
+	// envIgnored tracks the roots already reported while restricted.
+	envIgnored map[string]bool
 }
 
 // termRename is a capsule's name being typed.
@@ -180,16 +184,35 @@ func (w *Workbench) termFont() terminal.Font {
 	return terminal.Font{Family: theme.TerminalFont, Size: size}
 }
 
+type terminalEnvironment struct {
+	dir, version, goos string
+	inherited          []string
+	user               map[string]string
+}
+
+func (e terminalEnvironment) resolve(base []string, project map[string]string) []string {
+	return blankInherited(termsvc.SessionEnv(base, e.dir, e.version, e.user, project), e.inherited, e.goos)
+}
+
 // startTerminal starts s's shell in the background: the shell of the
 // settings, in the login shell's environment.
 func (w *Workbench) startTerminal(s *termSession, check func() error) {
-	setting, dir, version, goos := w.set.TerminalShell, s.dir, mygo.App.Version(), w.goos
-	inherited := w.processEnv()
+	setting := w.set.TerminalShell
+	env := terminalEnvironment{
+		dir: s.dir, version: mygo.App.Version(), goos: w.goos,
+		inherited: w.processEnv(), user: maps.Clone(w.set.TerminalEnv),
+	}
 	base := w.gitEnv.env
+	ws, trust := w.ws, w.trust.ctx
+	var root string
+	if ws != nil {
+		root = ws.Root()
+	}
+	guard := w.trustGuard()
 
 	initTheme := w.terminalTheme(w.currentPalette())
 	o := terminal.Options{
-		Dir:              dir,
+		Dir:              env.dir,
 		Font:             w.termFont(),
 		Theme:            initTheme,
 		DarkTheme:        initTheme,
@@ -207,9 +230,11 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 		if len(base) == 0 {
 			base, _ = shellenv.Resolve(context.Background(), shellEnvTimeout)
 			if len(base) == 0 {
-				base = inherited
+				base = env.inherited
 			}
 		}
+		workspaceEnv, ignored, readErr := readTerminalWorkspaceEnv(root, env.goos, trust != nil)
+		shell := termsvc.Default(setting, base)
 		if check != nil {
 			if err := check(); err != nil {
 				w.update(func() {
@@ -220,21 +245,36 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 				})
 				return
 			}
+		} else if len(workspaceEnv) > 0 && guard() != nil {
+			workspaceEnv, ignored = nil, true
 		}
-		shell := termsvc.Default(setting, base)
 		o.Command = append([]string{shell.Path}, shell.Args...)
-		o.Env = blankInherited(termsvc.SessionEnv(base, dir, version), inherited, goos)
+		o.Env = env.resolve(base, workspaceEnv)
 		term, err := terminal.New(o)
+		var stopPending func() bool
+		if term != nil && len(workspaceEnv) > 0 {
+			// The plugin can start a terminal that has no view yet.
+			stopPending = context.AfterFunc(trust, func() { _ = term.Close() })
+		}
 		w.update(func() {
+			if stopPending != nil {
+				stopPending()
+			}
+			if !w.shutDown && ws == w.ws {
+				w.reportTerminalWorkspaceEnv(root, ignored, readErr)
+			}
+			if s.closed || len(workspaceEnv) > 0 && trust.Err() != nil {
+				if term != nil {
+					go term.Close()
+				}
+				w.dropSession(s)
+				return
+			}
 			if err != nil {
 				msg := locales.TerminalStartFailed(err.Error())
 				w.logf(outputApp, true, msg)
 				w.toast(msg)
 				w.dropSession(s)
-				return
-			}
-			if s.closed {
-				go term.Close()
 				return
 			}
 			s.term, s.shell, s.theme = term, termsvc.Title(shell), initTheme
@@ -251,6 +291,33 @@ func (w *Workbench) startTerminal(s *termSession, check func() error) {
 	}()
 }
 
+func readTerminalWorkspaceEnv(root, goos string, trusted bool) (env map[string]string, ignored bool, err error) {
+	if root == "" {
+		return nil, false, nil
+	}
+	workspace, err := vscodeimport.ReadWorkspace(root, goos)
+	if err != nil {
+		return nil, false, err
+	}
+	if !trusted {
+		return nil, len(workspace.TerminalEnv) > 0, nil
+	}
+	return workspace.TerminalEnv, false, nil
+}
+
+func (w *Workbench) reportTerminalWorkspaceEnv(root string, ignored bool, err error) {
+	if err != nil {
+		w.logWorkspaceSettingsReadError(root, err)
+	}
+	if ignored && !w.term.envIgnored[root] {
+		if w.term.envIgnored == nil {
+			w.term.envIgnored = make(map[string]bool)
+		}
+		w.term.envIgnored[root] = true
+		w.logf(outputApp, false, locales.TerminalWorkspaceEnvIgnored())
+	}
+}
+
 // openTerminalLink always handles the event so MyGo cannot fall back to
 // the system opener when a terminal supplies a disallowed URL.
 func openTerminalLink(open func(string), link string) bool {
@@ -263,22 +330,29 @@ func openTerminalLink(open func(string), link string) bool {
 // blankInherited returns env with the variables of inherited (which MyGo's
 // terminal plugin starts from) that env leaves out set to empty, so parent
 // variables stripped by termsvc.SessionEnv are neutralized. On Windows,
-// variable names are compared case-insensitively while preserving the raw
-// name from inherited so MyGo's case-sensitive merge matches and blanks it.
+// inherited casing lets MyGo's case-sensitive merge replace the right entry.
 func blankInherited(env, inherited []string, goos string) []string {
 	windows := goos == "windows"
-	has := make(map[string]bool, len(env))
-	for _, kv := range env {
+	positions := make(map[string]int, len(env))
+	for i, kv := range env {
 		if _, norm := envEntryKey(kv, windows); norm != "" {
-			has[norm] = true
+			positions[norm] = i
 		}
 	}
-	out := slices.Clip(env)
+	out := slices.Clone(env)
 	for _, kv := range inherited {
 		raw, norm := envEntryKey(kv, windows)
-		if norm != "" && !has[norm] {
-			has[norm] = true
+		if norm == "" {
+			continue
+		}
+		if i, ok := positions[norm]; !ok {
+			positions[norm] = len(out)
 			out = append(out, raw+"=")
+		} else if windows {
+			name, _ := envEntryKey(out[i], true)
+			if raw != name {
+				out[i] = raw + out[i][len(name):]
+			}
 		}
 	}
 	return out

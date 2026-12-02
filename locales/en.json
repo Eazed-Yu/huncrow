@@ -1509,6 +1509,14 @@
   "@settingTerminalFontSizeHint": {
     "description": "The description of a setting on the settings page."
   },
+  "settingTerminalEnv": "Environment Variables",
+  "@settingTerminalEnv": {
+    "description": "The name of the terminal environment variables setting."
+  },
+  "settingTerminalEnvHint": "Applies to all new terminals. In trusted workspaces, terminal.integrated.env.* in .vscode/settings.json overrides variables with the same name. Supports $'{env:NAME}'.",
+  "@settingTerminalEnvHint": {
+    "description": "Explains where terminal environment variables apply, how workspace overrides work, and the syntax for referencing an inherited variable."
+  },
   "settingLspServers": "Language Servers",
   "@settingLspServers": {
     "description": "The name of a setting on the settings page."
@@ -2212,6 +2220,22 @@
       "error": {
         "type": "String",
         "example": "executable file not found"
+      }
+    }
+  },
+  "terminalWorkspaceEnvIgnored": "This workspace is untrusted. Terminal environment variables in .vscode/settings.json were ignored.",
+  "@terminalWorkspaceEnvIgnored": {
+    "description": "An Output log when restricted mode ignores project terminal environment variables."
+  },
+  "workspaceSettingsReadFailed": "Couldn't read workspace settings at {path}: {error}",
+  "@workspaceSettingsReadFailed": {
+    "description": "An Output log when workspace settings cannot be read.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
       }
     }
   },

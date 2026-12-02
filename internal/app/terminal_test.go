@@ -39,6 +39,7 @@ func TestBlankInherited(t *testing.T) {
 
 	t.Run("windows case-insensitive and drive entries", func(t *testing.T) {
 		env := []string{"PATH=C:\\Windows", "=C:=C:\\work"}
+		original := slices.Clone(env)
 		inherited := []string{
 			"Path=C:\\Old",
 			"=c:=C:\\other",
@@ -47,13 +48,16 @@ func TestBlankInherited(t *testing.T) {
 		}
 		got := blankInherited(env, inherited, "windows")
 		want := []string{
-			"PATH=C:\\Windows",
-			"=C:=C:\\work",
+			"Path=C:\\Windows",
+			"=c:=C:\\work",
 			"Vscode_Pid=",
 			"TERM_SESSION_ID=",
 		}
 		if !slices.Equal(got, want) {
 			t.Fatalf("blankInherited windows = %v; want %v", got, want)
+		}
+		if !slices.Equal(env, original) {
+			t.Fatalf("blankInherited changed its input: %v; want %v", env, original)
 		}
 	})
 }

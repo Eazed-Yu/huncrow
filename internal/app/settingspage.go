@@ -128,6 +128,7 @@ var settingTexts = map[string][2]func() string{
 	"git.autofetch":                 {locales.SettingGitAutofetch, locales.SettingGitAutofetchHint},
 	"terminal.shell":                {locales.SettingTerminalShell, locales.SettingTerminalShellHint},
 	"terminal.fontSize":             {locales.SettingTerminalFontSize, locales.SettingTerminalFontSizeHint},
+	"terminal.env":                  {locales.SettingTerminalEnv, locales.SettingTerminalEnvHint},
 	"lsp.servers":                   {locales.SettingLspServers, locales.SettingLspServersHint},
 	"lsp.enabled":                   {locales.SettingLspEnabled, locales.SettingLspEnabledHint},
 	"update.autoCheck":              {locales.SettingUpdateAutoCheck, locales.SettingUpdateAutoCheckHint},
