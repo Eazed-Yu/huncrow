@@ -36,12 +36,15 @@ func gitCommitHashes(commits []gitx.LogCommit, oldestFirst bool) []string {
 }
 
 func (w *Workbench) gitCommitMenu(commits []gitx.LogCommit) []menuEntry {
-	w.loadEditorGitHosting()
+	rs := w.gitLogRepo()
+	if rs == nil {
+		return nil
+	}
+	w.loadEditorGitHostingFor(rs)
 	check := w.requestGitCommitCheck(commits)
-	rs := w.git.repoState
 	gen := rs.gen
 	return []menuEntry{{Dynamic: func() []menuEntry {
-		if !w.git.repoIsCurrent(rs, gen) {
+		if !w.git.repoValid(rs, gen) || w.gitLogRepo() != rs {
 			return nil
 		}
 		return w.gitCommitEntries(commits, check)
@@ -49,9 +52,9 @@ func (w *Workbench) gitCommitMenu(commits []gitx.LogCommit) []menuEntry {
 }
 
 func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCheck {
-	g, s := &w.git, &w.git.log
-	rs := g.repoState
-	if len(commits) == 0 || rs.repo == nil {
+	s := &w.git.log
+	rs := w.gitLogRepo()
+	if len(commits) == 0 || rs == nil || rs.repo == nil {
 		return nil
 	}
 	hashes := gitCommitHashes(commits, false)
@@ -62,10 +65,13 @@ func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCh
 	c := &gitCommitCheck{}
 	s.menuKey, s.menuCheck, s.menuAction = key, c, ""
 	repo, ctx, gen, head := rs.repo, rs.ctx, rs.gen, rs.status.Head
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
 		result := readGitCommitCheck(ctx, repo, hashes)
 		result.headHash = head
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			if key != s.menuKey || s.menuCheck != c {
 				return
 			}
@@ -211,13 +217,14 @@ func (w *Workbench) gitCommitEntries(commits []gitx.LogCommit, check *gitCommitC
 	add("git.dropCommit", locales.GitLogDrop(), icons.Delete, true, true, func() { w.askDropGitLogCommits(commits, check) })
 	add("git.interactiveRebase", locales.GitLogInteractive(), icons.Branch, single, false, func() { w.openGitRebaseEditor(cm, check) })
 	if single {
+		rs := w.gitLogRepo()
 		entries = append(entries, legacy[4], menuEntry{Sep: true}, menuEntry{Icon: icons.Diff, Label: locales.GitLogCompareLocal(), Do: func() {
-			w.openGitComparison(cm.Hash, "", cm.Short, locales.GitLogWorkingTree())
+			w.openGitComparisonFor(rs, cm.Hash, "", cm.Short, locales.GitLogWorkingTree())
 		}})
-		if check != nil && check.err == nil && check.details != nil {
-			if _, ok := check.onHead[cm.Hash]; !ok && g.status.Head != "" {
+		if check != nil && check.err == nil && check.details != nil && rs != nil {
+			if _, ok := check.onHead[cm.Hash]; !ok && rs.status.Head != "" {
 				entries = append(entries, menuEntry{Icon: icons.Diff, Label: locales.GitLogCompareCurrent(), Do: func() {
-					w.openGitComparison("HEAD", cm.Hash, branchLabel(g.status), cm.Short)
+					w.openGitComparisonFor(rs, "HEAD", cm.Hash, branchLabel(rs.status), cm.Short)
 				}})
 			}
 		}
@@ -243,24 +250,27 @@ func (w *Workbench) copyGitLogHashes(commits []gitx.LogCommit) {
 }
 
 func (w *Workbench) copyGitLogMessages(commits []gitx.LogCommit) {
-	rs := w.git.repoState
-	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
-	if repo == nil {
+	rs := w.gitLogRepo()
+	if rs == nil || rs.repo == nil {
 		return
+	}
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	go func() {
 		messages := make([]string, 0, len(commits))
 		for _, cm := range commits {
 			d, err := repo.CommitDetails(ctx, cm.Hash)
 			if err != nil {
-				w.updateCurrentRepo(rs, gen, func() {
+				w.updateGitLogRepo(rs, gen, func() {
 					w.gitFailed(err, "show")
 				})
 				return
 			}
 			messages = append(messages, gitCommitMessage(d))
 		}
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			w.services.WriteClipboard(strings.Join(messages, "\n\n"))
 		})
 	}()

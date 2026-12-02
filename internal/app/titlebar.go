@@ -43,22 +43,26 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		})
 		project.OnClick(w.toggleProjects)
 		w.projectPanel(c, p, project)
-		if g := &w.git; g.repo != nil && g.loaded || w.branches.open {
+		if rs := w.statusRepo(); rs != nil && rs.repo != nil && rs.loaded || w.branches.open {
 			ui.Text(c, locales.TitlePathSeparator()).TextColor(p.Text3).Margin(0, theme.Space1)
+			dirty := rs != nil && len(rs.status.Files) > 0
 			branch := switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
-				name := w.repoBranchEntryLabel(branchDisplayLabel(g.status))
+				name := ""
+				if rs != nil {
+					name = w.repoBranchEntryLabelFor(rs, branchDisplayLabel(rs.status))
+				}
 				if name == "" {
 					name = locales.TitleSwitchBranch()
 				}
 				ui.Text(c, name).MinWidth(0).Shrink(1).SingleLine()
-				if len(g.status.Files) > 0 {
+				if dirty {
 					ui.Text(c, locales.TitleUncommittedMarker()).FontSize(theme.FontCaption).TextColor(p.Text3)
 				}
 			})
-			if len(g.status.Files) > 0 {
+			if dirty {
 				branch.Description(locales.TitleUncommitted())
 			}
-			branch.OnClick(w.toggleBranches)
+			branch.OnClick(func() { w.toggleBranchesFor(rs) })
 			w.branchPanel(c, p, branch)
 		}
 		ui.Row(c).Grow(1).MinWidth(0).Justify(ui.Center).Padding(0, theme.Space12).Children(func() {

@@ -166,6 +166,7 @@ func (w *Workbench) sessionState() session.State {
 		GitChangesTree:        w.git.changesTree,
 		GitChangesFlat:        w.git.changesFlat,
 		GitRepo:               w.git.savedRepo,
+		GitRepoPinned:         w.git.repoPinned,
 		GitReposHintDismissed: w.git.reposHintDismissed,
 		GitLog:                cloneGitLogState(w.git.log.state),
 		GitBlame:              w.git.blame,
@@ -194,6 +195,7 @@ func sessionEqual(a, b session.State) bool {
 		a.GitChangesTree == b.GitChangesTree &&
 		a.GitChangesFlat == b.GitChangesFlat &&
 		a.GitRepo == b.GitRepo &&
+		a.GitRepoPinned == b.GitRepoPinned &&
 		a.GitReposHintDismissed == b.GitReposHintDismissed &&
 		gitLogStatesEqual(a.GitLog, b.GitLog) &&
 		a.GitBlame == b.GitBlame &&
@@ -263,6 +265,7 @@ func (w *Workbench) shutdown() {
 	}
 	w.pendingClose().cancelClose()
 	w.cancelFolderLoad(true)
+	w.cancelFollowRepoTimer()
 	w.stopAutoSaveTimers()
 	w.syncSession()
 	w.sessionReady = false
@@ -292,6 +295,7 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.git.changesTree = st.GitChangesTree
 	w.git.changesFlat = st.GitChangesFlat
 	w.git.savedRepo = st.GitRepo
+	w.git.repoPinned = st.GitRepoPinned
 	w.git.reposHintDismissed = st.GitReposHintDismissed
 	w.git.log.state = cloneGitLogState(st.GitLog)
 	w.git.blame = st.GitBlame
@@ -526,6 +530,9 @@ func (w *Workbench) finishCloseFolder() {
 	w.git.msg = ""
 	w.git.commitEditor = commitEditorState{}
 	w.git.savedRepo = ""
+	w.git.repoPinned = false
+	w.git.followObserved = false
+	w.cancelFollowRepoTimer()
 	w.git.reposHintDismissed = false
 	w.search.query = ""
 	w.bottomMax = false

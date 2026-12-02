@@ -15,6 +15,8 @@ import (
 
 type gitPushForm struct {
 	form                      *formDialog
+	repo                      *repoState
+	repoGen                   uint64
 	source, name              string
 	isCommit, hasUpstream     bool
 	remote, target, tags      string
@@ -67,22 +69,35 @@ func pushDestination(source, upstream string, commit bool, remotes []gitx.Remote
 	return remote, target
 }
 
+func (s *gitPushForm) targetRepo(w *Workbench) *repoState {
+	if s.repo != nil {
+		return s.repo
+	}
+	return w.git.repoState
+}
+
 func (w *Workbench) openPushForm(name string, isCommit bool) {
-	g := &w.git
-	if g.repo == nil || !g.loaded || g.writeBlocked() || g.integrationBlocked() {
+	w.openPushFormFor(w.git.repoState, name, isCommit)
+}
+
+func (w *Workbench) openPushFormFor(rs *repoState, name string, isCommit bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil || !rs.loaded || rs.writeBlocked() || rs.integrationBlocked() {
 		return
 	}
 	if name == "" {
-		name, isCommit = g.status.Branch, g.status.Detached
+		name, isCommit = rs.status.Branch, rs.status.Detached
 		if isCommit {
-			name = g.status.Head
+			name = rs.status.Head
 		}
 		if name == "" {
 			w.toast(locales.GitPushNoCommits())
 			return
 		}
 	}
-	s := &gitPushForm{name: name, source: "refs/heads/" + name, isCommit: isCommit, tags: "none"}
+	s := &gitPushForm{repo: rs, repoGen: rs.gen, name: name, source: "refs/heads/" + name, isCommit: isCommit, tags: "none"}
 	if isCommit {
 		s.source, s.name = name, name[:min(7, len(name))]
 	}
@@ -97,10 +112,10 @@ func (w *Workbench) openPushForm(name string, isCommit bool) {
 	}}}
 	d.body = func(c *ui.Context, p *theme.Palette, _ *formDialog) {
 		w.pushFormBody(c, p, s)
-		d.disabled = !s.canPush() || g.writeBlocked() || g.integrationBlocked()
+		d.disabled = !s.canPush() || rs.writeBlocked() || rs.integrationBlocked()
 	}
 	d.submit = func() { w.confirmGitPush(s) }
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 	w.prepareGitPush(s)
 }
 
@@ -110,7 +125,7 @@ type pushRefs struct {
 }
 
 func (w *Workbench) prepareGitPush(s *gitPushForm) {
-	current := w.git.status.Branch
+	current := s.targetRepo(w).status.Branch
 	gitFormRead(w, s.form, func(repo *gitx.Repo, ctx context.Context) (pushRefs, error) {
 		remotes, err := repo.Remotes(ctx)
 		if err != nil {
@@ -189,7 +204,8 @@ func (w *Workbench) selectPushCommit(s *gitPushForm, hash string) {
 
 func (w *Workbench) pushFormBody(c *ui.Context, p *theme.Palette, s *gitPushForm) {
 	d := s.form
-	if reason := w.git.integrationBlocked(); reason {
+	rs := s.targetRepo(w)
+	if reason := rs.integrationBlocked(); reason {
 		ui.Text(c, locales.GitOperationInProgress()).FontSize(theme.FontUI).TextColor(p.Deleted)
 	}
 	w.pushTargetRow(c, p, s)
@@ -197,7 +213,7 @@ func (w *Workbench) pushFormBody(c *ui.Context, p *theme.Palette, s *gitPushForm
 		ui.Column(c.Key("push-warning")).Padding(theme.Space8).Gap(theme.Space6).Background(p.ErrSoft).
 			Radius(theme.RadiusM).Children(func() {
 			ui.Text(c, locales.GitPushDiverged()).FontSize(theme.FontUI).TextColor(p.Text)
-			canUpdate := !w.git.integrationBlocked() && canUpdateForPush(w.git.status, s.options())
+			canUpdate := !rs.integrationBlocked() && canUpdateForPush(rs.status, s.options())
 			setButtonDisabled(textButton(c.Key("push-update-first"), p, locales.GitPushUpdateFirst(), buttonNormal),
 				!canUpdate).OnClick(func() { w.pushUpdateFirst(s) })
 			if !canUpdate {
@@ -291,13 +307,13 @@ func (w *Workbench) pushPreviewFiles(c *ui.Context, p *theme.Palette, s *gitPush
 			file := s.detail.Files[row.Index]
 			branchMenuButton(row.Context, p, menuEntry{Label: file.Path, Icon: icons.Diff}).
 				OnClick(func() {
-					w.form = nil
-					w.openCommitDiff(s.detail, file)
-					rs := w.git.repoState
+					rs := s.targetRepo(w)
 					gen := rs.gen
+					w.form = nil
+					w.openCommitDiffFor(rs, s.detail, file)
 					w.toastAction(locales.GitPushFileOpened(), locales.GitPushBack(), func() {
-						if w.git.repoIsCurrent(rs, gen) && w.form == nil {
-							w.showGitForm(s.form)
+						if w.git.repoValid(rs, gen) && w.form == nil {
+							w.showGitFormFor(rs, s.form)
 							w.refreshPushPreview(s)
 						}
 					})

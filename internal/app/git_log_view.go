@@ -14,7 +14,8 @@ import (
 
 func (w *Workbench) gitLogView(c *ui.Context, p *theme.Palette) {
 	s := &w.git.log
-	if w.git.repo == nil {
+	rs := w.gitLogRepo()
+	if rs == nil || rs.repo == nil {
 		emptyState(c, p, icons.Repo, locales.GitNotRepoTitle(), "")
 		return
 	}

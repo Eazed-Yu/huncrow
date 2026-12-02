@@ -15,6 +15,13 @@ import (
 )
 
 func (w *Workbench) openTagForm(rev string) {
+	w.openTagFormFor(w.git.repoState, rev)
+}
+
+func (w *Workbench) openTagFormFor(rs *repoState, rev string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	var n refFormName
 	message := ""
 	d := &formDialog{id: "new-tag-dialog", title: locales.GitTagNewTitle(), primary: locales.GitCreateRef(), disabled: true}
@@ -30,11 +37,18 @@ func (w *Workbench) openTagForm(rev string) {
 			return repo.CreateTag(ctx, name, rev, msg)
 		}, func() { w.toast(locales.GitTagCreated(name)) })
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) openTagPush(tag string) {
-	if w.git.repo == nil || w.git.writeBlocked() || w.git.integrationBlocked() {
+	w.openTagPushFor(w.git.repoState, tag)
+}
+
+func (w *Workbench) openTagPushFor(rs *repoState, tag string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil || rs.writeBlocked() || rs.integrationBlocked() {
 		return
 	}
 	d := &formDialog{id: "push-tag-dialog", title: locales.GitTagChooseRemote(), primary: locales.GitTagPush(), disabled: true}
@@ -46,9 +60,9 @@ func (w *Workbench) openTagPush(tag string) {
 	}
 	d.submit = func() {
 		w.form = nil
-		w.pushGitTag(tag, remote)
+		w.pushGitTagFor(rs, tag, remote)
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 	gitFormRead(w, d, (*gitx.Repo).Remotes, func(remotes []gitx.Remote, err error) {
 		if err != nil {
 			d.err = gitMessage(err)
@@ -56,7 +70,7 @@ func (w *Workbench) openTagPush(tag string) {
 		}
 		if len(remotes) == 1 {
 			w.form = nil
-			w.pushGitTag(tag, remotes[0].Name)
+			w.pushGitTagFor(rs, tag, remotes[0].Name)
 			return
 		}
 		if len(remotes) == 0 {
@@ -71,66 +85,99 @@ func (w *Workbench) openTagPush(tag string) {
 }
 
 func (w *Workbench) pushGitTag(tag, remote string) {
-	rs := w.git.repoState
-	if rs.repo == nil {
+	w.pushGitTagFor(w.git.repoState, tag, remote)
+}
+
+func (w *Workbench) pushGitTagFor(rs *repoState, tag, remote string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
-	root := rs.repo.Root()
+	gen, root := rs.gen, rs.repo.Root()
 	ref := "refs/tags/" + tag
 	line := shellLine([]string{"git", "push", "--no-follow-tags", "--", remote, ref + ":" + ref}, w.goos)
 	w.startGitRemoteFor(rs, remotePush, "push tag", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		return repo.PushTag(ctx, remote, tag, progress)
 	}, func(err error) {
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		if errors.Is(err, gitx.ErrAuthRequired) {
-			w.offerGitTerminal(root, line)
+			w.offerGitTerminalFor(rs, root, line)
 			return
 		}
-		w.gitIntegrationDone(err, "push tag", locales.GitTagPushed(tag))
+		w.gitIntegrationDoneFor(rs, err, "push tag", locales.GitTagPushed(tag))
 	})
 }
 
 func (w *Workbench) askDeleteTag(tag string) {
-	rs := w.git.repoState
+	w.askDeleteTagFor(w.git.repoState, tag)
+}
+
+func (w *Workbench) askDeleteTagFor(rs *repoState, tag string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
 	gen := rs.gen
 	w.ask = &askRequest{title: locales.GitTagDeleteAsk(tag), confirm: locales.ActionDelete(), danger: true, open: true, do: func() {
-		if !w.git.repoIsCurrent(rs, gen) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		w.startGitMutationFor(rs, "tag -d", false, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.DeleteTag(ctx, tag)
 		}, func(err error) {
-			if w.git.isActiveRepoState(rs) {
-				w.gitIntegrationDone(err, "tag -d", locales.GitTagDeleted(tag))
+			if w.git.repoValid(rs, gen) {
+				w.gitIntegrationDoneFor(rs, err, "tag -d", locales.GitTagDeleted(tag))
 			}
 		})
 	}}
 }
 
 func (w *Workbench) askDeleteBranch(it branchItem) {
+	w.askDeleteBranchFor(w.git.repoState, it)
+}
+
+func (w *Workbench) askDeleteBranchFor(rs *repoState, it branchItem) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
 	title, body := locales.GitBranchDeleteAsk(it.name()), ""
 	if it.branch.Remote {
 		title, body = locales.GitBranchRemoteDeleteAsk(it.name()), locales.GitBranchRemoteDeleteBody()
 	}
-	rs := w.git.repoState
 	gen := rs.gen
 	confirm := func() {
-		if !w.git.repoIsCurrent(rs, gen) || rs.repo == nil {
+		if !w.git.repoValid(rs, gen) || rs.repo == nil {
 			return
 		}
 		if it.branch.Remote {
-			w.deleteRemoteBranch(it)
+			w.deleteRemoteBranchFor(rs, it)
 			return
 		}
-		w.deleteLocalBranch(it.branch, false)
+		w.deleteLocalBranchFor(rs, it.branch, false)
 	}
 	w.ask = &askRequest{title: title, body: body, confirm: locales.ActionDelete(), danger: true, open: true, do: confirm}
 }
 
 func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
-	rs := w.git.repoState
+	w.deleteLocalBranchFor(w.git.repoState, branch, force)
+}
+
+func (w *Workbench) deleteLocalBranchFor(rs *repoState, branch gitx.Branch, force bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
 	gen := rs.gen
 	var commit string
 	w.startGitMutationFor(rs, "branch delete", false, func(ctx context.Context, repo *gitx.Repo) error {
@@ -144,15 +191,15 @@ func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
 		}
 		return repo.DeleteBranch(ctx, branch.Name, force)
 	}, func(err error) {
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		switch {
 		case errors.Is(err, gitx.ErrNotMerged) && !force:
 			w.ask = &askRequest{title: locales.GitBranchNotMerged(branch.Name), confirm: locales.ActionDelete(), danger: true,
 				open: true, do: func() {
-					if w.git.repoIsCurrent(rs, gen) {
-						w.deleteLocalBranch(branch, true)
+					if w.git.repoValid(rs, gen) {
+						w.deleteLocalBranchFor(rs, branch, true)
 					}
 				}}
 		case err != nil:
@@ -161,8 +208,8 @@ func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
 			w.toast(locales.GitBranchDeleted(branch.Name))
 		default:
 			w.toastAction(locales.GitBranchDeleted(branch.Name), locales.GitBranchRestore(), func() {
-				if w.git.repoIsCurrent(rs, gen) {
-					w.restoreGitBranch(branch.Name, commit)
+				if w.git.repoValid(rs, gen) {
+					w.restoreGitBranchFor(rs, branch.Name, commit)
 				}
 			})
 		}
@@ -170,51 +217,68 @@ func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
 }
 
 func (w *Workbench) restoreGitBranch(name, commit string) {
-	rs := w.git.repoState
+	w.restoreGitBranchFor(w.git.repoState, name, commit)
+}
+
+func (w *Workbench) restoreGitBranchFor(rs *repoState, name, commit string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
+	gen := rs.gen
 	w.startGitMutationFor(rs, "branch restore", false, func(ctx context.Context, repo *gitx.Repo) error {
 		return repo.CreateBranch(ctx, name, commit, false)
 	}, func(err error) {
-		if w.git.isActiveRepoState(rs) {
-			w.gitIntegrationDone(err, "branch restore", locales.GitBranchRestored(name))
+		if w.git.repoValid(rs, gen) {
+			w.gitIntegrationDoneFor(rs, err, "branch restore", locales.GitBranchRestored(name))
 		}
 	})
 }
 
 func (w *Workbench) deleteRemoteBranch(it branchItem) {
-	rs := w.git.repoState
-	if rs.repo == nil {
+	w.deleteRemoteBranchFor(w.git.repoState, it)
+}
+
+func (w *Workbench) deleteRemoteBranchFor(rs *repoState, it branchItem) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
-	root := rs.repo.Root()
+	gen, root := rs.gen, rs.repo.Root()
 	name := strings.TrimPrefix(it.branch.Name, it.remote+"/")
 	ref := "refs/heads/" + name
 	line := shellLine([]string{"git", "push", "--no-follow-tags", "--delete", "--", it.remote, ref}, w.goos)
 	w.startGitRemoteFor(rs, remotePush, "push --delete", false, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		return repo.DeleteRemoteBranch(ctx, it.remote, name, progress)
 	}, func(err error) {
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		if errors.Is(err, gitx.ErrAuthRequired) {
-			w.offerGitTerminal(root, line)
+			w.offerGitTerminalFor(rs, root, line)
 			return
 		}
-		w.gitIntegrationDone(err, "push --delete", locales.GitBranchDeleted(it.name()))
+		w.gitIntegrationDoneFor(rs, err, "push --delete", locales.GitBranchDeleted(it.name()))
 	})
 }
 
 func (w *Workbench) commitRefMenuEntries(cm gitx.LogCommit) []menuEntry {
-	busy, blocked := w.git.writeBlocked(), w.git.integrationBlocked()
+	rs := w.gitLogRepo()
+	busy, blocked := rs == nil || rs.writeBlocked(), rs == nil || rs.integrationBlocked()
 	note := ""
 	if blocked {
 		note = locales.GitOperationInProgress()
 	}
 	entries := []menuEntry{
 		{Sep: true},
-		{Icon: icons.Pin, Label: locales.GitTagNew(), Disabled: busy, Do: func() { w.openTagForm(cm.Hash) }},
-		{Icon: icons.NewBranch, Label: locales.GitBranchFrom(), Disabled: busy, Do: func() { w.openBranchForm(cm.Hash, "") }},
-		{Icon: icons.Commit, Label: locales.GitCheckoutCommit(), Disabled: busy || blocked, Note: note, Do: func() { w.confirmRevision(cm.Hash, cm.Short) }},
-		{Icon: icons.Push, Label: locales.GitPushHere(), Disabled: busy || blocked, Note: note, Do: func() { w.openPushForm(cm.Hash, true) }},
+		{Icon: icons.Pin, Label: locales.GitTagNew(), Disabled: busy, Do: func() { w.openTagFormFor(rs, cm.Hash) }},
+		{Icon: icons.NewBranch, Label: locales.GitBranchFrom(), Disabled: busy, Do: func() { w.openBranchFormFor(rs, cm.Hash, "") }},
+		{Icon: icons.Commit, Label: locales.GitCheckoutCommit(), Disabled: busy || blocked, Note: note, Do: func() { w.confirmRevisionFor(rs, cm.Hash, cm.Short) }},
+		{Icon: icons.Push, Label: locales.GitPushHere(), Disabled: busy || blocked, Note: note, Do: func() { w.openPushFormFor(rs, cm.Hash, true) }},
 	}
 	var tags []string
 	for _, ref := range cm.Refs {
@@ -224,8 +288,8 @@ func (w *Workbench) commitRefMenuEntries(cm gitx.LogCommit) []menuEntry {
 	}
 	for _, tag := range tags {
 		actions := []menuEntry{
-			{Icon: icons.Push, Label: locales.GitTagPush(), Disabled: busy || blocked, Note: note, Do: func() { w.openTagPush(tag) }},
-			{Icon: icons.Delete, Label: locales.GitTagDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteTag(tag) }},
+			{Icon: icons.Push, Label: locales.GitTagPush(), Disabled: busy || blocked, Note: note, Do: func() { w.openTagPushFor(rs, tag) }},
+			{Icon: icons.Delete, Label: locales.GitTagDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteTagFor(rs, tag) }},
 		}
 		if len(tags) == 1 {
 			entries = append(entries, actions...)

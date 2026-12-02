@@ -174,9 +174,12 @@ type docTab struct {
 	goScroll  float32
 	hasScroll bool
 	// baseGen is the generation of the read of the gutter's base, the
-	// file's version in HEAD.
-	baseGen  uint64
-	baseHead string
+	// file's version in HEAD; baseRepo and baseRepoGen record which repository
+	// supplied it.
+	baseGen     uint64
+	baseRepo    *repoState
+	baseRepoGen uint64
+	baseHead    string
 	// diff is what a diff tab compares.
 	diff *diffDoc
 
@@ -436,6 +439,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 				} else {
 					w.load(t, false)
 				}
+				w.noteActiveEditorChanged()
 				return t
 			}
 		}
@@ -452,6 +456,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	} else {
 		w.load(t, false)
 	}
+	w.noteActiveEditorChanged()
 	return t
 }
 
@@ -478,6 +483,7 @@ func (w *Workbench) activate(id int, record bool) {
 	w.activeGroup = t.group
 	w.groupActive[t.group] = id
 	w.active = id
+	w.noteActiveEditorChanged()
 }
 
 // goBack and goForward go to the places of the history.
@@ -520,6 +526,7 @@ func (w *Workbench) goPlace(e navEntry) {
 		w.groupActive[gi] = t.id
 		w.active = t.id
 		w.load(t, false)
+		w.noteActiveEditorChanged()
 		return
 	}
 	w.activate(t.id, false)

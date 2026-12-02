@@ -61,7 +61,7 @@ func (w *Workbench) showGitDiffCommand() {
 		return
 	}
 	if t := w.activeTab(); t != nil && t.kind == kindText {
-		w.openDiff(diffWorking, t.path, t.st.CursorPos().Line)
+		w.openDiffFor(w.git.repoFor(t.path), diffWorking, t.path, t.st.CursorPos().Line)
 	} else if len(w.git.changesSelection.paths) != 0 {
 		w.showGitChangeItemDiffs(w.selectedGitChangeItems())
 	}

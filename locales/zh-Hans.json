@@ -1657,5 +1657,7 @@
   "settingsDefaultAppCheckFailed": "无法检查默认编辑器：{error}",
   "settingsDefaultAppSetFailed": "无法设为默认编辑器：{error}",
   "settingsDefaultAppButton": "设为默认",
-  "settingsDefaultAppSystemSettings": "已打开系统设置，请在其中选择 Huncrow"
+  "settingsDefaultAppSystemSettings": "已打开系统设置，请在其中选择 Huncrow",
+  "gitRepoPin": "固定当前仓库",
+  "gitRepoUnpin": "取消固定（跟随当前文件）"
 }

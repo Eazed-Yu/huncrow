@@ -150,15 +150,18 @@ func (w *Workbench) setActiveGroup(gi int) {
 	if id := w.activeTabIDIn(gi); id != 0 {
 		w.groupActive[gi] = id
 		w.active = id
+		w.noteActiveEditorChanged()
 		return
 	}
 	if gt := w.groupTabs(gi); len(gt) > 0 {
 		w.groupActive[gi] = gt[0].id
 		w.active = gt[0].id
+		w.noteActiveEditorChanged()
 		return
 	}
 	w.groupActive[gi] = 0
 	w.active = 0
+	w.noteActiveEditorChanged()
 }
 
 // syncGroupState reconciles groupActive/activeGroup if external code updated
@@ -237,6 +240,7 @@ func (w *Workbench) reconcileGroups() {
 		w.activeGroup = 0
 	}
 	w.active = w.groupActive[w.activeGroup]
+	w.noteActiveEditorChanged()
 }
 
 // peerTabs returns all other tabs in w.tabs that represent the same file path
@@ -320,6 +324,8 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 	case kindText:
 		if src.st != nil && src.st.Buffer != nil {
 			dst.kind = kindText
+			dst.baseRepo = src.baseRepo
+			dst.baseRepoGen = src.baseRepoGen
 			dst.baseHead = src.baseHead
 			dst.st = &editor.State{
 				Buffer:   src.st.Buffer,
@@ -373,6 +379,7 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 				relPath:       src.diff.relPath,
 				origPath:      src.diff.origPath,
 				fileStatus:    src.diff.fileStatus,
+				repo:          src.diff.repo,
 				repoGen:       src.diff.repoGen,
 				revisionLabel: src.diff.revisionLabel,
 				findRename:    src.diff.findRename,
@@ -466,6 +473,7 @@ func (w *Workbench) splitTab(id int) {
 		w.active = existing.id
 		w.tabGroup[dst].tabRevealID = existing.id
 		w.focusGroupPending = dst + 1
+		w.noteActiveEditorChanged()
 		return
 	}
 
@@ -480,6 +488,7 @@ func (w *Workbench) splitTab(id int) {
 	w.active = nt.id
 	w.tabGroup[dst].tabRevealID = nt.id
 	w.focusGroupPending = dst + 1
+	w.noteActiveEditorChanged()
 }
 
 // openFileToSide opens path in the opposite editor group, opening split mode if

@@ -142,8 +142,11 @@ func blobText(name string, b []byte, fallback document.Encoding) (string, bool) 
 // line of its new side (the first change for 0).
 func (w *Workbench) openDiff(mode diffMode, file string, line int) {
 	var rs *repoState
-	if (mode == diffWorking || mode == diffStaged) && w.git.repoState != nil && w.git.repoState.repo != nil && !w.git.repoState.closed {
-		rs = w.git.repoState
+	if mode == diffWorking || mode == diffStaged {
+		rs = w.git.repoFor(file)
+		if rs == nil && w.git.repoState != nil && w.git.repoState.repo != nil && !w.git.repoState.closed {
+			rs = w.git.repoState
+		}
 	}
 	w.openDiffFor(rs, mode, file, line)
 }
@@ -178,10 +181,17 @@ func (w *Workbench) diffRepo(d *diffDoc) (rs *repoState, closed bool) {
 // openCommitDiff shows a file's diff for a historical commit in a read-only
 // diff tab, comparing its first parent (if any) with the commit.
 func (w *Workbench) openCommitDiff(detail gitx.CommitDetail, file gitx.CommitFile) {
-	if detail.Hash == "" || file.Path == "" {
+	w.openCommitDiffFor(w.git.repoState, detail, file)
+}
+
+func (w *Workbench) openCommitDiffFor(rs *repoState, detail gitx.CommitDetail, file gitx.CommitFile) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || detail.Hash == "" || file.Path == "" {
 		return
 	}
-	abs := w.git.absPath(file.Path)
+	abs := rs.absPath(file.Path)
 	parent := ""
 	if len(detail.Parents) > 0 {
 		parent = detail.Parents[0]
@@ -195,6 +205,8 @@ func (w *Workbench) openCommitDiff(detail gitx.CommitDetail, file gitx.CommitFil
 		relPath:     file.Path,
 		origPath:    file.OrigPath,
 		fileStatus:  file.Status,
+		repo:        rs,
+		repoGen:     rs.gen,
 		goLine:      0,
 	}
 	w.openDiffDoc(commitDiffPath(detail.Hash, file.Path), d)
@@ -426,8 +438,16 @@ func (w *Workbench) loadDiff(t *docTab) {
 			if !w.hasTab(t) || t.diff != d || d.gen != gen {
 				return
 			}
-			if (mode == diffCompareFile || mode == diffRevisionWorking) && !w.git.repoIsCurrent(rs, repoGen) {
-				return
+			if mode == diffCompareFile || mode == diffRevisionWorking {
+				if boundRepo {
+					if !w.git.repoValid(rs, repoGen) {
+						d.loading = false
+						d.err = locales.GitNotRepoTitle()
+						return
+					}
+				} else if !w.git.repoIsCurrent(rs, repoGen) {
+					return
+				}
 			}
 			if boundRepo && !w.git.repoValid(rs, repoGen) {
 				d.loading = false
@@ -529,7 +549,7 @@ func (w *Workbench) refreshDiffsFor(rs *repoState) {
 				w.loadDiff(t)
 			}
 		case diffRevisionWorking:
-			if active && (t.diff.parentHash == "" || t.diff.parentHash == "HEAD") {
+			if (t.diff.repo == rs || (t.diff.repo == nil && active)) && (t.diff.parentHash == "" || t.diff.parentHash == "HEAD") {
 				w.loadDiff(t)
 			}
 		}
@@ -553,11 +573,11 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 		return
 	}
 	t.pinEditedDiff()
-	if d.mode == diffRevisionWorking && d.repoGen != w.git.gen {
+	rs, repoClosed := w.diffRepo(d)
+	if d.mode == diffRevisionWorking && (repoClosed || rs == nil || d.repoGen != rs.gen) {
 		notice(c, p, icons.Warning, locales.GitNotRepoTitle(), "", nil)
 		return
 	}
-	rs, repoClosed := w.diffRepo(d)
 	if repoClosed {
 		notice(c, p, icons.Warning, locales.GitNotRepoTitle(), "", nil)
 		return
@@ -684,27 +704,33 @@ func (w *Workbench) loadBase(t *docTab) {
 	w.gen++
 	gen := w.gen
 	t.baseGen = gen
-	rs := w.git.repoState
+	rs := w.git.repoFor(t.path)
+	if rs == nil || rs.repo == nil {
+		w.clearTabBase(t)
+		return
+	}
 	repo, ctx, repoGen := rs.repo, rs.ctx, rs.gen
 	rel, ok := rs.relPath(w.git.discovery.Repos, t.path)
-	if repo == nil || !ok {
-		w.setBase(t, nil)
+	if !ok {
+		w.clearTabBase(t)
 		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	path, head, fallback := t.path, rs.status.Head, w.fallbackEncoding()
 	go func() {
 		b, err := repo.Show(ctx, "HEAD", rel)
 		text, isText := blobText(path, b, fallback)
-		w.updateCurrentRepo(rs, repoGen, func() {
-			if !w.hasTab(t) || t.baseGen != gen || t.st == nil {
+		w.updateRepo(rs, repoGen, func() {
+			if !w.hasTab(t) || t.baseGen != gen || t.st == nil || w.git.repoFor(t.path) != rs {
 				return
 			}
 			if err != nil || !isText {
-				t.baseHead = ""
-				w.setBase(t, nil)
+				w.clearTabBase(t)
 				return
 			}
-			t.baseHead = head
+			t.baseRepo, t.baseRepoGen, t.baseHead = rs, repoGen, head
 			if base := t.st.DiffBase; base != nil {
 				if base.String() != text {
 					base.Reset(text)
@@ -714,6 +740,33 @@ func (w *Workbench) loadBase(t *docTab) {
 			w.setBase(t, editor.NewBuffer(text))
 		})
 	}()
+}
+
+// clearTabBase removes the gutter diff base and its owning repository metadata
+// from t.
+func (w *Workbench) clearTabBase(t *docTab) {
+	if t.st != nil {
+		w.setBase(t, nil)
+	}
+	t.baseRepo = nil
+	t.baseRepoGen = 0
+	t.baseHead = ""
+}
+
+// reloadBasesForRepo reloads gutter diff bases for open text tabs belonging to
+// rs (or previously backed by rs).
+func (w *Workbench) reloadBasesForRepo(rs *repoState) {
+	if rs == nil {
+		return
+	}
+	for _, t := range w.tabs {
+		if t.kind != kindText || t.st == nil {
+			continue
+		}
+		if w.git.repoFor(t.path) == rs || t.baseRepo == rs {
+			w.loadBase(t)
+		}
+	}
 }
 
 // setBase makes base what t's gutter marks changes against: a click on

@@ -57,12 +57,20 @@ func (w *Workbench) openGitRevisionPicker(target gitFileTarget, branchesOnly boo
 	if branchesOnly {
 		title = locales.GitCompareBranchTitle()
 	}
-	rs := w.git.repoState
+	rs := target.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
+		w.toast(locales.GitFileOutsideRepo())
+		return
+	}
+	rsGen := rs.gen
 	d := &formDialog{id: "compare-revision-picker", title: title, primary: locales.GitCompareConfirm(),
 		wide: true, repoBound: true, repo: rs, noEnterSubmit: true}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) { picker.view(c, p, d) }
 	d.available = func() bool {
-		return picker.revision() != "" && !picker.loading && w.git.isActiveRepoState(rs) && rs.repo != nil
+		return picker.revision() != "" && !picker.loading && w.git.repoValid(rs, rsGen) && rs.repo != nil
 	}
 	d.submit = func() { w.submitRevisionCompare(d, picker, target) }
 	w.showForm(d)
@@ -167,7 +175,7 @@ func (w *Workbench) submitRevisionCompare(d *formDialog, p *gitRevisionPicker, t
 			label = p.choices[i].label
 		}
 		if target.directory {
-			w.openGitComparisonForPath(hash, "", label, locales.GitLogWorkingTree(), target.rel)
+			w.openGitComparisonForPathIn(d.repo, hash, "", label, locales.GitLogWorkingTree(), target.rel)
 		} else {
 			w.compareGitFile(target, hash, label)
 		}

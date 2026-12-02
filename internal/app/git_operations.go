@@ -85,35 +85,51 @@ func (w *Workbench) startGitRemoteFor(rs *repoState, kind remoteKind, command st
 }
 
 func (w *Workbench) gitIntegrationDone(err error, op, success string) {
+	w.gitIntegrationDoneFor(w.git.repoState, err, op, success)
+}
+
+func (w *Workbench) gitIntegrationDoneFor(rs *repoState, err error, op, success string) {
 	switch {
 	case err == nil:
 		w.toast(success)
 	case errors.Is(err, gitx.ErrConflicts), errors.Is(err, gitx.ErrStashConflict):
-		w.gitConflictToast(locales.GitConflictNotice())
+		w.gitConflictToastFor(rs, locales.GitConflictNotice())
 	default:
 		w.gitFailed(err, op)
 	}
 }
 
 func (w *Workbench) gitConflictToast(message string) {
-	rs := w.git.repoState
+	w.gitConflictToastFor(w.git.repoState, message)
+}
+
+func (w *Workbench) gitConflictToastFor(rs *repoState, message string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	gen := rs.gen
 	w.toastAction(message, locales.GitViewConflicts(), func() {
-		if w.git.repoIsCurrent(rs, gen) {
-			w.openGitConflicts(nil)
+		if w.git.repoValid(rs, gen) {
+			w.openGitConflictsFor(rs, nil)
 		}
 	})
 }
 
 func (w *Workbench) offerGitTerminal(dir, line string) {
-	rs := w.git.repoState
+	w.offerGitTerminalFor(w.git.repoState, dir, line)
+}
+
+func (w *Workbench) offerGitTerminalFor(rs *repoState, dir, line string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	gen := rs.gen
 	if strings.TrimSpace(line) == "" {
 		w.toast(locales.GitAuthRequired())
 		return
 	}
 	w.toastAction(locales.GitAuthRequired(), locales.GitRunInTerminal(), func() {
-		if w.git.repoIsCurrent(rs, gen) {
+		if w.git.repoValid(rs, gen) {
 			w.runInTerminal(dir, line)
 		}
 	})

@@ -46,20 +46,29 @@ func (w *Workbench) compareGitFile(target gitFileTarget, revision, label string)
 	case target.directory:
 		w.toast(locales.GitCompareFileOnly())
 	default:
-		w.openWorktreeComparison(target.file, gitCompareSource{revision: revision, path: target.rel, label: label, findRename: revision != ""})
+		w.openWorktreeComparisonFor(target.repo, target.file, gitCompareSource{revision: revision, path: target.rel, label: label, findRename: revision != ""})
 	}
 }
 
 func (w *Workbench) openWorktreeComparison(file string, source gitCompareSource) {
-	rs := w.git.repoState
+	w.openWorktreeComparisonFor(w.git.repoState, file, source)
+}
+
+func (w *Workbench) openWorktreeComparisonFor(rs *repoState, file string, source gitCompareSource) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	gen := rs.gen
 	w.withGitTextTab(file, func(t *docTab) {
-		if !w.git.repoIsCurrent(rs, gen) || rs.repo == nil {
+		if !w.git.repoValid(rs, gen) || rs.repo == nil {
 			return
 		}
 		t.preview = false
 		d := &diffDoc{mode: diffRevisionWorking, file: file, parentHash: source.revision,
-			relPath: source.path, revisionLabel: source.label, repoGen: gen, findRename: source.findRename, goLine: t.st.CursorPos().Line}
+			relPath: source.path, revisionLabel: source.label, repo: rs, repoGen: gen, findRename: source.findRename, goLine: t.st.CursorPos().Line}
 		path := diffPath(diffRevisionWorking, source.revision+"\x00"+source.path+"\x00"+file)
 		w.openDiffDoc(path, d)
 	})

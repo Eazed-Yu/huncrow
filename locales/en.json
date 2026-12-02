@@ -5964,5 +5964,9 @@
   "settingsDefaultAppButton": "Set as Default",
   "@settingsDefaultAppButton": {"description": "Primary button in Files settings to set Huncrow as the default editor for code files."},
   "settingsDefaultAppSystemSettings": "Opened System Settings. Please select Huncrow there.",
-  "@settingsDefaultAppSystemSettings": {"description": "Hint shown after opening Windows default apps settings so the user can choose Huncrow."}
+  "@settingsDefaultAppSystemSettings": {"description": "Hint shown after opening Windows default apps settings so the user can choose Huncrow."},
+  "gitRepoPin": "Pin Repository",
+  "@gitRepoPin": {"description": "Button label and tooltip to pin the active Git repository in the Git panel so it stops following the active editor file."},
+  "gitRepoUnpin": "Unpin Repository (Follow Active File)",
+  "@gitRepoUnpin": {"description": "Button label and tooltip to unpin the active Git repository so the Git panel follows the active editor file again."}
 }

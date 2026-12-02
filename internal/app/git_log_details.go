@@ -15,20 +15,23 @@ import (
 )
 
 func (w *Workbench) loadGitLogDetail(hash string) {
-	g, s := &w.git, &w.git.log
-	rs := g.repoState
-	if rs.repo == nil || s.detailHash == hash {
+	s := &w.git.log
+	rs := w.gitLogRepo()
+	if rs == nil || rs.repo == nil || s.detailHash == hash {
 		return
 	}
 	s.detailGeneration++
 	seq, gen, repo, ctx := s.detailGeneration, rs.gen, rs.repo, rs.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	s.detailHash, s.detailError, s.detail = hash, "", gitx.CommitDetail{}
 	s.files.Clear()
 	s.fileCollapsed = nil
 	s.fileList.ScrollTo(0, ui.Start)
 	go func() {
 		d, err := repo.CommitDetails(ctx, hash)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			if s.detailGeneration != seq {
 				return
 			}
@@ -97,22 +100,25 @@ func (w *Workbench) gitLogDetailMessage(c *ui.Context, p *theme.Palette, d gitx.
 func gitLogShort(hash string) string { return hash[:min(len(hash), 7)] }
 
 func (w *Workbench) jumpGitLogParent(hash string) {
-	s, g := &w.git.log, &w.git
-	rs := g.repoState
+	s := &w.git.log
+	rs := w.gitLogRepo()
 	for _, cm := range s.commits {
 		if cm.Hash == hash {
 			w.selectGitLogCommit(cm)
 			return
 		}
 	}
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	s.detailGeneration++
 	seq, gen, repo, ctx := s.detailGeneration, rs.gen, rs.repo, rs.ctx
-	if repo == nil {
-		return
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	go func() {
 		res, err := repo.Log(ctx, gitx.LogOptions{Text: hash, Limit: 1})
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			if seq != s.detailGeneration {
 				return
 			}
@@ -199,7 +205,7 @@ func (w *Workbench) gitLogDetailFileRow(row ui.ListRow, p *theme.Palette, d gitx
 		gitChangedFileContent(c, p, file, label, color)
 	})
 	if base.RowClicked() {
-		w.openCommitDiff(d, file)
+		w.openCommitDiffFor(w.gitLogRepo(), d, file)
 	}
 	w.contextMenu(base, func() []menuEntry {
 		if !s.files.Has(file.Path) {
@@ -226,24 +232,27 @@ func (w *Workbench) openFirstGitLogFile() {
 	}
 	if cm, ok := s.fileHistoryDetailCommit(d.Hash); ok {
 		if f, found := historyCommitFile(d.Files, cm.Path); found {
-			w.openCommitDiff(d, f)
+			w.openCommitDiffFor(w.gitLogRepo(), d, f)
 		}
 		return
 	}
 	if len(d.Files) > 0 {
-		w.openCommitDiff(d, d.Files[0])
+		w.openCommitDiffFor(w.gitLogRepo(), d, d.Files[0])
 	}
 }
 
 func (w *Workbench) openGitLogLocalFiles(hash string, paths []string) {
-	rs := w.git.repoState
-	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
-	if repo == nil {
+	rs := w.gitLogRepo()
+	if rs == nil || rs.repo == nil {
 		return
+	}
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	go func() {
 		files, err := repo.DiffFiles(ctx, hash, "")
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			if err != nil {
 				w.gitFailed(err, "diff")
 				return
@@ -251,7 +260,7 @@ func (w *Workbench) openGitLogLocalFiles(hash string, paths []string) {
 			opened := false
 			for _, file := range files {
 				if slices.Contains(paths, file.Path) || slices.Contains(paths, file.OrigPath) {
-					w.openComparisonDiff(hash, "", file)
+					w.openComparisonDiffFor(rs, hash, "", file)
 					opened = true
 				}
 			}

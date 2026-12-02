@@ -303,6 +303,8 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	} else if s.GitRepositoryScanMaxDepth != old.GitRepositoryScanMaxDepth ||
 		s.GitDetectSubmodules != old.GitDetectSubmodules ||
 		!slices.Equal(s.GitIgnoredRepositories, old.GitIgnoredRepositories) {
+		w.git.ignoredRepos = slices.Clone(s.GitIgnoredRepositories)
+		w.git.invalidateRepoForCache()
 		w.scheduleDiscoverRepos()
 	}
 	if s.UpdateAutoCheck != old.UpdateAutoCheck && w.opts.Updates != nil {

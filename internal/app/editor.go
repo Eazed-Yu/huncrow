@@ -356,6 +356,8 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.wordsReady = sharedPeer.wordsReady
 		t.wordsVer = sharedPeer.wordsVer
 		if sharedPeer.st.DiffBase != nil {
+			t.baseRepo = sharedPeer.baseRepo
+			t.baseRepoGen = sharedPeer.baseRepoGen
 			t.baseHead = sharedPeer.baseHead
 			w.setBase(t, sharedPeer.st.DiffBase)
 		} else {

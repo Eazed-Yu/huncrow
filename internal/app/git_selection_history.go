@@ -18,6 +18,7 @@ import (
 const gitSelectionHistoryPath = "\x00selection-history"
 
 type gitSelectionHistory struct {
+	repo                       *repoState
 	file, head, headText       string
 	start, end                 int
 	selectedStart, selectedEnd int
@@ -87,7 +88,11 @@ func (w *Workbench) openSelectionHistory(t *docTab) {
 		w.toast(unavailableGitText(target))
 		return
 	}
-	rs := w.git.repoState
+	rs := target.repo
+	if rs == nil || rs.repo == nil {
+		w.toast(locales.GitFileOutsideRepo())
+		return
+	}
 	start, end, _ := editorLineRange(t.st)
 	snapshot := t.st.Buffer.Snapshot()
 	head := rs.status.Head
@@ -102,14 +107,17 @@ func (w *Workbench) openSelectionHistory(t *docTab) {
 	d := s.selectionHistory
 	d.run++
 	d.loading, d.err, d.diff = true, nil, nil
-	d.repoGen, d.file, d.head = rs.gen, target.rel, head
+	d.repo, d.repoGen, d.file, d.head = rs, rs.gen, target.rel, head
 	d.selectedStart, d.selectedEnd = start, end
 	w.activate(s.id, true)
 	repo, ctx, run, gen := rs.repo, rs.ctx, d.run, rs.gen
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	fallback := w.fallbackEncoding()
 	go func() {
 		base, commits, first, last, err := readSelectionHistory(ctx, repo, head, headPath, snapshot.String(), start, end, fallback)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
 			if !w.hasTab(s) || d.run != run {
 				return
 			}
@@ -194,8 +202,12 @@ func (w *Workbench) selectionHistoryView(c *ui.Context, p *theme.Palette, t *doc
 	}
 	ui.Column(c.Key("selection-history")).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 		ui.Text(c, title).FontSize(theme.FontUI).TextColor(p.Text2).SingleLine().Padding(theme.Space8)
+		repoInvalid := d.repoGen != w.git.gen
+		if d.repo != nil {
+			repoInvalid = !w.git.repoValid(d.repo, d.repoGen)
+		}
 		switch {
-		case d.repoGen != w.git.gen:
+		case repoInvalid:
 			ui.Text(c, locales.GitNotRepoTitle()).TextColor(p.Text2).Padding(theme.Space8)
 		case d.loading:
 			ui.Text(c, locales.GitLoading()).TextColor(p.Text2).Padding(theme.Space8)
@@ -247,7 +259,7 @@ func (w *Workbench) selectionHistoryDiff(c *ui.Context, p *theme.Palette, t *doc
 			continue
 		}
 		if d.diff == nil || d.diff.hash != cm.Hash {
-			d.diff = w.loadHistoryDiff(cm.Hash, cm.Path, d.headText, d.start, d.end, func(out *historyDiff) bool {
+			d.diff = w.loadHistoryDiffFor(d.repo, cm.Hash, cm.Path, d.headText, d.start, d.end, func(out *historyDiff) bool {
 				return w.hasTab(t) && d.diff == out
 			})
 		}

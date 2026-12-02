@@ -270,30 +270,57 @@ func (w *Workbench) blameHitRow(c *ui.Context, p *theme.Palette, t *docTab, box 
 			FontSize(theme.FontSmall).TextColor(p.Text).Children(func() { ui.Text(c, tip) })
 	})
 	if !line.Uncommitted {
-		button.OnClick(func() { w.showBlameCommit(line.Commit) })
+		button.OnClick(func() { w.showBlameCommitFor(w.tabBlameRepo(t), line.Commit) })
 	}
 	w.contextMenu(button, func() []menuEntry { return w.blameMenu(t, line) })
 }
 
+func (w *Workbench) tabBlameRepo(t *docTab) *repoState {
+	if t != nil {
+		if t.blame.key.repo != nil {
+			return t.blame.key.repo
+		}
+		if t.revision != nil && t.revision.repo != nil {
+			return t.revision.repo
+		}
+		if rs := w.git.repoFor(t.path); rs != nil {
+			return rs
+		}
+	}
+	return w.git.repoState
+}
+
 func (w *Workbench) showBlameCommit(hash string) {
+	w.showBlameCommitFor(w.git.repoState, hash)
+}
+
+func (w *Workbench) showBlameCommitFor(rs *repoState, hash string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
+		return
+	}
+	w.bindGitLogRepo(rs)
 	w.showGitLog()
 	w.jumpGitLogParent(hash)
 }
 
 func (w *Workbench) blameMenu(t *docTab, line gitx.BlameLine) []menuEntry {
 	var entries []menuEntry
+	rs := w.tabBlameRepo(t)
 	cm := t.blame.data.Commits[line.Commit]
 	if !line.Uncommitted {
 		entries = []menuEntry{
 			{Icon: icons.Copy, Label: locales.GitCopyHash(), Do: func() { w.services.WriteClipboard(line.Commit) }},
-			{Icon: icons.Focus, Label: locales.GitBlameShowInLog(), Do: func() { w.showBlameCommit(line.Commit) }},
-			{Icon: icons.Diff, Label: locales.GitShowDiff(), Do: func() { w.showBlameCommitDiff(line) }},
-			{Dynamic: func() []menuEntry { return w.hostingCommitEntries(line.Commit) }},
+			{Icon: icons.Focus, Label: locales.GitBlameShowInLog(), Do: func() { w.showBlameCommitFor(rs, line.Commit) }},
+			{Icon: icons.Diff, Label: locales.GitShowDiff(), Do: func() { w.showBlameCommitDiffFor(rs, line) }},
+			{Dynamic: func() []menuEntry { return w.hostingCommitEntriesFor(rs, line.Commit) }},
 		}
 	}
 	if !line.Uncommitted || cm.Previous != "" && cm.PreviousPath != "" {
 		entries = append(entries, menuEntry{Icon: icons.Recent, Label: locales.GitBlamePrevious(), Disabled: cm.Previous == "" || cm.PreviousPath == "",
-			Do: func() { w.openGitRevisionFile(cm.Previous, cm.PreviousPath, true, line.OrigLine) }}, menuEntry{Sep: true})
+			Do: func() { w.openGitRevisionFileFor(rs, cm.Previous, cm.PreviousPath, true, line.OrigLine) }}, menuEntry{Sep: true})
 	}
 	prefs := &w.git.blame
 	return append(entries,

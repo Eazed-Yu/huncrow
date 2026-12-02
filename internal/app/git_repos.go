@@ -22,6 +22,7 @@ import (
 const (
 	actionGitSwitchRepo       = "git.switchRepo"
 	gitDiscoverDebounce       = 250 * time.Millisecond
+	gitFollowRepoDebounce     = 200 * time.Millisecond
 	repoPickerFilterThreshold = 8
 	repoPickerMaxIndentDepth  = 4
 )
@@ -314,10 +315,13 @@ func (w *Workbench) discoverRepos() {
 	g.discovering = true
 
 	bin, id, check := w.gitEnv.bin, w.trust.id, w.trustGuard()
+	ignored := slices.Clone(w.set.GitIgnoredRepositories)
+	g.ignoredRepos = ignored
+	g.invalidateRepoForCache()
 	opts := gitx.DiscoverOptions{
 		MaxDepth:   w.set.GitRepositoryScanMaxDepth,
 		Submodules: w.set.GitDetectSubmodules,
-		Ignored:    slices.Clone(w.set.GitIgnoredRepositories),
+		Ignored:    ignored,
 	}
 	go func() {
 		var disc gitx.Discovery
@@ -375,6 +379,7 @@ func (w *Workbench) scheduleDiscoverRepos() {
 // repositories when the workspace closes or trust is revoked.
 func (w *Workbench) stopRepoDiscovery() {
 	g := &w.git
+	w.cancelFollowRepoTimer()
 	g.discoverGen++
 	g.activeOpenGen++
 	g.openingRepos = nil
@@ -388,6 +393,8 @@ func (w *Workbench) stopRepoDiscovery() {
 		g.discoverCancel = nil
 	}
 	g.discovery = gitx.Discovery{}
+	g.ignoredRepos = nil
+	g.invalidateRepoForCache()
 	g.discovering = false
 	g.activeRepo, g.hasActiveRepo = gitx.DiscoveredRepo{}, false
 	w.repoPicker = gitRepoPicker{}
@@ -401,6 +408,7 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 	g.init()
 	prev := g.discovery
 	g.discovery = disc
+	g.invalidateRepoForCache()
 	if len(disc.Repos) == 0 {
 		w.repoPicker.open = false
 	}
@@ -440,11 +448,16 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 			g.repoState.target = plan.matchedActive
 		}
 		for _, t := range w.tabs {
-			if t.st != nil && t.st.DiffBase != nil {
-				if _, inRepo := g.relPath(t.path); !inRepo {
-					w.setBase(t, nil)
-					t.baseHead = ""
+			if t.kind != kindText || t.st == nil {
+				continue
+			}
+			owner := g.repoFor(t.path)
+			if owner == nil {
+				if t.st.DiffBase != nil || t.baseRepo != nil {
+					w.clearTabBase(t)
 				}
+			} else if owner.loaded && (t.baseRepo != owner || t.baseRepoGen != owner.gen) {
+				w.loadBase(t)
 			}
 		}
 		if discoverySubmodulesChanged(prev, disc) {
@@ -532,6 +545,9 @@ func (w *Workbench) chooseRepoEntry(r gitx.DiscoveredRepo) {
 
 func (w *Workbench) activatePickedRepo(r gitx.DiscoveredRepo) {
 	if w.git.isCurrentRepo(r) && (w.git.repo != nil || w.git.opening) {
+		if w.git.hasMultipleRepos() || w.git.isMultiRepoOpen() {
+			w.setGitRepoPinned(true)
+		}
 		return
 	}
 	if r.NeedsConsent && w.git.openRepoForTarget(r) == nil && !w.git.isRepoConsented(r) {
@@ -542,6 +558,10 @@ func (w *Workbench) activatePickedRepo(r gitx.DiscoveredRepo) {
 }
 
 func (w *Workbench) switchToRepo(r gitx.DiscoveredRepo) {
+	w.cancelFollowRepoTimer()
+	if w.git.hasMultipleRepos() || w.git.isMultiRepoOpen() {
+		w.git.repoPinned = true
+	}
 	w.git.savedRepo = r.Rel
 	resetRepoGitLogFilters(&w.git.log.state)
 	w.openDiscoveredRepo(r, true)
@@ -717,28 +737,39 @@ func (w *Workbench) gitRepoRow(c *ui.Context, p *theme.Palette) {
 	if rel != "" {
 		tip = name + " (" + rel + ")"
 	}
-	btn := ui.ButtonBase(c.Key("git-repo-switcher")).Bind(&w.repoPicker.anchorHandle).Row().Shrink(0).
-		Margin(0, theme.Space10, theme.Space6, theme.Space10).
-		Padding(theme.GitCardPad, theme.Space8, theme.GitCardPad, theme.Space10).Gap(theme.Space6).
-		Justify(ui.Start).AlignItems(ui.Center).
-		Border(theme.Hairline, p.Line).Radius(theme.RadiusL).Background(p.Elev).
-		FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer).
-		Role(ui.RoleMenuButton).Label(locales.GitSwitchRepo()).Tooltip(tip).Expanded(w.repoPicker.open)
-	if btn.Hovered() || btn.Pressed() {
-		btn.Background(p.Hover.Over(p.Elev))
+	pinLabel := locales.GitRepoPin()
+	if g.repoPinned {
+		pinLabel = locales.GitRepoUnpin()
 	}
-	btn.Children(func() {
-		ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
-		if rel != "" {
-			ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
-			ui.Text(c, rel).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(2)
-		} else {
-			ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
+	ui.Row(c.Key("git-repo-row")).Shrink(0).Margin(0, theme.Space10, theme.Space6, theme.Space10).
+		Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
+		btn := ui.ButtonBase(c.Key("git-repo-switcher")).Bind(&w.repoPicker.anchorHandle).Row().Grow(1).MinWidth(0).
+			Padding(theme.GitCardPad, theme.Space8, theme.GitCardPad, theme.Space10).Gap(theme.Space6).
+			Justify(ui.Start).AlignItems(ui.Center).
+			Border(theme.Hairline, p.Line).Radius(theme.RadiusL).Background(p.Elev).
+			FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer).
+			Role(ui.RoleMenuButton).Label(locales.GitSwitchRepo()).Tooltip(tip).Expanded(w.repoPicker.open)
+		if btn.Hovered() || btn.Pressed() {
+			btn.Background(p.Hover.Over(p.Elev))
 		}
-		ui.Spacer(c)
-		ui.Icon(c, icons.ChevronDown).FontSize(theme.SwitcherIcon).TextColor(p.Text3).Shrink(0)
+		btn.Children(func() {
+			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
+			if rel != "" {
+				ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
+				ui.Text(c, rel).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(2)
+			} else {
+				ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
+			}
+			ui.Spacer(c)
+			ui.Icon(c, icons.ChevronDown).FontSize(theme.SwitcherIcon).TextColor(p.Text3).Shrink(0)
+		})
+		btn.OnClick(w.toggleRepoPickerFromRow)
+		IconButton{
+			Icon:  icons.Pin,
+			Label: pinLabel,
+			On:    g.repoPinned,
+		}.Build(c.Key("git-repo-pin")).OnClick(w.toggleGitRepoPinned)
 	})
-	btn.OnClick(w.toggleRepoPickerFromRow)
 }
 
 func (w *Workbench) repoPickerView(c *ui.Context, p *theme.Palette) {
@@ -944,11 +975,21 @@ func (w *Workbench) repoPickerRow(row ui.ListRow, p *theme.Palette, it repoPicke
 }
 
 func (w *Workbench) repoBranchEntryLabel(branch string) string {
+	return w.repoBranchEntryLabelFor(w.git.repoState, branch)
+}
+
+func (w *Workbench) repoBranchEntryLabelFor(rs *repoState, branch string) string {
 	g := &w.git
 	if !g.hasMultipleRepos() {
 		return branch
 	}
-	repoName := g.activeRepoName()
+	repoName := ""
+	if rs != nil {
+		repoName = rs.displayName()
+	}
+	if repoName == "" && (rs == nil || rs == g.repoState) {
+		repoName = g.activeRepoName()
+	}
 	if repoName == "" {
 		return branch
 	}
@@ -956,4 +997,176 @@ func (w *Workbench) repoBranchEntryLabel(branch string) string {
 		return repoName
 	}
 	return locales.GitRepoBranchLabel(repoName, branch)
+}
+
+// activeEditorRepo returns the open repository owning the active editor tab,
+// or nil when no editor tab is active or its file is outside all open repos.
+func (w *Workbench) activeEditorRepo() *repoState {
+	t := w.activeTab()
+	if t == nil {
+		return nil
+	}
+	g := &w.git
+	switch t.kind {
+	case kindRevision:
+		if t.revision != nil && g.repoValid(t.revision.repo, t.revision.repoGen) {
+			return t.revision.repo
+		}
+		return nil
+	case kindSelectionHistory:
+		if t.selectionHistory != nil && g.repoValid(t.selectionHistory.repo, t.selectionHistory.repoGen) {
+			return t.selectionHistory.repo
+		}
+		return nil
+	case kindDiff:
+		if t.diff != nil {
+			if t.diff.repo != nil && g.repoValid(t.diff.repo, t.diff.repoGen) {
+				return t.diff.repo
+			}
+			if t.diff.comparison != nil && t.diff.comparison.repo != nil && g.repoValid(t.diff.comparison.repo, t.diff.comparison.repoGen) {
+				return t.diff.comparison.repo
+			}
+			if t.diff.file != "" {
+				return g.repoFor(t.diff.file)
+			}
+		}
+		return nil
+	case kindMerge:
+		if t.merge != nil {
+			if t.merge.repo != nil && g.repoValid(t.merge.repo, t.merge.gen) {
+				return t.merge.repo
+			}
+			if t.merge.file != "" {
+				return g.repoFor(t.merge.file)
+			}
+		}
+		return nil
+	}
+	if file := t.file(); file != "" {
+		return g.repoFor(file)
+	}
+	return nil
+}
+
+// statusRepo returns the repository displayed in the status bar and title bar
+// branch entries: the active editor file's repository, falling back to the
+// Git panel's active repository.
+func (w *Workbench) statusRepo() *repoState {
+	if rs := w.activeEditorRepo(); rs != nil {
+		return rs
+	}
+	return w.git.repoState
+}
+
+func (w *Workbench) cancelFollowRepoTimer() {
+	g := &w.git
+	g.followGen++
+	if g.followTimer != nil {
+		g.followTimer.Stop()
+		g.followTimer = nil
+	}
+}
+
+func (w *Workbench) setGitRepoPinned(pinned bool) {
+	w.git.repoPinned = pinned
+	if pinned {
+		w.cancelFollowRepoTimer()
+	}
+}
+
+func (w *Workbench) toggleGitRepoPinned() {
+	if w.git.repoPinned {
+		w.setGitRepoPinned(false)
+		w.scheduleFollowActiveEditorRepo()
+		return
+	}
+	w.setGitRepoPinned(true)
+}
+
+// noteActiveEditorChanged records changes to the active editor tab, group, or
+// file path and schedules a debounced Git panel repository switch when needed.
+func (w *Workbench) noteActiveEditorChanged() {
+	g := &w.git
+	t := w.activeTab()
+	tabID := 0
+	path := ""
+	if t != nil {
+		tabID = t.id
+		path = t.file()
+		if path == "" {
+			path = t.path
+		}
+	}
+	if g.followObserved && g.followTabID == tabID && g.followGroup == w.activeGroup && g.followPath == path {
+		return
+	}
+	g.followObserved = true
+	g.followTabID = tabID
+	g.followGroup = w.activeGroup
+	g.followPath = path
+	w.scheduleFollowActiveEditorRepo()
+}
+
+func (w *Workbench) scheduleFollowActiveEditorRepo() {
+	g := &w.git
+	if w.shutDown || g.repoPinned || !g.isMultiRepoOpen() {
+		w.cancelFollowRepoTimer()
+		return
+	}
+	targetRS := w.activeEditorRepo()
+	if targetRS == nil || targetRS.closed || targetRS.repo == nil || targetRS == g.repoState {
+		w.cancelFollowRepoTimer()
+		return
+	}
+	if g.followTimer != nil {
+		g.followTimer.Stop()
+		g.followTimer = nil
+	}
+	g.followGen++
+	gen := g.followGen
+	delay := g.followDelay
+	if delay <= 0 {
+		delay = gitFollowRepoDebounce
+	}
+	after := g.followAfterFunc
+	if after == nil {
+		after = time.AfterFunc
+	}
+	g.followTimer = after(delay, func() {
+		w.updateLive(func() {
+			if gen != w.git.followGen {
+				return
+			}
+			w.git.followTimer = nil
+			w.followActiveEditorRepo()
+		})
+	})
+}
+
+// followActiveEditorRepo switches the Git panel's active repository to the
+// repository owning the active editor tab when unpinned and multiple
+// repositories are open.
+func (w *Workbench) followActiveEditorRepo() {
+	g := &w.git
+	if w.shutDown || g.repoPinned || !g.isMultiRepoOpen() {
+		return
+	}
+	targetRS := w.activeEditorRepo()
+	if targetRS == nil || targetRS.closed || targetRS.repo == nil || targetRS == g.repoState {
+		return
+	}
+	if w.form != nil && w.form.running {
+		return
+	}
+	target := targetRS.target
+	if target.Root == "" {
+		target = gitx.DiscoveredRepo{
+			Root:        targetRS.repo.Root(),
+			Rel:         targetRS.repoRel,
+			Initialized: true,
+		}
+	}
+	g.savedRepo = target.Rel
+	resetRepoGitLogFilters(&g.log.state)
+	w.openDiscoveredRepo(target, false)
 }

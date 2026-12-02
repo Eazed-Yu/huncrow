@@ -28,6 +28,8 @@ const (
 )
 
 type gitLogState struct {
+	repo                                             *repoState
+	repoGen                                          uint64
 	historyDiff                                      *historyDiff
 	historyLocal, historyPath, appliedFollowPath     string
 	state                                            session.GitLog

@@ -18,6 +18,7 @@ import (
 const blameIdle = 350 * time.Millisecond
 
 type blameIdentity struct {
+	repo           *repoState
 	repoGen        uint64
 	rel, head, rev string
 	status         gitx.FileStatus
@@ -52,18 +53,25 @@ type gitTracking struct {
 }
 
 func (w *Workbench) blameIdentity(t *docTab) blameIdentity {
-	rs := w.git.repoState
 	if rev := t.revision; rev != nil {
-		if rev.repoGen == rs.gen && rs.repo != nil {
-			return blameIdentity{repoGen: rev.repoGen, rel: rev.rel, rev: rev.hash}
+		rs := rev.repo
+		if rs == nil {
+			rs = w.git.repoState
+		}
+		if rs != nil && w.git.repoValid(rs, rev.repoGen) && rs.repo != nil {
+			return blameIdentity{repo: rs, repoGen: rev.repoGen, rel: rev.rel, rev: rev.hash}
 		}
 		return blameIdentity{}
 	}
-	rel, ok := w.git.relPath(t.path)
-	if !ok || rel == "." || !rs.loaded {
+	rs := w.git.repoFor(t.path)
+	if rs == nil || !rs.loaded {
 		return blameIdentity{}
 	}
-	return blameIdentity{repoGen: rs.gen, rel: rel, head: rs.status.Head, status: rs.byRel[rel]}
+	rel, ok := rs.relPath(w.git.discovery.Repos, t.path)
+	if !ok || rel == "." {
+		return blameIdentity{}
+	}
+	return blameIdentity{repo: rs, repoGen: rs.gen, rel: rel, head: rs.status.Head, status: rs.byRel[rel]}
 }
 
 func (id blameIdentity) headPath() string {
@@ -82,17 +90,25 @@ func (w *Workbench) checkEditorTracking(t *docTab, id blameIdentity) {
 	if id.rel == "" || id.rev != "" || id.status.Index == '?' {
 		return
 	}
-	if t.st != nil && t.st.DiffBase != nil && t.baseHead == id.head || id.status.Path != "" && !id.status.Conflict && id.status.Index != 'D' && !id.status.Submodule {
+	baseMatches := t.st != nil && t.st.DiffBase != nil && t.baseHead == id.head &&
+		(t.baseRepo == id.repo && t.baseRepoGen == id.repoGen || (t.baseRepo == nil && id.repo == w.git.repoState))
+	if baseMatches || id.status.Path != "" && !id.status.Conflict && id.status.Index != 'D' && !id.status.Submodule {
 		t.gitTracking.tracked = true
 		t.gitTracking.committed = id.head != "" && id.status.Index != 'A'
 		return
 	}
+	rs := id.repo
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	t.gitTracking.known, t.gitTracking.pending = false, true
-	rs := w.git.repoState
 	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
 		tracked, committed, err := readGitTracking(ctx, repo, id)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
 			if !w.hasTab(t) || id != w.blameIdentity(t) || t.gitTracking.identity != id {
 				return
 			}
@@ -179,8 +195,8 @@ func (b *blameViewState) reset(key blameKey) {
 func (w *Workbench) syncEditorBlame(c *ui.Context, t *docTab) {
 	id := w.blameIdentity(t)
 	w.checkEditorTracking(t, id)
-	if id.rel != "" {
-		w.loadEditorGitHosting()
+	if id.rel != "" && id.repo != nil {
+		w.loadEditorGitHostingFor(id.repo)
 	}
 	b := &t.blame
 	st := t.st
@@ -252,17 +268,24 @@ func readEditorBlame(ctx context.Context, repo *gitx.Repo, key blameKey, snapsho
 }
 
 func (w *Workbench) loadEditorBlame(t *docTab, key blameKey, committed bool) {
-	rs := w.git.repoState
+	rs := key.repo
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	b := &t.blame
 	b.gen++
-	ctx, cancel := context.WithCancel(rs.ctx)
+	parentCtx := rs.ctx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parentCtx)
 	b.cancel, b.pending = cancel, true
 	gen, seq, repo := rs.gen, b.gen, rs.repo
 	snapshot := key.buffer.Snapshot()
 	go func() {
 		defer cancel()
 		data, err := readEditorBlame(ctx, repo, key, snapshot, committed)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
 			if !w.hasTab(t) || b.gen != seq || t.st == nil || t.st.Buffer != key.buffer ||
 				key.version != key.buffer.Version() || key.blameIdentity != w.blameIdentity(t) {
 				return

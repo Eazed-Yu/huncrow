@@ -47,10 +47,10 @@ func branchMenuButton(c *ui.Context, p *theme.Palette, item menuEntry) ui.Elemen
 }
 
 func (w *Workbench) branchActions(c *ui.Context, p *theme.Palette) {
-	g := &w.git
-	disabled := g.repo == nil || !g.loaded || g.writeBlocked()
+	rs := w.branchRepo()
+	disabled := rs == nil || rs.repo == nil || !rs.loaded || rs.writeBlocked()
 	note := ""
-	if g.integrationBlocked() {
+	if rs != nil && rs.integrationBlocked() {
 		note = locales.GitOperationInProgress()
 	}
 	commands := []struct {
@@ -71,9 +71,16 @@ func (w *Workbench) branchActions(c *ui.Context, p *theme.Palette) {
 			}
 			branchMenuButton(c.Key(cmd.id), p, item).OnClick(func() {
 				w.branches.open = false
-				if cmd.id == "git.checkoutRevision" {
-					w.openRevisionForm()
-				} else {
+				switch cmd.id {
+				case "git.newBranch":
+					w.openBranchFormFor(rs, "", "")
+				case "git.checkoutRevision":
+					w.openRevisionFormFor(rs)
+				case "git.updateWithOptions":
+					w.updateGitFor(rs, true)
+				case "git.push":
+					w.openPushFormFor(rs, "", false)
+				default:
 					w.run(cmd.id)
 				}
 			})
@@ -135,11 +142,14 @@ func (w *Workbench) branchSubmenu(c *ui.Context, p *theme.Palette, panel ui.Elem
 }
 
 func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
-	g := &w.git
+	rs := w.branchRepo()
+	if rs == nil {
+		return nil
+	}
 	br, name, rev := it.branch, it.name(), it.ref()
-	blocked, busy := g.integrationBlocked(), g.writeBlocked()
-	active := g.status.Branch
-	if g.status.Detached {
+	blocked, busy := rs.integrationBlocked(), rs.writeBlocked()
+	active := rs.status.Branch
+	if rs.status.Detached {
 		active = ""
 	}
 	integration := func(icon *ui.SVG, label string, disabled bool, run func()) menuEntry {
@@ -149,59 +159,59 @@ func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 		}
 		return item
 	}
-	newBranch := menuEntry{Icon: icons.NewBranch, Label: locales.GitBranchFrom(), Disabled: busy, Do: func() { w.openBranchForm(rev, "") }}
-	compare := menuEntry{Icon: icons.Diff, Label: locales.GitBranchCompare(), Disabled: g.status.Head == "" || it.tag.Name != "" && it.tag.Commit == "",
-		Do: func() { w.openGitComparison("HEAD", rev, branchLabel(g.status), name) }}
+	newBranch := menuEntry{Icon: icons.NewBranch, Label: locales.GitBranchFrom(), Disabled: busy, Do: func() { w.openBranchFormFor(rs, rev, "") }}
+	compare := menuEntry{Icon: icons.Diff, Label: locales.GitBranchCompare(), Disabled: rs.status.Head == "" || it.tag.Name != "" && it.tag.Commit == "",
+		Do: func() { w.openGitComparisonFor(rs, "HEAD", rev, branchLabel(rs.status), name) }}
 	merge := integration(icons.Branch, locales.GitBranchMergeCurrent(), it.tag.Name != "" && it.tag.Commit == "",
-		func() { w.mergeGitRef(rev, gitx.MergeOptions{}) })
+		func() { w.mergeGitRefFor(rs, rev, gitx.MergeOptions{}) })
 	checkout := integration(icons.Check, locales.GitCheckout(), it.tag.Name != "" && it.tag.Commit == "",
 		func() { w.chooseBranch(it) })
 	rebase := integration(icons.Branch, locales.GitBranchRebaseCurrent(), false, func() {
-		w.rebaseGitRef("", rev)
+		w.rebaseGitRefFor(rs, "", rev)
 	})
 	if it.tag.Name != "" {
 		checkout.Label = locales.GitCheckoutCommit()
 		return []menuEntry{
 			checkout, merge, compare,
-			integration(icons.Push, locales.GitTagPush(), false, func() { w.openTagPush(name) }),
-			{Icon: icons.Delete, Label: locales.GitTagDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteTag(name) }},
+			integration(icons.Push, locales.GitTagPush(), false, func() { w.openTagPushFor(rs, name) }),
+			{Icon: icons.Delete, Label: locales.GitTagDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteTagFor(rs, name) }},
 		}
 	}
 	if br.Remote {
-		return w.hostingBranchEntries([]menuEntry{
+		return w.hostingBranchEntriesFor(rs, []menuEntry{
 			checkout, newBranch, compare, rebase, merge,
-			{Icon: icons.Delete, Label: locales.GitBranchDeleteRemote(), Danger: true, Disabled: busy, Do: func() { w.askDeleteBranch(it) }},
+			{Icon: icons.Delete, Label: locales.GitBranchDeleteRemote(), Danger: true, Disabled: busy, Do: func() { w.askDeleteBranchFor(rs, it) }},
 		}, strings.TrimPrefix(name, it.remote+"/"))
 	}
-	push := integration(icons.Push, locales.GitPushMenu(), false, func() { w.openPushForm(name, false) })
-	rename := menuEntry{Icon: icons.Edit, Label: locales.GitBranchRename(), Disabled: busy, Do: func() { w.openBranchForm("", name) }}
+	push := integration(icons.Push, locales.GitPushMenu(), false, func() { w.openPushFormFor(rs, name, false) })
+	rename := menuEntry{Icon: icons.Edit, Label: locales.GitBranchRename(), Disabled: busy, Do: func() { w.openBranchFormFor(rs, "", name) }}
 	upstream := menuEntry{Icon: icons.Remote, Label: locales.GitBranchUpstream(), Disabled: busy,
-		Do: func() { w.openUpstreamForm(br.Name, br.Upstream, nil) }}
+		Do: func() { w.openUpstreamFormFor(rs, br.Name, br.Upstream, nil) }}
 	if br.Current {
 		newBranch.Label = locales.BranchNew()
-		return w.hostingBranchEntries([]menuEntry{newBranch, push, rename, upstream}, name)
+		return w.hostingBranchEntriesFor(rs, []menuEntry{newBranch, push, rename, upstream}, name)
 	}
-	return w.hostingBranchEntries([]menuEntry{
+	return w.hostingBranchEntriesFor(rs, []menuEntry{
 		checkout, newBranch,
-		integration(icons.Branch, locales.GitBranchRebaseCheckout(), active == "", func() { w.rebaseGitRef(br.Name, "refs/heads/"+active) }),
+		integration(icons.Branch, locales.GitBranchRebaseCheckout(), active == "", func() { w.rebaseGitRefFor(rs, br.Name, "refs/heads/"+active) }),
 		compare, rebase, merge, push, upstream, rename,
-		{Icon: icons.Delete, Label: locales.GitBranchDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteBranch(it) }},
+		{Icon: icons.Delete, Label: locales.GitBranchDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteBranchFor(rs, it) }},
 	}, name)
 }
 
 func (w *Workbench) chooseBranch(it branchItem) {
-	g := &w.git
+	rs := w.branchRepo()
 	if it.branch.Current {
 		w.branches.sub, w.branches.subSel = it, -1
 		return
 	}
-	if g.repo == nil || g.writeBlocked() || g.integrationBlocked() || it.header != "" {
+	if rs == nil || rs.repo == nil || rs.writeBlocked() || rs.integrationBlocked() || it.header != "" {
 		return
 	}
 	w.branches.open = false
 	if it.tag.Name != "" {
 		if it.tag.Commit != "" {
-			w.confirmRevision(it.ref(), it.tag.Name)
+			w.confirmRevisionFor(rs, it.ref(), it.tag.Name)
 		}
 		return
 	}
@@ -211,30 +221,50 @@ func (w *Workbench) chooseBranch(it branchItem) {
 		target.Branch = strings.TrimPrefix(it.branch.Name, it.remote+"/")
 		target.RemoteBranch = it.ref()
 	}
-	w.checkoutBranch(target, "", false)
+	w.checkoutBranchFor(rs, target, "", false)
 }
 
 func (w *Workbench) mergeGitRef(ref string, options gitx.MergeOptions) {
-	rs := w.git.repoState
+	w.mergeGitRefFor(w.git.repoState, ref, options)
+}
+
+func (w *Workbench) mergeGitRefFor(rs *repoState, ref string, options gitx.MergeOptions) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
+	gen := rs.gen
 	w.startGitMutationFor(rs, "merge", true, func(ctx context.Context, repo *gitx.Repo) error {
 		return repo.Merge(ctx, ref, options)
 	}, func(err error) {
-		if w.git.isActiveRepoState(rs) {
-			w.gitIntegrationDone(err, "merge", locales.GitMergeDone())
+		if w.git.repoValid(rs, gen) {
+			w.gitIntegrationDoneFor(rs, err, "merge", locales.GitMergeDone())
 		}
 	})
 }
 
 func (w *Workbench) rebaseGitRef(branch, onto string) {
-	rs := w.git.repoState
+	w.rebaseGitRefFor(w.git.repoState, branch, onto)
+}
+
+func (w *Workbench) rebaseGitRefFor(rs *repoState, branch, onto string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
+	gen := rs.gen
 	w.startGitMutationFor(rs, "rebase", true, func(ctx context.Context, repo *gitx.Repo) error {
 		if branch == "" {
 			return repo.Rebase(ctx, onto)
 		}
 		return repo.RebaseBranch(ctx, branch, onto)
 	}, func(err error) {
-		if w.git.isActiveRepoState(rs) {
-			w.gitIntegrationDone(err, "rebase", locales.GitRebaseDone())
+		if w.git.repoValid(rs, gen) {
+			w.gitIntegrationDoneFor(rs, err, "rebase", locales.GitRebaseDone())
 		}
 	})
 }

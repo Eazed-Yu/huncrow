@@ -126,6 +126,13 @@ func hostingPullLabel(links []hostingLink) string {
 }
 
 func (w *Workbench) chooseHostingLink(links []hostingLink, copyLink bool) {
+	w.chooseHostingLinkFor(w.git.repoState, links, copyLink)
+}
+
+func (w *Workbench) chooseHostingLinkFor(rs *repoState, links []hostingLink, copyLink bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	use := w.services.OpenURL
 	title, primary := locales.GitHostingChooseRemote(), locales.ActionOpen()
 	if copyLink {
@@ -138,12 +145,19 @@ func (w *Workbench) chooseHostingLink(links []hostingLink, copyLink bool) {
 	case 1:
 		use(links[0].url)
 	default:
-		w.hostingRemoteDialog(links, title, primary, use)
+		w.hostingRemoteDialogFor(rs, links, title, primary, use)
 	}
 }
 
 func (w *Workbench) hostingRemoteDialog(links []hostingLink, title, primary string, use func(string)) {
-	d := &formDialog{id: "git-hosting-remotes", title: title, primary: primary, repoBound: true, repo: w.git.repoState}
+	w.hostingRemoteDialogFor(w.git.repoState, links, title, primary, use)
+}
+
+func (w *Workbench) hostingRemoteDialogFor(rs *repoState, links []hostingLink, title, primary string, use func(string)) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	d := &formDialog{id: "git-hosting-remotes", title: title, primary: primary, repoBound: true, repo: rs}
 	var list ui.ListState
 	keyboardRows(&list)
 	list.Choose(0)
@@ -172,23 +186,38 @@ func (w *Workbench) hostingRemoteDialog(links []hostingLink, title, primary stri
 }
 
 func (w *Workbench) hostingCommitLinks(hash string) []hostingLink {
-	return hostingLinks(w.git.fileHosting.remotes, w.git.status.Upstream, w.set.GitHostingKind,
+	return w.hostingCommitLinksFor(w.gitLogRepo(), hash)
+}
+
+func (w *Workbench) hostingCommitLinksFor(rs *repoState, hash string) []hostingLink {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return nil
+	}
+	return hostingLinks(rs.fileHosting.remotes, rs.status.Upstream, w.set.GitHostingKind,
 		func(_ string, h gitx.Hosting) string { return h.CommitURL(hash) })
 }
 
 func (w *Workbench) hostingCommitEntries(hash string) []menuEntry {
-	links := w.hostingCommitLinks(hash)
+	return w.hostingCommitEntriesFor(w.gitLogRepo(), hash)
+}
+
+func (w *Workbench) hostingCommitEntriesFor(rs *repoState, hash string) []menuEntry {
+	links := w.hostingCommitLinksFor(rs, hash)
 	if len(links) == 0 {
 		return nil
 	}
 	return []menuEntry{{Action: "git.openCommitOnHosting", Icon: icons.ExternalLink, Label: hostingOpenLabel(links, locales.GitOpenCommitOnHosting()),
-		Shortcut: w.shortcut("git.openCommitOnHosting").Text, Do: func() { w.chooseHostingLink(links, false) }}}
+		Shortcut: w.shortcut("git.openCommitOnHosting").Text, Do: func() { w.chooseHostingLinkFor(rs, links, false) }}}
 }
 
 func (w *Workbench) openGitCommitOnHosting() {
 	commits := w.gitActionCommits()
 	if len(commits) == 1 {
-		w.chooseHostingLink(w.hostingCommitLinks(commits[0].Hash), false)
+		rs := w.gitLogRepo()
+		w.chooseHostingLinkFor(rs, w.hostingCommitLinksFor(rs, commits[0].Hash), false)
 	}
 }
 
@@ -234,7 +263,18 @@ func readHostingDefaults(ctx context.Context, repo *gitx.Repo, remotes []gitx.Re
 }
 
 func (w *Workbench) hostingCompareLinks(branch string, remotes []gitx.Remote, defaults map[string]string) []hostingLink {
-	return hostingLinks(remotes, w.git.status.Upstream, w.set.GitHostingKind, func(remote string, host gitx.Hosting) string {
+	return w.hostingCompareLinksFor(w.git.repoState, branch, remotes, defaults)
+}
+
+func (w *Workbench) hostingCompareLinksFor(rs *repoState, branch string, remotes []gitx.Remote, defaults map[string]string) []hostingLink {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	upstream := ""
+	if rs != nil {
+		upstream = rs.status.Upstream
+	}
+	return hostingLinks(remotes, upstream, w.set.GitHostingKind, func(remote string, host gitx.Hosting) string {
 		if base := defaults[remote]; base != "" && base != branch {
 			return host.CompareURL(base, branch)
 		}
@@ -243,13 +283,17 @@ func (w *Workbench) hostingCompareLinks(branch string, remotes []gitx.Remote, de
 }
 
 func (w *Workbench) hostingBranchEntries(entries []menuEntry, branch string) []menuEntry {
+	return w.hostingBranchEntriesFor(w.branchRepo(), entries, branch)
+}
+
+func (w *Workbench) hostingBranchEntriesFor(rs *repoState, entries []menuEntry, branch string) []menuEntry {
 	b := &w.branches
-	links := w.hostingCompareLinks(branch, b.remotes, b.hostingDefaults)
+	links := w.hostingCompareLinksFor(rs, branch, b.remotes, b.hostingDefaults)
 	if len(links) == 0 {
 		return entries
 	}
 	return append(entries, menuEntry{Action: "git.createPullRequest", Icon: icons.ExternalLink, Label: hostingPullLabel(links),
-		Shortcut: w.shortcut("git.createPullRequest").Text, Do: func() { w.chooseHostingLink(links, false) }})
+		Shortcut: w.shortcut("git.createPullRequest").Text, Do: func() { w.chooseHostingLinkFor(rs, links, false) }})
 }
 
 func (w *Workbench) createGitPullRequest() {

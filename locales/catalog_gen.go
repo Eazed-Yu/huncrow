@@ -23963,3 +23963,35 @@ func SettingsDefaultAppSystemSettings() string {
 func (msgs Messages) SettingsDefaultAppSystemSettings() string {
 	return Catalog.Format(msgs.locale, "settingsDefaultAppSystemSettings", nil)
 }
+
+// GitRepoPin says "Pin Repository"
+// in the language the app shows.
+//
+// Button label and tooltip to pin the active Git repository in the Git
+// panel so it stops following the active editor file.
+func GitRepoPin() string { return In(i18n.Locale()).GitRepoPin() }
+
+// GitRepoPin says "Pin Repository"
+// in the language of msgs.
+//
+// Button label and tooltip to pin the active Git repository in the Git
+// panel so it stops following the active editor file.
+func (msgs Messages) GitRepoPin() string {
+	return Catalog.Format(msgs.locale, "gitRepoPin", nil)
+}
+
+// GitRepoUnpin says "Unpin Repository (Follow Active File)"
+// in the language the app shows.
+//
+// Button label and tooltip to unpin the active Git repository so the Git
+// panel follows the active editor file again.
+func GitRepoUnpin() string { return In(i18n.Locale()).GitRepoUnpin() }
+
+// GitRepoUnpin says "Unpin Repository (Follow Active File)"
+// in the language of msgs.
+//
+// Button label and tooltip to unpin the active Git repository so the Git
+// panel follows the active editor file again.
+func (msgs Messages) GitRepoUnpin() string {
+	return Catalog.Format(msgs.locale, "gitRepoUnpin", nil)
+}

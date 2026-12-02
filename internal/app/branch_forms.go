@@ -68,11 +68,18 @@ func validateGitRef(ctx context.Context, repo *gitx.Repo, name, except string, t
 }
 
 func (w *Workbench) openBranchForm(base, old string) {
-	if w.git.repo == nil || w.git.writeBlocked() {
+	w.openBranchFormFor(w.git.repoState, base, old)
+}
+
+func (w *Workbench) openBranchFormFor(rs *repoState, base, old string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil || rs.writeBlocked() {
 		return
 	}
 	n := refFormName{value: old}
-	checkout := !w.git.integrationBlocked()
+	checkout := !rs.integrationBlocked()
 	d := &formDialog{id: "new-branch-dialog", title: locales.GitBranchNewTitle(), primary: locales.GitCreateRef(), disabled: old == ""}
 	if base != "" && old == "" {
 		d.title = locales.GitBranchFromTitle()
@@ -85,7 +92,7 @@ func (w *Workbench) openBranchForm(base, old string) {
 		d.field(c, p, "branch-name", locales.GitBranchName(), &n.value, true)
 		n.check(w, d, old, false)
 		if old == "" {
-			d.check(c.Key("branch-checkout"), p, locales.GitBranchCheckoutNew(), &checkout, w.git.integrationBlocked())
+			d.check(c.Key("branch-checkout"), p, locales.GitBranchCheckoutNew(), &checkout, rs.integrationBlocked())
 		}
 	}
 	d.submit = func() {
@@ -96,19 +103,26 @@ func (w *Workbench) openBranchForm(base, old string) {
 			}, func() { w.toast(locales.GitBranchRenamed(name)) })
 			return
 		}
-		if checkout && !w.git.integrationBlocked() {
+		if checkout && !rs.integrationBlocked() {
 			w.form = nil
-			w.checkoutBranch(gitx.CheckoutTarget{Branch: name}, base, true)
+			w.checkoutBranchFor(rs, gitx.CheckoutTarget{Branch: name}, base, true)
 			return
 		}
 		w.submitGitForm(d, "branch", false, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.CreateBranch(ctx, name, base, false)
 		}, func() { w.toast(locales.GitBranchCreated(name)) })
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) openRevisionForm() {
+	w.openRevisionFormFor(w.git.repoState)
+}
+
+func (w *Workbench) openRevisionFormFor(rs *repoState) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	rev := ""
 	d := &formDialog{id: "checkout-revision-dialog", title: locales.GitCheckoutRevisionTitle(), primary: locales.GitCheckout()}
 	d.rules = []formRule{requiredField(&rev)}
@@ -118,30 +132,49 @@ func (w *Workbench) openRevisionForm() {
 	d.submit = func() {
 		w.form = nil
 		rev = strings.TrimSpace(rev)
-		w.confirmRevision(rev, rev)
+		w.confirmRevisionFor(rs, rev, rev)
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) confirmRevision(rev, label string) {
-	rs := w.git.repoState
+	w.confirmRevisionFor(w.git.repoState, rev, label)
+}
+
+func (w *Workbench) confirmRevisionFor(rs *repoState, rev, label string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
 	gen := rs.gen
 	w.ask = &askRequest{title: locales.GitDetachedConfirm(label), confirm: locales.GitCheckout(), open: true, do: func() {
-		if !w.git.repoIsCurrent(rs, gen) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		w.startGitMutationFor(rs, "switch --detach", true, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.CheckoutRevision(ctx, rev)
 		}, func(err error) {
-			if w.git.isActiveRepoState(rs) {
-				w.gitIntegrationDone(err, "switch --detach", locales.BranchSwitched(label))
+			if w.git.repoValid(rs, gen) {
+				w.gitIntegrationDoneFor(rs, err, "switch --detach", locales.BranchSwitched(label))
 			}
 		})
 	}}
 }
 
 func (w *Workbench) checkoutBranch(target gitx.CheckoutTarget, base string, create bool) {
-	rs := w.git.repoState
+	w.checkoutBranchFor(w.git.repoState, target, base, create)
+}
+
+func (w *Workbench) checkoutBranchFor(rs *repoState, target gitx.CheckoutTarget, base string, create bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
+	gen := rs.gen
 	w.startGitMutationFor(rs, "checkout", true, func(ctx context.Context, repo *gitx.Repo) error {
 		switch {
 		case create:
@@ -152,23 +185,30 @@ func (w *Workbench) checkoutBranch(target gitx.CheckoutTarget, base string, crea
 			return repo.Checkout(ctx, target.Branch)
 		}
 	}, func(err error) {
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		var files *gitx.LocalChangesError
 		if errors.As(err, &files) {
 			if w.set.GitAutoStash {
-				w.smartCheckout(target, base, create)
+				w.smartCheckoutFor(rs, target, base, create)
 			} else {
-				w.confirmSmartCheckout(target, base, create, files.Files)
+				w.confirmSmartCheckoutFor(rs, target, base, create, files.Files)
 			}
 			return
 		}
-		w.gitIntegrationDone(err, "checkout", locales.BranchSwitched(target.Branch))
+		w.gitIntegrationDoneFor(rs, err, "checkout", locales.BranchSwitched(target.Branch))
 	})
 }
 
 func (w *Workbench) confirmSmartCheckout(target gitx.CheckoutTarget, base string, create bool, files []string) {
+	w.confirmSmartCheckoutFor(w.git.repoState, target, base, create, files)
+}
+
+func (w *Workbench) confirmSmartCheckoutFor(rs *repoState, target gitx.CheckoutTarget, base string, create bool, files []string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	d := &formDialog{id: "smart-checkout-dialog", title: locales.GitBranchSmart(), primary: locales.GitBranchSmart()}
 	d.focusPrimary = true
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
@@ -177,19 +217,29 @@ func (w *Workbench) confirmSmartCheckout(target gitx.CheckoutTarget, base string
 			Background(p.Base).Radius(theme.RadiusM).Children(func() {
 			for _, file := range files {
 				gitChangedFileButton(c.Key(file), p, gitx.CommitFile{Path: file, Status: 'M'}).
-					OnClick(func() { w.openFile(w.git.absPath(file), true) })
+					OnClick(func() { w.openFile(rs.absPath(file), true) })
 			}
 		})
 	}
 	d.submit = func() {
 		w.form = nil
-		w.smartCheckout(target, base, create)
+		w.smartCheckoutFor(rs, target, base, create)
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) smartCheckout(target gitx.CheckoutTarget, base string, create bool) {
-	rs := w.git.repoState
+	w.smartCheckoutFor(w.git.repoState, target, base, create)
+}
+
+func (w *Workbench) smartCheckoutFor(rs *repoState, target gitx.CheckoutTarget, base string, create bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
+	gen := rs.gen
 	created := false
 	w.startGitMutationFor(rs, "smart checkout", true, func(ctx context.Context, repo *gitx.Repo) error {
 		if create {
@@ -200,12 +250,11 @@ func (w *Workbench) smartCheckout(target gitx.CheckoutTarget, base string, creat
 		}
 		return repo.SmartCheckout(ctx, target)
 	}, func(err error) {
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		if errors.Is(err, gitx.ErrStashConflict) {
-			gen := rs.gen
-			w.gitConflictToast(locales.GitConflictNotice())
+			w.gitConflictToastFor(rs, locales.GitConflictNotice())
 			w.toastAction(locales.GitBranchSmartStash(), locales.GitViewStash(), func() {
 				if w.git.repoIsCurrent(rs, gen) {
 					w.focusGitStash()
@@ -216,12 +265,19 @@ func (w *Workbench) smartCheckout(target gitx.CheckoutTarget, base string, creat
 		if err != nil && created {
 			w.toast(locales.GitBranchCreatedCheckoutFailed(target.Branch))
 		}
-		w.gitIntegrationDone(err, "smart checkout", locales.BranchSwitched(target.Branch))
+		w.gitIntegrationDoneFor(rs, err, "smart checkout", locales.BranchSwitched(target.Branch))
 	})
 }
 
 func (w *Workbench) openUpstreamForm(branch, prior string, then func()) {
-	if w.git.repo == nil || branch == "" {
+	w.openUpstreamFormFor(w.git.repoState, branch, prior, then)
+}
+
+func (w *Workbench) openUpstreamFormFor(rs *repoState, branch, prior string, then func()) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil || branch == "" {
 		return
 	}
 	d := &formDialog{id: "git-upstream-dialog", title: locales.GitBranchUpstreamTitle(), primary: locales.GitBranchUpstreamTitle(), disabled: true}
@@ -258,7 +314,7 @@ func (w *Workbench) openUpstreamForm(branch, prior string, then func()) {
 			}
 		})
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 	gitFormRead(w, d, (*gitx.Repo).Branches, func(branches []gitx.Branch, err error) {
 		if err != nil {
 			d.err = gitMessage(err)

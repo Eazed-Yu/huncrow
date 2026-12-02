@@ -15,6 +15,8 @@ import (
 const gitComparisonPath = "\x00git-comparison"
 
 type gitComparison struct {
+	repo              *repoState
+	repoGen           uint64
 	left, right       string
 	leftRef, rightRef string
 	repoRoot          string
@@ -37,41 +39,72 @@ type gitComparisonResult struct {
 }
 
 func (w *Workbench) openGitComparison(a, b, left, right string) {
-	w.openGitComparisonForPath(a, b, left, right, "")
+	w.openGitComparisonForPathIn(w.git.repoState, a, b, left, right, "")
+}
+
+func (w *Workbench) openGitComparisonFor(rs *repoState, a, b, left, right string) {
+	w.openGitComparisonForPathIn(rs, a, b, left, right, "")
 }
 
 func (w *Workbench) openGitComparisonForPath(a, b, left, right, folder string) {
-	if w.git.repo == nil {
+	w.openGitComparisonForPathIn(w.git.repoState, a, b, left, right, folder)
+}
+
+func (w *Workbench) openGitComparisonForPathIn(rs *repoState, a, b, left, right, folder string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
-	d := &gitComparison{left: left, right: right, leftRef: a, rightRef: b, repoRoot: w.git.repo.Root(), folder: folder}
+	d := &gitComparison{repo: rs, repoGen: rs.gen, left: left, right: right, leftRef: a, rightRef: b, repoRoot: rs.repo.Root(), folder: folder}
 	t := w.tabFor(gitComparisonPath)
 	if t == nil {
 		t = &docTab{id: w.nextID, group: w.activeGroup, path: gitComparisonPath, kind: kindDiff}
 		w.nextID++
 		w.tabs = append(w.tabs, t)
 	}
-	t.diff = &diffDoc{mode: diffCompare, comparison: d}
+	t.diff = &diffDoc{mode: diffCompare, comparison: d, repo: rs, repoGen: rs.gen}
 	w.activate(t.id, true)
 	w.loadGitComparison(t, d)
 }
 
 func (w *Workbench) refreshGitComparison() {
+	w.refreshGitComparisonFor(w.git.repoState)
+}
+
+func (w *Workbench) refreshGitComparisonFor(rs *repoState) {
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	if t := w.tabFor(gitComparisonPath); t != nil && t.diff != nil {
 		d := t.diff.comparison
-		if d != nil && w.git.repo.Root() == d.repoRoot && (d.leftRef == "HEAD" || d.rightRef == "" || d.result.err == gitx.ErrNotRepo) {
+		if d == nil {
+			return
+		}
+		matches := d.repo == rs || (d.repo == nil && w.git.isActiveRepoState(rs))
+		if matches && rs.repo.Root() == d.repoRoot && (d.leftRef == "HEAD" || d.rightRef == "" || d.result.err == gitx.ErrNotRepo) {
 			w.loadGitComparison(t, d)
 		}
 	}
 }
 
 func (w *Workbench) loadGitComparison(t *docTab, d *gitComparison) {
-	rs := w.git.repoState
+	rs := d.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	d.loading = true
 	d.generation++
 	seq, previous := d.generation, d.result
 	a, b, folder := d.leftRef, d.rightRef, d.folder
 	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
 		result := readGitComparison(ctx, repo, a, b, previous)
 		if folder != "" && folder != "." {
@@ -79,7 +112,7 @@ func (w *Workbench) loadGitComparison(t *docTab, d *gitComparison) {
 				return !historyPathWithin(file.Path, folder) && !historyPathWithin(file.OrigPath, folder)
 			})
 		}
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
 			if !w.hasTab(t) || t.diff == nil || t.diff.comparison != d || seq != d.generation {
 				return
 			}
@@ -114,8 +147,19 @@ func readGitComparison(ctx context.Context, repo *gitx.Repo, a, b string, previo
 	return r
 }
 
+func (w *Workbench) comparisonRepo(d *gitComparison) *repoState {
+	if d != nil && d.repo != nil {
+		if w.git.repoValid(d.repo, d.repoGen) && d.repo.repo != nil {
+			return d.repo
+		}
+		return nil
+	}
+	return w.git.repoState
+}
+
 func (w *Workbench) gitComparisonView(c *ui.Context, p *theme.Palette, d *gitComparison) {
-	if w.git.repo == nil || w.git.repo.Root() != d.repoRoot {
+	rs := w.comparisonRepo(d)
+	if rs == nil || rs.repo == nil || rs.repo.Root() != d.repoRoot {
 		ui.Text(c, locales.GitNotRepoTitle()).FontSize(theme.FontUI).TextColor(p.Text2).Padding(theme.Space12)
 		return
 	}
@@ -217,17 +261,21 @@ func (w *Workbench) gitComparisonFiles(c *ui.Context, p *theme.Palette, d *gitCo
 		if i < 0 || i >= len(files) {
 			return
 		}
+		rs := w.comparisonRepo(d)
+		if rs == nil {
+			return
+		}
 		file := files[i]
-		abs := w.git.absPath(file.Path)
+		abs := rs.absPath(file.Path)
 		if d.folder != "" && d.result.right == "" && file.Status != 'D' && w.ws != nil && inside(abs, w.ws.Root()) {
 			path := file.Path
 			if file.OrigPath != "" {
 				path = file.OrigPath
 			}
-			w.openWorktreeComparison(abs, gitCompareSource{revision: d.result.left, path: path, label: d.left})
+			w.openWorktreeComparisonFor(rs, abs, gitCompareSource{revision: d.result.left, path: path, label: d.left})
 			return
 		}
-		w.openComparisonDiff(d.result.left, d.result.right, file)
+		w.openComparisonDiffFor(rs, d.result.left, d.result.right, file)
 	}
 	at := keyboardRows(&d.files)
 	listTheme(c, p).Children(func() {
@@ -246,11 +294,18 @@ func (w *Workbench) gitComparisonFiles(c *ui.Context, p *theme.Palette, d *gitCo
 }
 
 func (w *Workbench) openComparisonDiff(left, right string, f gitx.CommitFile) {
-	if w.git.repo == nil {
+	w.openComparisonDiffFor(w.gitLogRepo(), left, right, f)
+}
+
+func (w *Workbench) openComparisonDiffFor(rs *repoState, left, right string, f gitx.CommitFile) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
-	d := &diffDoc{mode: diffCompareFile, file: w.git.absPath(f.Path), parentHash: left, commitHash: right,
-		relPath: f.Path, origPath: f.OrigPath, fileStatus: f.Status}
+	d := &diffDoc{mode: diffCompareFile, file: rs.absPath(f.Path), parentHash: left, commitHash: right,
+		relPath: f.Path, origPath: f.OrigPath, fileStatus: f.Status, repo: rs, repoGen: rs.gen}
 	w.openDiffDoc(diffPath(diffCompareFile, left+"\x00"+right+"\x00"+f.Path), d)
 }
 

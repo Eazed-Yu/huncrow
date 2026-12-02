@@ -13,6 +13,7 @@ import (
 )
 
 type gitFileTarget struct {
+	repo              *repoState
 	file, rel, reason string
 	directory         bool
 	tab               *docTab
@@ -24,8 +25,13 @@ func (w *Workbench) gitFileTarget(file string, directory bool, t *docTab) gitFil
 		out.reason = locales.GitFileUnavailable()
 		return out
 	}
-	rel, ok := w.git.relPath(file)
-	out.rel = rel
+	rs := w.git.repoFor(file)
+	if rs == nil {
+		out.reason = locales.GitFileOutsideRepo()
+		return out
+	}
+	rel, ok := rs.relPath(w.git.discovery.Repos, file)
+	out.repo, out.rel = rs, rel
 	if !ok || rel == "." && !directory {
 		out.reason = locales.GitFileOutsideRepo()
 		return out
@@ -33,13 +39,13 @@ func (w *Workbench) gitFileTarget(file string, directory bool, t *docTab) gitFil
 	if directory {
 		return out
 	}
-	f := w.git.byRel[rel]
-	id := blameIdentity{repoGen: w.git.gen, rel: rel, head: w.git.status.Head, status: f}
-	tracking := w.git.treeTracking
+	f := rs.byRel[rel]
+	id := blameIdentity{repo: rs, repoGen: rs.gen, rel: rel, head: rs.status.Head, status: f}
+	tracking := rs.treeTracking
 	if t != nil && t.gitTracking.identity == id {
 		tracking = t.gitTracking
 	}
-	out.reason = gitFileTrackingReason(w.git.loaded, id, tracking)
+	out.reason = gitFileTrackingReason(rs.loaded, id, tracking)
 
 	return out
 }
@@ -66,13 +72,16 @@ func gitFileTrackingReason(loaded bool, id blameIdentity, tracking gitTracking) 
 // when opening its menu and let the live menu update when the Git read returns.
 func (w *Workbench) liveTreeRowMenu(file string) []menuEntry {
 	target := w.gitFileTarget(file, w.isDir(file), w.tabFor(file))
-	rs := w.git.repoState
-	if !target.directory && target.reason == "" {
-		id := blameIdentity{repoGen: rs.gen, rel: target.rel, head: rs.status.Head, status: rs.byRel[target.rel]}
+	rs := target.repo
+	if rs != nil && rs.repo != nil && !target.directory && target.reason == "" {
+		id := blameIdentity{repo: rs, repoGen: rs.gen, rel: target.rel, head: rs.status.Head, status: rs.byRel[target.rel]}
 		if id.status.Path == "" && rs.treeTracking.identity != id &&
 			(target.tab == nil || target.tab.gitTracking.identity != id || !target.tab.gitTracking.known) {
 			rs.treeTracking = gitTracking{identity: id, pending: true}
 			repo, ctx := rs.repo, rs.ctx
+			if ctx == nil {
+				ctx = context.Background()
+			}
 			go func() {
 				tracked, committed, err := readGitTracking(ctx, repo, id)
 				w.updateRepo(rs, id.repoGen, func() {
@@ -128,7 +137,7 @@ func (w *Workbench) editorGitMenu(t *docTab) menuEntry {
 	entries = append(entries, w.gitFileCompareEntries(target)...)
 	entries = append(entries, menuEntry{Sep: true})
 	entries = append(entries, w.gitFileEditEntries(t, target)...)
-	w.loadEditorGitHosting()
+	w.loadEditorGitHostingFor(target.repo)
 	entries = append(entries, menuEntry{Dynamic: func() []menuEntry {
 		links := w.editorHostingLinks(t, target)
 		if len(links) == 0 {
@@ -137,9 +146,9 @@ func (w *Workbench) editorGitMenu(t *docTab) menuEntry {
 		return []menuEntry{
 			{Sep: true},
 			w.gitFileMenuItem("git.openOnHosting", hostingOpenLabel(links, locales.GitOpenOnHosting()), icons.ExternalLink, "",
-				func() { w.chooseHostingLink(links, false) }),
+				func() { w.chooseHostingLinkFor(target.repo, links, false) }),
 			w.gitFileMenuItem("git.copyHostingLink", locales.GitCopyHostingLink(), icons.Copy, "",
-				func() { w.chooseHostingLink(links, true) }),
+				func() { w.chooseHostingLinkFor(target.repo, links, true) }),
 		}
 	}})
 	return menuEntry{Icon: icons.Git, Label: locales.GitMenu(), Sub: entries}
@@ -147,10 +156,14 @@ func (w *Workbench) editorGitMenu(t *docTab) menuEntry {
 
 func (w *Workbench) gitFileEditEntries(t *docTab, target gitFileTarget) []menuEntry {
 	stage, revert := target.reason, target.reason
-	f := w.git.byRel[target.rel]
+	rs := target.repo
+	var f gitx.FileStatus
+	if rs != nil {
+		f = rs.byRel[target.rel]
+	}
 	switch {
 	case stage != "":
-	case w.git.writeBlocked() || f.Conflict:
+	case rs == nil || rs.writeBlocked() || f.Conflict:
 		stage, revert = locales.GitOperationInProgress(), locales.GitOperationInProgress()
 	case stage == "" && t.dirty():
 		stage = locales.GitFileSaveBeforeStage()
@@ -170,7 +183,7 @@ func (w *Workbench) gitFileEditEntries(t *docTab, target gitFileTarget) []menuEn
 				})
 			}},
 		{Icon: icons.Add, Label: locales.GitStageWholeFile(), Disabled: stage != "", Note: stage,
-			Do: func() { w.stageDiffFile(t.path) }},
+			Do: func() { w.stageDiffFileFor(rs, t.path) }},
 	}
 }
 
@@ -216,7 +229,7 @@ func (w *Workbench) gitFileAction(action string) {
 			w.toast(target.reason)
 			return
 		}
-		w.chooseHostingLink(w.editorHostingLinks(t, target), action == "git.copyHostingLink")
+		w.chooseHostingLinkFor(target.repo, w.editorHostingLinks(t, target), action == "git.copyHostingLink")
 	}
 }
 
@@ -270,21 +283,22 @@ func hostingCurrentRef(status gitx.Status) string {
 }
 
 func (w *Workbench) editorHostingLinks(t *docTab, target gitFileTarget) []hostingLink {
-	if t == nil || t.kind != kindText || t.st == nil || t.path != target.file || target.reason != "" {
+	rs := target.repo
+	if rs == nil || t == nil || t.kind != kindText || t.st == nil || t.path != target.file || target.reason != "" {
 		return nil
 	}
 	start, end, selected := editorLineRange(t.st)
 	if !selected {
 		start, end = 0, 0
 	}
-	if w.git.status.Head == "" {
+	if rs.status.Head == "" {
 		return nil
 	}
 	id := w.blameIdentity(t)
 	if id.status.Index == 'A' || t.gitTracking.identity == id && t.gitTracking.known && !t.gitTracking.committed {
 		return nil
 	}
-	status, remotes := w.git.status, w.git.fileHosting.remotes
+	status, remotes := rs.status, rs.fileHosting.remotes
 	upstreamRemote, upstreamBranch := splitRemoteBranch(status.Upstream, remotes)
 	return hostingLinks(remotes, status.Upstream, w.set.GitHostingKind, func(remote string, h gitx.Hosting) string {
 		ref := hostingCurrentRef(status)

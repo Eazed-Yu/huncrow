@@ -22,25 +22,27 @@ func confirmForcePush(o gitx.RemoteOptions, confirm bool) bool {
 }
 
 func (w *Workbench) confirmGitPush(s *gitPushForm) {
+	rs := s.targetRepo(w)
 	o := s.options()
-	if !s.canPush() || w.git.writeBlocked() || w.git.integrationBlocked() {
+	if rs == nil || !s.canPush() || rs.writeBlocked() || rs.integrationBlocked() {
 		return
 	}
 	if !confirmForcePush(o, w.set.GitConfirmForcePush) {
 		w.form = nil
-		w.runGitPush(o, true)
+		w.runGitPushFor(rs, o, true)
 		return
 	}
 	body := locales.GitPushForceBody()
 	if protectedPushTarget(o.Branch) {
 		body += "\n" + locales.GitPushForceProtected(o.Branch)
 	}
+	gen := rs.gen
 	w.ask = &askRequest{
 		title: locales.GitPushForceTitle(o.Remote, o.Branch), body: body, confirm: locales.GitPush(),
 		danger: true, open: true, do: func() {
-			if w.form == s.form && s.options() == o && !w.git.integrationBlocked() {
+			if w.form == s.form && s.options() == o && w.git.repoValid(rs, gen) && !rs.integrationBlocked() {
 				w.form = nil
-				w.runGitPush(o, true)
+				w.runGitPushFor(rs, o, true)
 			}
 		},
 	}
@@ -55,11 +57,17 @@ func canUpdateForPush(st gitx.Status, o gitx.RemoteOptions) bool {
 }
 
 func (w *Workbench) runGitPush(o gitx.RemoteOptions, canRetry bool) {
-	rs := w.git.repoState
-	if rs.repo == nil {
+	w.runGitPushFor(w.git.repoState, o, canRetry)
+}
+
+func (w *Workbench) runGitPushFor(rs *repoState, o gitx.RemoteOptions, canRetry bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
-	root, shell := rs.repo.Root(), w.goos
+	gen, root, shell := rs.gen, rs.repo.Root(), w.goos
 	line := ""
 	w.startGitRemoteFor(rs, remotePush, "push", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		err := repo.Push(ctx, o, progress)
@@ -68,23 +76,32 @@ func (w *Workbench) runGitPush(o gitx.RemoteOptions, canRetry bool) {
 		}
 		return err
 	}, func(err error) {
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		switch {
 		case errors.Is(err, gitx.ErrAuthRequired):
-			w.offerGitTerminal(root, line)
+			w.offerGitTerminalFor(rs, root, line)
 		case errors.Is(err, gitx.ErrPushRejected):
-			w.showRejectedPush(o, canRetry)
+			w.showRejectedPushFor(rs, o, canRetry)
 		default:
-			w.gitIntegrationDone(err, "push", locales.GitPushDone())
+			w.gitIntegrationDoneFor(rs, err, "push", locales.GitPushDone())
 		}
 	})
 }
 
 func (w *Workbench) showRejectedPush(o gitx.RemoteOptions, allowRetry bool) {
-	g := &w.git
-	canRetry := allowRetry && canUpdateForPush(g.status, o) && !g.integrationBlocked()
+	w.showRejectedPushFor(w.git.repoState, o, allowRetry)
+}
+
+func (w *Workbench) showRejectedPushFor(rs *repoState, o gitx.RemoteOptions, allowRetry bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
+	canRetry := allowRetry && canUpdateForPush(rs.status, o) && !rs.integrationBlocked()
 	d := &formDialog{id: "push-rejected-dialog", title: locales.GitPushRejectedTitle()}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
 		if !canRetry {
@@ -95,23 +112,34 @@ func (w *Workbench) showRejectedPush(o gitx.RemoteOptions, allowRetry bool) {
 		}
 		ui.Row(c).Gap(theme.Space8).Children(func() {
 			textButton(c.Key("push-merge-retry"), p, locales.GitPushMergeRetry(), buttonPrimary).
-				OnClick(func() { w.retryRejectedPush(o, gitx.UpdateMerge) })
+				OnClick(func() { w.retryRejectedPushFor(rs, o, gitx.UpdateMerge) })
 			textButton(c.Key("push-rebase-retry"), p, locales.GitPushRebaseRetry(), buttonPrimary).
-				OnClick(func() { w.retryRejectedPush(o, gitx.UpdateRebase) })
+				OnClick(func() { w.retryRejectedPushFor(rs, o, gitx.UpdateRebase) })
 		})
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) retryRejectedPush(o gitx.RemoteOptions, method gitx.UpdateMethod) {
-	if !canUpdateForPush(w.git.status, o) || w.git.integrationBlocked() {
+	w.retryRejectedPushFor(w.git.repoState, o, method)
+}
+
+func (w *Workbench) retryRejectedPushFor(rs *repoState, o gitx.RemoteOptions, method gitx.UpdateMethod) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || !canUpdateForPush(rs.status, o) || rs.integrationBlocked() {
 		w.toast(locales.GitPushRetryUnavailable())
 		return
 	}
+	gen := rs.gen
 	w.form = nil
-	w.runGitUpdate(gitx.UpdateOptions{Method: method, AutoStash: w.set.GitAutoStash}, func(success bool) {
-		if next, ok := pushAfterUpdate(w.git.status, o, success); ok {
-			w.runGitPush(next, false)
+	w.runGitUpdateFor(rs, gitx.UpdateOptions{Method: method, AutoStash: w.set.GitAutoStash}, func(success bool) {
+		if !w.git.repoValid(rs, gen) {
+			return
+		}
+		if next, ok := pushAfterUpdate(rs.status, o, success); ok {
+			w.runGitPushFor(rs, next, false)
 		}
 	})
 }
@@ -124,14 +152,14 @@ func pushAfterUpdate(st gitx.Status, o gitx.RemoteOptions, success bool) (gitx.R
 }
 
 func (w *Workbench) pushUpdateFirst(s *gitPushForm) {
-	if !canUpdateForPush(w.git.status, s.options()) || w.git.writeBlocked() || w.git.integrationBlocked() {
+	rs := s.targetRepo(w)
+	if rs == nil || !canUpdateForPush(rs.status, s.options()) || rs.writeBlocked() || rs.integrationBlocked() {
 		return
 	}
-	rs := w.git.repoState
 	gen := rs.gen
-	w.openUpdateForm(func(_ bool) {
-		if w.git.repoIsCurrent(rs, gen) {
-			w.showGitForm(s.form)
+	w.openUpdateFormFor(rs, func(_ bool) {
+		if w.git.repoValid(rs, gen) {
+			w.showGitFormFor(rs, s.form)
 			w.refreshPushPreview(s)
 		}
 	})

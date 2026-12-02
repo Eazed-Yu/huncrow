@@ -308,6 +308,10 @@ func (rs *repoState) pathAnchor() (wsBase, repoBase string) {
 // forEachChildRepo calls fn for each initialized discovered repository whose
 // root lies strictly inside rs.
 func (rs *repoState) forEachChildRepo(discovered []gitx.DiscoveredRepo, fn func(wsRoot, realRoot, relInCurrent string) bool) {
+	rs.forEachDiscoveredChildRepo(discovered, false, fn)
+}
+
+func (rs *repoState) forEachDiscoveredChildRepo(discovered []gitx.DiscoveredRepo, includeUninit bool, fn func(wsRoot, realRoot, relInCurrent string) bool) {
 	if len(discovered) == 0 {
 		return
 	}
@@ -317,7 +321,7 @@ func (rs *repoState) forEachChildRepo(discovered []gitx.DiscoveredRepo, fn func(
 		sub = "."
 	}
 	for _, r := range discovered {
-		if !r.Initialized || r.Rel == "" || r.Rel == "." {
+		if (!includeUninit && !r.Initialized) || r.Rel == "" || r.Rel == "." {
 			continue
 		}
 		var relInCurrent string
@@ -417,11 +421,178 @@ func (rs *repoState) relPath(discovered []gitx.DiscoveredRepo, path string) (str
 		}
 		return rel, true
 	}
+	if rs.repo.Root() == "" && rs.real != "" {
+		if rel, ok := relWithin(rs.real, path); ok && rel != "." {
+			if rs.relInChildRepo(discovered, rel, false) {
+				return "", false
+			}
+			return rel, true
+		}
+	}
 	return "", false
 }
 
 func (g *gitState) relPath(path string) (string, bool) {
 	return g.repoState.relPath(g.discovery.Repos, path)
+}
+
+const repoForCacheLimit = 512
+
+func (g *gitState) invalidateRepoForCache() {
+	if g == nil {
+		return
+	}
+	g.repoForCache = nil
+	g.repoForCacheRepos = 0
+	g.repoForCacheDisc = 0
+	g.repoForCacheActive = nil
+	g.repoForCacheActiveRepo = nil
+}
+
+func (rs *repoState) inUninitializedChildRepo(discovered []gitx.DiscoveredRepo, path, rel string) bool {
+	matched := false
+	rs.forEachDiscoveredChildRepo(discovered, true, func(childWS, childReal, childRel string) bool {
+		if r, ok := relWithin(childWS, path); ok && r != "." {
+			matched = true
+			return false
+		}
+		if r, ok := relWithin(childReal, path); ok && r != "." {
+			matched = true
+			return false
+		}
+		if rel != "" {
+			if rest, ok := cutRelPrefix(rel, childRel); ok && rest != "." {
+				matched = true
+				return false
+			}
+		}
+		return true
+	})
+	return matched
+}
+
+func (rs *repoState) inIgnoredChildRepo(ignored []string, path string) bool {
+	if len(ignored) == 0 {
+		return false
+	}
+	wsBase, repoBase := rs.pathAnchor()
+	for _, raw := range ignored {
+		ign := strings.TrimSpace(raw)
+		if ign == "" {
+			continue
+		}
+		ignPath := filepath.FromSlash(ign)
+		if !filepath.IsAbs(ignPath) {
+			if rs.wsRoot == "" {
+				continue
+			}
+			ignPath = filepath.Join(rs.wsRoot, ignPath)
+		}
+		ignPath = filepath.Clean(ignPath)
+		childRel := ""
+		isChild := false
+		if r, ok := relWithin(wsBase, ignPath); ok && r != "." {
+			isChild = true
+			if repoBase == "." {
+				childRel = r
+			} else {
+				childRel = repoBase + "/" + r
+			}
+		}
+		if !isChild && rs.real != "" {
+			if r, ok := relWithin(rs.real, ignPath); ok && r != "." {
+				isChild = true
+				childRel = r
+			}
+		}
+		if !isChild {
+			continue
+		}
+		if r, ok := relWithin(ignPath, path); ok && r != "." {
+			return true
+		}
+		if rs.real != "" && childRel != "" {
+			realIgn := filepath.Join(rs.real, filepath.FromSlash(childRel))
+			if r, ok := relWithin(realIgn, path); ok && r != "." {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (rs *repoState) matchPath(discovered []gitx.DiscoveredRepo, ignored []string, path string) (string, int, bool) {
+	if rs == nil || rs.repo == nil {
+		return "", 0, false
+	}
+	rel, ok := rs.relPath(discovered, path)
+	if !ok {
+		return "", 0, false
+	}
+	if rs.inUninitializedChildRepo(discovered, path, rel) || rs.inIgnoredChildRepo(ignored, path) {
+		return "", 0, false
+	}
+	root := rs.real
+	if root == "" && rs.repo != nil {
+		root = rs.repo.Root()
+	}
+	if root == "" {
+		root, _ = rs.pathAnchor()
+	}
+	return rel, len(filepath.Clean(root)), true
+}
+
+// repoFor returns the open repository that owns path, choosing the innermost
+// (longest root) repository when repositories are nested. It returns nil if
+// path lies outside all open repositories or inside an unopened child
+// repository. Must be called on the main thread.
+func (g *gitState) repoFor(path string) *repoState {
+	if g == nil || path == "" {
+		return nil
+	}
+	key := repoStateKey(path)
+	if key == "" {
+		return nil
+	}
+	var activeRepo *gitx.Repo
+	if g.repoState != nil {
+		activeRepo = g.repoState.repo
+	}
+	if g.repoForCache != nil &&
+		g.repoForCacheRepos == len(g.repos) &&
+		g.repoForCacheDisc == len(g.discovery.Repos) &&
+		g.repoForCacheActive == g.repoState &&
+		g.repoForCacheActiveRepo == activeRepo {
+		if cached, ok := g.repoForCache[key]; ok {
+			if cached == nil || (cached.repo != nil && (!cached.closed || cached == g.repoState)) {
+				return cached
+			}
+		}
+	} else {
+		g.repoForCache = nil
+	}
+	var best *repoState
+	bestLen := -1
+	for _, rs := range g.openRepoStates() {
+		_, baseLen, ok := rs.matchPath(g.discovery.Repos, g.ignoredRepos, path)
+		if !ok {
+			continue
+		}
+		if best == nil || baseLen > bestLen ||
+			(baseLen == bestLen && (rs == g.repoState || (best != g.repoState && rs.key() < best.key()))) {
+			best = rs
+			bestLen = baseLen
+		}
+	}
+	if g.repoForCache == nil || len(g.repoForCache) >= repoForCacheLimit {
+		g.repoForCache = make(map[string]*repoState)
+		g.repoForCacheRepos = len(g.repos)
+		g.repoForCacheDisc = len(g.discovery.Repos)
+		g.repoForCacheActive = g.repoState
+		g.repoForCacheActiveRepo = activeRepo
+	}
+	g.repoForCache[key] = best
+	return best
 }
 
 func (rs *repoState) changesAffectRepo(discovered []gitx.DiscoveredRepo, changes []workspace.Change) bool {
@@ -555,6 +726,32 @@ func (rs *repoState) allStaged() bool {
 	return len(rs.status.Files) > rs.conflicts
 }
 
+func mergeDirMark(old markKind, hasOld bool, next markKind) markKind {
+	switch {
+	case !hasOld, old == next:
+		return next
+	case old == markConflict, next == markConflict:
+		return markConflict
+	default:
+		return markModified
+	}
+}
+
+func bubbleDirMark(dirs map[string]markKind, startDir, wsRoot string, kind markKind) {
+	if wsRoot == "" || kind == markNone {
+		return
+	}
+	for d := startDir; inside(d, wsRoot) && d != wsRoot; {
+		old, ok := dirs[d]
+		dirs[d] = mergeDirMark(old, ok, kind)
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+}
+
 // indexStatusData updates rs's marks, directory marks, lookup table, counts,
 // and categorized file slices from rs.status.Files.
 func (rs *repoState) indexStatusData() {
@@ -576,22 +773,7 @@ func (rs *repoState) indexStatusData() {
 		abs := rs.absPath(f.Path)
 		rs.marks[abs] = m
 		rs.byRel[f.Path] = f
-		for d := filepath.Dir(abs); wsRoot != "" && inside(d, wsRoot) && d != wsRoot; {
-			switch old, ok := rs.dirs[d]; {
-			case !ok, old == m.kind:
-				rs.dirs[d] = m.kind
-			case old == markConflict:
-			case m.kind == markConflict:
-				rs.dirs[d] = markConflict
-			default:
-				rs.dirs[d] = markModified
-			}
-			parent := filepath.Dir(d)
-			if parent == d {
-				break
-			}
-			d = parent
-		}
+		bubbleDirMark(rs.dirs, filepath.Dir(abs), wsRoot, m.kind)
 		switch {
 		case f.Conflict:
 			rs.conflicts++
@@ -606,6 +788,88 @@ func (rs *repoState) indexStatusData() {
 			rs.trackedFiles = append(rs.trackedFiles, f)
 		}
 	}
+}
+
+// rebuildTreeMarks merges file and directory marks across all open
+// repositories for the file tree view. For an open submodule, the parent
+// repository's submodule entry only marks the submodule directory when its
+// recorded commit changed (or conflicted); working-tree edits inside the
+// submodule bubble up from the submodule's own status.
+func (g *gitState) rebuildTreeMarks() {
+	open := g.openRepoStates()
+	repos := open
+	if len(repos) == 0 && g.repoState != nil && len(g.repoState.status.Files) > 0 {
+		repos = []*repoState{g.repoState}
+	}
+	if len(repos) == 0 {
+		g.treeMarks = nil
+		g.treeDirs = nil
+		return
+	}
+	openRoots := make(map[string]bool, len(open)*2)
+	for _, rs := range open {
+		wsBase, _ := rs.pathAnchor()
+		for _, root := range []string{wsBase, rs.real, rs.target.Root} {
+			if k := repoStateKey(root); k != "" {
+				openRoots[k] = true
+			}
+		}
+		if rs.repo != nil {
+			if k := repoStateKey(rs.repo.Root()); k != "" {
+				openRoots[k] = true
+			}
+		}
+	}
+	marks := map[string]gitMark{}
+	dirs := map[string]markKind{}
+	for _, rs := range repos {
+		wsRoot := ""
+		if rs.wsRoot != "" {
+			wsRoot = filepath.Clean(rs.wsRoot)
+		}
+		for _, f := range rs.status.Files {
+			abs := rs.absPath(f.Path)
+			m := markOf(f)
+			if f.Submodule {
+				subOpen := openRoots[repoStateKey(abs)]
+				if !subOpen && rs.repo != nil {
+					if realAbs, err := rs.repo.Abs(f.Path); err == nil {
+						subOpen = openRoots[repoStateKey(realAbs)]
+					}
+				}
+				if subOpen {
+					if !f.SubmoduleState.CommitChanged && !f.Conflict {
+						continue
+					}
+					marks[abs] = m
+					if wsRoot != "" && inside(abs, wsRoot) && abs != wsRoot {
+						old, ok := dirs[abs]
+						dirs[abs] = mergeDirMark(old, ok, m.kind)
+					}
+					bubbleDirMark(dirs, filepath.Dir(abs), wsRoot, m.kind)
+					continue
+				}
+			}
+			marks[abs] = m
+			bubbleDirMark(dirs, filepath.Dir(abs), wsRoot, m.kind)
+		}
+	}
+	g.treeMarks = marks
+	g.treeDirs = dirs
+}
+
+func (g *gitState) treeFileMark(path string) gitMark {
+	if g.treeMarks != nil {
+		return g.treeMarks[path]
+	}
+	return g.marks[path]
+}
+
+func (g *gitState) treeDirMark(path string) markKind {
+	if g.treeDirs != nil {
+		return g.treeDirs[path]
+	}
+	return g.dirs[path]
 }
 
 // rebuildActiveRows rebuilds the active repository's flat row list.
@@ -796,6 +1060,8 @@ func (w *Workbench) openRepoState(target gitx.DiscoveredRepo, repo *gitx.Repo, r
 		}
 		g.repos[key] = rs
 	}
+	g.invalidateRepoForCache()
+	g.rebuildTreeMarks()
 	return rs
 }
 
@@ -807,6 +1073,8 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 	}
 	g := &w.git
 	key := rs.key()
+	oldGen := rs.gen
+	wasActive := g.repoState == rs
 	rs.closed = true
 	rs.gen = g.allocGen()
 	rs.autoFetch.stop()
@@ -851,20 +1119,55 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 	if key != "" && g.repos[key] == rs {
 		delete(g.repos, key)
 	}
+	g.invalidateRepoForCache()
+	g.rebuildTreeMarks()
 	if w.form != nil && w.form.repoBound && (w.form.repo == rs || (w.form.repo == nil && g.repoState == rs)) {
 		w.form = nil
 	}
 	if g.conflictDialog != nil && g.conflictDialog.repo == rs {
 		g.conflictDialog = nil
 	}
+	if g.log.repo == rs {
+		g.log = gitLogState{state: g.log.state}
+	}
+	if w.branches.repo == rs {
+		w.branches = branchPicker{}
+	}
+	if w.gitGutter != nil && (w.gitGutter.repo == rs || (w.gitGutter.tab != nil && (w.gitGutter.tab.baseRepo == rs || (w.gitGutter.tab.baseRepo == nil && wasActive)))) {
+		w.gitGutter = nil
+	}
 	for _, t := range w.tabs {
-		if t.merge != nil && t.merge.repo == rs {
+		if t.merge != nil && (t.merge.repo == rs || (t.merge.repo == nil && wasActive)) {
 			t.merge.saving = false
 		}
-		if d := t.diff; d != nil && d.repo == rs {
-			if d.loading {
-				d.loading = false
-				d.err = locales.GitNotRepoTitle()
+		if t.st != nil {
+			if t.baseRepo == rs || (t.baseRepo == nil && t.st.DiffBase != nil && wasActive) {
+				w.clearTabBase(t)
+			}
+			blameMatches := t.blame.key.repo == rs || (t.blame.key.repo == nil && oldGen != 0 && t.blame.key.repoGen == oldGen)
+			trackingMatches := t.gitTracking.identity.repo == rs || (t.gitTracking.identity.repo == nil && oldGen != 0 && t.gitTracking.identity.repoGen == oldGen)
+			if blameMatches || trackingMatches || (wasActive && t.blame.key.repo == nil && t.gitTracking.identity.repo == nil && t.blame.open) {
+				t.blame.open = false
+				t.blame.reset(blameKey{})
+				t.setBlameInlay(nil)
+				if trackingMatches {
+					t.gitTracking = gitTracking{}
+				}
+			}
+		}
+		if d := t.diff; d != nil {
+			if d.mode == diffCompare && d.comparison != nil && (d.comparison.repo == rs || (d.comparison.repo == nil && wasActive)) {
+				if compare := d.comparison; compare.loading {
+					compare.loading = false
+					if compare.result.left == "" {
+						compare.result.err = gitx.ErrNotRepo
+					}
+				}
+			} else if d.repo == rs || (d.repo == nil && wasActive && (d.mode == diffCompareFile || d.mode == diffRevisionWorking)) {
+				if d.loading {
+					d.loading = false
+					d.err = locales.GitNotRepoTitle()
+				}
 			}
 		}
 	}
@@ -876,15 +1179,17 @@ func (w *Workbench) activateRepoState(rs *repoState) {
 	g.init()
 	if rs == nil {
 		g.repoState = newPlaceholderRepoState(g.allocGen(), 0)
+		g.invalidateRepoForCache()
 		return
 	}
 	g.repoState = rs
+	g.invalidateRepoForCache()
 }
 
 // clearActiveRepoViewState resets Git view state bound exclusively to the
-// active repository (history, log, commit details, branch picker, editor base
-// and blame) without disturbing the merged changes list's selection, collapse,
-// or scroll positions.
+// active repository (history, log, commit details, branch picker) without
+// disturbing the merged changes list or per-tab base/blame state owned by open
+// repositories.
 func (w *Workbench) clearActiveRepoViewState() {
 	g := &w.git
 	g.opening = false
@@ -892,7 +1197,6 @@ func (w *Workbench) clearActiveRepoViewState() {
 	g.opMsg, g.conflictDialog = "", nil
 	g.mergeLoading = ""
 	g.rows = nil
-	w.gitGutter = nil
 	g.historyGen++
 	g.history, g.historyGraph, g.graphRows = nil, nil, nil
 	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy = false, false, false, false
@@ -908,34 +1212,6 @@ func (w *Workbench) clearActiveRepoViewState() {
 	g.details = nil
 	g.graphSplitInit = false
 	w.branches = branchPicker{}
-	for _, t := range w.tabs {
-		if t.merge != nil && (t.merge.repo == nil || t.merge.repo == g.repoState) {
-			t.merge.saving = false
-		}
-		if t.st != nil {
-			w.setBase(t, nil)
-			t.baseHead = ""
-			t.blame.open = false
-			t.blame.reset(blameKey{})
-			t.setBlameInlay(nil)
-		}
-		if d := t.diff; d != nil {
-			switch d.mode {
-			case diffCompare:
-				if compare := d.comparison; compare.loading {
-					compare.loading = false
-					if compare.result.left == "" {
-						compare.result.err = gitx.ErrNotRepo
-					}
-				}
-			case diffCompareFile, diffRevisionWorking:
-				if d.loading {
-					d.loading = false
-					d.err = locales.GitNotRepoTitle()
-				}
-			}
-		}
-	}
 }
 
 // clearChangesViewState resets the shared changes list state (rows, selection,
@@ -963,10 +1239,12 @@ func (w *Workbench) clearChangesViewState() {
 func (w *Workbench) clearGitViewState() {
 	w.clearActiveRepoViewState()
 	w.clearChangesViewState()
+	w.git.rebuildTreeMarks()
 }
 
 func (w *Workbench) closeAllRepos() {
 	g := &w.git
+	w.cancelFollowRepoTimer()
 	g.activeOpenGen++
 	g.openingRepos = nil
 	g.consentedRepos = nil

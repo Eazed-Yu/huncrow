@@ -143,6 +143,7 @@ func (w *Workbench) savedAs(t *docTab, path string, result saveResult) {
 	for _, tab := range views {
 		w.loadBase(tab)
 	}
+	w.noteActiveEditorChanged()
 	w.syncOpenDocuments()
 	w.noteRecent(path)
 }

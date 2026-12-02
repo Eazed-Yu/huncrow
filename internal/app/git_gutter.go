@@ -14,6 +14,7 @@ import (
 
 type gitGutterPopup struct {
 	tab                          *docTab
+	repo                         *repoState
 	baseBuffer, workingBuffer    *editor.Buffer
 	base, working, restored, old string
 	baseVer, workingVer          uint64
@@ -87,7 +88,11 @@ func (w *Workbench) readGutterChange(t *docTab, line int, done func(*gitGutterPo
 	t.gutterGen = w.gen
 	gen := t.gutterGen
 	base, buf := st.DiffBase, st.Buffer
-	change := &gitGutterPopup{tab: t, baseBuffer: base, workingBuffer: buf, base: base.String(), working: buf.String(), baseVer: base.Version(), workingVer: buf.Version(), justOpened: true}
+	rs := t.baseRepo
+	if rs == nil {
+		rs = w.git.repoFor(t.path)
+	}
+	change := &gitGutterPopup{tab: t, repo: rs, baseBuffer: base, workingBuffer: buf, base: base.String(), working: buf.String(), baseVer: base.Version(), workingVer: buf.Version(), justOpened: true}
 	go func() {
 		d := editor.DiffState{Old: editor.NewBuffer(change.base), New: editor.NewBuffer(change.working), Editable: true}
 		hunks := d.Hunks()
@@ -202,13 +207,17 @@ func (w *Workbench) gitGutterButtons(c *ui.Context, g *gitGutterPopup) {
 			w.revertGutterChange(g)
 			w.closeGutterChange(c, g, true)
 		})
-		button("stage", icons.Add, locales.GitStageHunk(), "git.stageHunk", w.git.busy, false, func() {
+		rs := g.repo
+		if rs == nil {
+			rs = w.git.repoFor(t.path)
+		}
+		button("stage", icons.Add, locales.GitStageHunk(), "git.stageHunk", rs == nil || rs.busy, false, func() {
 			w.stageGutterChange(g)
 			w.closeGutterChange(c, g, true)
 		})
 		button("diff", icons.Diff, locales.GitShowDiff(), "", false, false, func() {
 			w.gitGutter = nil
-			w.openDiff(diffWorking, t.path, line)
+			w.openDiffFor(rs, diffWorking, t.path, line)
 		})
 		button("copy", icons.Copy, locales.GitCopyOriginal(), "", g.old == "", false, func() {
 			w.services.WriteClipboard(g.old)
@@ -234,9 +243,13 @@ func (w *Workbench) revertGutterChange(g *gitGutterPopup) {
 }
 
 func (w *Workbench) stageGutterChange(g *gitGutterPopup) {
+	rs := g.repo
+	if rs == nil {
+		rs = w.git.repoFor(g.tab.path)
+	}
 	req := gitLineRequest{file: g.tab.path, old: g.base, new: g.working, mode: diffWorking, action: stageLines,
 		encoding: w.fallbackEncoding(), selection: hunkSelection(g.hunk), gutter: true, editable: true, gutterOld: g.old}
-	w.applyGitLines(req, func() bool {
+	w.applyGitLinesFor(rs, req, func() bool {
 		return w.hasTab(g.tab) && g.tab.path == req.file && g.tab.st != nil
 	}, func() { w.loadBase(g.tab) })
 }

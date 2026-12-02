@@ -41,10 +41,19 @@ func (w *Workbench) openFileHistory(target gitFileTarget) {
 		w.toast(reason)
 		return
 	}
+	rs := target.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
+		w.toast(locales.GitFileOutsideRepo())
+		return
+	}
+	w.bindGitLogRepo(rs)
 	s := &w.git.log
 	rel := target.rel
 	if !target.directory {
-		rel = (blameIdentity{rel: rel, status: w.git.byRel[rel]}).headPath()
+		rel = (blameIdentity{repo: rs, repoGen: rs.gen, rel: rel, status: rs.byRel[rel]}).headPath()
 	}
 	s.historyDiff, s.historyLocal, s.historyPath = nil, target.file, rel
 	s.state = fileHistoryFilters(s.state, rel, target.directory)
@@ -101,14 +110,15 @@ func (w *Workbench) gitFileHistoryDetail(c *ui.Context, p *theme.Palette, detail
 	if !ok {
 		return false
 	}
+	rs := w.gitLogRepo()
 	if d := s.historyDiff; d == nil || d.hash != detail.Hash || d.path != cm.Path {
-		s.historyDiff = w.loadHistoryDiff(detail.Hash, cm.Path, "", -1, -1, func(d *historyDiff) bool {
+		s.historyDiff = w.loadHistoryDiffFor(rs, detail.Hash, cm.Path, "", -1, -1, func(d *historyDiff) bool {
 			return s.historyDiff == d && s.detailHash == d.hash && s.fileHistoryCommit(cm)
 		})
 	}
 	if file, found := historyCommitFile(detail.Files, cm.Path); found {
 		gitChangedFileButton(c.Key("file-history-diff-file"), p, file).
-			OnClick(func() { w.openCommitDiff(detail, file) })
+			OnClick(func() { w.openCommitDiffFor(rs, detail, file) })
 	}
 	if st := s.historyDiff.st; st != nil {
 		st.Layout = editor.DiffUnified
@@ -120,10 +130,23 @@ func (w *Workbench) gitFileHistoryDetail(c *ui.Context, p *theme.Palette, detail
 // loadHistoryDiff retrieves the text diff for a historical path. The optional
 // HEAD source range locates the affected hunk in the selection history view.
 func (w *Workbench) loadHistoryDiff(hash, path, headText string, start, end int, valid func(*historyDiff) bool) *historyDiff {
-	rs := w.git.repoState
-	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
-	fallback := w.fallbackEncoding()
+	return w.loadHistoryDiffFor(w.gitLogRepo(), hash, path, headText, start, end, valid)
+}
+
+func (w *Workbench) loadHistoryDiffFor(rs *repoState, hash, path, headText string, start, end int, valid func(*historyDiff) bool) *historyDiff {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	d := &historyDiff{hash: hash, path: path, line: -1}
+	if rs == nil || rs.repo == nil {
+		d.err = gitx.ErrNotRepo
+		return d
+	}
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	fallback := w.fallbackEncoding()
 	go func() {
 		old, next, binary, err := readHistoryDiff(ctx, repo, hash, path, fallback)
 		line := -1
@@ -133,7 +156,7 @@ func (w *Workbench) loadHistoryDiff(hash, path, headText string, start, end int,
 				line = historyHunkLine(old, next, at, last)
 			}
 		}
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
 			if !valid(d) {
 				return
 			}
@@ -237,7 +260,11 @@ func (w *Workbench) gitFileHistoryMenu(cm gitx.LogCommit) []menuEntry {
 	if !s.fileHistoryCommit(cm) {
 		return nil
 	}
-	local := w.git.absPath(s.appliedFollowPath)
+	rs := w.gitLogRepo()
+	if rs == nil {
+		return nil
+	}
+	local := rs.absPath(s.appliedFollowPath)
 	if s.appliedFollowPath == s.historyPath && s.historyLocal != "" {
 		local = s.historyLocal
 	}
@@ -247,21 +274,30 @@ func (w *Workbench) gitFileHistoryMenu(cm gitx.LogCommit) []menuEntry {
 	return []menuEntry{
 		{Sep: true},
 		{Icon: icons.OpenFile, Label: locales.GitHistoryShowFile(), Disabled: deleted,
-			Do: func() { w.openGitRevisionFile(cm.Hash, cm.Path, false, -1) }},
+			Do: func() { w.openGitRevisionFileFor(rs, cm.Hash, cm.Path, false, -1) }},
 		{Icon: icons.Diff, Label: locales.GitHistoryCompareLocal(), Disabled: deleted,
 			Do: func() {
-				w.openWorktreeComparison(local, gitCompareSource{revision: cm.Hash, path: cm.Path, label: cm.Short})
+				w.openWorktreeComparisonFor(rs, local, gitCompareSource{revision: cm.Hash, path: cm.Path, label: cm.Short})
 			}},
 		{Icon: icons.Pull, Label: locales.GitHistoryGetRevision(), Disabled: deleted,
-			Do: func() { w.getGitRevision(local, cm.Hash, cm.Path) }},
+			Do: func() { w.getGitRevisionFor(rs, local, cm.Hash, cm.Path) }},
 	}
 }
 
 func (w *Workbench) getGitRevision(local, hash, path string) {
-	rs := w.git.repoState
+	w.getGitRevisionFor(w.gitLogRepo(), local, hash, path)
+}
+
+func (w *Workbench) getGitRevisionFor(rs *repoState, local, hash, path string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	gen := rs.gen
 	w.withGitTextTab(local, func(t *docTab) {
-		if !w.git.repoIsCurrent(rs, gen) || rs.repo == nil {
+		if !w.git.repoValid(rs, gen) || rs.repo == nil {
 			return
 		}
 		if !t.canSaveOriginal() || w.savingTab(t) != nil || t.conflict {
@@ -270,9 +306,12 @@ func (w *Workbench) getGitRevision(local, hash, path string) {
 		}
 		buffer, version := t.st.Buffer, t.st.Buffer.Version()
 		repo, ctx, fallback := rs.repo, rs.ctx, w.fallbackEncoding()
+		if ctx == nil {
+			ctx = context.Background()
+		}
 		go func() {
 			text, ok, err := showHistoryText(ctx, repo, hash, path, fallback)
-			w.updateCurrentRepo(rs, gen, func() {
+			w.updateRepo(rs, gen, func() {
 				switch {
 				case !w.hasTab(t) || t.path != local:
 					return

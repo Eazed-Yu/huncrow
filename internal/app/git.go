@@ -136,6 +136,22 @@ type gitState struct {
 	repos   map[string]*repoState
 	nextGen uint64
 
+	// File-to-repository lookup cache (main thread only), invalidated whenever
+	// the open repository set, discovery results, or ignored list changes.
+	repoForCache           map[string]*repoState
+	repoForCacheRepos      int
+	repoForCacheDisc       int
+	repoForCacheActive     *repoState
+	repoForCacheActiveRepo *gitx.Repo
+	ignoredRepos           []string
+
+	// Merged file-tree marks across all open repositories (main thread only).
+	treeMarks map[string]gitMark
+	treeDirs  map[string]markKind
+
+	// Concurrency limiter shared across all open repositories' auto-fetchers.
+	autoFetchSem chan struct{}
+
 	blame session.GitBlame
 	// failure tells why there is no repository, failMsg in Git's words.
 	failure gitFailure
@@ -153,10 +169,21 @@ type gitState struct {
 	activeRepo         gitx.DiscoveredRepo
 	hasActiveRepo      bool
 	savedRepo          string
+	repoPinned         bool
 	reposHintDismissed bool
 	openingRepos       map[string]uint64
 	activeOpenGen      uint64
 	consentedRepos     map[string]gitx.WorkspaceIdentity
+
+	// Debounced active-editor repository following (main thread only).
+	followGen       uint64
+	followTimer     *time.Timer
+	followDelay     time.Duration
+	followAfterFunc func(time.Duration, func()) *time.Timer
+	followObserved  bool
+	followTabID     int
+	followGroup     int
+	followPath      string
 
 	rows           []gitRow
 	conflictDialog *gitConflictDialog
@@ -330,10 +357,6 @@ func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bo
 			g.activeRepo, g.hasActiveRepo = target, true
 			return
 		}
-		if g.repoState != nil && g.repoState.autoFetch != nil {
-			g.repoState.autoFetch.stop()
-			g.repoState.autoFetch = nil
-		}
 		if w.form != nil && w.form.repoBound && w.form.repo != rs {
 			w.form = nil
 		}
@@ -349,15 +372,12 @@ func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bo
 		return
 	}
 	if len(g.repos) > 0 {
-		if g.repoState != nil && g.repoState.autoFetch != nil {
-			g.repoState.autoFetch.stop()
-			g.repoState.autoFetch = nil
-		}
 		if w.form != nil && w.form.repoBound {
 			w.form = nil
 		}
 		g.commitEditor.closeRepo()
 		g.repoState = newPlaceholderRepoState(g.allocGen(), 0)
+		g.invalidateRepoForCache()
 		w.clearActiveRepoViewState()
 	} else {
 		w.closeRepo()
@@ -482,6 +502,8 @@ func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, o
 			w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
 			rs := w.openRepoState(target, repo, root, real, sub, repoRel)
 			g.rebuildMergedChangesView()
+			w.syncGitAutoFetch()
+			w.loadEditorGitHostingFor(rs)
 			if rs.sched != nil {
 				rs.sched.Focused()
 			}
@@ -492,15 +514,15 @@ func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, o
 // activateExistingRepo attaches active-repository pipelines and refreshes
 // active-only views when switching to an already-open repoState.
 func (w *Workbench) activateExistingRepo(rs *repoState) {
-	w.syncGitAutoFetchFor(rs)
+	w.syncGitAutoFetch()
 	w.loadEditorGitHostingFor(rs)
 	w.loadSubmodulesFor(rs)
 	if rs.loaded {
 		w.git.rebuildActiveRows()
 		w.fillAmendMessage()
-		rs.headRead, rs.head = true, rs.status.Head
-		for _, t := range w.tabs {
-			w.loadBase(t)
+		if !rs.headRead {
+			rs.headRead, rs.head = true, rs.status.Head
+			w.reloadBasesForRepo(rs)
 		}
 	}
 	if rs.sched != nil {
@@ -517,7 +539,7 @@ func (w *Workbench) activateExistingRepo(rs *repoState) {
 // setRepo starts the background pipelines for rs, which is now the active
 // repository.
 func (w *Workbench) setRepo(rs *repoState) {
-	w.syncGitAutoFetchFor(rs)
+	w.syncGitAutoFetch()
 	w.loadEditorGitHostingFor(rs)
 	w.loadSubmodulesFor(rs)
 	if rs.sched != nil {
@@ -538,6 +560,7 @@ func (w *Workbench) closeRepo() {
 	old := g.repoState
 	w.closeRepoState(old)
 	g.repoState = newPlaceholderRepoState(old.gen, old.submodulesGen)
+	g.invalidateRepoForCache()
 	w.clearGitViewState()
 }
 
@@ -754,6 +777,7 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	}
 	rs.last, rs.hasLast = res.last, res.lastErr == nil
 	rs.indexStatusData()
+	g.rebuildTreeMarks()
 	for rel := range rs.conflictUnavailable {
 		if !rs.byRel[rel].Conflict {
 			delete(rs.conflictUnavailable, rel)
@@ -779,6 +803,10 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	if dirty {
 		w.invalidateEditorGitHostingFor(rs)
 	}
+	if !rs.headRead || rs.head != res.st.Head {
+		rs.headRead, rs.head = true, res.st.Head
+		w.reloadBasesForRepo(rs)
+	}
 	if !active {
 		g.rebuildMergedChangesView()
 		if d := g.conflictDialog; d != nil && w.conflictDialogRepo(d) == rs {
@@ -786,6 +814,14 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 		}
 		w.loadGitLineCounts()
 		w.refreshDiffsFor(rs)
+		if dirty && w.gitLogRepo() == rs {
+			w.invalidateGitLog()
+		}
+		if changedFiles {
+			if tab := w.tabFor(gitComparisonPath); tab != nil && tab.diff != nil && tab.diff.comparison != nil && tab.diff.comparison.rightRef == "" {
+				w.refreshGitComparisonFor(rs)
+			}
+		}
 		return
 	}
 	w.fillAmendMessage()
@@ -795,22 +831,18 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	}
 	w.loadGitLineCounts()
 	w.gitRebaseStashReminder()
-	if !rs.headRead || rs.head != res.st.Head {
-		rs.headRead, rs.head = true, res.st.Head
-		for _, t := range w.tabs {
-			w.loadBase(t)
-		}
-	}
 	key := historyStatusKey(res.st)
 	if !g.historyLoaded || g.historyKey != key || dirty {
 		g.historyKey = key
 		w.loadGitHistory(true)
-		w.invalidateGitLog()
+		if w.gitLogRepo() == rs {
+			w.invalidateGitLog()
+		}
 	}
 	w.refreshDiffs()
 	if changedFiles {
-		if tab := w.tabFor(gitComparisonPath); tab != nil && tab.diff.comparison.rightRef == "" {
-			w.refreshGitComparison()
+		if tab := w.tabFor(gitComparisonPath); tab != nil && tab.diff != nil && tab.diff.comparison != nil && tab.diff.comparison.rightRef == "" {
+			w.refreshGitComparisonFor(rs)
 		}
 	}
 }
@@ -1084,6 +1116,7 @@ func checkOf(f gitx.FileStatus) ui.CheckState {
 // files and folders, and the rows of the Git view.
 func (w *Workbench) indexStatus() {
 	w.git.repoState.indexStatusData()
+	w.git.rebuildTreeMarks()
 	w.git.rebuildStatusView()
 }
 

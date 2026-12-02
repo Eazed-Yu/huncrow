@@ -11,8 +11,55 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
+func (w *Workbench) gitLogRepo() *repoState {
+	s := &w.git.log
+	if s.repo != nil {
+		if w.git.repoValid(s.repo, s.repoGen) && s.repo.repo != nil {
+			return s.repo
+		}
+		return nil
+	}
+	return w.git.repoState
+}
+
+func (w *Workbench) bindGitLogRepo(rs *repoState) {
+	s := &w.git.log
+	if rs == nil || rs == w.git.repoState {
+		if s.repo != nil {
+			s.repo, s.repoGen = nil, 0
+			s.commits, s.graph, s.pinned, s.exact = nil, nil, nil, nil
+			s.metadata = gitLogMetadata{}
+			s.detailHash, s.detailError, s.detail = "", "", gitx.CommitDetail{}
+			s.pushed = nil
+			s.dirty = true
+		}
+		return
+	}
+	if s.repo == rs && s.repoGen == rs.gen {
+		return
+	}
+	s.repo, s.repoGen = rs, rs.gen
+	s.commits, s.graph, s.pinned, s.exact = nil, nil, nil, nil
+	s.selected.Clear()
+	s.metadata = gitLogMetadata{}
+	s.detailGeneration++
+	s.detailHash, s.detailError, s.detail = "", "", gitx.CommitDetail{}
+	s.historyDiff = nil
+	s.pushed = nil
+	s.dirty = true
+}
+
+func (w *Workbench) updateGitLogRepo(rs *repoState, gen uint64, fn func()) {
+	w.updateRepo(rs, gen, func() {
+		if w.gitLogRepo() == rs {
+			fn()
+		}
+	})
+}
+
 func (w *Workbench) showGitLog() {
-	if w.git.repo == nil {
+	rs := w.gitLogRepo()
+	if rs == nil || rs.repo == nil {
 		return
 	}
 	w.bottomOpen, w.section = true, sectionGitLog
@@ -42,9 +89,9 @@ func (w *Workbench) gitLogFilterChanged() {
 }
 
 func (w *Workbench) loadGitLog(reset, newFilter bool) {
-	g, s := &w.git, &w.git.log
-	rs := g.repoState
-	if rs.repo == nil || rs.ctx == nil || (!reset && (s.loading || !s.more || s.err != "" || !s.debounce.IsZero())) {
+	s := &w.git.log
+	rs := w.gitLogRepo()
+	if rs == nil || rs.repo == nil || (!reset && (s.loading || !s.more || s.err != "" || !s.debounce.IsZero())) {
 		return
 	}
 	if reset {
@@ -60,7 +107,11 @@ func (w *Workbench) loadGitLog(reset, newFilter bool) {
 	if s.cancel != nil {
 		s.cancel()
 	}
-	ctx, cancel := context.WithCancel(rs.ctx)
+	parentCtx := rs.ctx
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	ctx, cancel := context.WithCancel(parentCtx)
 	s.cancel = cancel
 	repo, gen, seq := rs.repo, rs.gen, s.generation
 	opts.Limit = gitHistoryPageSize
@@ -79,7 +130,7 @@ func (w *Workbench) loadGitLog(reset, newFilter bool) {
 	s.err = ""
 	go func() {
 		res, err := readGitLogPage(ctx, repo.Log, opts, selected)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			if !s.accepts(gen, rs.gen, seq) {
 				return
 			}
@@ -209,7 +260,7 @@ func (w *Workbench) loadGitLogPushed(rs *repoState, ctx context.Context, seq, ge
 	}
 	go func() {
 		pushed, err := repo.Pushed(ctx, hashes...)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			if !s.accepts(gen, rs.gen, seq) {
 				return
 			}
@@ -230,17 +281,20 @@ func (w *Workbench) loadGitLogPushed(rs *repoState, ctx context.Context, seq, ge
 }
 
 func (w *Workbench) loadGitLogMetadata() {
-	g, s := &w.git, &w.git.log
-	rs := g.repoState
-	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
-	if repo == nil {
+	s := &w.git.log
+	rs := w.gitLogRepo()
+	if rs == nil || rs.repo == nil {
 		return
+	}
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	s.metadataGeneration++
 	seq := s.metadataGeneration
 	go func() {
 		m, errs := readGitLogMetadata(ctx, repo)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateGitLogRepo(rs, gen, func() {
 			if seq != s.metadataGeneration {
 				return
 			}

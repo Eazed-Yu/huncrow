@@ -385,9 +385,9 @@ func (w *Workbench) treeRow(c *ui.Context, p *theme.Palette, path string) {
 	row.Children(func() {
 		ui.Image(c, fileicons.Lookup(e.Name, e.IsDir, open)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 		name := ui.Text(c, e.Name).SingleLine().MinWidth(0).Shrink(1)
-		mark, kind := w.git.marks[path], markNone
+		mark, kind := w.git.treeFileMark(path), markNone
 		if e.IsDir {
-			kind = w.git.dirs[path]
+			kind = w.git.treeDirMark(path)
 		} else {
 			kind = mark.kind
 		}

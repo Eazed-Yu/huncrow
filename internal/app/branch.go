@@ -17,6 +17,8 @@ import (
 
 type branchPicker struct {
 	open, loading   bool
+	repo            *repoState
+	repoGen         uint64
 	text, built     string
 	input           ui.Handle
 	sel, subSel     int
@@ -71,14 +73,33 @@ func branchDisplayLabel(st gitx.Status) string {
 	return branchLabel(st)
 }
 
+func (w *Workbench) branchRepo() *repoState {
+	b := &w.branches
+	if b.repo != nil && w.git.repoValid(b.repo, b.repoGen) {
+		return b.repo
+	}
+	return w.git.repoState
+}
+
 func (w *Workbench) toggleBranches() {
+	w.toggleBranchesFor(w.statusRepo())
+}
+
+func (w *Workbench) toggleBranchesFor(rs *repoState) {
 	b := &w.branches
 	if b.open {
 		b.open = false
 		return
 	}
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	w.repoPicker.open = false
 	b.open, b.text, b.built, b.sel, b.err = true, "", "", -1, ""
+	b.repo, b.repoGen = rs, 0
+	if rs != nil {
+		b.repoGen = rs.gen
+	}
 	b.sub = branchItem{}
 	b.list.ScrollTo(0, ui.Start)
 	b.collapsed = map[string]bool{"tags": true}
@@ -87,18 +108,18 @@ func (w *Workbench) toggleBranches() {
 
 func (w *Workbench) loadBranches() {
 	b, g := &w.branches, &w.git
-	rs := g.repoState
+	rs := w.branchRepo()
 	b.gen++
-	b.loading = g.opening || rs.repo != nil
-	if rs.repo == nil {
+	b.loading = (rs == g.repoState && g.opening) || (rs != nil && rs.repo != nil)
+	if rs == nil || rs.repo == nil {
 		return
 	}
 	seq, gen, repo, ctx := b.gen, rs.gen, rs.repo, rs.ctx
 	go func() {
 		branches, tags, remotes, recent, err := readBranchPicker(ctx, repo)
 		defaults, defaultErrs := readHostingDefaults(ctx, repo, remotes, branches)
-		w.updateCurrentRepo(rs, gen, func() {
-			if seq != b.gen || !b.open {
+		w.updateRepo(rs, gen, func() {
+			if seq != b.gen || !b.open || w.branchRepo() != rs {
 				return
 			}
 			b.loading = false
@@ -309,18 +330,19 @@ func (w *Workbench) branchInput(c *ui.Context, p *theme.Palette, items []branchI
 
 func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchItem) {
 	b := &w.branches
+	rs := w.branchRepo()
 	if len(items) == 0 {
 		msg := locales.BranchNone()
 		switch {
-		case b.loading && (w.git.repo != nil || w.git.opening):
+		case b.loading && ((rs != nil && rs.repo != nil) || (rs == w.git.repoState && w.git.opening)):
 			msg = locales.BranchLoading()
 		case b.err != "":
 			msg = b.err
-		case w.git.readErr != "":
-			msg = w.git.readErr
-		case w.git.failMsg != "":
+		case rs != nil && rs.readErr != "":
+			msg = rs.readErr
+		case rs == w.git.repoState && w.git.failMsg != "":
 			msg = w.git.failMsg
-		case w.git.repo == nil:
+		case rs == nil || rs.repo == nil:
 			msg = locales.GitNotRepoTitle()
 		}
 		ui.Text(c, msg).FontSize(theme.FontUI).TextColor(p.Text3).Padding(theme.Space10, theme.Space14)
@@ -375,11 +397,14 @@ func (w *Workbench) branchRow(row ui.ListRow, p *theme.Palette, it branchItem) {
 	if !when.IsZero() {
 		e.Tooltip(locales.GitBranchTip(subject, relTime(when, time.Now())))
 	}
-	if w.git.integrationBlocked() && !it.branch.Current {
+	rs := w.branchRepo()
+	integrationBlocked := rs != nil && rs.integrationBlocked()
+	writeBlocked := rs != nil && rs.writeBlocked()
+	if integrationBlocked && !it.branch.Current {
 		e.Tooltip(locales.GitOperationInProgress())
 	}
 	e.Children(func() {
-		disabled := !it.branch.Current && (w.git.integrationBlocked() || w.git.writeBlocked() || it.tag.Name != "" && it.tag.Commit == "")
+		disabled := !it.branch.Current && (integrationBlocked || writeBlocked || it.tag.Name != "" && it.tag.Commit == "")
 		r := ui.ButtonBase(c.Key("checkout")).Row().Grow(1).MinWidth(0).Justify(ui.Start).Gap(theme.Space8).
 			FontSize(theme.FontUI).TextColor(p.Text).Label(name)
 		setButtonDisabled(r, disabled).OnClick(func() { w.chooseBranch(it) })
