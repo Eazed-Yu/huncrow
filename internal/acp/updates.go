@@ -188,6 +188,20 @@ func (u *UpdateSessionInfo) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// UpdateUsage reports context tokens in use, the context window size and
+// optional cumulative cost. Use the pointed-to cost from one goroutine at a time.
+type UpdateUsage struct {
+	Used int64      `json:"used"`
+	Size int64      `json:"size"`
+	Cost *UsageCost `json:"cost,omitempty"`
+}
+
+// UsageCost is an amount in the currency reported by the agent.
+type UsageCost struct {
+	Amount   float64 `json:"amount"`
+	Currency string  `json:"currency"`
+}
+
 // UpdateUnknown preserves an unrecognized update kind and its original JSON.
 type UpdateUnknown struct {
 	Kind string
@@ -202,6 +216,7 @@ func (UpdateAvailableCommands) sessionUpdate() {}
 func (UpdateCurrentMode) sessionUpdate()       {}
 func (UpdateConfigOptions) sessionUpdate()     {}
 func (UpdateSessionInfo) sessionUpdate()       {}
+func (UpdateUsage) sessionUpdate()             {}
 func (UpdateUnknown) sessionUpdate()           {}
 
 func decodeSessionNotification(params json.RawMessage) (SessionNotification, error) {
@@ -244,9 +259,36 @@ func decodeSessionUpdate(raw json.RawMessage) (Update, error) {
 		return decodeUpdate(raw, UpdateConfigOptions{})
 	case "session_info_update":
 		return decodeUpdate(raw, UpdateSessionInfo{})
+	case "usage_update":
+		return decodeUsageUpdate(raw)
 	default:
 		return UpdateUnknown{Kind: header.Kind, Raw: raw}, nil
 	}
+}
+
+func decodeUsageUpdate(raw json.RawMessage) (Update, error) {
+	var wire struct {
+		Used *int64 `json:"used"`
+		Size *int64 `json:"size"`
+		Cost *struct {
+			Amount   *float64 `json:"amount"`
+			Currency *string  `json:"currency"`
+		} `json:"cost"`
+	}
+	if err := json.Unmarshal(raw, &wire); err != nil {
+		return nil, err
+	}
+	if wire.Used == nil || wire.Size == nil || *wire.Used < 0 || *wire.Size < 0 {
+		return nil, fmt.Errorf("acp: usage_update requires non-negative used and size")
+	}
+	update := UpdateUsage{Used: *wire.Used, Size: *wire.Size}
+	if wire.Cost != nil {
+		if wire.Cost.Amount == nil || wire.Cost.Currency == nil {
+			return nil, fmt.Errorf("acp: usage_update cost requires amount and currency")
+		}
+		update.Cost = &UsageCost{Amount: *wire.Cost.Amount, Currency: *wire.Cost.Currency}
+	}
+	return update, nil
 }
 
 func decodeUpdate[T Update](raw json.RawMessage, update T) (Update, error) {

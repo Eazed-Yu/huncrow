@@ -24,6 +24,30 @@ type LoadSessionRequest struct {
 	MCPServers            []json.RawMessage `json:"mcpServers"`
 }
 
+// ListSessionsRequest optionally filters sessions by an absolute working directory
+// and continues a previous list request using its opaque cursor.
+type ListSessionsRequest struct {
+	CWD    string `json:"cwd,omitempty"`
+	Cursor string `json:"cursor,omitempty"`
+}
+
+// ListSessionsResponse is one page of session summaries. An empty NextCursor
+// ends pagination. Use the mutable fields from one goroutine at a time.
+type ListSessionsResponse struct {
+	Sessions   []SessionSummary `json:"sessions"`
+	NextCursor string           `json:"nextCursor,omitempty"`
+}
+
+// SessionSummary describes one listed session. Optional metadata is nil when
+// absent, and UpdatedAt preserves the wire timestamp. Use the pointed-to
+// values from one goroutine at a time.
+type SessionSummary struct {
+	SessionID string  `json:"sessionId"`
+	CWD       string  `json:"cwd"`
+	Title     *string `json:"title,omitempty"`
+	UpdatedAt *string `json:"updatedAt,omitempty"`
+}
+
 // SessionState is the initial state returned when a session is created or loaded.
 type SessionState struct {
 	SessionID     string         `json:"sessionId"`
@@ -115,6 +139,29 @@ func (c *Conn) LoadSession(ctx context.Context, req LoadSessionRequest) (Session
 		return SessionState{}, err
 	}
 	result.SessionID = req.SessionID
+	return result, nil
+}
+
+// ListSessions retrieves one page when the agent advertised session listing.
+func (c *Conn) ListSessions(ctx context.Context, req ListSessionsRequest) (ListSessionsResponse, error) {
+	if c.agent.AgentCapabilities.SessionCapabilities.List == nil {
+		return ListSessionsResponse{}, ErrNotSupported
+	}
+	if req.CWD != "" && !filepath.IsAbs(req.CWD) {
+		return ListSessionsResponse{}, fmt.Errorf("acp: cwd must be absolute: %q", req.CWD)
+	}
+	var result ListSessionsResponse
+	if err := c.call(ctx, "session/list", req, &result); err != nil {
+		return ListSessionsResponse{}, err
+	}
+	if result.Sessions == nil {
+		return ListSessionsResponse{}, fmt.Errorf("acp: session/list response is missing a sessions array")
+	}
+	for _, session := range result.Sessions {
+		if session.SessionID == "" || !filepath.IsAbs(session.CWD) {
+			return ListSessionsResponse{}, fmt.Errorf("acp: session/list response has invalid session metadata for %q", session.SessionID)
+		}
+	}
 	return result, nil
 }
 

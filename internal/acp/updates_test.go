@@ -44,6 +44,9 @@ func fakePromptUpdates(w *testWire) error {
 		`{"sessionUpdate":"config_option_update","configOptions":[{"id":"memory","name":"Memory","type":"boolean","currentValue":true,"options":{"future":3}}]}`,
 		`{"sessionUpdate":"session_info_update","title":null}`,
 		`{"sessionUpdate":"session_info_update","updatedAt":"2026-12-02T12:00:00Z"}`,
+		`{"sessionUpdate":"usage_update","used":11720,"size":1048576}`,
+		`{"sessionUpdate":"usage_update","used":4294967296,"size":8589934592,"cost":{"amount":0.125,"currency":"USD"}}`,
+		`{"sessionUpdate":"usage_update","used":0,"size":0,"cost":null}`,
 		futureUpdate,
 		`{"sessionUpdate":"agent_message_chunk","content":` + futureContent + `}`,
 	} {
@@ -113,6 +116,9 @@ func TestPromptUpdates(t *testing.T) {
 		UpdateConfigOptions{Options: []ConfigOption{{ID: "memory", Name: "Memory", Type: "boolean", CurrentValue: true}}},
 		UpdateSessionInfo{HasTitle: true},
 		UpdateSessionInfo{HasUpdatedAt: true, UpdatedAt: &updatedAt},
+		UpdateUsage{Used: 11720, Size: 1048576},
+		UpdateUsage{Used: 4294967296, Size: 8589934592, Cost: &UsageCost{Amount: 0.125, Currency: "USD"}},
+		UpdateUsage{},
 		UpdateUnknown{Kind: "future_update", Raw: json.RawMessage(futureUpdate)},
 		UpdateMessageChunk{Role: "agent", Content: ContentBlock{Type: "future_content", Raw: json.RawMessage(futureContent)}},
 	}
@@ -127,5 +133,17 @@ func TestPromptUpdates(t *testing.T) {
 	}
 	if stop, err := conn.Prompt(ctx, "live", nil); err != nil || stop != StopEndTurn {
 		t.Fatalf("empty Prompt = %q, %v", stop, err)
+	}
+}
+
+func TestUsageUpdateRejectsMalformedFields(t *testing.T) {
+	for _, update := range []json.RawMessage{
+		json.RawMessage(`{"sessionUpdate":"usage_update","used":1}`),
+		json.RawMessage(`{"sessionUpdate":"usage_update","used":-1,"size":1}`),
+		json.RawMessage(`{"sessionUpdate":"usage_update","used":1,"size":1,"cost":{"currency":"USD"}}`),
+	} {
+		if _, err := decodeSessionUpdate(update); err == nil {
+			t.Fatalf("accepted malformed usage update %s", update)
+		}
 	}
 }

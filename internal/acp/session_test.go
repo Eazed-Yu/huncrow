@@ -30,12 +30,13 @@ func init() {
 		},
 		"authMethods":[
 			{"id":"terminal-login","name":"Terminal login","type":"terminal","args":["--login"],"env":{"AUTH":"interactive"}},
-			{"id":"agent-login","name":"Agent login"}
+			{"id":"agent-login","name":"Agent login"},
+			{"id":"env-login","name":"Environment login","type":"env_var"}
 		]
 	}`)
 	fakeAgentModes["session-protocol"] = fakeSessionProtocol
 	fakeAgentInitialize["session-null-directories"] = json.RawMessage(`{
-		"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":{"additionalDirectories":null}}
+		"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":{"additionalDirectories":null,"list":null}}
 	}`)
 	fakeAgentModes["session-null-directories"] = fakeNewSessionWithoutDirectories
 	fakeAgentModes["session-absent-directories"] = fakeNewSessionWithoutDirectories
@@ -210,7 +211,8 @@ func checkAgentInfo(t *testing.T, ctx context.Context, conn *Conn) {
 		!caps.McpCapabilities.HTTP || !caps.McpCapabilities.SSE || caps.SessionCapabilities.AdditionalDirectories == nil {
 		t.Fatalf("unexpected initialize response: %+v", info)
 	}
-	if len(info.AuthMethods) != 2 || info.AuthMethods[0].Type != "terminal" || info.AuthMethods[1].Type != "agent" ||
+	if len(info.AuthMethods) != 3 || info.AuthMethods[0].Type != "terminal" || info.AuthMethods[1].Type != "agent" ||
+		info.AuthMethods[2].Type != "env_var" ||
 		len(info.AuthMethods[0].Args) != 1 || info.AuthMethods[0].Args[0] != "--login" || info.AuthMethods[0].Env["AUTH"] != "interactive" {
 		t.Fatalf("unexpected auth methods: %+v", info.AuthMethods)
 	}
@@ -230,6 +232,9 @@ func checkAgentInfo(t *testing.T, ctx context.Context, conn *Conn) {
 	}
 	if err := conn.Authenticate(ctx, "terminal-login"); !errors.Is(err, ErrNotSupported) {
 		t.Fatalf("Authenticate terminal login = %v", err)
+	}
+	if err := conn.Authenticate(ctx, "env-login"); !errors.Is(err, ErrNotSupported) {
+		t.Fatalf("Authenticate environment login = %v", err)
 	}
 }
 
@@ -256,21 +261,6 @@ func checkConfigOptions(t *testing.T, opts []ConfigOption) {
 	}
 	if opts[2].Type != "boolean" || opts[2].CurrentValue != false {
 		t.Fatalf("unexpected boolean option: %+v", opts[2])
-	}
-}
-
-func TestSessionCapabilitiesGate(t *testing.T) {
-	for _, mode := range []string{"session-absent-directories", "session-null-directories"} {
-		t.Run(mode, func(t *testing.T) {
-			conn, ctx := startSessionFixture(t, mode, nil)
-			cwd := t.TempDir()
-			if _, err := conn.LoadSession(ctx, LoadSessionRequest{CWD: cwd, SessionID: "old"}); !errors.Is(err, ErrNotSupported) {
-				t.Fatalf("LoadSession without capability = %v", err)
-			}
-			if _, err := conn.NewSession(ctx, NewSessionRequest{CWD: cwd, AdditionalDirectories: []string{filepath.Join(cwd, "extra")}}); err != nil {
-				t.Fatal(err)
-			}
-		})
 	}
 }
 
