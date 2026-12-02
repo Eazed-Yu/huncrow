@@ -30,6 +30,7 @@ func TestLoadInvalidEditorSettings(t *testing.T) {
 		{"editor.cursorShape", `"block"`, []string{`"beam"`, `[]`, `null`}},
 		{"editor.indentGuides", `false`, []string{`"false"`, `0`, `null`}},
 		{"editor.scrollPastEnd", `false`, []string{`"true"`, `1`, `null`}},
+		{"editor.minimap", `false`, []string{`"yes"`, `1`, `null`}},
 	} {
 		for _, invalid := range test.invalid {
 			t.Run(test.key+"/"+invalid, func(t *testing.T) {
@@ -50,8 +51,10 @@ func TestLoadEditorSettingsExplicitTrue(t *testing.T) {
 	path := writeSettings(t, `{
   "editor.indentGuides": false,
   "editor.scrollPastEnd": false,
+  "editor.minimap": false,
   "editor.indentGuides": true,
   "editor.scrollPastEnd": true,
+  "editor.minimap": true,
 }
 `)
 	assertLoadedSettings(t, path, Defaults(), nil)
@@ -70,6 +73,7 @@ func TestSaveEditorSettingsRoundTrip(t *testing.T) {
   "editor.cursorShape": "block",
   "editor.indentGuides": false,
   "editor.scrollPastEnd": false,
+  "editor.minimap": false,
 }
 `
 	path := writeSettings(t, source)
@@ -80,6 +84,7 @@ func TestSaveEditorSettingsRoundTrip(t *testing.T) {
 	settings.EditorCursorShape = "block"
 	settings.EditorIndentGuides = false
 	settings.EditorScrollPastEnd = false
+	settings.EditorMinimap = false
 
 	saveAndCheck(t, path, settings, updated)
 	assertLoadedSettings(t, path, settings, []string{"future.option"})

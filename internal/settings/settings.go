@@ -50,6 +50,7 @@ type Settings struct {
 	EditorCursorShape      string
 	EditorIndentGuides     bool
 	EditorScrollPastEnd    bool
+	EditorMinimap          bool
 	FilesEncoding          string
 	FilesEOL               string
 	FilesTrimTrailing      bool
@@ -96,6 +97,7 @@ func Defaults() Settings {
 		EditorCursorShape:      "bar",
 		EditorIndentGuides:     true,
 		EditorScrollPastEnd:    true,
+		EditorMinimap:          true,
 		FilesEncoding:          "utf-8",
 		FilesEOL:               "auto",
 		FilesAutoSave:          "off",
