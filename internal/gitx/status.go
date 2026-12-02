@@ -4,19 +4,32 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 )
 
+// ConflictKind identifies the changes to both sides of an unmerged file.
+// It can be shared by value between goroutines.
+type ConflictKind int
+
+const (
+	BothModified  ConflictKind = iota // UU
+	BothAdded                         // AA
+	DeletedByUs                       // DU
+	DeletedByThem                     // UD
+	AddedByUs                         // AU
+	AddedByThem                       // UA
+	BothDeleted                       // DD
+)
+
 // FileStatus is a working-tree entry reported by Git porcelain v2. Index and
 // Worktree retain Git's status codes, including '.' for an unchanged side.
+// It can be shared by value between goroutines.
 type FileStatus struct {
 	Path, OrigPath      string
 	Index, Worktree     byte
 	Conflict, Submodule bool
+	ConflictKind        ConflictKind // Valid when Conflict is true.
 }
 
 // Status is a working-tree snapshot. Treat Files as immutable while sharing it.
@@ -27,6 +40,7 @@ type Status struct {
 	Detached          bool
 	Files             []FileStatus
 	Merging, Rebasing bool
+	Operation         Operation
 }
 
 // Status reports branch state and working-tree changes without updating the index.
@@ -47,26 +61,11 @@ func (r *Repo) Status(ctx context.Context) (Status, error) {
 		}
 		status.Branch = strings.TrimSuffix(string(short), "\n")
 	}
-	status.Merging, err = r.hasMarker("MERGE_HEAD")
-	if err != nil {
-		return Status{}, err
-	}
-	status.Rebasing, err = r.hasMarker("rebase-merge")
-	if err != nil {
-		return Status{}, err
-	}
-	if !status.Rebasing {
-		status.Rebasing, err = r.hasMarker("rebase-apply")
-	}
-	return status, err
-}
-
-func (r *Repo) hasMarker(name string) (bool, error) {
-	_, err := os.Stat(filepath.Join(r.gitDir, name))
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	return err == nil, err
+	// Operation details are best-effort. readOperation retains any known kind
+	// and compatibility markers when Git's state files cannot be read.
+	op, _ := r.readOperation(ctx)
+	status.Operation, status.Merging, status.Rebasing = op.Operation, op.merging, op.rebasing
+	return status, nil
 }
 
 func parseStatus(out []byte) (Status, error) {
@@ -162,10 +161,39 @@ func parseFileStatus(entry string) (FileStatus, error) {
 	if len(fields) != fieldCount || len(fields[1]) != 2 || len(fields[2]) != 4 || fields[fieldCount-1] == "" {
 		return FileStatus{}, fmt.Errorf("gitx: invalid porcelain v2 entry %q", entry)
 	}
-	return FileStatus{
+	file := FileStatus{
 		Path: fields[fieldCount-1], Index: fields[1][0], Worktree: fields[1][1],
 		Conflict: entry[0] == 'u', Submodule: fields[2][0] == 'S',
-	}, nil
+	}
+	if file.Conflict {
+		kind, ok := parseConflictKind(fields[1])
+		if !ok {
+			return FileStatus{}, fmt.Errorf("gitx: invalid unmerged status %q", fields[1])
+		}
+		file.ConflictKind = kind
+	}
+	return file, nil
+}
+
+func parseConflictKind(xy string) (ConflictKind, bool) {
+	switch xy {
+	case "UU":
+		return BothModified, true
+	case "AA":
+		return BothAdded, true
+	case "DU":
+		return DeletedByUs, true
+	case "UD":
+		return DeletedByThem, true
+	case "AU":
+		return AddedByUs, true
+	case "UA":
+		return AddedByThem, true
+	case "DD":
+		return BothDeleted, true
+	default:
+		return 0, false
+	}
 }
 
 // Stage adds all working-tree changes to the given paths to the index.
