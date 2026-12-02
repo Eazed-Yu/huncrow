@@ -23,12 +23,17 @@ type imageFixture struct {
 
 func TestLoadStandardRasterMetadata(t *testing.T) {
 	img := image.NewRGBA(image.Rect(0, 0, 23, 17))
+	encodeJPEG := func(w io.Writer, img image.Image) error { return jpeg.Encode(w, img, nil) }
 	for _, tt := range []struct {
 		name   string
 		encode func(io.Writer, image.Image) error
 	}{
 		{"valid.PNG", png.Encode},
-		{"valid.jpeg", func(w io.Writer, img image.Image) error { return jpeg.Encode(w, img, nil) }},
+		{"valid.apng", png.Encode},
+		{"valid.jpeg", encodeJPEG},
+		{"valid.jfif", encodeJPEG},
+		{"valid.pjpeg", encodeJPEG},
+		{"valid.pjp", encodeJPEG},
 		{"valid.GIF", func(w io.Writer, img image.Image) error { return gif.Encode(w, img, nil) }},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -45,6 +50,44 @@ func TestLoadStandardRasterMetadata(t *testing.T) {
 		{"short.gif", "GIF89a", 0, 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) { loadImageFixture(t, tt) })
+	}
+}
+
+func TestLoadTIFFAndCURMetadata(t *testing.T) {
+	littleEndian := tiffFixture(binary.LittleEndian, "II*\x00")
+	cursor := "\x00\x00\x02\x00\x01\x00\x18\x00" + strings.Repeat("\x00", 14)
+	for _, fixture := range []imageFixture{
+		{"little-endian.tif", littleEndian, 23, 17},
+		{"big-endian.TIFF", tiffFixture(binary.BigEndian, "MM\x00*"), 23, 17},
+		{"truncated.tiff", littleEndian[:20], 0, 0},
+		{"single-entry.cur", cursor, 24, 256},
+		{"truncated.cur", cursor[:len(cursor)-1], 0, 0},
+	} {
+		t.Run(fixture.name, func(t *testing.T) { loadImageFixture(t, fixture) })
+	}
+}
+
+func TestLoadRejectsMismatchedNewImageSignatures(t *testing.T) {
+	for _, tc := range []struct{ name, raw string }{
+		{"wrong.apng", "GIF89a\x00"},
+		{"wrong.jfif", "\xff\xd8\x00"},
+		{"wrong.pjpeg", "\xff\xd8\x00"},
+		{"wrong.pjp", "\xff\xd8\x00"},
+		{"wrong.tif", "II*\x01"},
+		{"wrong.tiff", "MM\x01*"},
+		{"icon.cur", "\x00\x00\x01\x00"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := writeFixture(t, tc.name, tc.raw)
+			doc, err := Load(path, LoadOptions{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if doc.Kind == Image {
+				t.Errorf("Load accepted invalid %s signature", tc.name)
+			}
+			assertDecodeMatchesLoad(t, path, tc.raw, LoadOptions{}, doc)
+		})
 	}
 }
 
@@ -73,7 +116,7 @@ func TestLoadWebPMetadata(t *testing.T) {
 		{"short-vp8x.webp", webPFixture("VP8X", extendedCanvas[:9]), 0, 0},
 		{"oversize-vp8x.webp", webPFixture("VP8X", "\x00\x00\x00\x00\xff\xff\xff\xff\xff\xff"), 0, 0},
 	} {
-		t.Run(tt.name, func(t *testing.T) { loadImageFixture(t, tt) })
+		t.Run(tt.name, func(t *testing.T) { assertImageAnimation(t, tt, false) })
 	}
 }
 
@@ -218,4 +261,16 @@ func bmpFixture(width, height int32) string {
 	binary.LittleEndian.PutUint16(data[26:28], 1)
 	binary.LittleEndian.PutUint16(data[28:30], 32)
 	return string(data)
+}
+
+func tiffFixture(order binary.AppendByteOrder, header string) string {
+	data := order.AppendUint32([]byte(header), 8) // First IFD offset.
+	data = order.AppendUint16(data, 2)            // Number of IFD entries.
+	for i, dimension := range []uint32{23, 17} {
+		data = order.AppendUint16(data, uint16(256+i)) // ImageWidth, ImageLength.
+		data = order.AppendUint16(data, 4)             // LONG.
+		data = order.AppendUint32(data, 1)             // Value count.
+		data = order.AppendUint32(data, dimension)
+	}
+	return string(order.AppendUint32(data, 0)) // No next IFD.
 }

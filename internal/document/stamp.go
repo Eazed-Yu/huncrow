@@ -10,7 +10,7 @@ import (
 )
 
 // Stamp describes the file on disk. Sum is the SHA-256 of its original bytes,
-// or zero if Load returned TooLarge without reading the file.
+// or zero if Load returned TooLarge, Video, or Audio.
 type Stamp struct {
 	Size            int64
 	ModTime         time.Time
@@ -19,6 +19,7 @@ type Stamp struct {
 	lossy           bool   // The buffer associated with this stamp lost source characters.
 }
 
+// State describes how a file on disk compares with its previous stamp.
 type State uint8
 
 const (
@@ -29,10 +30,6 @@ const (
 
 // Check compares the current file with a previous stamp.
 func Check(path string, s Stamp) (State, error) {
-	return checkFile(path, s, true)
-}
-
-func checkFile(path string, s Stamp, useModTime bool) (State, error) {
 	info, err := regularFileInfo(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Deleted, nil
@@ -40,10 +37,16 @@ func checkFile(path string, s Stamp, useModTime bool) (State, error) {
 	if err != nil {
 		return Unchanged, err
 	}
+	if s.Sum == ([32]byte{}) {
+		if metadataMatches(info, s) {
+			return Unchanged, nil
+		}
+		return Modified, nil
+	}
 	if info.Size() != s.Size {
 		return Modified, nil
 	}
-	if useModTime && info.ModTime().Equal(s.ModTime) && (s.Size > defaultReadOnlyOver || s.Sum == [32]byte{}) {
+	if s.Size > defaultReadOnlyOver && info.ModTime().Equal(s.ModTime) {
 		return Unchanged, nil
 	}
 	current, err := statContents(path)
@@ -80,6 +83,10 @@ func regularFileInfo(path string) (fs.FileInfo, error) {
 
 func metadataStamp(info fs.FileInfo) Stamp {
 	return Stamp{Size: info.Size(), ModTime: info.ModTime()}
+}
+
+func metadataMatches(info fs.FileInfo, stamp Stamp) bool {
+	return info.Size() == stamp.Size && info.ModTime().Equal(stamp.ModTime)
 }
 
 func statContents(path string) (_ Stamp, err error) {

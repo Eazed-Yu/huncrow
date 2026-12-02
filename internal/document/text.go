@@ -23,9 +23,9 @@ func detectKind(path string, data []byte) Kind {
 
 func matchesImage(ext string, data []byte) bool {
 	switch ext {
-	case ".png":
+	case ".png", ".apng":
 		return bytes.HasPrefix(data, []byte("\x89PNG\r\n\x1a\n"))
-	case ".jpg", ".jpeg":
+	case ".jpg", ".jpeg", ".jfif", ".pjpeg", ".pjp":
 		return bytes.HasPrefix(data, []byte("\xff\xd8\xff"))
 	case ".gif":
 		return bytes.HasPrefix(data, []byte("GIF87a")) || bytes.HasPrefix(data, []byte("GIF89a"))
@@ -35,8 +35,12 @@ func matchesImage(ext string, data []byte) bool {
 		return true
 	case ".ico":
 		return bytes.HasPrefix(data, []byte("\x00\x00\x01\x00"))
+	case ".cur":
+		return bytes.HasPrefix(data, []byte("\x00\x00\x02\x00"))
 	case ".bmp":
 		return bytes.HasPrefix(data, []byte("BM"))
+	case ".tif", ".tiff":
+		return bytes.HasPrefix(data, []byte("II*\x00")) || bytes.HasPrefix(data, []byte("MM\x00*"))
 	default:
 		return false
 	}

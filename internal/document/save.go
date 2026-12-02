@@ -16,6 +16,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fsutil"
 )
 
+// SaveOptions controls text cleanup and the conditions for publishing a write.
 type SaveOptions struct {
 	Context           context.Context // Checked immediately before publishing a scoped write.
 	TrimTrailingSpace bool

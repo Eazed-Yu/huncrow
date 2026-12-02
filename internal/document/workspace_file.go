@@ -19,6 +19,7 @@ type File struct {
 	Workspace *workspace.Workspace
 }
 
+// Load identifies and decodes the file within its original access scope.
 func (f File) Load(o LoadOptions) (*Doc, error) {
 	if f.Workspace == nil {
 		return Load(f.Path, o)
@@ -29,7 +30,7 @@ func (f File) Load(o LoadOptions) (*Doc, error) {
 	}
 	defer root.Close()
 	entry := rootFile{root, name}
-	doc, err := loadFile(f.Path, o, entry.read, entry.readOnly)
+	doc, err := loadFile(f.Path, o, func(_ int64) (*os.File, fs.FileInfo, error) { return entry.open() }, entry.readOnly)
 	if err == nil {
 		doc.Stamp.WorkspaceTarget = name
 	}
@@ -41,7 +42,7 @@ func (f File) Check(stamp Stamp) (State, error) {
 	if f.Workspace == nil {
 		return Check(f.Path, stamp)
 	}
-	if stamp.Sum == [32]byte{} && stamp.Size > defaultReadOnlyOver {
+	if stamp.Sum == ([32]byte{}) {
 		root, name, err := f.Workspace.FileRoot(f.Path)
 		if errors.Is(err, fs.ErrNotExist) {
 			return Deleted, nil
@@ -49,7 +50,7 @@ func (f File) Check(stamp Stamp) (State, error) {
 		if err != nil {
 			return Modified, err
 		}
-		info, err := root.Stat(name)
+		info, err := root.Lstat(name)
 		err = errors.Join(err, root.Close())
 		if errors.Is(err, fs.ErrNotExist) {
 			return Deleted, nil
@@ -57,7 +58,7 @@ func (f File) Check(stamp Stamp) (State, error) {
 		if err != nil {
 			return Modified, err
 		}
-		if name == stamp.WorkspaceTarget && info.Mode().IsRegular() && info.Size() == stamp.Size && info.ModTime().Equal(stamp.ModTime) {
+		if name == stamp.WorkspaceTarget && info.Mode().IsRegular() && metadataMatches(info, stamp) {
 			return Unchanged, nil
 		}
 		return Modified, nil
@@ -96,6 +97,7 @@ func (f File) Stat() (_ Stamp, err error) {
 	return s, err
 }
 
+// Save writes text atomically within the file's original access scope.
 func (f File) Save(text string, enc Encoding, eol EOL, expect Stamp, o SaveOptions) (_ Stamp, err error) {
 	if f.Workspace == nil {
 		return Save(f.Path, text, enc, eol, expect, o)
@@ -222,15 +224,6 @@ func (f File) checkScopedSave(dir *os.Root, name, target string, expectedParent 
 type rootFile struct {
 	root *os.Root
 	name string
-}
-
-func (f rootFile) read(limit int64) (_ []byte, _ fs.FileInfo, err error) {
-	file, info, err := f.open()
-	if err != nil {
-		return nil, nil, err
-	}
-	defer func() { err = errors.Join(err, file.Close()) }()
-	return readLimited(file, info, limit)
 }
 
 func (f rootFile) open() (*os.File, fs.FileInfo, error) {

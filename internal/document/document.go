@@ -20,6 +20,7 @@ const (
 	defaultReadOnlyOver = 20 << 20
 )
 
+// Kind identifies the document's content.
 type Kind uint8
 
 const (
@@ -27,8 +28,11 @@ const (
 	Binary
 	Image
 	TooLarge
+	Video
+	Audio
 )
 
+// Encoding identifies the character encoding of a text document.
 type Encoding string
 
 const (
@@ -43,6 +47,7 @@ const (
 	Latin1   Encoding = "latin1"
 )
 
+// EOL identifies the line ending used on disk.
 type EOL string
 
 const (
@@ -64,6 +69,7 @@ type Doc struct {
 	Data     []byte // Original bytes for images, nil for other kinds.
 	Width    int    // Image width in pixels, zero if unknown.
 	Height   int    // Image height in pixels, zero if unknown.
+	Animated bool   // The image has multiple frames or declares animation.
 	Encoding Encoding
 	EOL      EOL
 	Indent   Indent
@@ -72,10 +78,11 @@ type Doc struct {
 	Stamp    Stamp
 }
 
+// LoadOptions controls text decoding and size limits for documents.
 type LoadOptions struct {
 	Encoding     Encoding // Empty to detect the encoding automatically.
 	Fallback     Encoding // Used if there is no BOM and the bytes are invalid UTF-8.
-	MaxSize      int64    // Zero uses the 256 MiB default.
+	MaxSize      int64    // Zero uses the 256 MiB default. Recognized disk media bypass this limit.
 	ReadOnlyOver int64    // Zero uses the 20 MiB default.
 }
 
@@ -87,22 +94,26 @@ var (
 	ErrLossy       = errors.New("document: reopen with an encoding that decodes the original bytes")
 )
 
-// Load reads a regular file, identifies its kind and decodes text when present.
+// Load identifies a regular file and decodes text when present.
+// Recognized audio and video are read-only and carry no content bytes.
 func Load(path string, o LoadOptions) (*Doc, error) {
-	return loadFile(path, o, func(limit int64) ([]byte, fs.FileInfo, error) { return readDocument(path, limit) },
+	return loadFile(path, o, func(limit int64) (*os.File, fs.FileInfo, error) { return openDocument(path, limit) },
 		func(mode fs.FileMode) (bool, error) { return readOnlyFile(path, mode) })
 }
 
-func loadFile(path string, o LoadOptions, read func(int64) ([]byte, fs.FileInfo, error), readOnlyCheck func(fs.FileMode) (bool, error)) (*Doc, error) {
+func loadFile(path string, o LoadOptions, open func(int64) (*os.File, fs.FileInfo, error), readOnlyCheck func(fs.FileMode) (bool, error)) (*Doc, error) {
 	o, err := normalizeLoadOptions(o)
 	if err != nil {
 		return nil, err
 	}
-	data, info, err := read(o.MaxSize)
+	data, info, kind, err := readDocument(path, o.MaxSize, open)
 	if err != nil {
 		return nil, err
 	}
 	stamp := metadataStamp(info)
+	if kind == Video || kind == Audio {
+		return &Doc{Path: path, Kind: kind, ReadOnly: true, Stamp: stamp}, nil
+	}
 	size := int64(len(data))
 	if stamp.Size > o.MaxSize || size > o.MaxSize {
 		return &Doc{Path: path, Kind: TooLarge, ReadOnly: true, Stamp: stamp}, nil
@@ -127,6 +138,7 @@ func loadFile(path string, o LoadOptions, read func(int64) ([]byte, fs.FileInfo,
 
 // Decode identifies and decodes an in-memory document using the extension in name.
 // Path and Stamp are zero values. Images retain an independent copy of data.
+// Recognized audio and video have kind Binary.
 func Decode(name string, data []byte, o LoadOptions) (*Doc, error) {
 	o, err := normalizeLoadOptions(o)
 	if err != nil {
@@ -135,6 +147,9 @@ func Decode(name string, data []byte, o LoadOptions) (*Doc, error) {
 	size := int64(len(data))
 	if size > o.MaxSize {
 		return &Doc{Kind: TooLarge, ReadOnly: true}, nil
+	}
+	if _, matches := mediaFormat(name); matches != nil && matches(data) {
+		return &Doc{Kind: Binary, ReadOnly: size > o.ReadOnlyOver}, nil
 	}
 	doc, err := decodeDocument(name, data, o)
 	if err != nil {
@@ -175,19 +190,35 @@ func decodeDocument(name string, data []byte, o LoadOptions) (*Doc, error) {
 		if ext == ".svg" {
 			doc.Width, doc.Height = svgDimensions(doc.Text)
 		} else {
-			doc.Width, doc.Height = rasterDimensions(ext, data)
+			doc.Width, doc.Height, doc.Animated = rasterMetadata(ext, data)
 		}
 	}
 	return doc, nil
 }
 
-func readDocument(path string, limit int64) (_ []byte, _ fs.FileInfo, err error) {
-	file, info, err := openDocument(path, limit)
+func readDocument(path string, limit int64, open func(int64) (*os.File, fs.FileInfo, error)) (_ []byte, _ fs.FileInfo, _ Kind, err error) {
+	kind, matches := mediaFormat(path)
+	openLimit := limit
+	if matches != nil {
+		openLimit = math.MaxInt64
+	}
+	file, info, err := open(openLimit)
 	if file == nil {
-		return nil, info, err
+		return nil, info, Text, err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
-	return readLimited(file, info, limit)
+	if matches != nil {
+		var header [mediaHeaderSize]byte
+		n, err := file.ReadAt(header[:], 0)
+		if err != nil && !errors.Is(err, io.EOF) {
+			return nil, nil, Text, err
+		}
+		if matches(header[:n]) {
+			return nil, info, kind, nil
+		}
+	}
+	data, info, err := readLimited(file, info, limit)
+	return data, info, Text, err
 }
 
 // openDocument skips opening files already known to exceed limit.

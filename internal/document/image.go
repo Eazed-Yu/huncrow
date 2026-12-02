@@ -13,33 +13,41 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	_ "golang.org/x/image/tiff"
 )
 
 // The caller has already matched the file signature for ext.
-func rasterDimensions(ext string, data []byte) (int, int) {
+func rasterMetadata(ext string, data []byte) (width, height int, animated bool) {
 	switch ext {
 	case ".webp":
-		return webPDimensions(data)
+		return webPMetadata(data)
 	case ".bmp":
-		return bmpDimensions(data)
-	case ".ico":
-		return icoDimensions(data)
+		width, height = bmpDimensions(data)
+	case ".ico", ".cur":
+		width, height = icoDimensions(data)
 	default:
 		cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-		if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
-			return 0, 0
+		if err == nil && cfg.Width > 0 && cfg.Height > 0 {
+			width, height = cfg.Width, cfg.Height
 		}
-		return cfg.Width, cfg.Height
 	}
+	switch ext {
+	case ".gif":
+		animated = gifAnimated(data)
+	case ".png", ".apng":
+		animated = pngAnimated(data)
+	}
+	return width, height, animated
 }
 
-func webPDimensions(data []byte) (int, int) {
+func webPMetadata(data []byte) (int, int, bool) {
 	if len(data) < 20 {
-		return 0, 0
+		return 0, 0, false
 	}
 	end := 8 + uint64(binary.LittleEndian.Uint32(data[4:8]))
 	if end > uint64(len(data)) || end%2 != 0 {
-		return 0, 0
+		return 0, 0, false
 	}
 	for offset := uint64(12); offset+8 <= end; {
 		kind := string(data[offset : offset+4])
@@ -47,45 +55,45 @@ func webPDimensions(data []byte) (int, int) {
 		start := offset + 8
 		next := start + size + size%2
 		if next > end || (size%2 != 0 && data[next-1] != 0) {
-			return 0, 0
+			return 0, 0, false
 		}
 		switch kind {
 		case "VP8 ", "VP8L", "VP8X":
-			return webPChunkDimensions(kind, data[start:start+size])
+			return webPChunkMetadata(kind, data[start:start+size])
 		}
 		offset = next
 	}
-	return 0, 0
+	return 0, 0, false
 }
 
-func webPChunkDimensions(kind string, chunk []byte) (int, int) {
+func webPChunkMetadata(kind string, chunk []byte) (int, int, bool) {
 	switch kind {
 	case "VP8 ":
 		if len(chunk) < 10 || chunk[0]&1 != 0 || string(chunk[3:6]) != "\x9d\x01\x2a" {
-			return 0, 0
+			return 0, 0, false
 		}
 		width := int(binary.LittleEndian.Uint16(chunk[6:8]) & 0x3fff)
 		height := int(binary.LittleEndian.Uint16(chunk[8:10]) & 0x3fff)
 		if width > 0 && height > 0 {
-			return width, height
+			return width, height, false
 		}
 	case "VP8L":
 		if len(chunk) < 5 || chunk[0] != 0x2f || chunk[4]>>5 != 0 {
-			return 0, 0
+			return 0, 0, false
 		}
 		packed := binary.LittleEndian.Uint32(chunk[1:5])
-		return int(packed&0x3fff) + 1, int((packed>>14)&0x3fff) + 1
+		return int(packed&0x3fff) + 1, int((packed>>14)&0x3fff) + 1, false
 	case "VP8X":
 		if len(chunk) < 10 {
-			return 0, 0
+			return 0, 0, false
 		}
 		width := int(binary.LittleEndian.Uint32(chunk[3:7])>>8) + 1
 		height := int(binary.LittleEndian.Uint32(chunk[6:10])>>8) + 1
 		if uint64(width)*uint64(height) <= math.MaxUint32 {
-			return width, height
+			return width, height, chunk[0]&(1<<1) != 0
 		}
 	}
-	return 0, 0
+	return 0, 0, false
 }
 
 func bmpDimensions(data []byte) (int, int) {
