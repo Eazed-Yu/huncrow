@@ -393,7 +393,7 @@ func (w *Workbench) multiPushResultRow(c *ui.Context, p *theme.Palette, item mul
 	default:
 		icon, iconColor = icons.Error, p.Deleted
 		if item.err != nil {
-			statusText = shortMessage(item.err)
+			statusText = gitFailureLine(item.err)
 		}
 		statusColor = p.Deleted
 	}
@@ -435,4 +435,26 @@ func (w *Workbench) multiPushResultRow(c *ui.Context, p *theme.Palette, item mul
 			}
 		}
 	})
+}
+
+// gitFailureLine keeps Git's error lines and drops progress output; the full
+// message goes to the Git output channel.
+func gitFailureLine(err error) string {
+	var keep []string
+	last := ""
+	for line := range strings.SplitSeq(gitMessage(err), "\n") {
+		line = strings.TrimSpace(line)
+		switch {
+		case line == "":
+		case strings.HasPrefix(line, "error:"), strings.HasPrefix(line, "fatal:"),
+			strings.HasPrefix(line, "!"), strings.HasPrefix(line, "remote: error:"):
+			keep = append(keep, line)
+		default:
+			last = line
+		}
+	}
+	if len(keep) == 0 {
+		return last
+	}
+	return strings.Join(keep, " ")
 }

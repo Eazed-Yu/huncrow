@@ -912,3 +912,14 @@ func TestGitMultiPushCommitAndPush(t *testing.T) {
 		}
 	})
 }
+
+func TestGitMultiPushFailureLineDropsProgress(t *testing.T) {
+	err := errors.New("Enumerating objects: 5, done.\nWriting objects: 100% (3/3)\nremote: error: refusing to update checked out branch: refs/heads/main\nTo /tmp/x\n ! [remote rejected] main -> main (branch is currently checked out)\nerror: failed to push some refs to '/tmp/x'")
+	want := "remote: error: refusing to update checked out branch: refs/heads/main ! [remote rejected] main -> main (branch is currently checked out) error: failed to push some refs to '/tmp/x'"
+	if got := gitFailureLine(err); got != want {
+		t.Fatalf("gitFailureLine = %q", got)
+	}
+	if got := gitFailureLine(errors.New("Counting objects: 1\nsomething odd")); got != "something odd" {
+		t.Fatalf("fallback = %q", got)
+	}
+}
