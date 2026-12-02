@@ -1,10 +1,18 @@
 <p align="left"><strong>English</strong> · <a href="README_ZH.md">简体中文</a></p>
 
 <p align="center">
+  <img src="resources/icon.png" alt="Huncrow logo" width="128" height="128">
+</p>
+
+<h1 align="center">Huncrow</h1>
+
+> Huncrow comes from *hunger crow*: a hungry crow, eager to open your files in a blink.
+
+<p align="center">
   <img src="website/og/en.png" alt="Huncrow — fast as a swoop, light yet full of power. A native code editor for macOS, Windows and Linux." width="100%">
 </p>
 
-Huncrow (from *hunger crow*) is a fast, lightweight native code editor built in Go with [mygo](https://github.com/egoist/mygo) for macOS, Windows and Linux. Rendered purely in native Go with no WebView, it brings editing, LSP intelligence, Git workflow, Markdown preview and an integrated terminal into one desktop app.
+Huncrow is a fast, lightweight native code editor built in Go with [mygo](https://github.com/egoist/mygo) for macOS, Windows and Linux. Rendered purely in native Go with no WebView, it brings editing, LSP intelligence, Git workflow, Markdown preview and an integrated terminal into one desktop app.
 
 ## Screenshots
 

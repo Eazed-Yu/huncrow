@@ -1,10 +1,18 @@
 <p align="left"><a href="README.md">English</a> · <strong>简体中文</strong></p>
 
 <p align="center">
+  <img src="resources/icon.png" alt="Huncrow 图标" width="128" height="128">
+</p>
+
+<h1 align="center">Huncrow</h1>
+
+> Huncrow 源自 *hunger crow*，意为一只饥饿的乌鸦，总想快点打开你的文件。
+
+<p align="center">
   <img src="website/og/zh-Hans.png" alt="Huncrow —— 快如掠影，轻若无物，却一点儿也不弱。适用于 macOS、Windows 与 Linux 的纯原生代码编辑器。" width="100%">
 </p>
 
-Huncrow（源自 *hunger crow*，饥饿的乌鸦）是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的轻量极速原生代码编辑器，支持 macOS、Windows 和 Linux。采用纯 Go 原生渲染、无 WebView，将代码编辑、LSP 语言智能、Git 工作流、Markdown 预览与集成终端集于一体。
+Huncrow 是一款基于 Go 与 [mygo](https://github.com/egoist/mygo) 打造的轻量极速原生代码编辑器，支持 macOS、Windows 和 Linux。采用纯 Go 原生渲染、无 WebView，将代码编辑、LSP 语言智能、Git 工作流、Markdown 预览与集成终端集于一体。
 
 ## 截图
 
