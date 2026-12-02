@@ -82,6 +82,7 @@ func TestAboutSettingsLinks(t *testing.T) {
 	for _, link := range []struct{ label, url string }{
 		{menuActionGitHubRepo(), huncrowRepoURL},
 		{locales.SettingsReportIssue(), huncrowIssuesURL},
+		{locales.SettingsLicense(), huncrowLicenseURL},
 	} {
 		if _, ok := tt.AccessByRole(ui.RoleLink, link.label); !ok {
 			t.Fatalf("missing accessible link %q", link.label)

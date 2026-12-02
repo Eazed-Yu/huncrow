@@ -51,6 +51,7 @@ func (w *Workbench) aboutSettings(c *ui.Context, p *theme.Palette) {
 		ui.Column(c).Gap(theme.Space2).AlignItems(ui.Stretch).Children(func() {
 			w.aboutLink(c.Key("repository"), p, menuActionGitHubRepo(), huncrowRepoURL, icons.Branch)
 			w.aboutLink(c.Key("report-issue"), p, locales.SettingsReportIssue(), huncrowIssuesURL, icons.Bug)
+			w.aboutLink(c.Key("license"), p, locales.SettingsLicense(), huncrowLicenseURL, icons.License)
 		})
 	})
 }

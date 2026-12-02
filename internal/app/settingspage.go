@@ -380,7 +380,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 			guides = w.guideSettings(matches)
 		}
 		about := cat == catAbout && matches(categoryName(cat), locales.AppName(), locales.SettingsAboutVersion(w.opts.AppVersion),
-			locales.SettingsAboutDescription(), menuActionGitHubRepo(), locales.SettingsReportIssue())
+			locales.SettingsAboutDescription(), menuActionGitHubRepo(), locales.SettingsReportIssue(), locales.SettingsLicense())
 		if !about && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue
 		}

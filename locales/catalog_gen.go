@@ -9500,6 +9500,22 @@ func (msgs Messages) SettingsReportIssue() string {
 	return Catalog.Format(msgs.locale, "settingsReportIssue", nil)
 }
 
+// SettingsLicense says "License (AGPL-3.0)"
+// in the language the app shows.
+//
+// Link to the GNU AGPL v3.0 license file on GitHub in About settings; keep
+// "AGPL-3.0" untranslated.
+func SettingsLicense() string { return In(i18n.Locale()).SettingsLicense() }
+
+// SettingsLicense says "License (AGPL-3.0)"
+// in the language of msgs.
+//
+// Link to the GNU AGPL v3.0 license file on GitHub in About settings; keep
+// "AGPL-3.0" untranslated.
+func (msgs Messages) SettingsLicense() string {
+	return Catalog.Format(msgs.locale, "settingsLicense", nil)
+}
+
 // SettingEditorSelectionMode says "Selection Mode"
 // in the language the app shows.
 //

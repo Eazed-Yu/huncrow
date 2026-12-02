@@ -661,6 +661,7 @@
   "settingsAboutVersion": "版本 {version}",
   "settingsAboutDescription": "快速、輕量的原生程式碼編輯器",
   "settingsReportIssue": "回報問題",
+  "settingsLicense": "開源授權（AGPL-3.0）",
   "settingEditorSelectionMode": "內容選取模式",
   "settingEditorSelectionModeHint": "選擇拖曳滑鼠或按 Shift+方向鍵時使用行選取（預設）或矩形欄選取。",
   "settingEditorSelectionLine": "行選取",

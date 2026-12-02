@@ -100,6 +100,7 @@ var (
 	Save        = load("save")
 
 	Bug          = load("bug")
+	License      = load("file-text")
 	ExternalLink = load("external-link")
 )
 

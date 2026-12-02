@@ -3376,6 +3376,10 @@
   "@settingsReportIssue": {
     "description": "Link to report an issue on GitHub in About settings."
   },
+  "settingsLicense": "License (AGPL-3.0)",
+  "@settingsLicense": {
+    "description": "Link to the GNU AGPL v3.0 license file on GitHub in About settings; keep \"AGPL-3.0\" untranslated."
+  },
   "settingEditorSelectionMode": "Selection Mode",
   "@settingEditorSelectionMode": {
     "description": "Name of the editor.selectionMode setting."
