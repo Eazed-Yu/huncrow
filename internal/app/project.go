@@ -195,6 +195,7 @@ func (w *Workbench) activateFolder(folder loadedFolder) {
 		w.nav = navHistory{}
 		w.recent = nil
 		w.git.msg = ""
+		w.git.commitEditor = commitEditorState{}
 		w.search.query = ""
 	}
 	if folder.stateErr != nil {

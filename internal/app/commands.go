@@ -54,7 +54,15 @@ func (w *Workbench) commands() map[string]func() {
 		"editor.suggest":          func() { w.runEditor(editor.ShowCompletions) },
 		"editor.definition":       func() { w.runEditor(editor.GoToDefinition) },
 		// The commit box lands with M3.
-		"git.commit":            func() { w.commit(commitPlain) },
+		"git.commit": func() { w.commit(commitPlain) },
+
+		"git.commitMessageHistory": w.openCommitMessageHistory,
+		"git.commitMessagePrev":    func() { w.cycleCommitMessage(-1) },
+		"git.commitMessageNext":    func() { w.cycleCommitMessage(1) },
+		"git.setIdentity":          w.setGitIdentity,
+		"git.openCommitOnHosting":  w.openGitCommitOnHosting,
+		"git.createPullRequest":    w.createGitPullRequest,
+
 		"git.focusCommit":       w.focusGitCommit,
 		"git.push":              func() { w.openPushForm("", false) },
 		"git.update":            func() { w.updateGit(false) },

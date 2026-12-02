@@ -225,12 +225,23 @@ func (w *Workbench) contextMenuView(c *ui.Context, p *theme.Palette) {
 	ui.Overlay(c, func() {
 		anchor := ui.Box(c.Key("ctx-menu-anchor")).Absolute().Left(w.menu.x).Top(w.menu.y).
 			Size(0, 0).PassThrough()
-		entries := w.menu.entries
-		if resolve := entries[0].Dynamic; resolve != nil {
-			entries = resolve()
-		}
-		w.renderMenuOverlay(c, p, anchor, opts, entries)
+		w.renderMenuOverlay(c, p, anchor, opts, w.menu.entries)
 	})
+}
+
+func resolvedMenuEntries(entries []menuEntry) []menuEntry {
+	resolved := make([]menuEntry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.Dynamic != nil {
+			resolved = append(resolved, resolvedMenuEntries(entry.Dynamic())...)
+		} else {
+			if len(entry.Sub) != 0 {
+				entry.Sub = resolvedMenuEntries(entry.Sub)
+			}
+			resolved = append(resolved, entry)
+		}
+	}
+	return resolved
 }
 
 func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui.Element, opts popupMenuOptions, raw []menuEntry) {
@@ -238,7 +249,7 @@ func (w *Workbench) renderMenuOverlay(c *ui.Context, p *theme.Palette, anchor ui
 	justOpened := m.justOpened
 	m.justOpened = false
 
-	searchPtr, searchPlaceholder, rest := extractMenuSearch(raw)
+	searchPtr, searchPlaceholder, rest := extractMenuSearch(resolvedMenuEntries(raw))
 	query := ""
 	if searchPtr != nil {
 		query = *searchPtr

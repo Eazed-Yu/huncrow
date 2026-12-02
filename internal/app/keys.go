@@ -393,6 +393,27 @@ func (w *Workbench) pressCommit(k keymap.Key) {
 	}
 }
 
+// The text area consumes its navigation keys before scoped shortcuts see them.
+func (w *Workbench) commitHistoryTextKey(key ui.TextKey) bool {
+	k, ok := chordKey(key.Mods, key.Key)
+	if !ok {
+		return false
+	}
+	action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{commitFocus: true})
+	if action != "git.commitMessagePrev" && action != "git.commitMessageNext" {
+		return false
+	}
+	text := key.Text()
+	if text != w.git.msg {
+		w.git.setCommitMessage(text)
+	}
+	w.run(action)
+	if w.git.msg != text {
+		key.SetText(w.git.msg)
+	}
+	return true
+}
+
 // pressTree resolves a key press of the file tree, which has the focus,
 // against the keymap's bindings of the tree.
 func (w *Workbench) pressTree(k keymap.Key) {

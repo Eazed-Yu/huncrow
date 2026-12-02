@@ -75,6 +75,12 @@ var actionDefaults = [...]struct {
 	{"shell.uninstallCommand", platformKeys{}, platformKeys{}, "", false},
 
 	{"git.focusCommit", platformKeys{}, platformKeys{{"mod+k"}, {"ctrl+k"}}, "", false},
+	{"git.commitMessageHistory", platformKeys{}, platformKeys{nil, {"ctrl+m"}}, "", false},
+	{"git.commitMessagePrev", platformKeys{{"alt+up"}, {"alt+up"}}, platformKeys{{"alt+up"}, {"alt+up"}}, "gitCommitFocus", false},
+	{"git.commitMessageNext", platformKeys{{"alt+down"}, {"alt+down"}}, platformKeys{{"alt+down"}, {"alt+down"}}, "gitCommitFocus", false},
+	{"git.setIdentity", platformKeys{}, platformKeys{}, "", false},
+	{"git.openCommitOnHosting", platformKeys{}, platformKeys{}, "", false},
+	{"git.createPullRequest", platformKeys{}, platformKeys{}, "", false},
 	{"git.push", platformKeys{}, platformKeys{{"mod+shift+k"}, {"ctrl+shift+k"}}, "", false},
 	{"git.update", platformKeys{}, platformKeys{{"mod+t"}, {"ctrl+t"}}, "", false},
 	{"git.rollback", platformKeys{}, platformKeys{{"mod+alt+z"}, {"ctrl+alt+z"}}, "", false},

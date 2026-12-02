@@ -16,19 +16,20 @@ import (
 )
 
 type branchPicker struct {
-	open, loading bool
-	text, built   string
-	input         ui.Handle
-	sel, subSel   int
-	list          ui.ListState
-	branches      []gitx.Branch
-	tags          []gitx.Tag
-	remotes       []gitx.Remote
-	recent        []string
-	collapsed     map[string]bool
-	sub           branchItem
-	err           string
-	gen           uint64
+	open, loading   bool
+	text, built     string
+	input           ui.Handle
+	sel, subSel     int
+	list            ui.ListState
+	branches        []gitx.Branch
+	tags            []gitx.Tag
+	remotes         []gitx.Remote
+	hostingDefaults map[string]string
+	recent          []string
+	collapsed       map[string]bool
+	sub             branchItem
+	err             string
+	gen             uint64
 }
 
 type branchItem struct {
@@ -78,6 +79,7 @@ func (w *Workbench) toggleBranches() {
 	}
 	b.open, b.text, b.built, b.sel, b.err = true, "", "", -1, ""
 	b.sub = branchItem{}
+	b.list.ScrollTo(0, ui.Start)
 	b.collapsed = map[string]bool{"tags": true}
 	w.loadBranches()
 }
@@ -85,7 +87,6 @@ func (w *Workbench) toggleBranches() {
 func (w *Workbench) loadBranches() {
 	b, g := &w.branches, &w.git
 	b.gen++
-	b.branches, b.tags, b.recent, b.remotes = nil, nil, nil, nil
 	b.loading = g.opening || g.repo != nil
 	if g.repo == nil {
 		return
@@ -93,16 +94,40 @@ func (w *Workbench) loadBranches() {
 	seq, gen, repo, ctx := b.gen, g.gen, g.repo, g.ctx
 	go func() {
 		branches, tags, remotes, recent, err := readBranchPicker(ctx, repo)
+		defaults, defaultErrs := readHostingDefaults(ctx, repo, remotes, branches)
 		w.update(func() {
 			if seq != b.gen || gen != g.gen || !b.open {
 				return
 			}
-			b.loading, b.branches, b.tags, b.remotes, b.recent = false, branches, tags, remotes, recent
+			b.loading = false
 			if err != nil {
 				b.err = gitMessage(err)
+				return
 			}
+			b.err = ""
+			for _, readErr := range defaultErrs {
+				w.logf(outputGit, true, locales.OutputGitCommandFailed("rev-parse", gitMessage(readErr)))
+			}
+			b.applyBranchPickerRows(branches, tags, remotes, recent, defaults)
 		})
 	}()
+}
+
+func (b *branchPicker) applyBranchPickerRows(branches []gitx.Branch, tags []gitx.Tag, remotes []gitx.Remote, recent []string, defaults map[string]string) {
+	old := b.branchItems()
+	first, _ := b.list.Visible()
+	selected := ""
+	if b.sel >= 0 && b.sel < len(old) {
+		selected = old[b.sel].id
+	}
+	b.branches, b.tags, b.remotes, b.recent, b.hostingDefaults = branches, tags, remotes, recent, defaults
+	next := b.branchItems()
+	b.sel = slices.IndexFunc(next, func(it branchItem) bool { return it.id == selected })
+	if first >= 0 && first < len(old) {
+		if row := slices.IndexFunc(next, func(it branchItem) bool { return it.id == old[first].id }); row >= 0 && row != first {
+			b.list.ScrollTo(row, ui.Start)
+		}
+	}
 }
 
 func readBranchPicker(ctx context.Context, repo *gitx.Repo) ([]gitx.Branch, []gitx.Tag, []gitx.Remote, []string, error) {

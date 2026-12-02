@@ -385,6 +385,9 @@ const (
 	CommitBoxMin   float32 = 74
 	CommitBoxMax   float32 = 180
 	CommitButtonH  float32 = 30
+
+	GitCommitOptionsWidth float32 = 332
+	GitCommitHistoryWidth float32 = 440
 	// GitSectionMin is the smallest height each expanded Git change section
 	// keeps when Tracked and Untracked share the panel.
 	GitSectionMin  float32 = 76

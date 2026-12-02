@@ -196,7 +196,7 @@ func (d *formDialog) field(c *ui.Context, p *theme.Palette, key, label string, v
 	})
 }
 
-func (d *formDialog) check(c *ui.Context, p *theme.Palette, label string, value *bool, disabled bool) {
+func (d *formDialog) check(c *ui.Context, p *theme.Palette, label string, value *bool, disabled bool) ui.Element {
 	box := ui.CheckboxBase(c, value).Row().Gap(theme.Space8).Height(theme.ButtonHeight).Label(label)
 	setButtonDisabled(box, disabled || d.running)
 	if !d.modSubmit && !d.noEnterSubmit && !d.danger && d.submit != nil {
@@ -220,6 +220,7 @@ func (d *formDialog) check(c *ui.Context, p *theme.Palette, label string, value 
 		}
 		ui.Text(c, label).FontSize(theme.FontUI).TextColor(color)
 	})
+	return box
 }
 
 func formRequired(value string) string {

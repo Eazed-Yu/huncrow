@@ -53,12 +53,31 @@ type State struct {
 	Expanded    []string `json:"expanded"` // Slash-separated paths relative to Root.
 	SearchQuery string   `json:"searchQuery"`
 	// GitChangesTree shows the Git changes grouped by folder.
-	GitChangesTree bool `json:"gitChangesTree,omitempty"`
-	// GitUpdateMethod is empty until an update preference is saved.
+	GitChangesTree bool      `json:"gitChangesTree,omitempty"`
+	GitCommit      GitCommit `json:"gitCommit,omitempty,omitzero"`
+	// Legacy update preferences are read for compatibility with old snapshots.
 	GitUpdateMethod     string `json:"gitUpdateMethod,omitempty"`
 	GitUpdateAutoStash  bool   `json:"gitUpdateAutoStash,omitempty"`
 	GitUpdateSkipDialog bool   `json:"gitUpdateSkipDialog,omitempty"`
 }
+
+// GitCommit stores workspace commit options. The zero preference inherits settings.
+type GitCommit struct {
+	Amend     bool            `json:"amend,omitempty"`
+	Signoff   GitCommitChoice `json:"signoff,omitempty"`
+	Sign      GitCommitChoice `json:"sign,omitempty"`
+	NoVerify  bool            `json:"noVerify,omitempty"`
+	Author    string          `json:"author,omitempty"`
+	AuthorNow bool            `json:"authorNow,omitempty"`
+}
+
+type GitCommitChoice uint8
+
+const (
+	GitCommitInherit GitCommitChoice = iota
+	GitCommitOff
+	GitCommitOn
+)
 
 // GitBlame stores the annotation display and matching preferences for a workspace.
 type GitBlame struct {

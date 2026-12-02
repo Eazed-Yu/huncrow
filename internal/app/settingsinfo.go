@@ -16,7 +16,7 @@ func (w *Workbench) updateSettingsStatus(c *ui.Context, p *theme.Palette) {
 	var available string
 	if u != nil {
 		if last := u.LastCheck(); !last.IsZero() {
-			lastCheck = locales.SettingsUpdateLastCheck(relTime(last.Local(), time.Now()))
+			lastCheck = locales.SettingsUpdateLastCheck(relTime(last.Local(), time.Now(), time.DateOnly))
 		}
 		available = u.Available()
 	}

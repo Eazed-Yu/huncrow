@@ -312,7 +312,7 @@ func TestGitLogResetRangeUsesRemovedCommits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		check := readGitCommitCheck(ctx, repo, []string{hash}, gitx.Hosting{})
+		check := readGitCommitCheck(ctx, repo, []string{hash})
 		if check.err != nil {
 			t.Fatal(check.err)
 		}

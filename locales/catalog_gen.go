@@ -4702,13 +4702,13 @@ func (msgs Messages) SettingGitAutofetch() string {
 	return Catalog.Format(msgs.locale, "settingGitAutofetch", nil)
 }
 
-// SettingGitAutofetchHint says "Fetch from the remotes now and then."
+// SettingGitAutofetchHint says "Periodically fetches from all remotes of a trusted repository."
 // in the language the app shows.
 //
 // The description of a setting on the settings page.
 func SettingGitAutofetchHint() string { return In(i18n.Locale()).SettingGitAutofetchHint() }
 
-// SettingGitAutofetchHint says "Fetch from the remotes now and then."
+// SettingGitAutofetchHint says "Periodically fetches from all remotes of a trusted repository."
 // in the language of msgs.
 //
 // The description of a setting on the settings page.
@@ -4730,14 +4730,14 @@ func (msgs Messages) SettingGitAutofetchPeriod() string {
 	return Catalog.Format(msgs.locale, "settingGitAutofetchPeriod", nil)
 }
 
-// SettingGitAutofetchPeriodHint says "Saves the interval between automatic fetches from Git remotes, in seconds. This preference takes effect in a future u…"
+// SettingGitAutofetchPeriodHint says "Sets the time in seconds between automatic fetches."
 // in the language the app shows.
 //
 // Explains the units and availability of the Git auto fetch interval
 // preference.
 func SettingGitAutofetchPeriodHint() string { return In(i18n.Locale()).SettingGitAutofetchPeriodHint() }
 
-// SettingGitAutofetchPeriodHint says "Saves the interval between automatic fetches from Git remotes, in seconds. This preference takes effect in a future u…"
+// SettingGitAutofetchPeriodHint says "Sets the time in seconds between automatic fetches."
 // in the language of msgs.
 //
 // Explains the units and availability of the Git auto fetch interval
@@ -4760,14 +4760,14 @@ func (msgs Messages) SettingGitUpdateMethod() string {
 	return Catalog.Format(msgs.locale, "settingGitUpdateMethod", nil)
 }
 
-// SettingGitUpdateMethodHint says "Saves how to integrate upstream changes when updating the current branch. This preference takes effect in a future up…"
+// SettingGitUpdateMethodHint says "Sets how Update integrates changes from the upstream branch."
 // in the language the app shows.
 //
 // Explains the purpose and availability of the Git branch update method
 // preference.
 func SettingGitUpdateMethodHint() string { return In(i18n.Locale()).SettingGitUpdateMethodHint() }
 
-// SettingGitUpdateMethodHint says "Saves how to integrate upstream changes when updating the current branch. This preference takes effect in a future up…"
+// SettingGitUpdateMethodHint says "Sets how Update integrates changes from the upstream branch."
 // in the language of msgs.
 //
 // Explains the purpose and availability of the Git branch update method
@@ -4836,13 +4836,13 @@ func (msgs Messages) SettingGitAutoStash() string {
 	return Catalog.Format(msgs.locale, "settingGitAutoStash", nil)
 }
 
-// SettingGitAutoStashHint says "Saves whether to stash local changes before updating or switching branches and restore them afterward. This preferenc…"
+// SettingGitAutoStashHint says "Automatically stashes and reapplies local changes when they block an update or checkout."
 // in the language the app shows.
 //
 // Explains the purpose and availability of the Git auto stash preference.
 func SettingGitAutoStashHint() string { return In(i18n.Locale()).SettingGitAutoStashHint() }
 
-// SettingGitAutoStashHint says "Saves whether to stash local changes before updating or switching branches and restore them afterward. This preferenc…"
+// SettingGitAutoStashHint says "Automatically stashes and reapplies local changes when they block an update or checkout."
 // in the language of msgs.
 //
 // Explains the purpose and availability of the Git auto stash preference.
@@ -4864,7 +4864,7 @@ func (msgs Messages) SettingGitConfirmForcePush() string {
 	return Catalog.Format(msgs.locale, "settingGitConfirmForcePush", nil)
 }
 
-// SettingGitConfirmForcePushHint says "Saves whether to ask for confirmation before force pushing. This preference takes effect in a future update."
+// SettingGitConfirmForcePushHint says "Asks for a second confirmation before a force push."
 // in the language the app shows.
 //
 // Explains the purpose and availability of the Git force push confirmation
@@ -4873,7 +4873,7 @@ func SettingGitConfirmForcePushHint() string {
 	return In(i18n.Locale()).SettingGitConfirmForcePushHint()
 }
 
-// SettingGitConfirmForcePushHint says "Saves whether to ask for confirmation before force pushing. This preference takes effect in a future update."
+// SettingGitConfirmForcePushHint says "Asks for a second confirmation before a force push."
 // in the language of msgs.
 //
 // Explains the purpose and availability of the Git force push confirmation
@@ -4898,14 +4898,14 @@ func (msgs Messages) SettingGitSignoff() string {
 	return Catalog.Format(msgs.locale, "settingGitSignoff", nil)
 }
 
-// SettingGitSignoffHint says "Saves whether to add a Signed-off-by trailer to commit messages. This preference takes effect in a future update."
+// SettingGitSignoffHint says "Adds a Signed-off-by trailer to commit messages by default."
 // in the language the app shows.
 //
 // Explains the purpose and availability of the Git commit sign-off
 // preference.
 func SettingGitSignoffHint() string { return In(i18n.Locale()).SettingGitSignoffHint() }
 
-// SettingGitSignoffHint says "Saves whether to add a Signed-off-by trailer to commit messages. This preference takes effect in a future update."
+// SettingGitSignoffHint says "Adds a Signed-off-by trailer to commit messages by default."
 // in the language of msgs.
 //
 // Explains the purpose and availability of the Git commit sign-off
@@ -4928,14 +4928,14 @@ func (msgs Messages) SettingGitCommitSign() string {
 	return Catalog.Format(msgs.locale, "settingGitCommitSign", nil)
 }
 
-// SettingGitCommitSignHint says "Saves whether to sign commits with the signing key and format configured in Git. This preference takes effect in a fu…"
+// SettingGitCommitSignHint says "Enables commit signing by default when Git has a signing key or format configured."
 // in the language the app shows.
 //
 // Explains the purpose and availability of the Git commit signing
 // preference.
 func SettingGitCommitSignHint() string { return In(i18n.Locale()).SettingGitCommitSignHint() }
 
-// SettingGitCommitSignHint says "Saves whether to sign commits with the signing key and format configured in Git. This preference takes effect in a fu…"
+// SettingGitCommitSignHint says "Enables commit signing by default when Git has a signing key or format configured."
 // in the language of msgs.
 //
 // Explains the purpose and availability of the Git commit signing
@@ -4988,14 +4988,14 @@ func (msgs Messages) SettingGitHostingKind() string {
 	return Catalog.Format(msgs.locale, "settingGitHostingKind", nil)
 }
 
-// SettingGitHostingKindHint says "Saves a map from custom Git hostnames to provider identifiers for repository links, for example github or gitlab. Thi…"
+// SettingGitHostingKindHint says "Maps custom Git hostnames to hosting platforms such as github or gitlab when generating web links."
 // in the language the app shows.
 //
 // Explains the purpose, format and availability of the Git hosting provider
 // map.
 func SettingGitHostingKindHint() string { return In(i18n.Locale()).SettingGitHostingKindHint() }
 
-// SettingGitHostingKindHint says "Saves a map from custom Git hostnames to provider identifiers for repository links, for example github or gitlab. Thi…"
+// SettingGitHostingKindHint says "Maps custom Git hostnames to hosting platforms such as github or gitlab when generating web links."
 // in the language of msgs.
 //
 // Explains the purpose, format and availability of the Git hosting provider
@@ -5726,16 +5726,16 @@ func (msgs Messages) GitCommitting() string {
 	return Catalog.Format(msgs.locale, "gitCommitting", nil)
 }
 
-// GitCommitOptions says "More Commit Actions"
+// GitCommitOptions says "Commit Options"
 // in the language the app shows.
 //
-// The button beside the commit button, opening its other actions.
+// Button and popover for commit options.
 func GitCommitOptions() string { return In(i18n.Locale()).GitCommitOptions() }
 
-// GitCommitOptions says "More Commit Actions"
+// GitCommitOptions says "Commit Options"
 // in the language of msgs.
 //
-// The button beside the commit button, opening its other actions.
+// Button and popover for commit options.
 func (msgs Messages) GitCommitOptions() string {
 	return Catalog.Format(msgs.locale, "gitCommitOptions", nil)
 }
@@ -5768,16 +5768,16 @@ func (msgs Messages) GitAmend() string {
 	return Catalog.Format(msgs.locale, "gitAmend", nil)
 }
 
-// GitCommitSignoff says "Commit (Signed Off)"
+// GitCommitSignoff says "Sign-off"
 // in the language the app shows.
 //
-// Commits with a Signed-off-by line.
+// Commit option that adds a Signed-off-by trailer.
 func GitCommitSignoff() string { return In(i18n.Locale()).GitCommitSignoff() }
 
-// GitCommitSignoff says "Commit (Signed Off)"
+// GitCommitSignoff says "Sign-off"
 // in the language of msgs.
 //
-// Commits with a Signed-off-by line.
+// Commit option that adds a Signed-off-by trailer.
 func (msgs Messages) GitCommitSignoff() string {
 	return Catalog.Format(msgs.locale, "gitCommitSignoff", nil)
 }
@@ -18952,13 +18952,13 @@ func (msgs Messages) GitCopyHostingLink() string {
 	return Catalog.Format(msgs.locale, "gitCopyHostingLink", nil)
 }
 
-// GitHostingUnavailable says "This file has no supported hosting link."
+// GitHostingUnavailable says "No supported hosting link is available."
 // in the language the app shows.
 //
 // Git editor and history wording for git hosting unavailable.
 func GitHostingUnavailable() string { return In(i18n.Locale()).GitHostingUnavailable() }
 
-// GitHostingUnavailable says "This file has no supported hosting link."
+// GitHostingUnavailable says "No supported hosting link is available."
 // in the language of msgs.
 //
 // Git editor and history wording for git hosting unavailable.
@@ -18992,4 +18992,692 @@ func TimeYearsAgo(count int) string { return In(i18n.Locale()).TimeYearsAgo(coun
 // Git editor and history wording for time years ago.
 func (msgs Messages) TimeYearsAgo(count int) string {
 	return Catalog.Format(msgs.locale, "timeYearsAgo", map[string]any{"count": count})
+}
+
+// GitCommitSign says "Sign with GPG"
+// in the language the app shows.
+//
+// Commit option that enables signing with Git’s configured signing
+// method.
+func GitCommitSign() string { return In(i18n.Locale()).GitCommitSign() }
+
+// GitCommitSign says "Sign with GPG"
+// in the language of msgs.
+//
+// Commit option that enables signing with Git’s configured signing
+// method.
+func (msgs Messages) GitCommitSign() string {
+	return Catalog.Format(msgs.locale, "gitCommitSign", nil)
+}
+
+// GitCommitSignUnavailable says "Configure a Git signing key or signing format to enable this option."
+// in the language the app shows.
+//
+// Tooltip on the disabled signing option.
+func GitCommitSignUnavailable() string { return In(i18n.Locale()).GitCommitSignUnavailable() }
+
+// GitCommitSignUnavailable says "Configure a Git signing key or signing format to enable this option."
+// in the language of msgs.
+//
+// Tooltip on the disabled signing option.
+func (msgs Messages) GitCommitSignUnavailable() string {
+	return Catalog.Format(msgs.locale, "gitCommitSignUnavailable", nil)
+}
+
+// GitCommitNoVerify says "Skip Git hooks for this commit"
+// in the language the app shows.
+//
+// One-use option to skip pre-commit and commit-msg Git hooks.
+func GitCommitNoVerify() string { return In(i18n.Locale()).GitCommitNoVerify() }
+
+// GitCommitNoVerify says "Skip Git hooks for this commit"
+// in the language of msgs.
+//
+// One-use option to skip pre-commit and commit-msg Git hooks.
+func (msgs Messages) GitCommitNoVerify() string {
+	return Catalog.Format(msgs.locale, "gitCommitNoVerify", nil)
+}
+
+// GitCommitAuthor says "Author"
+// in the language the app shows.
+//
+// Label of the commit author override field.
+func GitCommitAuthor() string { return In(i18n.Locale()).GitCommitAuthor() }
+
+// GitCommitAuthor says "Author"
+// in the language of msgs.
+//
+// Label of the commit author override field.
+func (msgs Messages) GitCommitAuthor() string {
+	return Catalog.Format(msgs.locale, "gitCommitAuthor", nil)
+}
+
+// GitCommitAuthorPlaceholder says "Name <email@example.com>"
+// in the language the app shows.
+//
+// Example showing the author override syntax.
+func GitCommitAuthorPlaceholder() string { return In(i18n.Locale()).GitCommitAuthorPlaceholder() }
+
+// GitCommitAuthorPlaceholder says "Name <email@example.com>"
+// in the language of msgs.
+//
+// Example showing the author override syntax.
+func (msgs Messages) GitCommitAuthorPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitCommitAuthorPlaceholder", nil)
+}
+
+// GitCommitAuthorInvalid says "Enter an author as Name <email>."
+// in the language the app shows.
+//
+// Invalid commit author override message.
+func GitCommitAuthorInvalid() string { return In(i18n.Locale()).GitCommitAuthorInvalid() }
+
+// GitCommitAuthorInvalid says "Enter an author as Name <email>."
+// in the language of msgs.
+//
+// Invalid commit author override message.
+func (msgs Messages) GitCommitAuthorInvalid() string {
+	return Catalog.Format(msgs.locale, "gitCommitAuthorInvalid", nil)
+}
+
+// GitCommitAuthorBadge says "Author: {author}"
+// in the language the app shows.
+//
+// Badge showing the author override for the next commit.
+func GitCommitAuthorBadge(author string) string {
+	return In(i18n.Locale()).GitCommitAuthorBadge(author)
+}
+
+// GitCommitAuthorBadge says "Author: {author}"
+// in the language of msgs.
+//
+// Badge showing the author override for the next commit.
+func (msgs Messages) GitCommitAuthorBadge(author string) string {
+	return Catalog.Format(msgs.locale, "gitCommitAuthorBadge", map[string]any{"author": author})
+}
+
+// GitCommitClearAuthor says "Clear Author Override"
+// in the language the app shows.
+//
+// Tooltip for clearing the author override.
+func GitCommitClearAuthor() string { return In(i18n.Locale()).GitCommitClearAuthor() }
+
+// GitCommitClearAuthor says "Clear Author Override"
+// in the language of msgs.
+//
+// Tooltip for clearing the author override.
+func (msgs Messages) GitCommitClearAuthor() string {
+	return Catalog.Format(msgs.locale, "gitCommitClearAuthor", nil)
+}
+
+// GitCommitAuthorNow says "Use the current time for the author date"
+// in the language the app shows.
+//
+// Amend option to replace the original author date.
+func GitCommitAuthorNow() string { return In(i18n.Locale()).GitCommitAuthorNow() }
+
+// GitCommitAuthorNow says "Use the current time for the author date"
+// in the language of msgs.
+//
+// Amend option to replace the original author date.
+func (msgs Messages) GitCommitAuthorNow() string {
+	return Catalog.Format(msgs.locale, "gitCommitAuthorNow", nil)
+}
+
+// GitCommitKeepAuthorDate says "Keep the original author date ({date})."
+// in the language the app shows.
+//
+// Explanation for keeping an amended commit’s author date.
+func GitCommitKeepAuthorDate(date string) string {
+	return In(i18n.Locale()).GitCommitKeepAuthorDate(date)
+}
+
+// GitCommitKeepAuthorDate says "Keep the original author date ({date})."
+// in the language of msgs.
+//
+// Explanation for keeping an amended commit’s author date.
+func (msgs Messages) GitCommitKeepAuthorDate(date string) string {
+	return Catalog.Format(msgs.locale, "gitCommitKeepAuthorDate", map[string]any{"date": date})
+}
+
+// GitCommitUseCurrentDate says "The amended commit will have a new author date."
+// in the language the app shows.
+//
+// Explanation for setting a new author date when amending a commit.
+func GitCommitUseCurrentDate() string { return In(i18n.Locale()).GitCommitUseCurrentDate() }
+
+// GitCommitUseCurrentDate says "The amended commit will have a new author date."
+// in the language of msgs.
+//
+// Explanation for setting a new author date when amending a commit.
+func (msgs Messages) GitCommitUseCurrentDate() string {
+	return Catalog.Format(msgs.locale, "gitCommitUseCurrentDate", nil)
+}
+
+// GitCommitHistory says "Commit Message History"
+// in the language the app shows.
+//
+// Title and command for choosing a recent commit message.
+func GitCommitHistory() string { return In(i18n.Locale()).GitCommitHistory() }
+
+// GitCommitHistory says "Commit Message History"
+// in the language of msgs.
+//
+// Title and command for choosing a recent commit message.
+func (msgs Messages) GitCommitHistory() string {
+	return Catalog.Format(msgs.locale, "gitCommitHistory", nil)
+}
+
+// GitCommitMessagePrev says "Previous Commit Message"
+// in the language the app shows.
+//
+// Commit message editor command to cycle to an older message.
+func GitCommitMessagePrev() string { return In(i18n.Locale()).GitCommitMessagePrev() }
+
+// GitCommitMessagePrev says "Previous Commit Message"
+// in the language of msgs.
+//
+// Commit message editor command to cycle to an older message.
+func (msgs Messages) GitCommitMessagePrev() string {
+	return Catalog.Format(msgs.locale, "gitCommitMessagePrev", nil)
+}
+
+// GitCommitMessageNext says "Next Commit Message"
+// in the language the app shows.
+//
+// Commit message editor command to cycle to a newer message.
+func GitCommitMessageNext() string { return In(i18n.Locale()).GitCommitMessageNext() }
+
+// GitCommitMessageNext says "Next Commit Message"
+// in the language of msgs.
+//
+// Commit message editor command to cycle to a newer message.
+func (msgs Messages) GitCommitMessageNext() string {
+	return Catalog.Format(msgs.locale, "gitCommitMessageNext", nil)
+}
+
+// GitCommitHistorySearch says "Search commit messages"
+// in the language the app shows.
+//
+// Accessible name for the commit history search input.
+func GitCommitHistorySearch() string { return In(i18n.Locale()).GitCommitHistorySearch() }
+
+// GitCommitHistorySearch says "Search commit messages"
+// in the language of msgs.
+//
+// Accessible name for the commit history search input.
+func (msgs Messages) GitCommitHistorySearch() string {
+	return Catalog.Format(msgs.locale, "gitCommitHistorySearch", nil)
+}
+
+// GitCommitHistoryPlaceholder says "Filter by message text"
+// in the language the app shows.
+//
+// Placeholder in the commit history search input.
+func GitCommitHistoryPlaceholder() string { return In(i18n.Locale()).GitCommitHistoryPlaceholder() }
+
+// GitCommitHistoryPlaceholder says "Filter by message text"
+// in the language of msgs.
+//
+// Placeholder in the commit history search input.
+func (msgs Messages) GitCommitHistoryPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitCommitHistoryPlaceholder", nil)
+}
+
+// GitCommitHistoryEmpty says "No matching commit messages."
+// in the language the app shows.
+//
+// Shown when there are no matching messages in commit history.
+func GitCommitHistoryEmpty() string { return In(i18n.Locale()).GitCommitHistoryEmpty() }
+
+// GitCommitHistoryEmpty says "No matching commit messages."
+// in the language of msgs.
+//
+// Shown when there are no matching messages in commit history.
+func (msgs Messages) GitCommitHistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "gitCommitHistoryEmpty", nil)
+}
+
+// GitIdentityTitle says "Set Git Identity"
+// in the language the app shows.
+//
+// Title and command for configuring the Git identity.
+func GitIdentityTitle() string { return In(i18n.Locale()).GitIdentityTitle() }
+
+// GitIdentityTitle says "Set Git Identity"
+// in the language of msgs.
+//
+// Title and command for configuring the Git identity.
+func (msgs Messages) GitIdentityTitle() string {
+	return Catalog.Format(msgs.locale, "gitIdentityTitle", nil)
+}
+
+// GitIdentitySave says "Save Identity"
+// in the language the app shows.
+//
+// Primary button in the Git identity form.
+func GitIdentitySave() string { return In(i18n.Locale()).GitIdentitySave() }
+
+// GitIdentitySave says "Save Identity"
+// in the language of msgs.
+//
+// Primary button in the Git identity form.
+func (msgs Messages) GitIdentitySave() string {
+	return Catalog.Format(msgs.locale, "gitIdentitySave", nil)
+}
+
+// GitIdentityName says "Name"
+// in the language the app shows.
+//
+// Label for the Git identity name.
+func GitIdentityName() string { return In(i18n.Locale()).GitIdentityName() }
+
+// GitIdentityName says "Name"
+// in the language of msgs.
+//
+// Label for the Git identity name.
+func (msgs Messages) GitIdentityName() string {
+	return Catalog.Format(msgs.locale, "gitIdentityName", nil)
+}
+
+// GitIdentityEmail says "Email"
+// in the language the app shows.
+//
+// Label for the Git identity email.
+func GitIdentityEmail() string { return In(i18n.Locale()).GitIdentityEmail() }
+
+// GitIdentityEmail says "Email"
+// in the language of msgs.
+//
+// Label for the Git identity email.
+func (msgs Messages) GitIdentityEmail() string {
+	return Catalog.Format(msgs.locale, "gitIdentityEmail", nil)
+}
+
+// GitIdentityScope says "Apply to"
+// in the language the app shows.
+//
+// Label for the Git identity configuration scope.
+func GitIdentityScope() string { return In(i18n.Locale()).GitIdentityScope() }
+
+// GitIdentityScope says "Apply to"
+// in the language of msgs.
+//
+// Label for the Git identity configuration scope.
+func (msgs Messages) GitIdentityScope() string {
+	return Catalog.Format(msgs.locale, "gitIdentityScope", nil)
+}
+
+// GitIdentityLocal says "This repository"
+// in the language the app shows.
+//
+// Option to save Git identity locally.
+func GitIdentityLocal() string { return In(i18n.Locale()).GitIdentityLocal() }
+
+// GitIdentityLocal says "This repository"
+// in the language of msgs.
+//
+// Option to save Git identity locally.
+func (msgs Messages) GitIdentityLocal() string {
+	return Catalog.Format(msgs.locale, "gitIdentityLocal", nil)
+}
+
+// GitIdentityGlobal says "Global"
+// in the language the app shows.
+//
+// Option to save Git identity globally.
+func GitIdentityGlobal() string { return In(i18n.Locale()).GitIdentityGlobal() }
+
+// GitIdentityGlobal says "Global"
+// in the language of msgs.
+//
+// Option to save Git identity globally.
+func (msgs Messages) GitIdentityGlobal() string {
+	return Catalog.Format(msgs.locale, "gitIdentityGlobal", nil)
+}
+
+// GitIdentityEmailInvalid says "Enter a valid email address."
+// in the language the app shows.
+//
+// Invalid Git identity email message.
+func GitIdentityEmailInvalid() string { return In(i18n.Locale()).GitIdentityEmailInvalid() }
+
+// GitIdentityEmailInvalid says "Enter a valid email address."
+// in the language of msgs.
+//
+// Invalid Git identity email message.
+func (msgs Messages) GitIdentityEmailInvalid() string {
+	return Catalog.Format(msgs.locale, "gitIdentityEmailInvalid", nil)
+}
+
+// GitIdentityMissing says "Git identity is missing."
+// in the language the app shows.
+//
+// Notice above the commit box when Git identity is missing.
+func GitIdentityMissing() string { return In(i18n.Locale()).GitIdentityMissing() }
+
+// GitIdentityMissing says "Git identity is missing."
+// in the language of msgs.
+//
+// Notice above the commit box when Git identity is missing.
+func (msgs Messages) GitIdentityMissing() string {
+	return Catalog.Format(msgs.locale, "gitIdentityMissing", nil)
+}
+
+// GitIdentitySetLink says "Set Up…"
+// in the language the app shows.
+//
+// Link opening the Git identity setup form.
+func GitIdentitySetLink() string { return In(i18n.Locale()).GitIdentitySetLink() }
+
+// GitIdentitySetLink says "Set Up…"
+// in the language of msgs.
+//
+// Link opening the Git identity setup form.
+func (msgs Messages) GitIdentitySetLink() string {
+	return Catalog.Format(msgs.locale, "gitIdentitySetLink", nil)
+}
+
+// GitCommitHeadChanged says "The current commit changed. Review the changes and commit again."
+// in the language the app shows.
+//
+// Shown when Git HEAD changes before a commit can be retried.
+func GitCommitHeadChanged() string { return In(i18n.Locale()).GitCommitHeadChanged() }
+
+// GitCommitHeadChanged says "The current commit changed. Review the changes and commit again."
+// in the language of msgs.
+//
+// Shown when Git HEAD changes before a commit can be retried.
+func (msgs Messages) GitCommitHeadChanged() string {
+	return Catalog.Format(msgs.locale, "gitCommitHeadChanged", nil)
+}
+
+// GitCommitHookFailed says "Git Commit Failed"
+// in the language the app shows.
+//
+// Title for a commit failure that may be caused by a Git hook.
+func GitCommitHookFailed() string { return In(i18n.Locale()).GitCommitHookFailed() }
+
+// GitCommitHookFailed says "Git Commit Failed"
+// in the language of msgs.
+//
+// Title for a commit failure that may be caused by a Git hook.
+func (msgs Messages) GitCommitHookFailed() string {
+	return Catalog.Format(msgs.locale, "gitCommitHookFailed", nil)
+}
+
+// GitCommitHookHint says "A Git hook may have rejected the commit. Review its output before retrying."
+// in the language the app shows.
+//
+// Explanation shown with Git commit output and the skip hooks action.
+func GitCommitHookHint() string { return In(i18n.Locale()).GitCommitHookHint() }
+
+// GitCommitHookHint says "A Git hook may have rejected the commit. Review its output before retrying."
+// in the language of msgs.
+//
+// Explanation shown with Git commit output and the skip hooks action.
+func (msgs Messages) GitCommitHookHint() string {
+	return Catalog.Format(msgs.locale, "gitCommitHookHint", nil)
+}
+
+// GitCommitSkipHooks says "Commit Without Hooks"
+// in the language the app shows.
+//
+// Dangerous action to retry a Git commit without hooks.
+func GitCommitSkipHooks() string { return In(i18n.Locale()).GitCommitSkipHooks() }
+
+// GitCommitSkipHooks says "Commit Without Hooks"
+// in the language of msgs.
+//
+// Dangerous action to retry a Git commit without hooks.
+func (msgs Messages) GitCommitSkipHooks() string {
+	return Catalog.Format(msgs.locale, "gitCommitSkipHooks", nil)
+}
+
+// GitUpdateRemember says "Remember these choices"
+// in the language the app shows.
+//
+// Checkbox that saves update method and auto-stash to settings.
+func GitUpdateRemember() string { return In(i18n.Locale()).GitUpdateRemember() }
+
+// GitUpdateRemember says "Remember these choices"
+// in the language of msgs.
+//
+// Checkbox that saves update method and auto-stash to settings.
+func (msgs Messages) GitUpdateRemember() string {
+	return Catalog.Format(msgs.locale, "gitUpdateRemember", nil)
+}
+
+// GitAutoFetchLast says "Last automatic fetch: {date}"
+// in the language the app shows.
+//
+// Tooltip with the last successful automatic Git fetch time.
+func GitAutoFetchLast(date string) string { return In(i18n.Locale()).GitAutoFetchLast(date) }
+
+// GitAutoFetchLast says "Last automatic fetch: {date}"
+// in the language of msgs.
+//
+// Tooltip with the last successful automatic Git fetch time.
+func (msgs Messages) GitAutoFetchLast(date string) string {
+	return Catalog.Format(msgs.locale, "gitAutoFetchLast", map[string]any{"date": date})
+}
+
+// GitAutoFetchLastFailed says "Last automatic fetch: {date} (failed: {error})"
+// in the language the app shows.
+//
+// Tooltip with the last automatic Git fetch failure.
+func GitAutoFetchLastFailed(date string, error string) string {
+	return In(i18n.Locale()).GitAutoFetchLastFailed(date, error)
+}
+
+// GitAutoFetchLastFailed says "Last automatic fetch: {date} (failed: {error})"
+// in the language of msgs.
+//
+// Tooltip with the last automatic Git fetch failure.
+func (msgs Messages) GitAutoFetchLastFailed(date string, error string) string {
+	return Catalog.Format(msgs.locale, "gitAutoFetchLastFailed", map[string]any{"date": date, "error": error})
+}
+
+// GitAutoFetchAuthHint says "Run git fetch in the terminal to authenticate."
+// in the language the app shows.
+//
+// Tooltip guidance for an automatic fetch authentication failure.
+func GitAutoFetchAuthHint() string { return In(i18n.Locale()).GitAutoFetchAuthHint() }
+
+// GitAutoFetchAuthHint says "Run git fetch in the terminal to authenticate."
+// in the language of msgs.
+//
+// Tooltip guidance for an automatic fetch authentication failure.
+func (msgs Messages) GitAutoFetchAuthHint() string {
+	return Catalog.Format(msgs.locale, "gitAutoFetchAuthHint", nil)
+}
+
+// GitHostingGitHub says "GitHub"
+// in the language the app shows.
+//
+// Name of the GitHub hosting platform.
+func GitHostingGitHub() string { return In(i18n.Locale()).GitHostingGitHub() }
+
+// GitHostingGitHub says "GitHub"
+// in the language of msgs.
+//
+// Name of the GitHub hosting platform.
+func (msgs Messages) GitHostingGitHub() string {
+	return Catalog.Format(msgs.locale, "gitHostingGitHub", nil)
+}
+
+// GitHostingGitLab says "GitLab"
+// in the language the app shows.
+//
+// Name of the GitLab hosting platform.
+func GitHostingGitLab() string { return In(i18n.Locale()).GitHostingGitLab() }
+
+// GitHostingGitLab says "GitLab"
+// in the language of msgs.
+//
+// Name of the GitLab hosting platform.
+func (msgs Messages) GitHostingGitLab() string {
+	return Catalog.Format(msgs.locale, "gitHostingGitLab", nil)
+}
+
+// GitHostingBitbucket says "Bitbucket"
+// in the language the app shows.
+//
+// Name of the Bitbucket hosting platform.
+func GitHostingBitbucket() string { return In(i18n.Locale()).GitHostingBitbucket() }
+
+// GitHostingBitbucket says "Bitbucket"
+// in the language of msgs.
+//
+// Name of the Bitbucket hosting platform.
+func (msgs Messages) GitHostingBitbucket() string {
+	return Catalog.Format(msgs.locale, "gitHostingBitbucket", nil)
+}
+
+// GitHostingGitee says "Gitee"
+// in the language the app shows.
+//
+// Name of the Gitee hosting platform.
+func GitHostingGitee() string { return In(i18n.Locale()).GitHostingGitee() }
+
+// GitHostingGitee says "Gitee"
+// in the language of msgs.
+//
+// Name of the Gitee hosting platform.
+func (msgs Messages) GitHostingGitee() string {
+	return Catalog.Format(msgs.locale, "gitHostingGitee", nil)
+}
+
+// GitHostingAzure says "Azure DevOps"
+// in the language the app shows.
+//
+// Name of the Azure DevOps hosting platform.
+func GitHostingAzure() string { return In(i18n.Locale()).GitHostingAzure() }
+
+// GitHostingAzure says "Azure DevOps"
+// in the language of msgs.
+//
+// Name of the Azure DevOps hosting platform.
+func (msgs Messages) GitHostingAzure() string {
+	return Catalog.Format(msgs.locale, "gitHostingAzure", nil)
+}
+
+// GitHostingGitea says "Gitea"
+// in the language the app shows.
+//
+// Name of the Gitea hosting platform.
+func GitHostingGitea() string { return In(i18n.Locale()).GitHostingGitea() }
+
+// GitHostingGitea says "Gitea"
+// in the language of msgs.
+//
+// Name of the Gitea hosting platform.
+func (msgs Messages) GitHostingGitea() string {
+	return Catalog.Format(msgs.locale, "gitHostingGitea", nil)
+}
+
+// GitOpenOnProvider says "Open on {provider}"
+// in the language the app shows.
+//
+// Menu action to open a Git commit or file on the named web platform.
+func GitOpenOnProvider(provider string) string { return In(i18n.Locale()).GitOpenOnProvider(provider) }
+
+// GitOpenOnProvider says "Open on {provider}"
+// in the language of msgs.
+//
+// Menu action to open a Git commit or file on the named web platform.
+func (msgs Messages) GitOpenOnProvider(provider string) string {
+	return Catalog.Format(msgs.locale, "gitOpenOnProvider", map[string]any{"provider": provider})
+}
+
+// GitOpenCommitOnHosting says "Open Commit on Hosting Platform"
+// in the language the app shows.
+//
+// Generic command when multiple commit hosting platforms are available.
+func GitOpenCommitOnHosting() string { return In(i18n.Locale()).GitOpenCommitOnHosting() }
+
+// GitOpenCommitOnHosting says "Open Commit on Hosting Platform"
+// in the language of msgs.
+//
+// Generic command when multiple commit hosting platforms are available.
+func (msgs Messages) GitOpenCommitOnHosting() string {
+	return Catalog.Format(msgs.locale, "gitOpenCommitOnHosting", nil)
+}
+
+// GitHostingChooseRemote says "Choose a Git Remote"
+// in the language the app shows.
+//
+// Dialog title when multiple remotes have supported web links.
+func GitHostingChooseRemote() string { return In(i18n.Locale()).GitHostingChooseRemote() }
+
+// GitHostingChooseRemote says "Choose a Git Remote"
+// in the language of msgs.
+//
+// Dialog title when multiple remotes have supported web links.
+func (msgs Messages) GitHostingChooseRemote() string {
+	return Catalog.Format(msgs.locale, "gitHostingChooseRemote", nil)
+}
+
+// GitHostingRemoteChoice says "{remote} · {provider}"
+// in the language the app shows.
+//
+// Remote name and its hosting provider in the remote picker.
+func GitHostingRemoteChoice(remote string, provider string) string {
+	return In(i18n.Locale()).GitHostingRemoteChoice(remote, provider)
+}
+
+// GitHostingRemoteChoice says "{remote} · {provider}"
+// in the language of msgs.
+//
+// Remote name and its hosting provider in the remote picker.
+func (msgs Messages) GitHostingRemoteChoice(remote string, provider string) string {
+	return Catalog.Format(msgs.locale, "gitHostingRemoteChoice", map[string]any{"remote": remote, "provider": provider})
+}
+
+// GitCreatePullRequest says "Create Pull or Merge Request"
+// in the language the app shows.
+//
+// Generic action to open a pull or merge request page on a hosting
+// platform.
+func GitCreatePullRequest() string { return In(i18n.Locale()).GitCreatePullRequest() }
+
+// GitCreatePullRequest says "Create Pull or Merge Request"
+// in the language of msgs.
+//
+// Generic action to open a pull or merge request page on a hosting
+// platform.
+func (msgs Messages) GitCreatePullRequest() string {
+	return Catalog.Format(msgs.locale, "gitCreatePullRequest", nil)
+}
+
+// GitCreatePullOnProvider says "Create Pull Request on {provider}"
+// in the language the app shows.
+//
+// Branch action to create a pull request on a named hosting platform.
+func GitCreatePullOnProvider(provider string) string {
+	return In(i18n.Locale()).GitCreatePullOnProvider(provider)
+}
+
+// GitCreatePullOnProvider says "Create Pull Request on {provider}"
+// in the language of msgs.
+//
+// Branch action to create a pull request on a named hosting platform.
+func (msgs Messages) GitCreatePullOnProvider(provider string) string {
+	return Catalog.Format(msgs.locale, "gitCreatePullOnProvider", map[string]any{"provider": provider})
+}
+
+// GitCreateMergeOnProvider says "Create Merge Request on {provider}"
+// in the language the app shows.
+//
+// Branch action to create a merge request on a named hosting platform.
+func GitCreateMergeOnProvider(provider string) string {
+	return In(i18n.Locale()).GitCreateMergeOnProvider(provider)
+}
+
+// GitCreateMergeOnProvider says "Create Merge Request on {provider}"
+// in the language of msgs.
+//
+// Branch action to create a merge request on a named hosting platform.
+func (msgs Messages) GitCreateMergeOnProvider(provider string) string {
+	return Catalog.Format(msgs.locale, "gitCreateMergeOnProvider", map[string]any{"provider": provider})
 }

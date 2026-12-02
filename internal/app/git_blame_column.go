@@ -284,12 +284,11 @@ func (w *Workbench) blameMenu(t *docTab, line gitx.BlameLine) []menuEntry {
 	var entries []menuEntry
 	cm := t.blame.data.Commits[line.Commit]
 	if !line.Uncommitted {
-		hostURL := w.hostingCommitURL(line.Commit)
 		entries = []menuEntry{
 			{Icon: icons.Copy, Label: locales.GitCopyHash(), Do: func() { w.services.WriteClipboard(line.Commit) }},
 			{Icon: icons.Focus, Label: locales.GitBlameShowInLog(), Do: func() { w.showBlameCommit(line.Commit) }},
 			{Icon: icons.Diff, Label: locales.GitShowDiff(), Do: func() { w.showBlameCommitDiff(line) }},
-			{Label: locales.GitLogOpenHosting(), Disabled: hostURL == "", Do: func() { w.services.OpenURL(hostURL) }},
+			{Dynamic: func() []menuEntry { return w.hostingCommitEntries(line.Commit) }},
 		}
 	}
 	if !line.Uncommitted || cm.Previous != "" && cm.PreviousPath != "" {

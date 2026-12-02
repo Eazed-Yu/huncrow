@@ -420,7 +420,7 @@ func (w *Workbench) gitCommitMetaRow(row ui.ListRow, p *theme.Palette, hash stri
 			ui.Spacer(c)
 			ui.Text(c, relTime(detail.When, time.Now())).FontSize(theme.FontCaption).
 				TextColor(p.Text3).SingleLine().Shrink(0).
-				Tooltip(gitCommitLocalDate(detail.When))
+				Tooltip(historyDisplayDate(detail.When))
 		})
 		authorTip := detail.Author
 		if detail.Email != "" {
@@ -438,8 +438,6 @@ func (w *Workbench) gitCommitMetaRow(row ui.ListRow, p *theme.Palette, hash stri
 		ui.Text(c, filesSummary).FontSize(theme.FontCount).TextColor(p.Text3).SingleLine()
 	})
 }
-
-func gitCommitLocalDate(when time.Time) string { return when.Local().Format(time.DateTime) }
 
 func (w *Workbench) gitCommitFileRow(row ui.ListRow, p *theme.Palette, hash string, f gitx.CommitFile) {
 	c := row.Context

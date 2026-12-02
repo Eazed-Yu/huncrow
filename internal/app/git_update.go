@@ -8,23 +8,19 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
 const gitUpdateCountLimit = 1000
 
-type gitUpdatePreferences struct {
-	method          string
-	autoStash, skip bool
-}
-
-func (p gitUpdatePreferences) options() gitx.UpdateOptions {
-	o := gitx.UpdateOptions{AutoStash: p.method == "" || p.autoStash}
-	switch p.method {
+func gitUpdateOptions(s settings.Settings) gitx.UpdateOptions {
+	o := gitx.UpdateOptions{AutoStash: s.GitAutoStash}
+	switch s.GitUpdateMethod {
 	case "rebase":
 		o.Method = gitx.UpdateRebase
-	case "fastForward":
+	case "ffOnly":
 		o.Method = gitx.UpdateFastForward
 	default:
 		o.Method = gitx.UpdateMerge
@@ -37,26 +33,32 @@ func updateMethodName(method gitx.UpdateMethod) string {
 	case gitx.UpdateRebase:
 		return "rebase"
 	case gitx.UpdateFastForward:
-		return "fastForward"
+		return "ffOnly"
 	default:
 		return "merge"
 	}
+}
+
+func storeGitUpdateOptions(s *settings.Settings, o gitx.UpdateOptions) {
+	s.GitUpdateMethod = updateMethodName(o.Method)
+	s.GitAutoStash = o.AutoStash
 }
 
 func (w *Workbench) updateGit(forceOptions bool) {
 	if w.git.repo == nil || w.git.writeBlocked() || w.git.integrationBlocked() {
 		return
 	}
-	if w.git.updatePrefs.skip && !forceOptions {
-		w.runGitUpdate(w.git.updatePrefs.options(), nil)
+	if w.git.skipUpdateDialog && !forceOptions {
+		w.runGitUpdate(gitUpdateOptions(w.set), nil)
 		return
 	}
 	w.openUpdateForm(nil)
 }
 
 func (w *Workbench) openUpdateForm(then func(bool)) {
-	options := w.git.updatePrefs.options()
-	method, auto, skip := int(options.Method), options.AutoStash, w.git.updatePrefs.skip
+	options := gitUpdateOptions(w.set)
+	method, auto, skip := int(options.Method), options.AutoStash, w.git.skipUpdateDialog
+	remember := false
 	d := &formDialog{id: "update-dialog", title: locales.GitUpdateTitle(), primary: locales.GitUpdateAction()}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
 		Pills(c.Key("update-method"), locales.GitUpdateMethodLabel(), &method, []Pill{
@@ -65,16 +67,21 @@ func (w *Workbench) openUpdateForm(then func(bool)) {
 			{Text: locales.GitUpdateFF()},
 		}).AutoFocus().OnShortcut(0, ui.KeyEnter, d.trySubmit)
 		d.check(c.Key("update-auto-stash"), p, locales.GitUpdateAutoStash(), &auto, false)
+		d.check(c.Key("update-remember"), p, locales.GitUpdateRemember(), &remember, false)
 		d.check(c.Key("update-skip-dialog"), p, locales.GitUpdateSkipDialog(), &skip, false)
 	}
 	if then != nil {
 		d.cancel = func() { then(false) }
 	}
 	d.submit = func() {
-		selected := gitx.UpdateMethod(method)
-		w.git.updatePrefs = gitUpdatePreferences{method: updateMethodName(selected), autoStash: auto, skip: skip}
+		selected := gitx.UpdateOptions{Method: gitx.UpdateMethod(method), AutoStash: auto}
+		w.git.skipUpdateDialog = skip
+		if remember {
+			storeGitUpdateOptions(&w.set, selected)
+			w.commitSettings()
+		}
 		w.form = nil
-		w.runGitUpdate(gitx.UpdateOptions{Method: selected, AutoStash: auto}, then)
+		w.runGitUpdate(selected, then)
 	}
 	w.showGitForm(d)
 }

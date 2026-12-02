@@ -8,6 +8,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -161,7 +162,7 @@ func TestGitPushOptionsValidationAndRetry(t *testing.T) {
 
 func TestGitPushForceConfirmationDoesNotStartPush(t *testing.T) {
 	// A force push should only stage a confirmation in this step.
-	w := &Workbench{}
+	w := &Workbench{set: settings.Defaults()}
 	s := gitPushForm{form: &formDialog{}, remote: "origin", target: "main", source: "refs/heads/main",
 		force: true, tags: "all", previewOK: true}
 	s.previewFor = s.options()
@@ -173,11 +174,17 @@ func TestGitPushForceConfirmationDoesNotStartPush(t *testing.T) {
 	if w.form != s.form || w.git.busy {
 		t.Fatal("force push started before confirmation")
 	}
+	w.ask = nil
+	w.set.GitConfirmForcePush = false
+	w.confirmGitPush(&s)
+	if w.ask != nil || w.form != nil {
+		t.Fatal("force push should skip the second confirmation when disabled")
+	}
 }
 
 func TestGitUpdatePreferencesErrorAndMessages(t *testing.T) {
-	if got := (gitUpdatePreferences{}).options(); got != (gitx.UpdateOptions{AutoStash: true}) {
-		t.Fatalf("legacy update defaults = %+v", got)
+	if got := gitUpdateOptions(settings.Defaults()); got != (gitx.UpdateOptions{AutoStash: true}) {
+		t.Fatalf("update defaults = %+v", got)
 	}
 	w := New(Options{})
 	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
@@ -186,17 +193,18 @@ func TestGitUpdatePreferencesErrorAndMessages(t *testing.T) {
 	}
 	w.ws = ws
 	defer w.shutdown()
-	st := session.State{GitUpdateMethod: "rebase", GitUpdateSkipDialog: true}
+	storeGitUpdateOptions(&w.set, gitx.UpdateOptions{Method: gitx.UpdateFastForward})
+	st := session.State{GitUpdateMethod: "rebase", GitUpdateAutoStash: true, GitUpdateSkipDialog: true}
 	w.restoreSession(st)
 	got := w.sessionState()
-	o := w.git.updatePrefs.options()
-	if got.GitUpdateMethod != st.GitUpdateMethod || !got.GitUpdateSkipDialog || o.AutoStash || o.Method != gitx.UpdateRebase {
-		t.Fatalf("restored preferences = %+v and state %+v", o, got)
+	o := gitUpdateOptions(w.set)
+	if got.GitUpdateMethod != "" || got.GitUpdateAutoStash || !got.GitUpdateSkipDialog || o.AutoStash || o.Method != gitx.UpdateFastForward || w.set.GitUpdateMethod != "ffOnly" {
+		t.Fatalf("update options = %+v and snapshot %+v", o, got)
 	}
 	other := got
-	other.GitUpdateAutoStash = true
+	other.GitUpdateSkipDialog = false
 	if sessionEqual(got, other) {
-		t.Fatal("toggling AutoStash was not detected by the session saver")
+		t.Fatal("toggling the update dialog was not detected by the session saver")
 	}
 	examples := []struct {
 		err      error

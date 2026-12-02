@@ -43,7 +43,7 @@ func markName(m gitMark) string {
 }
 
 // relTime is how long ago t was, as the last commit's row tells it.
-func relTime(t, now time.Time) string {
+func relTime(t, now time.Time, layouts ...string) string {
 	d := now.Sub(t)
 	switch {
 	case d < time.Minute:
@@ -55,7 +55,7 @@ func relTime(t, now time.Time) string {
 	case d < 30*24*time.Hour:
 		return locales.TimeDaysAgo(int(d / (24 * time.Hour)))
 	}
-	return t.Format(time.DateOnly)
+	return t.Format(firstOr(layouts, locales.GitBlameShortDateLayout()))
 }
 
 // gitChangeCount is the count of changes the rail's badge shows.
@@ -524,6 +524,8 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	ui.Column(c).Shrink(0).Padding(theme.Space10).Gap(theme.Space8).AlignItems(ui.Stretch).
 		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
+		w.loadCommitEditor()
+		w.gitIdentityNotice(c, p)
 		box := ui.Column(c).MinHeight(theme.CommitBoxMin).MaxHeight(theme.CommitBoxMax).AlignItems(ui.Stretch).
 			Padding(theme.Space8, theme.Space2, theme.Space8, theme.Space10).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
 		box.Children(func() {
@@ -541,22 +543,29 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 				Padding(0, theme.ScrollbarGutter, 0, 0).
 				FontSize(theme.FontUI).TextColor(p.Text).Placeholder(placeholder).
 				PlaceholderColor(p.Text3).Label(label)
+			if msg == &g.msg {
+				commitEditorChanged(in, g)
+				in.OnTextKey(w.commitHistoryTextKey)
+			} else {
+				in.OnTextKey(nil)
+			}
 			if in.Focused() {
 				box.BorderColor(p.Accent)
 			}
 			for _, k := range w.keyIdx.commit {
-				if in.Shortcut(k.mods, k.key) {
-					w.pressCommit(k.km)
-				}
+				g.msgInput.OnShortcut(c, k.mods, k.key, func() { w.pressCommit(k.km) })
 			}
 		})
 		if g.focusMsg {
 			g.focusMsg = false
 			g.msgInput.Focus()
 		}
+		w.commitAuthorBadge(c, p)
 		ui.Row(c).Gap(theme.Space6).Children(func() {
 			w.commitButton(c, p)
-			moreBtn := IconButton{Icon: icons.ChevronDown, Label: locales.GitCommitOptions(), Framed: true, Disabled: g.busy || g.integrationBlocked() || g.conflicts > 0}.
+			w.commitOptionsButton(c, p)
+			w.commitHistoryButton(c, p)
+			moreBtn := IconButton{Icon: icons.ChevronDown, Label: locales.ActionMore(), Framed: true, Disabled: g.busy || g.integrationBlocked() || g.conflicts > 0}.
 				Build(c.Key("commit-more"))
 			w.popupMenu(c, p, moreBtn, popupMenuOptions{
 				ID:           "commit-more",
@@ -578,10 +587,13 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 		label = locales.GitOpContinueNamed(operationName(g.status.Operation.Kind))
 	case g.busy:
 		label = locales.GitCommitting()
+	case g.commitOptions.Amend:
+		label = locales.GitAmend()
 	case g.staged == 0 && g.tracked > 0:
 		label = locales.GitCommitAll(g.tracked)
 	}
-	disabled := g.writeBlocked() || g.conflicts > 0 || !g.integrationBlocked() && g.staged == 0 && g.tracked == 0
+	disabled := g.writeBlocked() || g.conflicts > 0 || !g.integrationBlocked() &&
+		(!g.commitEditor.loaded || g.commitOptions.Amend && !g.hasLast || !g.commitOptions.Amend && g.staged == 0 && g.tracked == 0)
 	anchor := ui.Row(c.Key("commit-tooltip")).Grow(1).MinWidth(0)
 	if g.conflicts > 0 {
 		anchor.Tooltip(locales.GitCommitConflicted())
@@ -611,38 +623,19 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// commitMenuEntries builds the menu beside the commit button: committing and
-// pushing, amending or undoing the last commit, and signing off.
+// commitMenuEntries builds the actions next to the commit button.
 func (w *Workbench) commitMenuEntries() []menuEntry {
 	g := &w.git
-	none := g.staged == 0 && g.tracked == 0
 	blocked := g.writeBlocked() || g.integrationBlocked() || g.conflicts > 0
+	none := g.staged == 0 && g.tracked == 0 && !(g.commitOptions.Amend && g.hasLast)
 	return []menuEntry{
-		{
-			Icon:     icons.Push,
-			Label:    locales.GitCommitAndPush(),
-			Disabled: blocked || none,
-			Do:       func() { w.commit(commitAndPush) },
-		},
-		{
-			Icon:     icons.Commit,
-			Label:    locales.GitAmend(),
-			Disabled: blocked || !g.hasLast,
-			Do:       func() { w.commit(commitAmend) },
-		},
-		{
-			Icon:     icons.Signoff,
-			Label:    locales.GitCommitSignoff(),
-			Disabled: blocked || none,
-			Do:       func() { w.commit(commitSignoff) },
-		},
+		{Icon: icons.Push, Label: locales.GitCommitAndPush(), Disabled: blocked || none, Do: func() { w.commit(commitAndPush) }},
+		w.gitMenuAction("git.commitMessageHistory", locales.GitCommitHistory(), icons.Recent),
+		w.gitMenuAction("git.commitMessagePrev", locales.GitCommitMessagePrev(), icons.ChevronUp),
+		w.gitMenuAction("git.commitMessageNext", locales.GitCommitMessageNext(), icons.ChevronDown),
+		w.gitMenuAction("git.setIdentity", locales.GitIdentityTitle(), icons.Edit),
 		{Sep: true},
-		{
-			Icon:     icons.Discard,
-			Label:    locales.GitUndoCommitLabel(),
-			Disabled: blocked || !g.hasLast,
-			Do:       w.undoCommit,
-		},
+		{Icon: icons.Discard, Label: locales.GitUndoCommitLabel(), Disabled: blocked || !g.hasLast, Do: w.undoCommit},
 	}
 }
 

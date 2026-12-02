@@ -150,7 +150,11 @@ func (w *Workbench) checkoutBranch(target gitx.CheckoutTarget, base string, crea
 	}, func(err error) {
 		var files *gitx.LocalChangesError
 		if errors.As(err, &files) {
-			w.confirmSmartCheckout(target, base, create, files.Files)
+			if w.set.GitAutoStash {
+				w.smartCheckout(target, base, create)
+			} else {
+				w.confirmSmartCheckout(target, base, create, files.Files)
+			}
 			return
 		}
 		w.gitIntegrationDone(err, "checkout", locales.BranchSwitched(target.Branch))
@@ -165,7 +169,8 @@ func (w *Workbench) confirmSmartCheckout(target gitx.CheckoutTarget, base string
 		ui.Scroll(c.Key("smart-checkout-files")).MaxHeight(theme.DialogListMax).Padding(theme.Space8).Gap(theme.Space4).
 			Background(p.Base).Radius(theme.RadiusM).Children(func() {
 			for _, file := range files {
-				ui.Text(c.Key(file), file).FontSize(theme.FontUI).TextColor(p.Text).SingleLine()
+				gitChangedFileButton(c.Key(file), p, gitx.CommitFile{Path: file, Status: 'M'}).
+					OnClick(func() { w.openFile(w.git.absPath(file), true) })
 			}
 		})
 	}

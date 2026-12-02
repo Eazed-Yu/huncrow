@@ -191,10 +191,13 @@ type gitState struct {
 	remote  *remoteOp
 
 	// msg is the commit message; focusMsg asks for its box's focus.
-	msg      string
-	opMsg    string
-	msgInput ui.Handle
-	focusMsg bool
+	msg           string
+	opMsg         string
+	msgInput      ui.Handle
+	focusMsg      bool
+	commitOptions session.GitCommit
+	commitEditor  commitEditorState
+	autoFetch     *gitAutoFetchState
 
 	// Section viewports and resizable split state.
 	changesTree        bool
@@ -234,7 +237,7 @@ type gitState struct {
 	historyScroll     ui.ScrollState
 	historyLocateHead bool
 	locateHash        string
-	updatePrefs       gitUpdatePreferences
+	skipUpdateDialog  bool
 
 	// Expanded commit inspection state.
 	expandedHash  string
@@ -414,6 +417,8 @@ func (w *Workbench) setRepo(repo *gitx.Repo) {
 		})
 	})
 	w.watchGitDir(g.ctx, repo, g.sched)
+	w.syncGitAutoFetch()
+	w.loadEditorGitHosting()
 	g.sched.Focused()
 	w.loadGitHistory(true)
 	if w.branches.open {
@@ -426,6 +431,9 @@ func (w *Workbench) closeRepo() {
 	g := &w.git
 	defer w.continueClose()
 	g.gen++
+	g.autoFetch.stop()
+	g.autoFetch = nil
+	g.commitEditor.closeRepo()
 	if g.sched != nil {
 		g.sched.Close()
 		g.sched = nil
@@ -476,7 +484,7 @@ func (w *Workbench) closeRepo() {
 	g.expandedHash, g.detailLoading, g.detailErr = "", false, ""
 	g.details = nil
 	g.graphSplitInit = false
-	w.branches.open = false
+	w.branches = branchPicker{}
 	if w.form != nil && w.form.repoBound {
 		w.form = nil
 	}
@@ -629,6 +637,7 @@ func (w *Workbench) applyStatus(res statusResult) {
 		w.logf(outputGit, true, locales.OutputGitCommandFailed("for-each-ref", gitMessage(res.rebaseRefsErr)))
 	}
 	g.last, g.hasLast = res.last, res.lastErr == nil
+	w.fillAmendMessage()
 	w.indexStatus()
 	for rel := range g.conflictUnavailable {
 		if !g.byRel[rel].Conflict {
@@ -1011,7 +1020,9 @@ func (w *Workbench) gitWriteStatus(op gitMutation, done func(error, statusResult
 	if repo == nil {
 		return
 	}
+	resume := g.autoFetch.pauseWrite()
 	go func() {
+		defer resume()
 		err := op(ctx, repo)
 		res := w.git.read(ctx, repo)
 		w.update(func() {
@@ -1267,15 +1278,13 @@ type commitMode int
 const (
 	commitPlain commitMode = iota
 	commitAndPush
-	commitAmend
-	commitSignoff
 )
 
 // commit commits the staged changes with the message typed, or every
 // tracked change when none is staged.
 func (w *Workbench) commit(mode commitMode) {
 	g := &w.git
-	if g.repo == nil || g.busy {
+	if g.repo == nil || g.writeBlocked() {
 		w.showView(viewGit)
 		return
 	}
@@ -1291,6 +1300,11 @@ func (w *Workbench) commit(mode commitMode) {
 		}
 		return
 	}
+	if !g.commitEditor.loaded {
+		w.showView(viewGit)
+		w.loadCommitEditor()
+		return
+	}
 	msg := g.msg
 	if strings.TrimSpace(msg) == "" {
 		w.showView(viewGit)
@@ -1298,7 +1312,15 @@ func (w *Workbench) commit(mode commitMode) {
 		w.toast(locales.GitCommitNeedsMessage())
 		return
 	}
-	o := gitx.CommitOptions{Amend: mode == commitAmend, Signoff: mode == commitSignoff}
+	if g.commitOptions.Amend && !g.hasLast {
+		return
+	}
+	if !validCommitAuthor(g.commitOptions.Author) {
+		g.commitEditor.optionsForm.attempted = true
+		w.openCommitOptions()
+		return
+	}
+	o := g.commitRequestOptions(w.set, time.Now())
 	if g.staged == 0 && !o.Amend {
 		if g.tracked == 0 {
 			w.toast(locales.GitNothingToCommit())
@@ -1306,25 +1328,7 @@ func (w *Workbench) commit(mode commitMode) {
 		}
 		o.All = true
 	}
-	g.busy = true
-	w.logf(outputGit, false, locales.OutputGitCommand("commit"))
-	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
-		return r.Commit(ctx, msg, o)
-	}, func(err error) {
-		w.git.busy = false
-		if err != nil {
-			w.gitFailed(err, "commit")
-			return
-		}
-		if w.git.msg == msg {
-			w.git.msg = ""
-		}
-		subject, _, _ := strings.Cut(strings.TrimSpace(msg), "\n")
-		w.toast(locales.GitCommitDone(subject))
-		if mode == commitAndPush {
-			w.openPushForm("", false)
-		}
-	})
+	w.runCommit(commitRequest{message: msg, options: o, mode: mode, head: g.status.Head})
 }
 
 // undoCommit undoes the last commit, keeping its changes staged, unless

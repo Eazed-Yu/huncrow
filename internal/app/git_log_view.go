@@ -247,7 +247,7 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, cm gitx.Lo
 		}
 		w.gitLogSubject(c, p, color, cm)
 		gitLogCell(c, color, cm.Author, theme.GitLogAuthorWidth)
-		gitLogCell(c, color, relTime(cm.When, time.Now()), theme.GitLogDateWidth).Tooltip(gitCommitLocalDate(cm.When))
+		gitLogCell(c, color, relTime(cm.When, time.Now()), theme.GitLogDateWidth).Tooltip(historyDisplayDate(cm.When))
 		gitLogCell(c, color, cm.Short, theme.GitLogHashWidth).Font(theme.CodeFont)
 		if s.state.Follow && gitLogCanFollow(s.state.Paths) {
 			gitLogCell(c, color, cm.Path, theme.GitLogPathWidth)

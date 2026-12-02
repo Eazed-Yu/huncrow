@@ -73,7 +73,7 @@ func (w *Workbench) gitLogDetailMessage(c *ui.Context, p *theme.Palette, d gitx.
 		if d.Email != "" {
 			author += " <" + d.Email + ">"
 		}
-		ui.Text(c, locales.GitLogDetailAuthor(author, gitCommitLocalDate(d.When))).FontSize(theme.FontCaption).TextColor(p.Text2).Selectable()
+		ui.Text(c, locales.GitLogDetailAuthor(author, historyDisplayDate(d.When))).FontSize(theme.FontCaption).TextColor(p.Text2).Selectable()
 		ui.Text(c, d.Hash).Font(theme.CodeFont).FontSize(theme.FontCaption).TextColor(p.Text2).Selectable()
 		for _, cm := range s.tableCommits() {
 			if cm.Hash == d.Hash && len(cm.Refs) > 0 {

@@ -128,18 +128,20 @@ func (w *Workbench) editorGitMenu(t *docTab) menuEntry {
 	entries = append(entries, w.gitFileCompareEntries(target)...)
 	entries = append(entries, menuEntry{Sep: true})
 	entries = append(entries, w.gitFileEditEntries(t, target)...)
-	entries = append(entries, menuEntry{Sep: true})
-	link := w.editorHostingURL(t, target)
-	reason := target.reason
-	if reason == "" && link == "" {
-		reason = locales.GitHostingUnavailable()
-	}
-	entries = append(entries,
-		w.gitFileMenuItem("git.openOnHosting", locales.GitOpenOnHosting(), icons.ExternalLink, reason,
-			func() { w.services.OpenURL(link) }),
-		w.gitFileMenuItem("git.copyHostingLink", locales.GitCopyHostingLink(), icons.Copy, reason,
-			func() { w.services.WriteClipboard(link) }),
-	)
+	w.loadEditorGitHosting()
+	entries = append(entries, menuEntry{Dynamic: func() []menuEntry {
+		links := w.editorHostingLinks(t, target)
+		if len(links) == 0 {
+			return nil
+		}
+		return []menuEntry{
+			{Sep: true},
+			w.gitFileMenuItem("git.openOnHosting", hostingOpenLabel(links, locales.GitOpenOnHosting()), icons.ExternalLink, "",
+				func() { w.chooseHostingLink(links, false) }),
+			w.gitFileMenuItem("git.copyHostingLink", locales.GitCopyHostingLink(), icons.Copy, "",
+				func() { w.chooseHostingLink(links, true) }),
+		}
+	}})
 	return menuEntry{Icon: icons.Git, Label: locales.GitMenu(), Sub: entries}
 }
 
@@ -214,14 +216,7 @@ func (w *Workbench) gitFileAction(action string) {
 			w.toast(target.reason)
 			return
 		}
-		link := w.editorHostingURL(t, target)
-		if link == "" {
-			w.toast(locales.GitHostingUnavailable())
-		} else if action == "git.openOnHosting" {
-			w.services.OpenURL(link)
-		} else {
-			w.services.WriteClipboard(link)
-		}
+		w.chooseHostingLink(w.editorHostingLinks(t, target), action == "git.copyHostingLink")
 	}
 }
 
@@ -233,7 +228,8 @@ type editorGitHosting struct {
 
 func (w *Workbench) invalidateEditorGitHosting() {
 	g := &w.git
-	g.fileHosting = editorGitHosting{generation: g.fileHosting.generation + 1}
+	g.fileHosting = editorGitHosting{generation: g.fileHosting.generation + 1, remotes: g.fileHosting.remotes}
+	w.loadEditorGitHosting()
 }
 
 func (w *Workbench) loadEditorGitHosting() {
@@ -264,48 +260,28 @@ func hostingCurrentRef(status gitx.Status) string {
 	return status.Branch
 }
 
-func (w *Workbench) editorHostingURL(t *docTab, target gitFileTarget) string {
+func (w *Workbench) editorHostingLinks(t *docTab, target gitFileTarget) []hostingLink {
 	if t == nil || t.kind != kindText || t.st == nil || t.path != target.file || target.reason != "" {
-		return ""
+		return nil
 	}
 	start, end, selected := editorLineRange(t.st)
 	if !selected {
 		start, end = 0, 0
 	}
 	if w.git.status.Head == "" {
-		return ""
+		return nil
 	}
 	id := w.blameIdentity(t)
 	if id.status.Index == 'A' || t.gitTracking.identity == id && t.gitTracking.known && !t.gitTracking.committed {
-		return ""
+		return nil
 	}
-	ref, path := hostingCurrentRef(w.git.status), id.headPath()
-	return editorHostingLink(w.git.fileHosting.remotes, func(h gitx.Hosting) string {
-		return h.FileURL(ref, path, start, end)
-	})
-}
-
-func editorHostingLink(remotes []gitx.Remote, build func(gitx.Hosting) string) string {
-	var first string
-	for _, remote := range remotes {
-		h, ok := gitx.ParseHosting(remote.FetchURL, gitx.HostUnknown)
-		if !ok {
-			continue
+	status, remotes := w.git.status, w.git.fileHosting.remotes
+	upstreamRemote, upstreamBranch := splitRemoteBranch(status.Upstream, remotes)
+	return hostingLinks(remotes, status.Upstream, w.set.GitHostingKind, func(remote string, h gitx.Hosting) string {
+		ref := hostingCurrentRef(status)
+		if !status.Detached && remote == upstreamRemote && upstreamBranch != "" {
+			ref = upstreamBranch
 		}
-		if link := build(h); link != "" {
-			if remote.Name == "origin" {
-				return link
-			}
-			if first == "" {
-				first = link
-			}
-		}
-	}
-	return first
-}
-
-func (w *Workbench) hostingCommitURL(hash string) string {
-	return editorHostingLink(w.git.fileHosting.remotes, func(h gitx.Hosting) string {
-		return h.CommitURL(hash)
+		return h.FileURL(ref, id.headPath(), start, end)
 	})
 }

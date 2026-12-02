@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -129,6 +130,22 @@ func (w *Workbench) gitOperationMenuEntries() []menuEntry {
 		w.gitMenuAction("git.abort", locales.GitOpAbort(), icons.Close),
 		w.gitMenuAction("git.resolveConflicts", locales.GitViewConflicts(), icons.Warning),
 		{Sep: true},
+		w.gitMenuAction("git.commitMessageHistory", locales.GitCommitHistory(), icons.Recent),
+		w.gitMenuAction("git.setIdentity", locales.GitIdentityTitle(), icons.Edit),
+		{Dynamic: func() []menuEntry {
+			if commits := w.gitActionCommits(); len(commits) == 1 {
+				return w.hostingCommitEntries(commits[0].Hash)
+			}
+			return nil
+		}},
+		{Dynamic: func() []menuEntry {
+			disabled, _ := w.gitActionDisabled("git.createPullRequest")
+			if disabled {
+				return nil
+			}
+			return []menuEntry{w.gitMenuAction("git.createPullRequest", locales.GitCreatePullRequest(), icons.ExternalLink)}
+		}},
+		{Sep: true},
 		w.gitMenuAction("git.push", locales.GitPushMenu(), icons.Push),
 		{Sep: true},
 		w.gitMenuAction("git.updateWithOptions", locales.GitUpdateOptions(), icons.Sync),
@@ -166,7 +183,7 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		if reason == "" && (t == nil || t.kind != kindText || t.st == nil) {
 			reason = locales.GitBlameTextOnly()
 		}
-		if reason == "" && action != "git.selectionHistory" && w.editorHostingURL(t, target) == "" {
+		if reason == "" && action != "git.selectionHistory" && len(w.editorHostingLinks(t, target)) == 0 {
 			reason = locales.GitHostingUnavailable()
 		}
 		return reason != "", reason
@@ -187,6 +204,20 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		if g.conflicts > 0 || g.integrationBlocked() || g.writeBlocked() {
 			return true, locales.GitOperationInProgress()
 		}
+	case "git.commitMessageHistory":
+		return g.repo == nil || g.integrationBlocked(), ""
+	case "git.commitMessagePrev", "git.commitMessageNext":
+		s := &g.commitEditor
+		return g.repo == nil || g.integrationBlocked() || len(s.local)+len(s.recent) == 0, ""
+	case "git.setIdentity":
+		return g.repo == nil || g.writeBlocked(), ""
+	case "git.openCommitOnHosting":
+		commits := w.gitActionCommits()
+		return len(commits) != 1 || len(w.hostingCommitLinks(commits[0].Hash)) == 0, ""
+	case "git.createPullRequest":
+		links := hostingLinks(g.fileHosting.remotes, g.status.Upstream, w.set.GitHostingKind,
+			func(_ string, h gitx.Hosting) string { return h.CompareURL("main", "topic") })
+		return !ready || g.status.Detached || g.status.Branch == "" || len(links) == 0, ""
 	case "git.commit":
 		if g.conflicts > 0 {
 			return true, locales.GitCommitConflicted()

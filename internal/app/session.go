@@ -162,9 +162,8 @@ func (w *Workbench) sessionState() session.State {
 		GitChangesTree:      w.git.changesTree,
 		GitLog:              cloneGitLogState(w.git.log.state),
 		GitBlame:            w.git.blame,
-		GitUpdateMethod:     w.git.updatePrefs.method,
-		GitUpdateAutoStash:  w.git.updatePrefs.autoStash,
-		GitUpdateSkipDialog: w.git.updatePrefs.skip,
+		GitCommit:           w.git.commitOptions,
+		GitUpdateSkipDialog: w.git.skipUpdateDialog,
 	}
 }
 
@@ -184,8 +183,7 @@ func sessionEqual(a, b session.State) bool {
 		a.GitChangesTree == b.GitChangesTree &&
 		gitLogStatesEqual(a.GitLog, b.GitLog) &&
 		a.GitBlame == b.GitBlame &&
-		a.GitUpdateMethod == b.GitUpdateMethod &&
-		a.GitUpdateAutoStash == b.GitUpdateAutoStash &&
+		a.GitCommit == b.GitCommit &&
 		a.GitUpdateSkipDialog == b.GitUpdateSkipDialog &&
 		slices.Equal(a.Tabs, b.Tabs) &&
 		slices.Equal(a.Expanded, b.Expanded)
@@ -275,7 +273,8 @@ func (w *Workbench) restoreSession(st session.State) {
 	w.git.changesTree = st.GitChangesTree
 	w.git.log.state = cloneGitLogState(st.GitLog)
 	w.git.blame = st.GitBlame
-	w.git.updatePrefs = gitUpdatePreferences{method: st.GitUpdateMethod, autoStash: st.GitUpdateAutoStash, skip: st.GitUpdateSkipDialog}
+	w.git.commitOptions = st.GitCommit
+	w.git.skipUpdateDialog = st.GitUpdateSkipDialog
 	if !hasSavedSession(st) {
 		w.view = viewFiles
 		w.leftOpen = true
@@ -487,6 +486,7 @@ func (w *Workbench) finishCloseFolder() {
 	w.nav = navHistory{}
 	w.recent = nil
 	w.git.msg = ""
+	w.git.commitEditor = commitEditorState{}
 	w.search.query = ""
 	w.bottomMax = false
 	w.splitOpen = false

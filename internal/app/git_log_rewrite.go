@@ -236,7 +236,7 @@ func (w *Workbench) loadGitLogCombineTarget(d *formDialog, commits []gitx.LogCom
 		if !slices.Contains(hashes, hash) {
 			hashes = append(hashes, hash)
 		}
-		info := readGitCommitCheck(ctx, repo, hashes, gitx.Hosting{})
+		info := readGitCommitCheck(ctx, repo, hashes)
 		info.headHash = check.headHash
 		return checkedTarget{hash: hash, info: info}, info.err
 	}, func(result checkedTarget, err error) {

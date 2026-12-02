@@ -17,12 +17,16 @@ func protectedPushTarget(branch string) bool {
 	return branch == "main" || branch == "master"
 }
 
+func confirmForcePush(o gitx.RemoteOptions, confirm bool) bool {
+	return o.Force && confirm
+}
+
 func (w *Workbench) confirmGitPush(s *gitPushForm) {
 	o := s.options()
 	if !s.canPush() || w.git.writeBlocked() || w.git.integrationBlocked() {
 		return
 	}
-	if !o.Force {
+	if !confirmForcePush(o, w.set.GitConfirmForcePush) {
 		w.form = nil
 		w.runGitPush(o, true)
 		return
@@ -101,7 +105,7 @@ func (w *Workbench) retryRejectedPush(o gitx.RemoteOptions, method gitx.UpdateMe
 		return
 	}
 	w.form = nil
-	w.runGitUpdate(gitx.UpdateOptions{Method: method, AutoStash: true}, func(success bool) {
+	w.runGitUpdate(gitx.UpdateOptions{Method: method, AutoStash: w.set.GitAutoStash}, func(success bool) {
 		if next, ok := pushAfterUpdate(w.git.status, o, success); ok {
 			w.runGitPush(next, false)
 		}

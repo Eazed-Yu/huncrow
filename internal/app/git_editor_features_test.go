@@ -126,11 +126,11 @@ func TestGitFileHistoryFiltersAndHosting(t *testing.T) {
 		{Name: "other", FetchURL: "https://gitlab.com/acme/project.git"},
 		{Name: "origin", FetchURL: "git@github.com:acme/project.git"},
 	}
-	got := editorHostingLink(remotes, func(h gitx.Hosting) string {
+	links := hostingLinks(remotes, "", nil, func(_ string, h gitx.Hosting) string {
 		return h.FileURL(hostingCurrentRef(status), "src/main.go", start, end)
 	})
-	if want := "https://github.com/acme/project/blob/topic/feature/src/main.go#L2-L3"; got != want {
-		t.Fatalf("hosting URL = %q, want %q", got, want)
+	if want := "https://github.com/acme/project/blob/topic/feature/src/main.go#L2-L3"; len(links) != 1 || links[0].url != want {
+		t.Fatalf("hosting URLs = %v, want %q", links, want)
 	}
 	status.Detached = true
 	if got := hostingCurrentRef(status); got != status.Head {

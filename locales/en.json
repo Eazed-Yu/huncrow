@@ -1549,7 +1549,7 @@
   "@settingGitAutofetch": {
     "description": "The name of a setting on the settings page."
   },
-  "settingGitAutofetchHint": "Fetch from the remotes now and then.",
+  "settingGitAutofetchHint": "Periodically fetches from all remotes of a trusted repository.",
   "@settingGitAutofetchHint": {
     "description": "The description of a setting on the settings page."
   },
@@ -1557,7 +1557,7 @@
   "@settingGitAutofetchPeriod": {
     "description": "The name of the Git auto fetch interval setting."
   },
-  "settingGitAutofetchPeriodHint": "Saves the interval between automatic fetches from Git remotes, in seconds. This preference takes effect in a future update.",
+  "settingGitAutofetchPeriodHint": "Sets the time in seconds between automatic fetches.",
   "@settingGitAutofetchPeriodHint": {
     "description": "Explains the units and availability of the Git auto fetch interval preference."
   },
@@ -1565,7 +1565,7 @@
   "@settingGitUpdateMethod": {
     "description": "The name of the Git branch update method setting."
   },
-  "settingGitUpdateMethodHint": "Saves how to integrate upstream changes when updating the current branch. This preference takes effect in a future update.",
+  "settingGitUpdateMethodHint": "Sets how Update integrates changes from the upstream branch.",
   "@settingGitUpdateMethodHint": {
     "description": "Explains the purpose and availability of the Git branch update method preference."
   },
@@ -1585,7 +1585,7 @@
   "@settingGitAutoStash": {
     "description": "The name of the Git auto stash setting."
   },
-  "settingGitAutoStashHint": "Saves whether to stash local changes before updating or switching branches and restore them afterward. This preference takes effect in a future update.",
+  "settingGitAutoStashHint": "Automatically stashes and reapplies local changes when they block an update or checkout.",
   "@settingGitAutoStashHint": {
     "description": "Explains the purpose and availability of the Git auto stash preference."
   },
@@ -1593,7 +1593,7 @@
   "@settingGitConfirmForcePush": {
     "description": "The name of the Git force push confirmation setting."
   },
-  "settingGitConfirmForcePushHint": "Saves whether to ask for confirmation before force pushing. This preference takes effect in a future update.",
+  "settingGitConfirmForcePushHint": "Asks for a second confirmation before a force push.",
   "@settingGitConfirmForcePushHint": {
     "description": "Explains the purpose and availability of the Git force push confirmation preference."
   },
@@ -1601,7 +1601,7 @@
   "@settingGitSignoff": {
     "description": "The name of the setting to include a Signed-off-by trailer on Git commits."
   },
-  "settingGitSignoffHint": "Saves whether to add a Signed-off-by trailer to commit messages. This preference takes effect in a future update.",
+  "settingGitSignoffHint": "Adds a Signed-off-by trailer to commit messages by default.",
   "@settingGitSignoffHint": {
     "description": "Explains the purpose and availability of the Git commit sign-off preference."
   },
@@ -1609,7 +1609,7 @@
   "@settingGitCommitSign": {
     "description": "The name of the setting to cryptographically sign Git commits."
   },
-  "settingGitCommitSignHint": "Saves whether to sign commits with the signing key and format configured in Git. This preference takes effect in a future update.",
+  "settingGitCommitSignHint": "Enables commit signing by default when Git has a signing key or format configured.",
   "@settingGitCommitSignHint": {
     "description": "Explains the purpose and availability of the Git commit signing preference."
   },
@@ -1625,7 +1625,7 @@
   "@settingGitHostingKind": {
     "description": "The name of the setting that maps custom Git hostnames to hosting providers."
   },
-  "settingGitHostingKindHint": "Saves a map from custom Git hostnames to provider identifiers for repository links, for example github or gitlab. This preference takes effect in a future update.",
+  "settingGitHostingKindHint": "Maps custom Git hostnames to hosting platforms such as github or gitlab when generating web links.",
   "@settingGitHostingKindHint": {
     "description": "Explains the purpose, format and availability of the Git hosting provider map."
   },
@@ -1885,9 +1885,9 @@
   "@gitCommitting": {
     "description": "The commit button while a commit runs."
   },
-  "gitCommitOptions": "More Commit Actions",
+  "gitCommitOptions": "Commit Options",
   "@gitCommitOptions": {
-    "description": "The button beside the commit button, opening its other actions."
+    "description": "Button and popover for commit options."
   },
   "gitCommitAndPush": "Commit and Push",
   "@gitCommitAndPush": {
@@ -1897,9 +1897,9 @@
   "@gitAmend": {
     "description": "Replaces the last commit with the staged changes and the message."
   },
-  "gitCommitSignoff": "Commit (Signed Off)",
+  "gitCommitSignoff": "Sign-off",
   "@gitCommitSignoff": {
-    "description": "Commits with a Signed-off-by line."
+    "description": "Commit option that adds a Signed-off-by trailer."
   },
   "gitCommitNeedsMessage": "Type a commit message first.",
   "@gitCommitNeedsMessage": {
@@ -5145,10 +5145,106 @@
   "@gitOpenOnHosting": {"description": "Git editor and history wording for git open on hosting."},
   "gitCopyHostingLink": "Copy Hosting Link",
   "@gitCopyHostingLink": {"description": "Git editor and history wording for git copy hosting link."},
-  "gitHostingUnavailable": "This file has no supported hosting link.",
+  "gitHostingUnavailable": "No supported hosting link is available.",
   "@gitHostingUnavailable": {"description": "Git editor and history wording for git hosting unavailable."},
   "timeMonthsAgo": "{count, plural, one {# month ago} other {# months ago}}",
   "@timeMonthsAgo": {"description": "Git editor and history wording for time months ago.", "placeholders": {"count": {"type": "int"}}},
   "timeYearsAgo": "{count, plural, one {# year ago} other {# years ago}}",
-  "@timeYearsAgo": {"description": "Git editor and history wording for time years ago.", "placeholders": {"count": {"type": "int"}}}
+  "@timeYearsAgo": {"description": "Git editor and history wording for time years ago.", "placeholders": {"count": {"type": "int"}}},
+  "gitCommitSign": "Sign with GPG",
+  "@gitCommitSign": {"description": "Commit option that enables signing with Git’s configured signing method."},
+  "gitCommitSignUnavailable": "Configure a Git signing key or signing format to enable this option.",
+  "@gitCommitSignUnavailable": {"description": "Tooltip on the disabled signing option."},
+  "gitCommitNoVerify": "Skip Git hooks for this commit",
+  "@gitCommitNoVerify": {"description": "One-use option to skip pre-commit and commit-msg Git hooks."},
+  "gitCommitAuthor": "Author",
+  "@gitCommitAuthor": {"description": "Label of the commit author override field."},
+  "gitCommitAuthorPlaceholder": "Name <email@example.com>",
+  "@gitCommitAuthorPlaceholder": {"description": "Example showing the author override syntax."},
+  "gitCommitAuthorInvalid": "Enter an author as Name <email>.",
+  "@gitCommitAuthorInvalid": {"description": "Invalid commit author override message."},
+  "gitCommitAuthorBadge": "Author: {author}",
+  "@gitCommitAuthorBadge": {"description": "Badge showing the author override for the next commit.", "placeholders": {"author": {"type": "String"}}},
+  "gitCommitClearAuthor": "Clear Author Override",
+  "@gitCommitClearAuthor": {"description": "Tooltip for clearing the author override."},
+  "gitCommitAuthorNow": "Use the current time for the author date",
+  "@gitCommitAuthorNow": {"description": "Amend option to replace the original author date."},
+  "gitCommitKeepAuthorDate": "Keep the original author date ({date}).",
+  "@gitCommitKeepAuthorDate": {"description": "Explanation for keeping an amended commit’s author date.", "placeholders": {"date": {"type": "String"}}},
+  "gitCommitUseCurrentDate": "The amended commit will have a new author date.",
+  "@gitCommitUseCurrentDate": {"description": "Explanation for setting a new author date when amending a commit."},
+  "gitCommitHistory": "Commit Message History",
+  "@gitCommitHistory": {"description": "Title and command for choosing a recent commit message."},
+  "gitCommitMessagePrev": "Previous Commit Message",
+  "@gitCommitMessagePrev": {"description": "Commit message editor command to cycle to an older message."},
+  "gitCommitMessageNext": "Next Commit Message",
+  "@gitCommitMessageNext": {"description": "Commit message editor command to cycle to a newer message."},
+  "gitCommitHistorySearch": "Search commit messages",
+  "@gitCommitHistorySearch": {"description": "Accessible name for the commit history search input."},
+  "gitCommitHistoryPlaceholder": "Filter by message text",
+  "@gitCommitHistoryPlaceholder": {"description": "Placeholder in the commit history search input."},
+  "gitCommitHistoryEmpty": "No matching commit messages.",
+  "@gitCommitHistoryEmpty": {"description": "Shown when there are no matching messages in commit history."},
+  "gitIdentityTitle": "Set Git Identity",
+  "@gitIdentityTitle": {"description": "Title and command for configuring the Git identity."},
+  "gitIdentitySave": "Save Identity",
+  "@gitIdentitySave": {"description": "Primary button in the Git identity form."},
+  "gitIdentityName": "Name",
+  "@gitIdentityName": {"description": "Label for the Git identity name."},
+  "gitIdentityEmail": "Email",
+  "@gitIdentityEmail": {"description": "Label for the Git identity email."},
+  "gitIdentityScope": "Apply to",
+  "@gitIdentityScope": {"description": "Label for the Git identity configuration scope."},
+  "gitIdentityLocal": "This repository",
+  "@gitIdentityLocal": {"description": "Option to save Git identity locally."},
+  "gitIdentityGlobal": "Global",
+  "@gitIdentityGlobal": {"description": "Option to save Git identity globally."},
+  "gitIdentityEmailInvalid": "Enter a valid email address.",
+  "@gitIdentityEmailInvalid": {"description": "Invalid Git identity email message."},
+  "gitIdentityMissing": "Git identity is missing.",
+  "@gitIdentityMissing": {"description": "Notice above the commit box when Git identity is missing."},
+  "gitIdentitySetLink": "Set Up…",
+  "@gitIdentitySetLink": {"description": "Link opening the Git identity setup form."},
+  "gitCommitHeadChanged": "The current commit changed. Review the changes and commit again.",
+  "@gitCommitHeadChanged": {"description": "Shown when Git HEAD changes before a commit can be retried."},
+  "gitCommitHookFailed": "Git Commit Failed",
+  "@gitCommitHookFailed": {"description": "Title for a commit failure that may be caused by a Git hook."},
+  "gitCommitHookHint": "A Git hook may have rejected the commit. Review its output before retrying.",
+  "@gitCommitHookHint": {"description": "Explanation shown with Git commit output and the skip hooks action."},
+  "gitCommitSkipHooks": "Commit Without Hooks",
+  "@gitCommitSkipHooks": {"description": "Dangerous action to retry a Git commit without hooks."},
+  "gitUpdateRemember": "Remember these choices",
+  "@gitUpdateRemember": {"description": "Checkbox that saves update method and auto-stash to settings."},
+  "gitAutoFetchLast": "Last automatic fetch: {date}",
+  "@gitAutoFetchLast": {"description": "Tooltip with the last successful automatic Git fetch time.", "placeholders": {"date": {"type": "String"}}},
+  "gitAutoFetchLastFailed": "Last automatic fetch: {date} (failed: {error})",
+  "@gitAutoFetchLastFailed": {"description": "Tooltip with the last automatic Git fetch failure.", "placeholders": {"date": {"type": "String"}, "error": {"type": "String"}}},
+  "gitAutoFetchAuthHint": "Run git fetch in the terminal to authenticate.",
+  "@gitAutoFetchAuthHint": {"description": "Tooltip guidance for an automatic fetch authentication failure."},
+  "gitHostingGitHub": "GitHub",
+  "@gitHostingGitHub": {"description": "Name of the GitHub hosting platform."},
+  "gitHostingGitLab": "GitLab",
+  "@gitHostingGitLab": {"description": "Name of the GitLab hosting platform."},
+  "gitHostingBitbucket": "Bitbucket",
+  "@gitHostingBitbucket": {"description": "Name of the Bitbucket hosting platform."},
+  "gitHostingGitee": "Gitee",
+  "@gitHostingGitee": {"description": "Name of the Gitee hosting platform."},
+  "gitHostingAzure": "Azure DevOps",
+  "@gitHostingAzure": {"description": "Name of the Azure DevOps hosting platform."},
+  "gitHostingGitea": "Gitea",
+  "@gitHostingGitea": {"description": "Name of the Gitea hosting platform."},
+  "gitOpenOnProvider": "Open on {provider}",
+  "@gitOpenOnProvider": {"description": "Menu action to open a Git commit or file on the named web platform.", "placeholders": {"provider": {"type": "String"}}},
+  "gitOpenCommitOnHosting": "Open Commit on Hosting Platform",
+  "@gitOpenCommitOnHosting": {"description": "Generic command when multiple commit hosting platforms are available."},
+  "gitHostingChooseRemote": "Choose a Git Remote",
+  "@gitHostingChooseRemote": {"description": "Dialog title when multiple remotes have supported web links."},
+  "gitHostingRemoteChoice": "{remote} · {provider}",
+  "@gitHostingRemoteChoice": {"description": "Remote name and its hosting provider in the remote picker.", "placeholders": {"remote": {"type": "String"}, "provider": {"type": "String"}}},
+  "gitCreatePullRequest": "Create Pull or Merge Request",
+  "@gitCreatePullRequest": {"description": "Generic action to open a pull or merge request page on a hosting platform."},
+  "gitCreatePullOnProvider": "Create Pull Request on {provider}",
+  "@gitCreatePullOnProvider": {"description": "Branch action to create a pull request on a named hosting platform.", "placeholders": {"provider": {"type": "String"}}},
+  "gitCreateMergeOnProvider": "Create Merge Request on {provider}",
+  "@gitCreateMergeOnProvider": {"description": "Branch action to create a merge request on a named hosting platform.", "placeholders": {"provider": {"type": "String"}}}
 }

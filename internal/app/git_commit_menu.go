@@ -21,7 +21,6 @@ type gitCommitCheck struct {
 	onHead     map[string]int
 	mergeRange bool
 	resetErr   error
-	host       gitx.Hosting
 	err        error
 }
 
@@ -37,6 +36,7 @@ func gitCommitHashes(commits []gitx.LogCommit, oldestFirst bool) []string {
 }
 
 func (w *Workbench) gitCommitMenu(commits []gitx.LogCommit) []menuEntry {
+	w.loadEditorGitHosting()
 	check := w.requestGitCommitCheck(commits)
 	gen := w.git.gen
 	return []menuEntry{{Dynamic: func() []menuEntry {
@@ -59,9 +59,9 @@ func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCh
 	}
 	c := &gitCommitCheck{}
 	s.menuKey, s.menuCheck, s.menuAction = key, c, ""
-	repo, ctx, gen, host, head := g.repo, g.ctx, g.gen, s.metadata.host, g.status.Head
+	repo, ctx, gen, head := g.repo, g.ctx, g.gen, g.status.Head
 	go func() {
-		result := readGitCommitCheck(ctx, repo, hashes, host)
+		result := readGitCommitCheck(ctx, repo, hashes)
 		result.headHash = head
 		w.update(func() {
 			if g.gen != gen || key != s.menuKey || s.menuCheck != c {
@@ -82,8 +82,8 @@ func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCh
 	return c
 }
 
-func readGitCommitCheck(ctx context.Context, repo *gitx.Repo, hashes []string, host gitx.Hosting) gitCommitCheck {
-	r := gitCommitCheck{details: make(map[string]gitx.CommitDetail), onHead: make(map[string]int), host: host}
+func readGitCommitCheck(ctx context.Context, repo *gitx.Repo, hashes []string) gitCommitCheck {
+	r := gitCommitCheck{details: make(map[string]gitx.CommitDetail), onHead: make(map[string]int)}
 	for _, hash := range hashes {
 		d, err := repo.CommitDetails(ctx, hash)
 		if err != nil {
@@ -122,21 +122,6 @@ func readGitCommitCheck(ctx context.Context, repo *gitx.Repo, hashes []string, h
 	}
 	if len(hashes) == 1 {
 		_, r.resetErr = repo.RebasePlan(ctx, hashes[0])
-	}
-	if len(hashes) == 1 && host.CommitURL(hashes[0]) == "" {
-		remotes, err := repo.Remotes(ctx)
-		if err != nil {
-			r.err = err
-			return r
-		}
-		for _, remote := range remotes {
-			if h, ok := gitx.ParseHosting(remote.FetchURL, 0); ok {
-				r.host = h
-				if remote.Name == "origin" {
-					break
-				}
-			}
-		}
 	}
 	return r
 }
@@ -201,10 +186,8 @@ func (w *Workbench) gitCommitEntries(commits []gitx.LogCommit, check *gitCommitC
 	if single {
 		entries = append(entries, w.gitFileHistoryMenu(cm)...)
 	}
-	if single && check != nil {
-		if url := check.host.CommitURL(cm.Hash); url != "" {
-			entries = append(entries, menuEntry{Icon: icons.ExternalLink, Label: locales.GitLogOpenHosting(), Do: func() { w.services.OpenURL(url) }})
-		}
+	if single {
+		entries = append(entries, w.hostingCommitEntries(cm.Hash)...)
 	}
 	add := func(id string, label string, icon *ui.SVG, available, danger bool, run func()) {
 		reason := gitCommitDisable(g, check, commits, id)
@@ -319,8 +302,7 @@ func (w *Workbench) gitLogToolbar(c *ui.Context, p *theme.Palette) {
 	more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: len(w.git.log.selectedCommits()) == 0}.
 		Build(c.Key("git-log-actions"))
 	w.popupMenu(c, p, more, popupMenuOptions{ID: "git-log-actions", At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd}, func() []menuEntry {
-		commits := w.git.log.selectedCommits()
-		return w.gitCommitEntries(commits, w.requestGitCommitCheck(commits))
+		return w.gitCommitMenu(w.git.log.selectedCommits())
 	})
 }
 

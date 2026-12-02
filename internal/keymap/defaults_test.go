@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -166,4 +167,43 @@ func onlyLogFindConflict(conflicts [][]Binding) bool {
 	return len(conflicts) == 1 && len(conflicts[0]) == 2 &&
 		conflicts[0][0].Action == "editor.find" && conflicts[0][0].When == "" &&
 		conflicts[0][1].Action == "git.log.focusFilter" && conflicts[0][1].When == "gitLogFocus"
+}
+
+func TestGitCommitMessageBindings(t *testing.T) {
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				km := New(goos, PresetDefaults(preset, goos), nil)
+				history := km.KeysFor("git.commitMessageHistory")
+				if preset == PresetJetBrains && goos != "darwin" {
+					ctrlM := mustParse(t, "ctrl+m", goos)
+					if len(history) != 1 || !slices.Equal(history[0], ctrlM) || km.PassToApp(ctrlM) {
+						t.Fatalf("history bindings = %v, want Ctrl+M outside terminal", history)
+					}
+				} else if len(history) != 0 {
+					t.Fatalf("history has an unexpected shortcut: %v", history)
+				}
+				for _, tc := range []struct{ key, action string }{
+					{"alt+up", "git.commitMessagePrev"},
+					{"alt+down", "git.commitMessageNext"},
+				} {
+					chord := mustParse(t, tc.key, goos)
+					action, _ := km.Resolve(chord, Context{"gitCommitFocus": true})
+					if action != tc.action {
+						t.Errorf("Resolve(%q) in commit editor = %q, want %q", tc.key, action, tc.action)
+					}
+					if action, _ := km.Resolve(chord, nil); action == tc.action || km.PassToApp(chord) {
+						t.Errorf("Resolve(%q) unexpectedly selects %q outside the commit editor", tc.key, tc.action)
+					}
+				}
+				for _, conflicts := range km.Conflicts() {
+					for _, binding := range conflicts {
+						if strings.HasPrefix(binding.Action, "git.commitMessage") {
+							t.Fatalf("new Git commit message shortcut conflict: %+v", conflicts)
+						}
+					}
+				}
+			})
+		}
+	}
 }

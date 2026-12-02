@@ -259,13 +259,5 @@ func readGitLogMetadata(ctx context.Context, repo *gitx.Repo) (gitLogMetadata, [
 	m.email, errs[3] = id.Email, err
 	m.remotes, err = repo.Remotes(ctx)
 	errs[4] = err
-	for _, remote := range m.remotes {
-		if host, ok := gitx.ParseHosting(remote.FetchURL, 0); ok {
-			m.host = host
-			if remote.Name == "origin" {
-				break
-			}
-		}
-	}
 	return m, errs[:]
 }

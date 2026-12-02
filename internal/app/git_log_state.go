@@ -71,7 +71,6 @@ type gitLogMetadata struct {
 	tags     []gitx.Tag
 	authors  []gitx.Author
 	email    string
-	host     gitx.Hosting
 }
 
 func cloneGitLogState(f session.GitLog) session.GitLog {

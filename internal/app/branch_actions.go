@@ -99,7 +99,8 @@ func (w *Workbench) branchSubmenu(c *ui.Context, p *theme.Palette, panel ui.Elem
 	b := &w.branches
 	it := b.sub
 	items := w.branchSubmenuEntries(it)
-	if b.subSel < 0 {
+	if b.subSel < 0 || b.subSel >= len(items) {
+		b.subSel = -1
 		b.moveSub(items, 1)
 	}
 	run := func(item menuEntry) {
@@ -167,10 +168,10 @@ func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 		}
 	}
 	if br.Remote {
-		return []menuEntry{
+		return w.hostingBranchEntries([]menuEntry{
 			checkout, newBranch, compare, rebase, merge,
 			{Icon: icons.Delete, Label: locales.GitBranchDeleteRemote(), Danger: true, Disabled: busy, Do: func() { w.askDeleteBranch(it) }},
-		}
+		}, strings.TrimPrefix(name, it.remote+"/"))
 	}
 	push := integration(icons.Push, locales.GitPushMenu(), false, func() { w.openPushForm(name, false) })
 	rename := menuEntry{Icon: icons.Edit, Label: locales.GitBranchRename(), Disabled: busy, Do: func() { w.openBranchForm("", name) }}
@@ -178,14 +179,14 @@ func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 		Do: func() { w.openUpstreamForm(br.Name, br.Upstream, nil) }}
 	if br.Current {
 		newBranch.Label = locales.BranchNew()
-		return []menuEntry{newBranch, push, rename, upstream}
+		return w.hostingBranchEntries([]menuEntry{newBranch, push, rename, upstream}, name)
 	}
-	return []menuEntry{
+	return w.hostingBranchEntries([]menuEntry{
 		checkout, newBranch,
 		integration(icons.Branch, locales.GitBranchRebaseCheckout(), active == "", func() { w.rebaseGitRef(br.Name, "refs/heads/"+active) }),
 		compare, rebase, merge, push, upstream, rename,
 		{Icon: icons.Delete, Label: locales.GitBranchDelete(), Danger: true, Disabled: busy, Do: func() { w.askDeleteBranch(it) }},
-	}
+	}, name)
 }
 
 func (w *Workbench) chooseBranch(it branchItem) {
