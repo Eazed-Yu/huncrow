@@ -185,6 +185,10 @@ func newServiceTestContext(t *testing.T) context.Context {
 
 func newTestService(t *testing.T, host Host) *Service {
 	t.Helper()
+	// Cleanups run last-in first-out. Creating the test's temporary directory
+	// first registers its removal before Shutdown, so agents whose working
+	// directory is inside it have exited before Windows tries to delete it.
+	t.TempDir()
 	s := NewService(ServiceOptions{Client: acp.ClientInfo{Name: "test", Version: "1"}, Host: host})
 	t.Cleanup(s.Shutdown)
 	return s
