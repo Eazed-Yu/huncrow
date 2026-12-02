@@ -8,84 +8,115 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
-
-	"github.com/ebitengine/purego/objc"
 )
 
 func TestDarwinDefaultCountsExtensions(t *testing.T) {
 	backend := newTestDarwinBackend(t)
-	backend.defaultPath = func(kind objc.ID) string {
-		if kind == 1 || kind == 3 {
-			return backend.bundlePath
+	backend.defaultBundleID = func(uti string) string {
+		switch strings.ToLower(uti) {
+		case "net.daringfireball.markdown", "dyn.assigned", "public.waveform-audio", "public.mpeg-2-transport-stream":
+			return strings.ToUpper(backend.bundleID)
+		case "dyn.unassigned":
+			return ""
+		default:
+			return "com.example.editor"
 		}
-		return ""
 	}
-	count, err := backend.countDefaults(context.Background())
-	if count != 2 || err != nil {
-		t.Fatalf("countDefaults = %d, %v; want 2, nil", count, err)
+	count, total, err := backend.countDefaults(t.Context())
+	if count != 3 || total != 6 || err != nil {
+		t.Fatalf("countDefaults = %d, %d, %v; want 3, 6, nil", count, total, err)
 	}
 }
 
-func TestDarwinDefaultSetsUniqueTypesAndReportsFailures(t *testing.T) {
+func TestDarwinDefaultSetsUniqueTypesAndSkipsMediaAndDynamic(t *testing.T) {
 	backend := newTestDarwinBackend(t)
-	var calls []objc.ID
-	backend.setDefault = func(kind objc.ID, completion objc.Block) {
-		calls = append(calls, kind)
-		if kind == 1 {
-			domain := objc.ID(objc.GetClass("NSString")).Send(objc.RegisterName("stringWithUTF8String:"), "test.darwin.default")
-			nativeErr := objc.ID(objc.GetClass("NSError")).Send(objc.RegisterName("errorWithDomain:code:userInfo:"), domain, 42, objc.ID(0))
-			completion.Invoke(nativeErr)
-		} else {
-			completion.Invoke(objc.ID(0))
+	var calls []string
+	backend.setDefault = func(uti, bundleID string) int32 {
+		if bundleID != backend.bundleID {
+			t.Errorf("setter bundle ID = %q; want %q", bundleID, backend.bundleID)
 		}
+		calls = append(calls, uti)
+		return 0
 	}
-	outcome, err := backend.makeDefault(context.Background())
-	if outcome != OutcomeApplied || err == nil || !strings.Contains(err.Error(), "test.darwin.default 42") {
-		t.Fatalf("makeDefault = %v, %v; want a converted NSError", outcome, err)
+	if outcome, err := backend.makeDefault(t.Context()); outcome != OutcomeApplied || err != nil {
+		t.Fatalf("makeDefault = %v, %v; want OutcomeApplied, nil", outcome, err)
 	}
-	if want := []objc.ID{1, 2}; !slices.Equal(calls, want) {
+	if want := []string{"net.daringfireball.markdown", "com.huncrow.type.go", "public.plain-text"}; !slices.Equal(calls, want) {
 		t.Fatalf("setter calls = %v; want %v", calls, want)
 	}
 }
 
-func TestDarwinDefaultLateCompletionAfterCancellation(t *testing.T) {
+func TestDarwinDefaultContinuesAndAggregatesFailures(t *testing.T) {
 	backend := newTestDarwinBackend(t)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	var retainedBlock objc.Block
-	backend.setDefault = func(kind objc.ID, completion objc.Block) {
-		if retainedBlock != 0 {
-			t.Fatal("setter called again after cancellation")
+	var calls []string
+	backend.setDefault = func(uti, bundleID string) int32 {
+		calls = append(calls, uti)
+		switch uti {
+		case "net.daringfireball.markdown":
+			return -50
+		case "com.huncrow.type.go":
+			return -10814
+		default:
+			return 0
 		}
-		retainedBlock = completion.Copy()
-		cancel()
+	}
+	_, err := backend.makeDefault(t.Context())
+	if want := []string{"net.daringfireball.markdown", "com.huncrow.type.go", "public.plain-text"}; !slices.Equal(calls, want) {
+		t.Errorf("setter calls = %v; want %v", calls, want)
+	}
+	var joined interface{ Unwrap() []error }
+	if !errors.As(err, &joined) || len(joined.Unwrap()) != 2 {
+		t.Fatalf("makeDefault error = %v; want two joined OSStatus failures", err)
+	}
+	for i, wantParts := range [][]string{
+		{".md ", "net.daringfireball.markdown", "OSStatus -50"},
+		{".go ", "com.huncrow.type.go", "OSStatus -10814"},
+	} {
+		message := joined.Unwrap()[i].Error()
+		for _, part := range wantParts {
+			if !strings.Contains(message, part) {
+				t.Errorf("failure %q does not mention %q", message, part)
+			}
+		}
+	}
+}
+
+func TestDarwinDefaultStopsOnCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var resolved []string
+	var calls []string
+	backend := darwinDefaultBackend{
+		extensions: []string{"md", "go"},
+		bundleID:   "com.huncrow.app.test",
+		contentType: func(ext string) (darwinContentType, error) {
+			resolved = append(resolved, ext)
+			return darwinContentType{identifier: "com.huncrow.type." + ext}, nil
+		},
+		setDefault: func(uti, bundleID string) int32 {
+			calls = append(calls, uti)
+			cancel()
+			return 0
+		},
 	}
 	if _, err := backend.makeDefault(ctx); !errors.Is(err, context.Canceled) {
-		t.Fatalf("makeDefault = %v; want context.Canceled", err)
+		t.Fatalf("makeDefault error = %v; want context.Canceled", err)
 	}
-	if retainedBlock == 0 {
-		t.Fatal("setter was not called")
+	if _, err := backend.makeDefault(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("makeDefault with canceled context error = %v; want context.Canceled", err)
 	}
-	finished := make(chan struct{})
-	go func() {
-		defer close(finished)
-		defer retainedBlock.Release()
-		retainedBlock.Invoke(objc.ID(0))
-	}()
-	select {
-	case <-finished:
-	case <-time.After(5 * time.Second):
-		t.Fatal("late completion blocked")
+	if want := []string{"md"}; !slices.Equal(resolved, want) {
+		t.Errorf("resolved extensions = %v; want %v", resolved, want)
 	}
-
-	retainedBlock = 0
-	if _, err := backend.makeDefault(ctx); !errors.Is(err, context.Canceled) || retainedBlock != 0 {
-		t.Fatalf("makeDefault with cancelled context = %v; setter called = %t", err, retainedBlock != 0)
+	if want := []string{"com.huncrow.type.md"}; !slices.Equal(calls, want) {
+		t.Errorf("setter calls = %v; want %v", calls, want)
 	}
 }
 
 func TestDarwinDefaultRejectsInvalidExtensions(t *testing.T) {
+	if err := loadDarwinFrameworks(); err != nil {
+		t.Fatal(err)
+	}
 	for _, ext := range []string{"", "md\x00txt", "\xff"} {
 		if _, err := darwinTypeForExtension(ext); err == nil {
 			t.Errorf("content type for %q: want an error", ext)
@@ -95,21 +126,25 @@ func TestDarwinDefaultRejectsInvalidExtensions(t *testing.T) {
 
 func newTestDarwinBackend(t *testing.T) *darwinDefaultBackend {
 	t.Helper()
-	if err := loadDarwinFrameworks(); err != nil {
-		t.Fatal(err)
+	kinds := map[string]darwinContentType{
+		"md":       {identifier: "net.daringfireball.markdown"},
+		"markdown": {identifier: "net.daringfireball.Markdown"},
+		"wav":      {identifier: "public.waveform-audio", audiovisual: true},
+		"ts":       {identifier: "public.mpeg-2-transport-stream", audiovisual: true},
+		"dynset":   {identifier: "dyn.assigned"},
+		"dynunset": {identifier: "dyn.unassigned"},
+		"go":       {identifier: "com.huncrow.type.go"},
+		"txt":      {identifier: "public.plain-text"},
 	}
 	return &darwinDefaultBackend{
-		bundlePath: "/Applications/Test.app",
-		extensions: []string{"md", "markdown", "unknown"},
+		extensions: []string{"md", "markdown", "wav", "ts", "dynset", "dynunset", "go", "txt"},
+		bundleID:   "com.huncrow.app.test",
 		contentType: func(ext string) (darwinContentType, error) {
-			switch ext {
-			case "unknown":
-				return darwinContentType{object: 2, identifier: "dyn.example"}, nil
-			case "markdown":
-				return darwinContentType{object: 3, identifier: "net.daringfireball.Markdown"}, nil
-			default:
-				return darwinContentType{object: 1, identifier: "net.daringfireball.markdown"}, nil
+			kind, ok := kinds[ext]
+			if !ok {
+				t.Fatalf("unexpected extension %q", ext)
 			}
+			return kind, nil
 		},
 	}
 }

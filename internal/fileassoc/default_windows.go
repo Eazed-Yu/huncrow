@@ -44,17 +44,18 @@ func (b *windowsDefaultBackend) whenRegistered(ctx context.Context) (defaultBack
 	return b, nil
 }
 
-func (b *windowsDefaultBackend) countDefaults(ctx context.Context) (int, error) {
+func (b *windowsDefaultBackend) countDefaults(ctx context.Context) (int, int, error) {
 	count := 0
-	for _, ext := range b.cfg.Extensions() {
+	extensions := b.cfg.Extensions()
+	for _, ext := range extensions {
 		if err := ctx.Err(); err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		key := windowsFileExts + ext
 		progID, err := b.read(key+`\UserChoiceLatest\ProgId`, "ProgId")
 		if errors.Is(err, registry.ErrNotExist) {
 			if err := ctx.Err(); err != nil {
-				return 0, err
+				return 0, 0, err
 			}
 			progID, err = b.read(key+`\UserChoice`, "ProgId")
 		}
@@ -62,13 +63,13 @@ func (b *windowsDefaultBackend) countDefaults(ctx context.Context) (int, error) 
 			continue
 		}
 		if err != nil {
-			return 0, err
+			return 0, 0, err
 		}
 		if strings.EqualFold(progID, b.cfg.ProgID(ext)) {
 			count++
 		}
 	}
-	return count, nil
+	return count, len(extensions), nil
 }
 
 func (b *windowsDefaultBackend) makeDefault(ctx context.Context) (Outcome, error) {

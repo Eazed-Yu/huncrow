@@ -92,18 +92,20 @@ func linuxDataDirs() []string {
 	return slices.DeleteFunc(dirs, func(dir string) bool { return !filepath.IsAbs(dir) })
 }
 
-func (b linuxDefaultBackend) countDefaults(ctx context.Context) (int, error) {
+func (b linuxDefaultBackend) countDefaults(ctx context.Context) (int, int, error) {
 	count := 0
+	total := 0
 	for _, a := range b.associations {
 		current, err := b.run(ctx, "query", "default", strings.ToLower(a.MimeType))
 		if err != nil {
-			return 0, err
+			return 0, 0, err
 		}
+		total += len(a.Ext)
 		if current == b.desktopID {
 			count += len(a.Ext)
 		}
 	}
-	return count, nil
+	return count, total, nil
 }
 
 func (b linuxDefaultBackend) makeDefault(ctx context.Context) (Outcome, error) {
@@ -118,16 +120,14 @@ func (b linuxDefaultBackend) makeDefault(ctx context.Context) (Outcome, error) {
 	}
 	args := make([]string, 0, 2+len(b.associations))
 	args = append(args, "default", b.desktopID)
-	total := 0
 	for _, a := range b.associations {
 		args = append(args, strings.ToLower(a.MimeType))
-		total += len(a.Ext)
 	}
 	if _, err := b.run(ctx, args...); err != nil {
 		return 0, err
 	}
 	// xdg-mime can exit successfully even if the new default was not saved.
-	count, err := b.countDefaults(ctx)
+	count, total, err := b.countDefaults(ctx)
 	if err != nil {
 		return 0, err
 	}

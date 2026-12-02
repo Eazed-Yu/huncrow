@@ -7,11 +7,11 @@ import (
 )
 
 type fakeDefaultBackend struct {
-	count func(context.Context) (int, error)
+	count func(context.Context) (int, int, error)
 	make  func(context.Context) (Outcome, error)
 }
 
-func (b fakeDefaultBackend) countDefaults(ctx context.Context) (int, error) {
+func (b fakeDefaultBackend) countDefaults(ctx context.Context) (int, int, error) {
 	return b.count(ctx)
 }
 
@@ -35,6 +35,8 @@ func TestDefaulterStatus(t *testing.T) {
 		{name: "partial", associations: associations, state: StatePartial, count: 2, total: 3},
 		{name: "none", associations: associations, state: StateNone, total: 3},
 		{name: "no associations", state: StateNone},
+		{name: "backend excluded one extension", associations: associations, state: StateAll, count: 2, total: 2},
+		{name: "backend excluded all extensions", associations: associations, state: StateNone},
 		{name: "unavailable", associations: associations, state: StateUnavailable, total: 3},
 		{name: "query error", associations: associations, state: StateUnavailable, total: 3, err: queryErr},
 		{name: "open error", associations: associations, state: StateUnavailable, total: 3, err: openErr},
@@ -45,8 +47,11 @@ func TestDefaulterStatus(t *testing.T) {
 				if tc.state == StateUnavailable && tc.err != queryErr {
 					return nil, tc.err
 				}
-				return fakeDefaultBackend{count: func(context.Context) (int, error) {
-					return tc.count, tc.err
+				return fakeDefaultBackend{count: func(context.Context) (int, int, error) {
+					if tc.err != nil {
+						return 0, 0, tc.err
+					}
+					return tc.count, tc.total, nil
 				}}, nil
 			}
 			want := Status{State: tc.state, Default: tc.count, Total: tc.total}
@@ -111,16 +116,16 @@ func TestDefaulterCanceled(t *testing.T) {
 }
 
 func TestDefaulterCanceledDuringQuery(t *testing.T) {
-	d := NewDefaulter(Config{Associations: []Association{{Ext: []string{"go"}}}})
+	d := NewDefaulter(Config{Associations: []Association{{Ext: []string{"go", "md"}}}})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	d.open = func(context.Context, Config) (defaultBackend, error) {
-		return fakeDefaultBackend{count: func(context.Context) (int, error) {
+		return fakeDefaultBackend{count: func(context.Context) (int, int, error) {
 			cancel()
-			return 1, nil
+			return 1, 1, nil
 		}}, nil
 	}
-	if got, err := d.Status(ctx); got != (Status{State: StateUnavailable, Total: 1}) || !errors.Is(err, context.Canceled) {
+	if got, err := d.Status(ctx); got != (Status{State: StateUnavailable, Total: 2}) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Status() = %+v, %v, want unavailable and context.Canceled", got, err)
 	}
 }

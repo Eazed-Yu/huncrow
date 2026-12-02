@@ -9,7 +9,7 @@ import (
 var errDefaultUnavailable = errors.New("fileassoc: setting default applications is unavailable")
 
 type defaultBackend interface {
-	countDefaults(context.Context) (int, error)
+	countDefaults(context.Context) (defaultCount, total int, err error)
 	makeDefault(context.Context) (Outcome, error)
 }
 
@@ -42,7 +42,7 @@ func (d *Defaulter) Status(ctx context.Context) (Status, error) {
 	if err != nil || backend == nil {
 		return status, err
 	}
-	count, err := backend.countDefaults(ctx)
+	count, total, err := backend.countDefaults(ctx)
 	if err != nil {
 		return status, err
 	}
@@ -50,6 +50,7 @@ func (d *Defaulter) Status(ctx context.Context) (Status, error) {
 		return status, err
 	}
 	status.Default = count
+	status.Total = total
 	switch {
 	case count == 0:
 		status.State = StateNone

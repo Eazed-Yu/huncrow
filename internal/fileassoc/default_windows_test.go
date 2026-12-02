@@ -66,8 +66,8 @@ func TestWindowsDefaultCount(t *testing.T) {
 			return "", registry.ErrNotExist
 		},
 	}
-	if got, err := b.countDefaults(t.Context()); got != 2 || err != nil {
-		t.Fatalf("countDefaults() = %d, %v, want 2, nil", got, err)
+	if count, total, err := b.countDefaults(t.Context()); count != 2 || total != 5 || err != nil {
+		t.Fatalf("countDefaults() = %d, %d, %v, want 2, 5, nil", count, total, err)
 	}
 }
 
@@ -82,7 +82,7 @@ func TestWindowsDefaultModernChoiceError(t *testing.T) {
 				return "", want
 			},
 		}
-		if _, err := b.countDefaults(t.Context()); !errors.Is(err, want) {
+		if _, _, err := b.countDefaults(t.Context()); !errors.Is(err, want) {
 			t.Fatalf("countDefaults() returned %v, want %v", err, want)
 		}
 	}
