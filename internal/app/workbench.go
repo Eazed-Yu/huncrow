@@ -452,6 +452,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.gitMenuAnchor = w.rootHandle.Bounds(c)
 	w.minimapPreviewView(c, p)
 	w.gitGutterView(c, p)
+	w.lspPresetPickerView(c, p)
 	w.formView(c, p)
 	w.gitConflictDialogView(c, p)
 	w.confirmDialog(c, p)

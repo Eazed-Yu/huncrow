@@ -462,6 +462,9 @@ func (w *Workbench) statusLSPItem(c *ui.Context, p *theme.Palette) {
 		}, func() []menuEntry { return w.lspStatusMenuEntries(st, ver) })
 	case lsp.Crashed:
 		label := locales.StatusLSPCrashed(st.Name)
+		if st.Restarts == 0 {
+			label = locales.StatusLSPStartFailed(st.Name)
+		}
 		btn := statusButton(c.Key("status-lsp"), p, label, tip, func() {
 			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Deleted)
 			ui.Text(c, label).TextColor(p.Deleted)

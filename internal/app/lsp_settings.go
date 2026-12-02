@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/settings"
@@ -65,7 +64,7 @@ func lspServersMatch(user map[string]settings.LSPServer, matches func(...string)
 
 func (w *Workbench) lspServersHeaderActions(c *ui.Context) {
 	IconButton{Icon: icons.Add, Label: locales.LspServerAdd()}.
-		Build(c.Key("lsp-add")).OnClick(func() { w.openLSPServerForm("") })
+		Build(c.Key("lsp-add")).OnClick(w.openLSPPresetPicker)
 	IconButton{Icon: icons.CodeFile, Label: locales.ActionEditInSettingsJSON(), Disabled: w.opts.UserData == ""}.
 		Build(c.Key("lsp-open-json")).OnClick(w.openSettings)
 }
@@ -229,16 +228,7 @@ func lspServerStatusView(c *ui.Context, p *theme.Palette, key string, info lspSe
 }
 
 func lspServerIcon(spec lsp.ServerSpec) *ui.SVG {
-	keys := slices.Sorted(maps.Keys(spec.FileTypes))
-	for _, k := range keys {
-		if strings.HasPrefix(k, ".") {
-			return fileicons.Lookup("x"+k, false, false)
-		}
-	}
-	if len(keys) > 0 {
-		return fileicons.Lookup(keys[0], false, false)
-	}
-	return fileicons.Lookup("", false, false)
+	return lspFileTypesIcon(spec.FileTypes)
 }
 
 func lspServerTag(spec lsp.ServerSpec, server lspInstallServer) string {
@@ -309,10 +299,44 @@ func lspServerStatusFor(spec lsp.ServerSpec, server lspInstallServer, job lspIns
 		}
 		return lspServerStatusInfo{kind: lspStatusMissing, text: locales.LspServerMissing(), tooltip: tip}
 	case lsp.Crashed:
-		return lspServerStatusInfo{kind: lspStatusCrashed, text: locales.LspServerCrashed(), tooltip: st.Err}
+		return lspServerStatusInfo{
+			kind:    lspStatusCrashed,
+			text:    lspCrashedStatusText(st.Restarts),
+			tooltip: lspCrashedTooltip(st.Err, st.Stderr),
+		}
 	default:
 		return lspServerStatusInfo{}
 	}
+}
+
+func lspCrashedStatusText(restarts int) string {
+	if restarts == 0 {
+		return locales.LspServerStartFailed()
+	}
+	return locales.LspServerCrashed()
+}
+
+func lspCrashedTooltip(errStr, stderr string) string {
+	errStr = strings.TrimSpace(errStr)
+	lastLine := lspLastStderrLine(stderr)
+	switch {
+	case errStr != "" && lastLine != "" && lastLine != errStr:
+		return errStr + "\n" + lastLine
+	case errStr != "":
+		return errStr
+	default:
+		return lastLine
+	}
+}
+
+func lspLastStderrLine(stderr string) string {
+	last := ""
+	for line := range strings.SplitSeq(stderr, "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			last = trimmed
+		}
+	}
+	return last
 }
 
 func lspStatusColor(p *theme.Palette, kind lspStatusKind) ui.Color {

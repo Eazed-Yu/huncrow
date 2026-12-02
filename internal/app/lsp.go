@@ -34,6 +34,7 @@ type lspState struct {
 	wordIdx       *wordIndexer
 	install       *lspInstallState
 	installDialog *lspInstallDialog
+	presetPicker  *lspPresetPickerState
 	defPicker     defPicker
 	defGen        uint64
 	defCancel     context.CancelFunc
@@ -487,7 +488,11 @@ func (w *Workbench) onLSPStatus(next []lsp.ServerStatus) {
 				w.logf(outputLSP, false, locales.OutputLSPReady(st.Name))
 			}
 		case lsp.Crashed:
-			w.logf(outputLSP, true, locales.OutputLSPCrashed(st.Name, st.Err))
+			if st.Restarts == 0 {
+				w.logf(outputLSP, true, locales.OutputLSPStartFailed(st.Name, st.Err))
+			} else {
+				w.logf(outputLSP, true, locales.OutputLSPCrashed(st.Name, st.Err))
+			}
 		case lsp.Missing:
 			w.logf(outputLSP, false, locales.OutputLSPMissing(st.Name, st.Err))
 		}

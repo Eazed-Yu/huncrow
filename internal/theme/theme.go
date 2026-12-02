@@ -341,6 +341,7 @@ const (
 	GitWideDialogWidth float32 = 760
 	GitPushListHeight  float32 = 200
 	LSPFormAreaHeight  float32 = 72
+	LSPStderrMaxHeight float32 = 144
 	// DialogListMax is the height the list of files in a dialog scrolls
 	// past.
 	DialogListMax              float32 = 160

@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -81,6 +82,27 @@ func newLSPServerDraft(name string, entry settings.LSPServer) *lspServerDraft {
 	return d
 }
 
+func newLSPPresetDraft(preset lsp.Preset) *lspServerDraft {
+	return &lspServerDraft{
+		name:        preset.Name,
+		command:     shellenv.JoinCommandLine(preset.Command),
+		languages:   newLSPTokenDraft(preset.Languages),
+		fileTypes:   newLSPTokenDraft(slices.Sorted(maps.Keys(preset.FileTypes))),
+		rootMarkers: newLSPTokenDraft(preset.RootMarkers),
+		enabled:     true,
+	}
+}
+
+func (d *lspServerDraft) applyPreset(preset lsp.Preset) {
+	if strings.TrimSpace(d.name) == "" {
+		d.name = preset.Name
+	}
+	d.command = shellenv.JoinCommandLine(preset.Command)
+	d.languages = newLSPTokenDraft(preset.Languages)
+	d.fileTypes = newLSPTokenDraft(slices.Sorted(maps.Keys(preset.FileTypes)))
+	d.rootMarkers = newLSPTokenDraft(preset.RootMarkers)
+}
+
 func (d *lspServerDraft) environment() (map[string]string, bool) {
 	if d.legacyEnv != nil {
 		return d.legacyEnv, true
@@ -111,7 +133,11 @@ func (d *lspServerDraft) validate(oldName string, user map[string]settings.LSPSe
 	if raw := strings.TrimSpace(d.settings); raw != "" {
 		entry.Settings = json.RawMessage(raw)
 	}
-	return name, entry, lspValidationMessage(lsp.ValidateServer(name, oldName, entry, user))
+	code := lsp.ValidateServer(name, oldName, entry, user)
+	if code == lsp.ValidOK && !lspServerDefaults(name).Builtin && len(entry.FileTypes) == 0 {
+		code = lsp.FileTypesRequired
+	}
+	return name, entry, lspValidationMessage(code)
 }
 
 func parseLSPEnv(text string) (map[string]string, bool) {
@@ -211,5 +237,188 @@ func lspValidationMessage(code lsp.ValidationCode) string {
 		return locales.LspInvalidInitJson()
 	default:
 		return locales.LspInvalidServer()
+	}
+}
+
+type lspRuntimeAdvice struct {
+	runtime     string
+	preset      *lsp.Preset
+	builtinName string
+}
+
+func lspRuntimeMisuseAdvice(command string, languages, fileTypes []string, presets []lsp.Preset, builtins []lsp.ServerSpec) lspRuntimeAdvice {
+	cmd, err := shellenv.SplitCommandLine(command)
+	if err != nil {
+		return lspRuntimeAdvice{}
+	}
+	rt, ok := lsp.RuntimeMisuse(cmd)
+	if !ok {
+		return lspRuntimeAdvice{}
+	}
+	advice := lspRuntimeAdvice{runtime: rt}
+	if preset := matchPresetForRuntime(rt, languages, fileTypes, presets); preset != nil {
+		cp := *preset
+		advice.preset = &cp
+		return advice
+	}
+	if name := matchBuiltinForRuntime(rt, languages, fileTypes, builtins); name != "" {
+		advice.builtinName = name
+	}
+	return advice
+}
+
+func runtimeLanguageAlias(rt string) string {
+	switch rt {
+	case "LuaJIT":
+		return "lua"
+	case "Node.js", "Deno", "Bun":
+		return "javascript"
+	case "GCC", "G++", "Clang":
+		return "cpp"
+	case ".NET":
+		return "csharp"
+	default:
+		return strings.ToLower(rt)
+	}
+}
+
+func matchPresetForRuntime(rt string, languages, fileTypes []string, presets []lsp.Preset) *lsp.Preset {
+	alias := runtimeLanguageAlias(rt)
+	for i := range presets {
+		p := &presets[i]
+		if strings.EqualFold(p.Language, rt) || slices.ContainsFunc(p.Languages, func(l string) bool {
+			return strings.EqualFold(l, alias)
+		}) {
+			return p
+		}
+	}
+	for i := range presets {
+		p := &presets[i]
+		for _, lang := range languages {
+			if slices.ContainsFunc(p.Languages, func(l string) bool { return strings.EqualFold(l, lang) }) {
+				return p
+			}
+		}
+		for _, ft := range fileTypes {
+			for pft := range p.FileTypes {
+				if strings.EqualFold(pft, ft) {
+					return p
+				}
+			}
+		}
+	}
+	return nil
+}
+
+func matchBuiltinForRuntime(rt string, languages, fileTypes []string, builtins []lsp.ServerSpec) string {
+	alias := runtimeLanguageAlias(rt)
+	for _, b := range builtins {
+		if slices.ContainsFunc(b.Languages, func(l string) bool { return strings.EqualFold(l, alias) }) {
+			return b.Name
+		}
+	}
+	for _, b := range builtins {
+		for _, lang := range languages {
+			if slices.ContainsFunc(b.Languages, func(l string) bool { return strings.EqualFold(l, lang) }) {
+				return b.Name
+			}
+		}
+		for _, ft := range fileTypes {
+			for bft := range b.FileTypes {
+				if strings.EqualFold(bft, ft) {
+					return b.Name
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func lspProbeSuccessText(res lsp.ProbeResult) string {
+	secs := fmt.Sprintf("%.1f", res.Elapsed.Seconds())
+	server := strings.TrimSpace(res.ServerName)
+	if ver := strings.TrimSpace(res.Version); ver != "" {
+		if server != "" {
+			server += " " + ver
+		} else {
+			server = ver
+		}
+	}
+	if server == "" {
+		return locales.LspProbeSuccessNoName(secs)
+	}
+	return locales.LspProbeSuccess(server, secs)
+}
+
+func lspProbeFeatureLabel(id string) string {
+	switch id {
+	case "completion":
+		return locales.LspFeatureCompletion()
+	case "hover":
+		return locales.LspFeatureHover()
+	case "definition":
+		return locales.LspFeatureDefinition()
+	case "references":
+		return locales.LspFeatureReferences()
+	case "rename":
+		return locales.LspFeatureRename()
+	case "formatting":
+		return locales.LspFeatureFormatting()
+	case "codeAction":
+		return locales.LspFeatureCodeAction()
+	case "signatureHelp":
+		return locales.LspFeatureSignatureHelp()
+	case "documentSymbol":
+		return locales.LspFeatureDocumentSymbol()
+	case "semanticTokens":
+		return locales.LspFeatureSemanticTokens()
+	case "inlayHint":
+		return locales.LspFeatureInlayHint()
+	case "diagnostics":
+		return locales.LspFeatureDiagnostics()
+	default:
+		return id
+	}
+}
+
+func lspProbeFeaturesText(features []string) string {
+	if len(features) == 0 {
+		return ""
+	}
+	names := make([]string, 0, len(features))
+	for _, id := range features {
+		if label := lspProbeFeatureLabel(id); label != "" {
+			names = append(names, label)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return locales.LspProbeFeatures(strings.Join(names, locales.LspFeatureSeparator()))
+}
+
+func lspProbeErrorText(command string, err *lsp.ProbeError) string {
+	if err == nil {
+		return ""
+	}
+	errText := ""
+	if err.Err != nil {
+		errText = err.Err.Error()
+	}
+	switch err.Kind {
+	case lsp.ProbeNotFound:
+		return locales.LspCommandNotFound(command)
+	case lsp.ProbeStartFailed:
+		return locales.LspProbeStartFailed(errText)
+	case lsp.ProbeExited:
+		return locales.LspProbeExited(err.ExitCode)
+	case lsp.ProbeNotLSP:
+		return locales.LspProbeNotLSP()
+	case lsp.ProbeTimeout:
+		return locales.LspProbeTimeout()
+	case lsp.ProbeRejected:
+		return locales.LspProbeRejected(errText)
+	default:
+		return locales.LspProbeStartFailed(errText)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Licoy/huncrow/internal/lsp"
 	"github.com/Licoy/huncrow/internal/lspinstall"
@@ -134,32 +135,40 @@ func TestLSPValidationMessages(t *testing.T) {
 	}
 }
 
-func TestLSPCommandCheckGeneration(t *testing.T) {
+func TestLSPProbeGeneration(t *testing.T) {
 	d := &formDialog{open: true, generation: 2}
-	input := lspCommandCheckInput{command: "server", env: "A=1", lspGen: 10}
-	if !lspCommandCheckCurrent(d, d, 2, input, input) {
-		t.Fatal("current command lookup was discarded")
+	input := lspProbeInput{command: "server", env: "A=1", initOptions: `{"a":1}`, settings: `{"b":2}`, lspGen: 10}
+	if !lspProbeCurrent(d, d, 2, input, input) {
+		t.Fatal("current probe was discarded")
 	}
-	for _, changed := range []lspCommandCheckInput{
-		{command: "other", env: "A=1", lspGen: 10},
-		{command: "server", env: "A=2", lspGen: 10},
-		{command: "server", env: "A=1", lspGen: 11},
+	for _, changed := range []lspProbeInput{
+		{command: "other", env: "A=1", initOptions: `{"a":1}`, settings: `{"b":2}`, lspGen: 10},
+		{command: "server", env: "A=2", initOptions: `{"a":1}`, settings: `{"b":2}`, lspGen: 10},
+		{command: "server", env: "A=1", initOptions: `{"a":2}`, settings: `{"b":2}`, lspGen: 10},
+		{command: "server", env: "A=1", initOptions: `{"a":1}`, settings: `{"b":3}`, lspGen: 10},
+		{command: "server", env: "A=1", initOptions: `{"a":1}`, settings: `{"b":2}`, lspGen: 11},
 	} {
-		if lspCommandCheckCurrent(d, d, 2, changed, input) {
+		if lspProbeCurrent(d, d, 2, changed, input) {
 			t.Errorf("stale result was accepted after input changed to %+v", changed)
 		}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	check := lspCommandCheck{input: input, cancel: cancel, message: "pending"}
-	check.clear(d)
-	if ctx.Err() == nil || check.message != "" || lspCommandCheckCurrent(d, d, 2, input, input) {
-		t.Fatal("a superseded lookup was retained")
+	test := lspProbeTest{
+		input:      input,
+		cancel:     cancel,
+		running:    true,
+		errMessage: "pending",
+		stderr:     "trace",
 	}
-	if lspCommandCheckCurrent(&formDialog{open: true}, d, 3, input, input) {
+	test.clear(d)
+	if ctx.Err() == nil || test.active() || lspProbeCurrent(d, d, 2, input, input) {
+		t.Fatal("a superseded probe was retained")
+	}
+	if lspProbeCurrent(&formDialog{open: true}, d, 3, input, input) {
 		t.Fatal("result was accepted for a replaced form")
 	}
 	d.open = false
-	if lspCommandCheckCurrent(d, d, 3, input, input) {
+	if lspProbeCurrent(d, d, 3, input, input) {
 		t.Fatal("result was accepted for a dismissed form")
 	}
 }
@@ -379,5 +388,206 @@ func TestLSPServerMenuItems(t *testing.T) {
 				t.Errorf("menu items = %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestLSPPresetDraftAndApply(t *testing.T) {
+	preset := lsp.Preset{
+		ID:          "jdtls",
+		Language:    "Java",
+		Name:        "jdtls",
+		Command:     []string{"jdtls", "--stdio"},
+		Languages:   []string{"java"},
+		FileTypes:   map[string]string{".java": "java"},
+		RootMarkers: []string{"pom.xml", "build.gradle"},
+	}
+	draft := newLSPPresetDraft(preset)
+	if draft.name != "jdtls" || draft.command != "jdtls --stdio" || !draft.enabled ||
+		!slices.Equal(draft.languages.tokens, []string{"java"}) ||
+		!slices.Equal(draft.fileTypes.tokens, []string{".java"}) ||
+		!slices.Equal(draft.rootMarkers.tokens, []string{"pom.xml", "build.gradle"}) {
+		t.Fatalf("newLSPPresetDraft = %+v", draft)
+	}
+	name, entry, msg := draft.validate("", nil)
+	if msg != "" || name != "jdtls" || !slices.Equal(entry.FileTypes, []string{".java"}) {
+		t.Fatalf("preset draft validate = (%q, %+v, %q)", name, entry, msg)
+	}
+
+	// applyPreset fills command/languages/fileTypes/rootMarkers while preserving name and advanced settings.
+	existing := &lspServerDraft{
+		name:        "my-java",
+		command:     "/usr/bin/java",
+		env:         "JAVA_HOME=/jdk",
+		initOptions: `{"bundles":[]}`,
+		settings:    `{"java":{}}`,
+		enabled:     false,
+		advanced:    true,
+	}
+	existing.applyPreset(preset)
+	if existing.name != "my-java" {
+		t.Errorf("applyPreset overwrote name: got %q, want my-java", existing.name)
+	}
+	if existing.command != "jdtls --stdio" ||
+		!slices.Equal(existing.languages.tokens, []string{"java"}) ||
+		!slices.Equal(existing.fileTypes.tokens, []string{".java"}) ||
+		!slices.Equal(existing.rootMarkers.tokens, []string{"pom.xml", "build.gradle"}) {
+		t.Errorf("applyPreset did not populate preset fields: %+v", existing)
+	}
+	if existing.env != "JAVA_HOME=/jdk" || existing.initOptions != `{"bundles":[]}` || existing.settings != `{"java":{}}` || existing.enabled {
+		t.Errorf("applyPreset did not preserve advanced settings: %+v", existing)
+	}
+}
+
+func TestLSPPresetPickerRows(t *testing.T) {
+	presets := lsp.Presets("darwin")
+	user := map[string]settings.LSPServer{
+		"jdtls": {Command: []string{"jdtls"}, FileTypes: []string{".java"}},
+	}
+	installed := map[string]bool{"lua-language-server": true}
+
+	// Empty query returns all presets + fixed custom item at the end.
+	all := lspPresetRows(presets, "", user, installed)
+	if len(all) != len(presets)+1 || !all[len(all)-1].custom || all[len(all)-1].key != "lsp-preset-custom" {
+		t.Fatalf("unexpected all rows: len=%d, last=%+v", len(all), all[len(all)-1])
+	}
+
+	// Filter by extension (.java) marks jdtls as added and disabled.
+	javaRows := lspPresetRows(presets, ".java", user, installed)
+	if len(javaRows) != 2 || javaRows[0].preset == nil || javaRows[0].preset.ID != "jdtls" || !javaRows[0].added {
+		t.Fatalf("java filter rows = %+v", javaRows)
+	}
+	if got := lspPresetFirstEnabled(javaRows); got != 1 {
+		t.Errorf("first enabled row = %d, want 1 (custom)", got)
+	}
+
+	// Filter by language ID (shellscript) matches bash-language-server.
+	shRows := lspPresetRows(presets, "shellscript", user, installed)
+	if len(shRows) != 2 || shRows[0].preset == nil || shRows[0].preset.ID != "bash-language-server" {
+		t.Fatalf("shellscript filter rows = %+v", shRows)
+	}
+
+	// Filter by server name (lua-language-server) carries installed state.
+	luaRows := lspPresetRows(presets, "lua-language-server", user, installed)
+	if len(luaRows) != 2 || !luaRows[0].installed || luaRows[0].added {
+		t.Fatalf("lua filter rows = %+v", luaRows)
+	}
+
+	// Unmatched query still keeps the fixed custom item.
+	none := lspPresetRows(presets, "nonexistent-xyz", user, installed)
+	if len(none) != 1 || !none[0].custom {
+		t.Fatalf("unmatched query rows = %+v", none)
+	}
+}
+
+func TestLSPRuntimeMisuseAdvice(t *testing.T) {
+	presets := lsp.Presets("darwin")
+	builtins := lsp.Builtin()
+
+	// java -> matches jdtls preset.
+	javaAdvice := lspRuntimeMisuseAdvice("/usr/bin/java", nil, []string{".java"}, presets, builtins)
+	if javaAdvice.runtime != "Java" || javaAdvice.preset == nil || javaAdvice.preset.ID != "jdtls" {
+		t.Errorf("java advice = %+v, want Java + jdtls preset", javaAdvice)
+	}
+
+	// python3 with no builtins -> warning only.
+	pyNoBuiltin := lspRuntimeMisuseAdvice("python3", nil, nil, presets, nil)
+	if pyNoBuiltin.runtime != "Python" || pyNoBuiltin.preset != nil || pyNoBuiltin.builtinName != "" {
+		t.Errorf("python3 (no builtins) advice = %+v, want warning only", pyNoBuiltin)
+	}
+
+	// python3 with builtins -> suggests built-in pyright.
+	pyBuiltin := lspRuntimeMisuseAdvice("python3", nil, nil, presets, builtins)
+	if pyBuiltin.runtime != "Python" || pyBuiltin.preset != nil || pyBuiltin.builtinName != "pyright" {
+		t.Errorf("python3 (with builtins) advice = %+v, want Python + pyright", pyBuiltin)
+	}
+
+	// perl -> no preset and no builtin -> warning only.
+	perlAdvice := lspRuntimeMisuseAdvice("perl", nil, nil, presets, builtins)
+	if perlAdvice.runtime != "Perl" || perlAdvice.preset != nil || perlAdvice.builtinName != "" {
+		t.Errorf("perl advice = %+v, want Perl warning only", perlAdvice)
+	}
+
+	// Actual language server -> no warning.
+	okAdvice := lspRuntimeMisuseAdvice("jdtls", []string{"java"}, []string{".java"}, presets, builtins)
+	if okAdvice.runtime != "" {
+		t.Errorf("jdtls advice = %+v, want empty", okAdvice)
+	}
+}
+
+func TestLSPProbeTextMappings(t *testing.T) {
+	for kind := lsp.ProbeNotFound; kind <= lsp.ProbeRejected; kind++ {
+		msg := lspProbeErrorText("jdtls", &lsp.ProbeError{
+			Kind:     kind,
+			ExitCode: 1,
+			Err:      errors.New("boom"),
+		})
+		if msg == "" {
+			t.Errorf("ProbeErrorKind %v returned empty text", kind)
+		}
+	}
+
+	allFeatures := []string{
+		"completion", "hover", "definition", "references", "rename",
+		"formatting", "codeAction", "signatureHelp", "documentSymbol",
+		"semanticTokens", "inlayHint", "diagnostics",
+	}
+	for _, id := range allFeatures {
+		if label := lspProbeFeatureLabel(id); label == "" {
+			t.Errorf("feature %q returned empty label", id)
+		}
+	}
+	if text := lspProbeFeaturesText(allFeatures); text == "" {
+		t.Error("lspProbeFeaturesText returned empty text")
+	}
+	if text := lspProbeSuccessText(lsp.ProbeResult{ServerName: "gopls", Version: "v0.16.0", Elapsed: 250 * time.Millisecond}); text == "" {
+		t.Error("lspProbeSuccessText returned empty text")
+	}
+	if text := lspProbeSuccessText(lsp.ProbeResult{Elapsed: 100 * time.Millisecond}); text == "" {
+		t.Error("lspProbeSuccessText (no name) returned empty text")
+	}
+}
+
+func TestLSPCrashedStatusAndTooltip(t *testing.T) {
+	spec := lsp.ServerSpec{Name: "java", Command: []string{"/usr/bin/java"}}
+
+	startFail := lspServerStatusFor(spec, lspInstallServer{}, lspInstallJob{}, lspInstallFailure{}, []lsp.ServerStatus{{
+		Name:     "java",
+		State:    lsp.Crashed,
+		Err:      "exit status 1",
+		Stderr:   "Usage: java [options]\nError: missing class\n",
+		Restarts: 0,
+	}}, true)
+	if startFail.kind != lspStatusCrashed || startFail.text != locales.LspServerStartFailed() {
+		t.Errorf("Restarts=0 status = %+v, want text=%q", startFail, locales.LspServerStartFailed())
+	}
+	if startFail.tooltip != "exit status 1\nError: missing class" {
+		t.Errorf("Restarts=0 tooltip = %q, want err + last stderr line", startFail.tooltip)
+	}
+
+	crashed := lspServerStatusFor(spec, lspInstallServer{}, lspInstallJob{}, lspInstallFailure{}, []lsp.ServerStatus{{
+		Name:     "java",
+		State:    lsp.Crashed,
+		Err:      "signal: killed",
+		Restarts: 2,
+	}}, true)
+	if crashed.kind != lspStatusCrashed || crashed.text != locales.LspServerCrashed() {
+		t.Errorf("Restarts=2 status = %+v, want text=%q", crashed, locales.LspServerCrashed())
+	}
+	if crashed.tooltip != "signal: killed" {
+		t.Errorf("Restarts=2 tooltip = %q, want signal: killed", crashed.tooltip)
+	}
+}
+
+func TestLSPCustomEmptyFileTypesValidation(t *testing.T) {
+	// Even when language ID is a built-in language, custom server requires at least one file type in form validation.
+	draft := &lspServerDraft{
+		name:      "my-py",
+		command:   "pylsp",
+		languages: newLSPTokenDraft([]string{"python"}),
+		enabled:   true,
+	}
+	_, _, msg := draft.validate("", nil)
+	if msg != locales.LspFileTypesRequired() {
+		t.Errorf("empty file types validation = %q, want %q", msg, locales.LspFileTypesRequired())
 	}
 }

@@ -2,9 +2,12 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -15,29 +18,50 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
+const lspProbeTimeout = 20 * time.Second
+
 type lspServerForm struct {
 	dialog   *formDialog
 	draft    *lspServerDraft
 	defaults lsp.ServerSpec
-	check    lspCommandCheck
+	preset   *lsp.Preset
+	presets  []lsp.Preset
+	builtins []lsp.ServerSpec
+	test     lspProbeTest
 }
 
 func (w *Workbench) openLSPServerForm(oldName string) {
 	defaults := lspServerDefaults(oldName)
 	draft := newLSPServerDraft(oldName, lspUserServer(w.set.LSPServers, defaults, oldName))
+	w.openLSPServerFormWith(oldName, defaults, draft, nil)
+}
+
+func (w *Workbench) openLSPPresetForm(preset lsp.Preset) {
+	cp := preset
+	w.openLSPServerFormWith("", lsp.ServerSpec{}, newLSPPresetDraft(preset), &cp)
+}
+
+func (w *Workbench) openLSPServerFormWith(oldName string, defaults lsp.ServerSpec, draft *lspServerDraft, preset *lsp.Preset) {
 	d := &formDialog{
 		id: "lsp-server-form", title: locales.LspServerAdd(), primary: locales.ActionSave(), wide: true, noEnterSubmit: true,
 	}
 	if oldName != "" {
 		d.title = locales.LspServerEdit(oldName)
 	}
-	f := lspServerForm{dialog: d, draft: draft, defaults: defaults}
+	f := &lspServerForm{
+		dialog:   d,
+		draft:    draft,
+		defaults: defaults,
+		preset:   preset,
+		presets:  lsp.Presets(w.goos),
+		builtins: lsp.Builtin(),
+	}
 	d.body = func(c *ui.Context, p *theme.Palette, _ *formDialog) { f.body(c, p, w) }
 	d.rules = []formRule{{check: func() string {
 		_, _, message := draft.validate(oldName, w.set.LSPServers)
 		return message
 	}}}
-	d.cancel = func() { f.check.clear(d) }
+	d.cancel = func() { f.test.clear(d) }
 	d.submit = func() {
 		name, entry, message := draft.validate(oldName, w.set.LSPServers)
 		if message == "" {
@@ -50,9 +74,15 @@ func (w *Workbench) openLSPServerForm(oldName string) {
 
 func (f *lspServerForm) body(c *ui.Context, p *theme.Palette, w *Workbench) {
 	d, draft := f.dialog, f.draft
+	if f.test.active() && f.test.input != f.testInput(w) {
+		f.test.clear(d)
+	}
 	setupDialogScroll(c.Key("lsp-form-scroll")).Shrink(1).Gap(theme.Space8).Children(func() {
+		if f.preset != nil {
+			f.presetNote(c.Key("lsp-form-preset-note"), p, w, *f.preset)
+		}
 		if !f.defaults.Builtin {
-			lspFormField(c.Key("name-field"), p, locales.LspServerName(), "", func() {
+			lspFormField(c.Key("name-field"), p, locales.LspServerName(), locales.LspServerNameHint(), func() {
 				d.input(c.Key("lsp-form-name"), p, locales.LspServerName(), &draft.name, true).
 					OnChange(func() { d.edit(nil) })
 			})
@@ -63,40 +93,140 @@ func (f *lspServerForm) body(c *ui.Context, p *theme.Palette, w *Workbench) {
 			languageExample = strings.Join(f.defaults.Languages, ", ")
 		}
 		f.tokenField(c.Key("languages-field"), p, lspTokenField{
-			key: "lsp-form-languages", label: locales.LspServerLanguages(), example: languageExample, draft: &draft.languages,
+			key: "lsp-form-languages", label: locales.LspServerLanguages(), example: languageExample,
+			hint: locales.LspServerLanguagesHint(), draft: &draft.languages,
 		})
-		fileTypesHint := ""
-		if f.defaults.Builtin {
-			fileTypesHint = locales.LspServerDefaultFileTypes(strings.Join(slices.Sorted(maps.Keys(f.defaults.FileTypes)), ", "))
-		}
-		f.tokenField(c.Key("file-types-field"), p, lspTokenField{
-			key: "lsp-form-file-types", label: locales.LspServerFileTypes(), example: locales.LspServerFileTypesPlaceholder(),
-			hint: fileTypesHint, draft: &draft.fileTypes,
-		})
+		f.fileTypesField(c.Key("file-types-field"), p)
 		d.check(c.Key("lsp-form-enabled"), p, locales.LspServerEnabled(), &draft.enabled, false)
 		f.advancedFields(c.Key("advanced-fields"), p)
 	})
 }
 
+func (f *lspServerForm) presetNote(c *ui.Context, p *theme.Palette, w *Workbench, preset lsp.Preset) {
+	ui.Column(c).AlignItems(ui.Stretch).Padding(theme.Space8, theme.Space10).Gap(theme.Space6).
+		Radius(theme.RadiusM).Background(p.Chrome).Border(theme.Hairline, p.Line).Children(func() {
+		if preset.InstallHint != "" {
+			services, hint := c.Services(), preset.InstallHint
+			ui.Text(c, locales.LspPresetInstallNote(preset.Language, preset.Name)).
+				FontSize(theme.FontSmall).TextColor(p.Text2)
+			ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, hint).Grow(1).MinWidth(0).Font(theme.CodeFont).FontSize(theme.FontSmall).
+					TextColor(p.Text).Selectable()
+				IconButton{Icon: icons.Copy, Label: locales.ActionCopyCommand()}.Build(c.Key("lsp-form-copy-install")).
+					OnClick(func() {
+						services.WriteClipboard(hint)
+						w.toast(locales.LspCommandCopied())
+					})
+			})
+			return
+		}
+		ui.Row(c).Wrap().Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.LspPresetHomepageNote(preset.Language, preset.Name)).
+				FontSize(theme.FontSmall).TextColor(p.Text2)
+			if preset.Homepage != "" {
+				url := preset.Homepage
+				lspLinkButton(c.Key("lsp-form-homepage"), p, locales.LspPresetHomepage(), icons.ExternalLink).
+					OnClick(func() { w.services.OpenURL(url) })
+			}
+		})
+	})
+}
+
+func (f *lspServerForm) fileTypesField(c *ui.Context, p *theme.Palette) {
+	lspFormField(c, p, locales.LspServerFileTypes(), locales.LspServerFileTypesHint(), func() {
+		ui.TokenField(c.Key("lsp-form-file-types"), &f.draft.fileTypes.tokens, nil).
+			Placeholder(locales.LspServerFileTypesPlaceholder()).Label(locales.LspServerFileTypes()).
+			Query(&f.draft.fileTypes.query).OnChange(func() { f.dialog.edit(nil) })
+		if f.defaults.Builtin {
+			defaults := strings.Join(slices.Sorted(maps.Keys(f.defaults.FileTypes)), ", ")
+			ui.Text(c, locales.LspServerDefaultFileTypes(defaults)).FontSize(theme.FontSmall).TextColor(p.Text3)
+		}
+	})
+}
+
 func (f *lspServerForm) commandField(c *ui.Context, p *theme.Palette, w *Workbench) {
 	d := f.dialog
-	if f.check.message != "" && f.check.input != f.checkInput(w) {
-		f.check.clear(d)
+	placeholder := locales.LspServerCommandPlaceholder()
+	if f.defaults.Builtin {
+		placeholder = shellenv.JoinCommandLine(w.lspDefaultCommand(f.defaults))
 	}
-	lspFormField(c, p, locales.LspServerCommand(), "", func() {
+	advice := lspRuntimeMisuseAdvice(
+		f.draft.command, f.draft.languages.values(), f.draft.fileTypes.values(), f.presets, f.builtins,
+	)
+	hint := locales.LspServerCommandHint()
+	if advice.runtime != "" {
+		hint = ""
+	}
+	lspFormField(c, p, locales.LspServerCommand(), hint, func() {
 		ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
 			command := d.input(c.Key("lsp-form-command"), p, locales.LspServerCommand(), &f.draft.command, f.defaults.Builtin).
-				Font(theme.CodeFont).Placeholder(shellenv.JoinCommandLine(w.lspDefaultCommand(f.defaults)))
+				Font(theme.CodeFont).Placeholder(placeholder)
 			command.OnChange(func() { d.edit(nil) })
-			IconButton{Icon: icons.Search, Label: locales.LspCheckCommand(), Framed: true}.
-				Build(c.Key("lsp-form-check")).OnClick(func() { f.checkCommand(w) })
+			IconButton{Icon: icons.Play, Label: locales.LspTestServer(), Framed: true, Disabled: f.test.running}.
+				Build(c.Key("lsp-form-test")).OnClick(func() { f.runProbe(w) })
 		})
-		if f.check.message != "" {
-			ui.Text(c.Key("lsp-form-check-result"), f.check.message).FontSize(theme.FontSmall).TextColor(p.Text2).Selectable()
+		if advice.runtime != "" {
+			f.runtimeWarningView(c.Key("lsp-form-runtime-warning"), p, advice)
 		}
-		if f.check.hint != "" {
-			services, hint := c.Services(), f.check.hint
-			ui.Row(c).Gap(theme.Space6).Children(func() {
+		if f.test.active() {
+			f.probeResultView(c.Key("lsp-form-test-result"), p, w)
+		}
+	})
+}
+
+func (f *lspServerForm) runtimeWarningView(c *ui.Context, p *theme.Palette, advice lspRuntimeAdvice) {
+	ui.Row(c).Wrap().Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+		switch {
+		case advice.preset != nil:
+			preset := *advice.preset
+			ui.Text(c, locales.LspRuntimeMisusePreset(advice.runtime, preset.Language, preset.Name)).
+				FontSize(theme.FontSmall).TextColor(p.Warning)
+			lspLinkButton(c.Key("lsp-form-use-preset"), p, locales.LspUsePreset(), nil).
+				OnClick(func() {
+					f.draft.applyPreset(preset)
+					cp := preset
+					f.preset = &cp
+					f.test.clear(f.dialog)
+					f.dialog.edit(nil)
+				})
+		case advice.builtinName != "":
+			ui.Text(c, locales.LspRuntimeMisuseBuiltin(advice.runtime, advice.builtinName)).
+				FontSize(theme.FontSmall).TextColor(p.Warning)
+		default:
+			ui.Text(c, locales.LspRuntimeMisuse(advice.runtime)).
+				FontSize(theme.FontSmall).TextColor(p.Warning)
+		}
+	})
+}
+
+func (f *lspServerForm) probeResultView(c *ui.Context, p *theme.Palette, w *Workbench) {
+	if f.test.running {
+		ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+			ui.Spinner(c).FontSize(theme.IconSmall).TextColor(p.Text2).Shrink(0)
+			ui.Text(c, locales.LspTestingServer()).FontSize(theme.FontSmall).TextColor(p.Text2)
+		})
+		return
+	}
+	if f.test.result != nil {
+		res := *f.test.result
+		ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space4).Children(func() {
+			ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.Added).Shrink(0)
+				ui.Text(c, lspProbeSuccessText(res)).FontSize(theme.FontSmall).TextColor(p.Added).Selectable()
+			})
+			if feat := lspProbeFeaturesText(res.Features); feat != "" {
+				ui.Text(c, feat).FontSize(theme.FontSmall).TextColor(p.Text2).Selectable()
+			}
+		})
+		return
+	}
+	ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space6).Children(func() {
+		if f.test.errMessage != "" {
+			ui.Text(c, f.test.errMessage).FontSize(theme.FontSmall).TextColor(p.Deleted).Selectable()
+		}
+		if f.test.hint != "" && f.preset == nil {
+			services, hint := c.Services(), f.test.hint
+			ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, hint).Grow(1).MinWidth(0).Font(theme.CodeFont).FontSize(theme.FontSmall).TextColor(p.Text2).Selectable()
 				IconButton{Icon: icons.Copy, Label: locales.ActionCopyCommand()}.Build(c.Key("lsp-form-copy-install")).
 					OnClick(func() {
@@ -105,7 +235,33 @@ func (f *lspServerForm) commandField(c *ui.Context, p *theme.Palette, w *Workben
 					})
 			})
 		}
+		if f.test.stderr != "" {
+			ui.Column(c).AlignItems(ui.Stretch).Gap(theme.Space4).Children(func() {
+				ui.Text(c, locales.LspProbeStderrTitle()).FontSize(theme.FontSmall).TextColor(p.Text2)
+				ui.Scroll(c.Key("lsp-form-test-stderr")).MaxHeight(theme.LSPStderrMaxHeight).
+					Background(p.Base).Border(theme.Hairline, p.Line).Radius(theme.RadiusM).
+					Padding(theme.Space6, theme.Space8).AlignItems(ui.Stretch).Children(func() {
+					ui.Text(c, f.test.stderr).Font(theme.CodeFont).FontSize(theme.FontSmall).
+						TextColor(p.Text2).Selectable()
+				})
+			})
+		}
 	})
+}
+
+func lspLinkButton(c *ui.Context, p *theme.Palette, label string, trailingIcon *ui.SVG) ui.Element {
+	b := ui.ButtonBase(c).Padding(theme.Space2, theme.Space4).Gap(theme.Space4).AlignItems(ui.Center).
+		Radius(theme.RadiusS).Role(ui.RoleLink).Label(label).Cursor(ui.CursorPointer)
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+	}
+	b.Children(func() {
+		ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.AccentText).SingleLine()
+		if trailingIcon != nil {
+			ui.Icon(c, trailingIcon).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
+		}
+	})
+	return b
 }
 
 func (f *lspServerForm) advancedFields(c *ui.Context, p *theme.Palette) {
@@ -152,7 +308,7 @@ func lspFormField(c *ui.Context, p *theme.Palette, label, hint string, build fun
 		ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.Text2)
 		build()
 		if hint != "" {
-			ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2)
+			ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text3)
 		}
 	})
 }
@@ -184,65 +340,93 @@ func (f *lspServerForm) textArea(c *ui.Context, p *theme.Palette, a lspTextArea)
 	})
 }
 
-type lspCommandCheckInput struct {
-	command, env   string
-	lspGen         uint64
-	defaultCommand string
+type lspProbeInput struct {
+	command, env, initOptions, settings string
+	lspGen                              uint64
+	defaultCommand                      string
 }
 
-type lspCommandCheck struct {
-	input         lspCommandCheckInput
-	cancel        context.CancelFunc
-	message, hint string
+type lspProbeTest struct {
+	input      lspProbeInput
+	cancel     context.CancelFunc
+	running    bool
+	result     *lsp.ProbeResult
+	errMessage string
+	hint       string
+	stderr     string
 }
 
-func (check *lspCommandCheck) clear(d *formDialog) {
+func (t *lspProbeTest) active() bool {
+	return t.running || t.result != nil || t.errMessage != "" || t.stderr != ""
+}
+
+func (t *lspProbeTest) clear(d *formDialog) {
 	d.generation++
-	if check.cancel != nil {
-		check.cancel()
+	if t.cancel != nil {
+		t.cancel()
 	}
-	*check = lspCommandCheck{}
+	*t = lspProbeTest{}
 }
 
-func (f *lspServerForm) checkInput(w *Workbench) lspCommandCheckInput {
-	return lspCommandCheckInput{
-		command: f.draft.command, env: f.draft.env, lspGen: w.lsp.gen,
+func (f *lspServerForm) testInput(w *Workbench) lspProbeInput {
+	return lspProbeInput{
+		command:        f.draft.command,
+		env:            f.draft.env,
+		initOptions:    f.draft.initOptions,
+		settings:       f.draft.settings,
+		lspGen:         w.lsp.gen,
 		defaultCommand: shellenv.JoinCommandLine(w.lspDefaultCommand(f.defaults)),
 	}
 }
 
-func lspCommandCheckCurrent(current, original *formDialog, generation uint64, latest, checked lspCommandCheckInput) bool {
+func lspProbeCurrent(current, original *formDialog, generation uint64, latest, checked lspProbeInput) bool {
 	return current == original && original.open && original.generation == generation && latest == checked
 }
 
-func (f *lspServerForm) checkCommand(w *Workbench) {
+func (f *lspServerForm) runProbe(w *Workbench) {
 	d := f.dialog
-	f.check.clear(d)
+	f.test.clear(d)
 	spec, message := f.commandToCheck(w.lspDefaultCommand(f.defaults))
 	if message != "" {
-		f.check = lspCommandCheck{input: f.checkInput(w), message: message}
+		f.test = lspProbeTest{input: f.testInput(w), errMessage: message}
 		return
 	}
-	input, gen, env := f.checkInput(w), d.generation, slices.Clone(w.lspEnvironment())
-	ctx, cancel := context.WithCancel(w.ctx)
-	f.check = lspCommandCheck{input: input, cancel: cancel, message: locales.LspCheckingCommand()}
+	input, gen, env := f.testInput(w), d.generation, slices.Clone(w.lspEnvironment())
+	root := ""
+	if w.ws != nil {
+		root = w.ws.Root()
+	}
+	ctx, cancel := context.WithTimeout(w.ctx, lspProbeTimeout)
+	f.test = lspProbeTest{input: input, cancel: cancel, running: true}
 	go func() {
 		defer cancel()
 		if ctx.Err() != nil {
 			return
 		}
-		path, err := lsp.LookCommand(env, spec)
-		if ctx.Err() != nil {
+		res, err := lsp.Probe(ctx, env, spec, root)
+		if errors.Is(err, context.Canceled) && ctx.Err() == context.Canceled {
 			return
 		}
 		w.updateLive(func() {
-			if lspCommandCheckCurrent(w.form, d, gen, f.checkInput(w), input) {
-				f.check.message = locales.LspCommandFound(path)
-				if err != nil {
-					f.check.message = locales.LspCommandNotFound(spec.Command[0])
-					f.check.hint = spec.InstallHint
-				}
+			if !lspProbeCurrent(w.form, d, gen, f.testInput(w), input) {
+				return
 			}
+			f.test.running = false
+			if err == nil {
+				cp := res
+				f.test.result = &cp
+				return
+			}
+			var probeErr *lsp.ProbeError
+			if errors.As(err, &probeErr) {
+				f.test.errMessage = lspProbeErrorText(spec.Command[0], probeErr)
+				f.test.stderr = strings.TrimSpace(probeErr.Stderr)
+				if probeErr.Kind == lsp.ProbeNotFound {
+					f.test.hint = spec.InstallHint
+				}
+				return
+			}
+			f.test.errMessage = locales.LspProbeStartFailed(err.Error())
 		})
 	}()
 }
@@ -263,6 +447,31 @@ func (f *lspServerForm) commandToCheck(defaultCommand []string) (lsp.ServerSpec,
 	if !valid {
 		return lsp.ServerSpec{}, locales.LspInvalidEnv()
 	}
-	spec := lsp.ServerSpec{Command: command, Env: lspEnvEntries(env), InstallHint: f.defaults.InstallHint}
+	var initOptions json.RawMessage
+	if raw := strings.TrimSpace(draft.initOptions); raw != "" {
+		if !json.Valid([]byte(raw)) || raw == "null" {
+			return lsp.ServerSpec{}, locales.LspInvalidInitJson()
+		}
+		initOptions = json.RawMessage(raw)
+	}
+	var serverSettings json.RawMessage
+	if raw := strings.TrimSpace(draft.settings); raw != "" {
+		var obj map[string]any
+		if json.Unmarshal([]byte(raw), &obj) != nil || obj == nil {
+			return lsp.ServerSpec{}, locales.LspInvalidSettingsJson()
+		}
+		serverSettings = json.RawMessage(raw)
+	}
+	installHint := f.defaults.InstallHint
+	if installHint == "" && f.preset != nil {
+		installHint = f.preset.InstallHint
+	}
+	spec := lsp.ServerSpec{
+		Command:     command,
+		Env:         lspEnvEntries(env),
+		InitOptions: initOptions,
+		Settings:    serverSettings,
+		InstallHint: installHint,
+	}
 	return spec, ""
 }
