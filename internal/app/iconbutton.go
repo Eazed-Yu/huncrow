@@ -27,6 +27,8 @@ type IconButton struct {
 	// Label names the button: its tooltip, with Keys, and its name for
 	// assistive technology. It is required.
 	Label string
+	// Tooltip overrides the tooltip when it needs different text than Label.
+	Tooltip string
 	// Keys is the shortcut of the button's action, shown in its tooltip.
 	Keys Shortcut
 	// Description tells assistive technology more, as what Badge counts.
@@ -76,6 +78,9 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 		if b.Keys.Single {
 			e.KeyShortcuts(b.Keys.Mods, b.Keys.Key)
 		}
+	}
+	if b.Tooltip != "" {
+		tip = b.Tooltip
 	}
 	e.Tooltip(tip)
 	if b.Description != "" {

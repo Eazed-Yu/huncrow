@@ -255,8 +255,9 @@ func (w *Workbench) gitOperationStrip(c *ui.Context, p *theme.Palette, compact b
 
 func (w *Workbench) gitOperationConflictButton(c *ui.Context, p *theme.Palette) {
 	if n := w.git.conflicts; n > 0 {
-		linkButton(c.Key("op-conflicts"), p, locales.GitConflictCount(n), false).Shrink(0).
-			OnClick(func() { w.openGitConflicts(nil) })
+		ui.Text(c, locales.GitConflictCount(n)).FontSize(theme.FontCaption).TextColor(p.Warning).SingleLine().Shrink(0)
+		IconButton{Icon: icons.Diff, Label: locales.GitResolveConflicts()}.
+			Build(c.Key("op-conflicts")).OnClick(func() { w.openGitConflicts(nil) })
 	}
 }
 

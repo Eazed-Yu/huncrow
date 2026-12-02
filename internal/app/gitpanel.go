@@ -151,12 +151,19 @@ func (w *Workbench) gitSetupButtons(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	st := g.status
+	integrationBlocked := g.integrationBlocked()
+	blockedTip := ""
+	if integrationBlocked {
+		blockedTip = locales.GitOperationInProgress()
+	}
 	card := ui.Row(c).Shrink(0).Margin(0, theme.Space10, theme.Space6, theme.Space10).
 		Padding(theme.GitCardPad, theme.GitCardPad, theme.GitCardPad, theme.Space10).Gap(theme.Space6).
 		Border(theme.Hairline, p.Line).Radius(theme.RadiusL).Background(p.Elev).FontSize(theme.FontUI).
 		TextColor(p.Text).Role(ui.RoleGroup).Label(locales.TitleSwitchBranch())
 	switch {
 	case st.Detached:
+	case integrationBlocked && g.remote == nil:
+		card.Tooltip(blockedTip)
 	case st.Upstream == "":
 		card.Tooltip(locales.GitNotPublished())
 	default:
@@ -194,30 +201,14 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 		kind, icon, label := remoteSync, icons.Sync, locales.GitSync()
 		switch {
 		case st.Upstream == "":
-			kind, icon, label = remotePush, icons.Push, locales.GitPush()
+			kind, icon, label = remotePush, icons.Push, locales.GitPublishBranch()
 		case st.Behind > 0:
 			kind, icon, label = remotePull, icons.Pull, locales.GitPullCount(st.Behind)
 		case st.Ahead > 0:
 			kind, icon, label = remotePush, icons.Push, locales.GitPushCount(st.Ahead)
 		}
-		b := ui.ButtonBase(c.Key("git-sync")).Height(theme.SyncButtonH).Padding(0, theme.Space8).Gap(theme.Space4).
-			Radius(theme.RadiusS).Border(theme.Hairline, p.Line).Background(p.Base).Shrink(0).Label(label)
-		if g.writeBlocked() || g.integrationBlocked() {
-			b.Disabled(true).Cursor(ui.CursorDefault)
-			if g.integrationBlocked() {
-				card.Tooltip(locales.GitOperationInProgress())
-			}
-		} else {
-			b.Cursor(ui.CursorPointer)
-			if b.Hovered() || b.Pressed() {
-				b.Background(p.Hover.Over(p.Base))
-			}
-		}
-		b.Children(func() {
-			ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(p.Text2)
-			ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.Text).SingleLine()
-		})
-		b.OnClick(func() {
+		IconButton{Icon: icon, Label: label, Tooltip: blockedTip, Disabled: g.writeBlocked() || integrationBlocked}.
+			Build(c.Key("git-sync")).OnClick(func() {
 			switch kind {
 			case remotePush:
 				w.run("git.push")
@@ -253,39 +244,21 @@ func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 			g.rebuildChangeRows()
 		})
 		if n == 0 {
-			linkButton(c.Key("git-edit-files"), p, locales.ActionGoToFile(), false).
-				Tooltip(w.withKeys(locales.ActionGoToFile(), "omnibar.files")).
-				OnClick(func() { w.run("omnibar.files") })
+			label := locales.ActionGoToFile()
+			IconButton{Icon: icons.Search, Label: label, Tooltip: w.withKeys(label, "omnibar.files"), Size: Compact}.
+				Build(c.Key("git-edit-files")).OnClick(func() { w.run("omnibar.files") })
 			return
 		}
 		if n == g.conflicts {
 			return
 		}
-		label := locales.GitStageAll()
+		icon, label := icons.Add, locales.GitStageAll()
 		if g.allStaged() {
-			label = locales.GitUnstageAll()
+			icon, label = icons.Minus, locales.GitUnstageAll()
 		}
-		linkButton(c.Key("git-stage-all"), p, label, g.busy).OnClick(w.stageAll)
+		IconButton{Icon: icon, Label: label, Size: Compact, Disabled: g.busy}.
+			Build(c.Key("git-stage-all")).OnClick(w.stageAll)
 	})
-}
-
-// linkButton is a button of text in the accent, without a frame, as the
-// Git view's actions on its summary and its last commit.
-func linkButton(c *ui.Context, p *theme.Palette, label string, disabled bool) ui.Element {
-	b := ui.ButtonBase(c).Radius(theme.RadiusXS).Padding(0, theme.Space2).Label(label).Disabled(disabled)
-	color := p.AccentText
-	if disabled {
-		color = p.Text3
-	} else {
-		b.Cursor(ui.CursorPointer)
-		if b.Hovered() || b.Pressed() {
-			b.Background(p.Hover)
-		}
-	}
-	b.Children(func() {
-		ui.Text(c, label).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).TextColor(color).SingleLine()
-	})
-	return b
 }
 
 // gitSplitSpec describes the pixel metrics for the Tracked / Untracked split

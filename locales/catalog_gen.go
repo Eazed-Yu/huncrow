@@ -5251,24 +5251,38 @@ func (msgs Messages) GitNotPublished() string {
 // GitPush says "Push"
 // in the language the app shows.
 //
-// The branch card's button pushing a branch, as one not published yet.
+// The primary action in the Git push form and confirmation.
 func GitPush() string { return In(i18n.Locale()).GitPush() }
 
 // GitPush says "Push"
 // in the language of msgs.
 //
-// The branch card's button pushing a branch, as one not published yet.
+// The primary action in the Git push form and confirmation.
 func (msgs Messages) GitPush() string {
 	return Catalog.Format(msgs.locale, "gitPush", nil)
 }
 
-// GitPushCount says "Push {count}"
+// GitPublishBranch says "Publish Branch"
+// in the language the app shows.
+//
+// Label for the branch card's push button when the branch has no upstream.
+func GitPublishBranch() string { return In(i18n.Locale()).GitPublishBranch() }
+
+// GitPublishBranch says "Publish Branch"
+// in the language of msgs.
+//
+// Label for the branch card's push button when the branch has no upstream.
+func (msgs Messages) GitPublishBranch() string {
+	return Catalog.Format(msgs.locale, "gitPublishBranch", nil)
+}
+
+// GitPushCount says "{count, plural, one {Push # commit} other {Push # commits}}"
 // in the language the app shows.
 //
 // The branch card's button pushing the commits ahead of the remote.
 func GitPushCount(count int) string { return In(i18n.Locale()).GitPushCount(count) }
 
-// GitPushCount says "Push {count}"
+// GitPushCount says "{count, plural, one {Push # commit} other {Push # commits}}"
 // in the language of msgs.
 //
 // The branch card's button pushing the commits ahead of the remote.
@@ -5290,13 +5304,13 @@ func (msgs Messages) GitPull() string {
 	return Catalog.Format(msgs.locale, "gitPull", nil)
 }
 
-// GitPullCount says "Pull {count}"
+// GitPullCount says "{count, plural, one {Pull # commit} other {Pull # commits}}"
 // in the language the app shows.
 //
 // The branch card's button pulling the commits behind the remote.
 func GitPullCount(count int) string { return In(i18n.Locale()).GitPullCount(count) }
 
-// GitPullCount says "Pull {count}"
+// GitPullCount says "{count, plural, one {Pull # commit} other {Pull # commits}}"
 // in the language of msgs.
 //
 // The branch card's button pulling the commits behind the remote.
@@ -16052,6 +16066,22 @@ func (msgs Messages) GitConflictCount(count int) string {
 	return Catalog.Format(msgs.locale, "gitConflictCount", map[string]any{"count": count})
 }
 
+// GitResolveConflicts says "Resolve Conflicts"
+// in the language the app shows.
+//
+// Label for the Git operation status button that opens the conflict
+// resolution dialog.
+func GitResolveConflicts() string { return In(i18n.Locale()).GitResolveConflicts() }
+
+// GitResolveConflicts says "Resolve Conflicts"
+// in the language of msgs.
+//
+// Label for the Git operation status button that opens the conflict
+// resolution dialog.
+func (msgs Messages) GitResolveConflicts() string {
+	return Catalog.Format(msgs.locale, "gitResolveConflicts", nil)
+}
+
 // GitConflictBothModified says "Both modified"
 // in the language the app shows.
 //
@@ -19406,20 +19436,6 @@ func GitIdentityMissing() string { return In(i18n.Locale()).GitIdentityMissing()
 // Notice above the commit box when Git identity is missing.
 func (msgs Messages) GitIdentityMissing() string {
 	return Catalog.Format(msgs.locale, "gitIdentityMissing", nil)
-}
-
-// GitIdentitySetLink says "Set Up…"
-// in the language the app shows.
-//
-// Link opening the Git identity setup form.
-func GitIdentitySetLink() string { return In(i18n.Locale()).GitIdentitySetLink() }
-
-// GitIdentitySetLink says "Set Up…"
-// in the language of msgs.
-//
-// Link opening the Git identity setup form.
-func (msgs Messages) GitIdentitySetLink() string {
-	return Catalog.Format(msgs.locale, "gitIdentitySetLink", nil)
 }
 
 // GitCommitHeadChanged says "The current commit changed. Review the changes and commit again."

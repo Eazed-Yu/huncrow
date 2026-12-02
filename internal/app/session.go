@@ -535,8 +535,8 @@ func (w *Workbench) recentProjects(c *ui.Context, p *theme.Palette) {
 					TextColor(p.Text2)
 				ui.Spacer(c)
 				if len(w.recentFolders) > 0 {
-					linkButton(c.Key("welcome-clear-recent"), p, locales.ActionClearRecent(), false).
-						OnClick(w.clearRecent)
+					IconButton{Icon: icons.Delete, Label: locales.ActionClearRecent()}.
+						Build(c.Key("welcome-clear-recent")).OnClick(w.clearRecent)
 				}
 			})
 			if len(w.recentFolders) == 0 {
@@ -737,8 +737,8 @@ func (w *Workbench) projectPanel(c *ui.Context, p *theme.Palette, entry ui.Eleme
 					TextColor(p.Text3)
 				ui.Spacer(c)
 				if len(w.recentFolders) > 0 {
-					linkButton(c.Key("project-clear-recent"), p, locales.ActionClearRecent(), false).
-						OnClick(w.clearRecent)
+					IconButton{Icon: icons.Delete, Label: locales.ActionClearRecent()}.
+						Build(c.Key("project-clear-recent")).OnClick(w.clearRecent)
 				}
 			})
 			if len(w.recentFolders) == 0 {

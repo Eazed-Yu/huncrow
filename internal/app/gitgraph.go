@@ -59,6 +59,8 @@ const (
 	gitStashTab
 )
 
+const gitGraphPrefetchRows = 3
+
 // gitGraphHeader renders the header for commit history and stashes.
 func (w *Workbench) gitGraphHeader(c *ui.Context, p *theme.Palette) {
 	g := &w.git
@@ -280,6 +282,12 @@ func (w *Workbench) gitGraphList(c *ui.Context, p *theme.Palette) {
 		}
 		return ""
 	}
+	g.historyList.NearEnd = gitGraphPrefetchRows
+	g.historyList.EndReached = func(_ int) {
+		if g.historyErr == "" {
+			w.loadGitHistory(false)
+		}
+	}
 	listTheme(c, p).Children(func() {
 		list := ui.List(c.Key("git-list-graph"), &g.historyList, len(rows)).Grow(1).MinHeight(0).
 			TrackScroll(&g.historyScroll).Padding(0, theme.ScrollbarGutter, theme.Space4, 0).
@@ -483,13 +491,14 @@ func (w *Workbench) gitCommitFileRow(row ui.ListRow, p *theme.Palette, hash stri
 func (w *Workbench) gitLoadMoreRow(row ui.ListRow, p *theme.Palette) {
 	c := row.Context
 	g := &w.git
-	label := locales.GitGraphLoadMore()
-	if g.historyMoreBusy {
-		label = locales.GitGraphLoadingMore()
-	}
-	ui.Row(c).Height(theme.GitGraphRowHeight).Center().Padding(theme.Space2, theme.Space8).Children(func() {
-		linkButton(c.Key("git-load-more"), p, label, g.historyMoreBusy).
-			OnClick(func() { w.loadGitHistory(false) })
+	loading := g.historyLoading || g.historyMoreBusy
+	ui.Column(c).MinHeight(theme.GitGraphRowHeight).Center().Padding(0, theme.Space8).Children(func() {
+		IconButton{Icon: icons.ChevronDown, Label: locales.GitGraphLoadMore(), Disabled: loading}.
+			Build(c.Key("git-load-more")).OnClick(func() { w.loadGitHistory(false) })
+		if loading {
+			ui.Text(c, locales.GitGraphLoadingMore()).FontSize(theme.FontCaption).TextColor(p.Text3).
+				SingleLine().Role(ui.RoleStatus)
+		}
 	})
 }
 

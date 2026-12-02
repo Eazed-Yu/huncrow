@@ -1714,9 +1714,13 @@
   },
   "gitPush": "Push",
   "@gitPush": {
-    "description": "The branch card's button pushing a branch, as one not published yet."
+    "description": "The primary action in the Git push form and confirmation."
   },
-  "gitPushCount": "Push {count}",
+  "gitPublishBranch": "Publish Branch",
+  "@gitPublishBranch": {
+    "description": "Label for the branch card's push button when the branch has no upstream."
+  },
+  "gitPushCount": "{count, plural, one {Push # commit} other {Push # commits}}",
   "@gitPushCount": {
     "description": "The branch card's button pushing the commits ahead of the remote.",
     "placeholders": {
@@ -1730,7 +1734,7 @@
   "@gitPull": {
     "description": "The action pulling the remote's commits."
   },
-  "gitPullCount": "Pull {count}",
+  "gitPullCount": "{count, plural, one {Pull # commit} other {Pull # commits}}",
   "@gitPullCount": {
     "description": "The branch card's button pulling the commits behind the remote.",
     "placeholders": {
@@ -4740,6 +4744,8 @@
   "@gitCommitConflicted": {"description": "Git conflict-resolution UI. Resolve conflicts before committing."},
   "gitConflictCount": "{count, plural, one {# conflicting file} other {# conflicting files}}",
   "@gitConflictCount": {"description": "Git conflict-resolution UI. {count, plural, one {# conflicting file} other {# conflicting files}}", "placeholders": {"count": {"type": "int"}}},
+  "gitResolveConflicts": "Resolve Conflicts",
+  "@gitResolveConflicts": {"description": "Label for the Git operation status button that opens the conflict resolution dialog."},
   "gitConflictBothModified": "Both modified",
   "@gitConflictBothModified": {"description": "Git conflict-resolution UI. Both modified"},
   "gitConflictBothAdded": "Both added",
@@ -5212,8 +5218,6 @@
   "@gitIdentityEmailInvalid": {"description": "Invalid Git identity email message."},
   "gitIdentityMissing": "Git identity is missing.",
   "@gitIdentityMissing": {"description": "Notice above the commit box when Git identity is missing."},
-  "gitIdentitySetLink": "Set Up…",
-  "@gitIdentitySetLink": {"description": "Link opening the Git identity setup form."},
   "gitCommitHeadChanged": "The current commit changed. Review the changes and commit again.",
   "@gitCommitHeadChanged": {"description": "Shown when Git HEAD changes before a commit can be retried."},
   "gitCommitHookFailed": "Git Commit Failed",

@@ -215,6 +215,7 @@ func (w *Workbench) gitIdentityNotice(c *ui.Context, p *theme.Palette) {
 	ui.Row(c.Key("git-identity-notice")).MinWidth(0).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
 		ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
 		ui.Text(c, locales.GitIdentityMissing()).FontSize(theme.FontSmall).TextColor(p.Text2).Grow(1).MinWidth(0)
-		linkButton(c.Key("git-set-identity"), p, locales.GitIdentitySetLink(), w.git.writeBlocked()).OnClick(w.setGitIdentity)
+		IconButton{Icon: icons.Edit, Label: locales.GitIdentityTitle(), Disabled: w.git.writeBlocked()}.
+			Build(c.Key("git-set-identity")).OnClick(w.setGitIdentity)
 	})
 }

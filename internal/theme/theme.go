@@ -375,7 +375,6 @@ const (
 	// groups and files, a file's check box and status letter, the commit
 	// box, its buttons, and the last commit's row.
 	GitCardPad     float32 = 5
-	SyncButtonH    float32 = 24
 	GitGroupHeight float32 = 26
 	GitRowHeight   float32 = 24
 	CheckSize      float32 = 14
