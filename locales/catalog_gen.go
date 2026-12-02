@@ -11626,6 +11626,34 @@ func (msgs Messages) SettingEditorMinimapHint() string {
 	return Catalog.Format(msgs.locale, "settingEditorMinimapHint", nil)
 }
 
+// SettingEditorDiffOverview says "Diff Overview"
+// in the language the app shows.
+//
+// Name of the editor.diffOverview setting.
+func SettingEditorDiffOverview() string { return In(i18n.Locale()).SettingEditorDiffOverview() }
+
+// SettingEditorDiffOverview says "Diff Overview"
+// in the language of msgs.
+//
+// Name of the editor.diffOverview setting.
+func (msgs Messages) SettingEditorDiffOverview() string {
+	return Catalog.Format(msgs.locale, "settingEditorDiffOverview", nil)
+}
+
+// SettingEditorDiffOverviewHint says "Show an overview of the changes beside file comparisons; click or drag it to scroll."
+// in the language the app shows.
+//
+// Description of the editor.diffOverview setting.
+func SettingEditorDiffOverviewHint() string { return In(i18n.Locale()).SettingEditorDiffOverviewHint() }
+
+// SettingEditorDiffOverviewHint says "Show an overview of the changes beside file comparisons; click or drag it to scroll."
+// in the language of msgs.
+//
+// Description of the editor.diffOverview setting.
+func (msgs Messages) SettingEditorDiffOverviewHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorDiffOverviewHint", nil)
+}
+
 // FilesFolderEmpty says "This folder is empty."
 // in the language the app shows.
 //

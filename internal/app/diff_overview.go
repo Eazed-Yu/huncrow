@@ -146,6 +146,11 @@ func diffPreviewBackgrounds(st *editor.DiffState, side editor.DiffSide, startLin
 }
 
 func (w *Workbench) diffOverviewStrip(c *ui.Context, p *theme.Palette, st *editor.DiffState, tr *minimapTrack, key string) {
+	if !w.set.EditorDiffOverview {
+		tr.resetHover()
+		tr.dragging = false
+		return
+	}
 	if st == nil || st.Comparing() || st.Old == nil || st.New == nil {
 		return
 	}

@@ -3817,6 +3817,14 @@
   "@settingEditorMinimapHint": {
     "description": "Description of the editor.minimap setting."
   },
+  "settingEditorDiffOverview": "Diff Overview",
+  "@settingEditorDiffOverview": {
+    "description": "Name of the editor.diffOverview setting."
+  },
+  "settingEditorDiffOverviewHint": "Show an overview of the changes beside file comparisons; click or drag it to scroll.",
+  "@settingEditorDiffOverviewHint": {
+    "description": "Description of the editor.diffOverview setting."
+  },
   "filesFolderEmpty": "This folder is empty.",
   "@filesFolderEmpty": {
     "description": "Message for an open folder with no files."

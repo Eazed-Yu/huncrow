@@ -17,7 +17,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`editor.detectIndentation=true`, `editor.wordWrap=false`,
 		`editor.lineNumbers=true`, `editor.selectionMode="line"`, `editor.wordWrapColumn=0`,
 		`editor.renderWhitespace="selection"`, `editor.cursorShape="bar"`, `editor.indentGuides=true`, `editor.scrollPastEnd=true`,
-		`editor.minimap=true`, `files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
+		`editor.minimap=true`, `editor.diffOverview=true`, `files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `git.autofetchPeriod=180`,

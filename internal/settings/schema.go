@@ -49,6 +49,7 @@ var fields = [...]settingField{
 	field("editor.indentGuides", func(s *Settings) *bool { return &s.EditorIndentGuides }, nil),
 	field("editor.scrollPastEnd", func(s *Settings) *bool { return &s.EditorScrollPastEnd }, nil),
 	field("editor.minimap", func(s *Settings) *bool { return &s.EditorMinimap }, nil),
+	field("editor.diffOverview", func(s *Settings) *bool { return &s.EditorDiffOverview }, nil),
 	enumField("files.encoding", func(s *Settings) *string { return &s.FilesEncoding }, "utf-8", "utf-8-bom", "utf-16le", "utf-16be", "gbk", "gb18030", "big5", "shift_jis", "latin1"),
 	enumField("files.eol", func(s *Settings) *string { return &s.FilesEOL }, "auto", "lf", "crlf"),
 	field("files.trimTrailingWhitespace", func(s *Settings) *bool { return &s.FilesTrimTrailing }, nil),
