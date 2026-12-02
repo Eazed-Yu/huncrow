@@ -205,6 +205,7 @@ func launchOptions(version string) app.Options {
 		Watcher:        watchFiles,
 		AppVersion:     version,
 		Updates:        configureUpdates(dataDir),
+		FileAssoc:      fileAssocDefaulter(),
 		LangPacks:      packs,
 		LangPackDir:    langPackDir,
 		LangPackErr:    langPackErr,
@@ -212,6 +213,17 @@ func launchOptions(version string) app.Options {
 		SkipOnboarding: openSet || skipOnboarding,
 		DevTools:       devTools,
 	}
+}
+
+// fileAssocDefaulter reads and changes whether the system opens the
+// fileAssociations of mygo.json with Huncrow, nil if they can't be read.
+func fileAssocDefaulter() app.FileAssoc {
+	cfg, err := fileassoc.Parse(appConfig)
+	if err != nil {
+		log.Printf("file associations: %v", err)
+		return nil
+	}
+	return fileassoc.NewDefaulter(cfg)
 }
 
 func loadLanguagePacks(dir string) (langpack.Result, error) {
