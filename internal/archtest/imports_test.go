@@ -16,7 +16,7 @@ const repoRoot = "../.."
 func TestLogicLayerImports(t *testing.T) {
 	logicPackages := []string{
 		"fsutil", "workspace", "document", "search", "gitx", "shellenv",
-		"termsvc", "lsp", "completion", "keymap", "settings", "session", "langpack", "colortheme", "media",
+		"termsvc", "lsp", "completion", "keymap", "settings", "session", "langpack", "colortheme", "media", "textcol",
 	}
 	for _, name := range logicPackages {
 		dir := filepath.Join(repoRoot, "internal", name)
