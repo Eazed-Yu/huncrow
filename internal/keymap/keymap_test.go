@@ -76,6 +76,40 @@ func TestResolveSequencePriority(t *testing.T) {
 	}
 }
 
+func TestResolveModifierTap(t *testing.T) {
+	const action = "editor.addCursorAbove"
+	defaults := []Binding{{action, "ctrl ctrl+up", editorFocus}}
+	user := []Binding{{Action: "-" + action}}
+	active := New("linux", defaults, nil)
+	removed := New("linux", defaults, user)
+	preset := New("linux", PresetDefaults(PresetJetBrains, "linux"), user)
+	focused := Context{editorFocus: true}
+	prefix := Chord{{Mods: Ctrl}}
+	full := mustParse(t, defaults[0].Keys, "linux")
+	for _, tt := range []struct {
+		name    string
+		keymap  *Keymap
+		keys    Chord
+		ctx     Context
+		action  string
+		pending bool
+	}{
+		{"active prefix", active, prefix, focused, "", true},
+		{"complete sequence", active, full, focused, action, false},
+		{"unbound modifier", active, Chord{{Mods: Alt}}, focused, "", false},
+		{"prefix outside scope", active, prefix, nil, "", false},
+		{"sequence outside scope", active, full, nil, "", false},
+		{"removed prefix", removed, prefix, focused, "", false},
+		{"removed sequence", removed, full, focused, "", false},
+		{"shared prefix after removal", preset, prefix, focused, "", true},
+		{"remaining preset sequence", preset, mustParse(t, "ctrl ctrl+down", "linux"), focused, "editor.addCursorBelow", false},
+	} {
+		if got, pending := tt.keymap.Resolve(tt.keys, tt.ctx); got != tt.action || pending != tt.pending {
+			t.Errorf("%s: Resolve(%v, %v) = (%q, %t), want (%q, %t)", tt.name, tt.keys, tt.ctx, got, pending, tt.action, tt.pending)
+		}
+	}
+}
+
 func TestUserOverridesAndRemovals(t *testing.T) {
 	defaults := []Binding{
 		{"file.save", "ctrl+s", ""},
@@ -197,23 +231,40 @@ func TestScopedEnterConflictsWithUnconditionalBinding(t *testing.T) {
 	}
 }
 
+func TestModifierTapConflicts(t *testing.T) {
+	above := Binding{"editor.addCursorAbove", "ctrl ctrl+up", editorFocus}
+	single := Binding{"editor.selectLarger", "ctrl+up", editorFocus}
+	duplicate := Binding{"editor.find", "Ctrl Ctrl+↑", editorFocus}
+	keymap := New("linux", nil, []Binding{above, single, duplicate})
+	if warnings := keymap.Warnings(); len(warnings) != 0 {
+		t.Fatalf("Warnings = %v, want none", warnings)
+	}
+	if got, want := keymap.Conflicts(), [][]Binding{{above, duplicate}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("Conflicts = %v, want %v", got, want)
+	}
+}
+
 func TestPassToAppUsesActiveBindings(t *testing.T) {
 	keymap := New("linux", Defaults("linux"), []Binding{
 		{"editor.find", "ctrl+p", ""},
 		{"-view.files", "", ""},
 		{"panel.left", "alt+b", "terminal"},
 		{"settings.open", "ctrl+k alt+o", ""},
+		{"settings.open", "ctrl ctrl+up", ""},
 	})
 	for _, tt := range []struct {
 		keys string
 		want bool
 	}{
 		{"ctrl+p", false}, {"ctrl+shift+e", false}, {"alt+b", true}, {"ctrl+b", true},
-		{"ctrl+k", false}, {"ctrl+k alt+o", false}, {"ctrl+,", true},
+		{"ctrl+k", false}, {"ctrl+k alt+o", false}, {"ctrl+,", true}, {"ctrl ctrl+up", false},
 	} {
 		if got := keymap.PassToApp(mustParse(t, tt.keys, "linux")); got != tt.want {
 			t.Errorf("PassToApp(%q) = %t, want %t", tt.keys, got, tt.want)
 		}
+	}
+	if keymap.PassToApp(Chord{{Mods: Ctrl}}) {
+		t.Error("PassToApp(Ctrl tap) = true, want false")
 	}
 }
 

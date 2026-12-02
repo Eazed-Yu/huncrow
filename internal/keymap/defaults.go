@@ -153,8 +153,8 @@ var actionDefaults = [...]struct {
 	{"editor.moveLinesDown", platformKeys{{"alt+down"}, {"alt+down"}}, platformKeys{{"alt+shift+down"}, {"alt+shift+down"}}, editorFocus, false},
 	{"editor.selectNext", platformKeys{{"mod+d"}, {"ctrl+d"}}, platformKeys{{"ctrl+g"}, {"alt+j"}}, editorFocus, false},
 	{"editor.selectAllMatches", platformKeys{{"mod+shift+l", "mod+f2"}, {"ctrl+shift+l", "ctrl+f2"}}, platformKeys{{"ctrl+mod+g"}, {"ctrl+alt+shift+j"}}, editorFocus, false},
-	{"editor.addCursorAbove", platformKeys{{"alt+mod+up"}, {"ctrl+alt+up"}, {"alt+shift+up", "ctrl+shift+up"}}, platformKeys{}, editorFocus, false},
-	{"editor.addCursorBelow", platformKeys{{"alt+mod+down"}, {"ctrl+alt+down"}, {"alt+shift+down", "ctrl+shift+down"}}, platformKeys{}, editorFocus, false},
+	{"editor.addCursorAbove", platformKeys{{"alt+mod+up"}, {"ctrl+alt+up"}, {"alt+shift+up", "ctrl+shift+up"}}, platformKeys{{"alt alt+up"}, {"ctrl ctrl+up"}}, editorFocus, false},
+	{"editor.addCursorBelow", platformKeys{{"alt+mod+down"}, {"ctrl+alt+down"}, {"alt+shift+down", "ctrl+shift+down"}}, platformKeys{{"alt alt+down"}, {"ctrl ctrl+down"}}, editorFocus, false},
 	{"editor.selectLarger", platformKeys{{"ctrl+shift+mod+right", "ctrl+shift+right"}, {"alt+shift+right"}}, platformKeys{{"alt+up"}, {"ctrl+w"}}, editorFocus, false},
 	{"editor.selectSmaller", platformKeys{{"ctrl+shift+mod+left", "ctrl+shift+left"}, {"alt+shift+left"}}, platformKeys{{"alt+down"}, {"ctrl+shift+w"}}, editorFocus, false},
 	{"editor.selectLine", platformKeys{{"mod+l"}, {"ctrl+l"}}, platformKeys{}, editorFocus, false},
@@ -174,6 +174,7 @@ var actionDefaults = [...]struct {
 	{"editor.showHover", platformKeys{{"mod+k mod+i"}, {"ctrl+k ctrl+i"}}, platformKeys{{"f1"}, {"ctrl+q"}}, editorFocus, false},
 	{"editor.moveToBracket", platformKeys{{`mod+shift+\`}, {`ctrl+shift+\`}}, platformKeys{{"ctrl+m"}, {"ctrl+shift+m"}}, editorFocus, false},
 	{"editor.toggleSoftWrap", platformKeys{{"alt+z"}, {"alt+z"}}, platformKeys{}, editorFocus, false},
+	{"editor.toggleColumnSelection", platformKeys{}, platformKeys{{"mod+shift+8"}, {"alt+shift+insert"}}, editorFocus, false},
 }
 
 // Presets returns the built-in shortcut layouts in display order.

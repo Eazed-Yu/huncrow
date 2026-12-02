@@ -28,6 +28,9 @@ func TestParseAndFormat(t *testing.T) {
 		{"PageUp PAGEdown", "PageUp PageDown", "PageUp PageDown", Chord{{0, "pageup"}, {0, "pagedown"}}, false},
 		{"space INSERT", "Space Insert", "Space Insert", Chord{{0, "space"}, {0, "insert"}}, false},
 		{"  ctrl+k   s  ", "⌃K S", "Ctrl+K S", Chord{{Ctrl, "k"}, {0, "s"}}, false},
+		{"ctrl ctrl+up", "⌃ ⌃↑", "Ctrl Ctrl+↑", Chord{{Ctrl, ""}, {Ctrl, "up"}}, false},
+		{"Opt alt+down", "⌥ ⌥↓", "Alt Alt+↓", Chord{{Alt, ""}, {Alt, "down"}}, false},
+		{"shift ctrl+shift+home", "⇧ ⌃⇧Home", "Shift Ctrl+Shift+Home", Chord{{Shift, ""}, {Ctrl | Shift, "home"}}, false},
 	}
 	for _, goos := range []string{"darwin", "windows", "linux"} {
 		t.Run(goos, func(t *testing.T) {
@@ -43,6 +46,19 @@ func TestParseAndFormat(t *testing.T) {
 				checkParseAndFormat(t, tt.input, goos, want, label)
 			}
 		})
+	}
+}
+
+func TestParseAndFormatModTap(t *testing.T) {
+	for _, tt := range []struct {
+		goos, label string
+		mod         Mods
+	}{
+		{"darwin", "⌘ ⌘↑", Meta},
+		{"windows", "Ctrl Ctrl+↑", Ctrl},
+		{"linux", "Ctrl Ctrl+↑", Ctrl},
+	} {
+		checkParseAndFormat(t, "mod mod+up", tt.goos, Chord{{tt.mod, ""}, {tt.mod, "up"}}, tt.label)
 	}
 }
 
@@ -74,6 +90,8 @@ func TestParseRejectsInvalidKeys(t *testing.T) {
 		"", " \t ", "a b c", "ctrl+ctrl+a", "ctrl+control+a", "meta+super+a", "alt+opt+a", "shift+shift+a",
 		"⌘cmd+p", "⌥⌥p", "alt+", "+a", "ctrl++a", "ctrl+plus", "+", "ctrl++", "ctrl +a", "Hyper+p", "ctrl",
 		"zz", "ctrl+return", "f0", "f25", "f01", "num1", "!", "ctrl+ä",
+		"⌃", "ctrl+alt ctrl+alt+up", "⌃⌥ ⌃⌥↑", "ctrl alt+up", "ctrl up", "mod ctrl+up", "ctrl ctrl", "ctrl+up ctrl",
+		"⌃ ⌃", "ctrl+ ctrl+up", "⌃+ ⌃↑", "⌃ctrl ⌃↑",
 	} {
 		if got, err := Parse(input, "darwin"); err == nil || got != nil {
 			t.Errorf("Parse(%q) = (%v, %v), want nil chord and error", input, got, err)

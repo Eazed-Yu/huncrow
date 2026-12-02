@@ -66,6 +66,9 @@ func TestDefaults(t *testing.T) {
 			if len(bindings) < len(want) {
 				t.Fatalf("Defaults length = %d, want at least %d", len(bindings), len(want))
 			}
+			if blank := (Binding{Action: "editor.toggleColumnSelection", When: "editorFocus"}); !slices.Contains(bindings, blank) {
+				t.Errorf("Defaults(%q) missing unbound action %+v", goos, blank)
+			}
 			keymap := New(goos, bindings, nil)
 			if len(keymap.Warnings()) != 0 || !onlyLogFindConflict(keymap.Conflicts()) {
 				t.Errorf("invalid defaults: warnings=%v, conflicts=%v", keymap.Warnings(), keymap.Conflicts())

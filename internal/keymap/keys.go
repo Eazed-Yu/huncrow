@@ -16,7 +16,8 @@ const (
 	Meta
 )
 
-// Key is a key press with a canonical lowercase code.
+// Key is a key press with a canonical lowercase code. An empty Code represents
+// a tap of the single modifier in Mods.
 type Key struct {
 	Mods Mods
 	Code string
@@ -58,6 +59,7 @@ var namedKeys = [...]struct {
 }
 
 // Parse reads a single key or a two-key sequence in configuration or display syntax.
+// A modifier tap may start a two-key sequence whose second key holds that modifier.
 func Parse(s, goos string) (Chord, error) {
 	parts := strings.Fields(s)
 	if len(parts) < 1 || len(parts) > 2 {
@@ -70,6 +72,17 @@ func Parse(s, goos string) (Chord, error) {
 			return nil, fmt.Errorf("shortcut key %q: %w", part, err)
 		}
 		chord = append(chord, key)
+	}
+	if chord[len(chord)-1].Code == "" {
+		return nil, fmt.Errorf("shortcut %q must end with a key code", s)
+	}
+	if first := chord[0]; first.Code == "" {
+		if !isSingleModifier(first.Mods) {
+			return nil, fmt.Errorf("shortcut %q must start with only one tapped modifier", s)
+		}
+		if chord[1].Mods&first.Mods == 0 {
+			return nil, fmt.Errorf("shortcut %q must hold the tapped modifier on the second key", s)
+		}
 	}
 	return chord, nil
 }
@@ -94,7 +107,14 @@ func parseKey(part, goos string) (Key, error) {
 		mods |= flag
 		keyStart = offset + len(string(symbol))
 	}
-	parts := strings.Split(strings.ToLower(part[keyStart:]), "+")
+	rest := strings.ToLower(part[keyStart:])
+	if rest == "" && mods != 0 {
+		return Key{Mods: mods}, nil
+	}
+	if mod := parseModifier(rest, goos); mods == 0 && mod != 0 {
+		return Key{Mods: mod}, nil
+	}
+	parts := strings.Split(rest, "+")
 	for _, part := range parts[:len(parts)-1] {
 		flag := parseModifier(part, goos)
 		if flag == 0 {
@@ -110,6 +130,15 @@ func parseKey(part, goos string) (Key, error) {
 		return Key{}, fmt.Errorf("unknown key code %q", parts[len(parts)-1])
 	}
 	return Key{Mods: mods, Code: code}, nil
+}
+
+func isSingleModifier(mod Mods) bool {
+	switch mod {
+	case Ctrl, Alt, Shift, Meta:
+		return true
+	default:
+		return false
+	}
 }
 
 func parseModifier(name, goos string) Mods {
@@ -162,8 +191,10 @@ func Format(c Chord, goos string) string {
 			}
 			if goos == "darwin" {
 				formatted.WriteRune(modifier.symbol)
-			} else {
-				formatted.WriteString(modifier.label)
+				continue
+			}
+			formatted.WriteString(modifier.label)
+			if key.Code != "" {
 				formatted.WriteByte('+')
 			}
 		}

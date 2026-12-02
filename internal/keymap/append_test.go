@@ -15,6 +15,7 @@ import (
 
 func TestAppendUserCreatesAndDeduplicates(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "new", "keybindings.json")
+	tap := Binding{Action: "editor.addCursorAbove", Keys: "alt alt+up", When: editorFocus}
 	bindings := []Binding{
 		{Action: "file.save", Keys: "Mod+S"},
 		{Action: "file.save", Keys: "⌘s"},
@@ -22,8 +23,10 @@ func TestAppendUserCreatesAndDeduplicates(t *testing.T) {
 		{Action: "file.saveAll", Keys: "command+s"},
 		{Action: "-folder.open"},
 		{Action: "-folder.open", Keys: " "},
+		tap,
+		{Action: tap.Action, Keys: "⌥ ⌥↑", When: tap.When},
 	}
-	want := []Binding{bindings[0], bindings[2], bindings[3], bindings[4]}
+	want := []Binding{bindings[0], bindings[2], bindings[3], bindings[4], tap}
 	if count, err := AppendUser(path, "darwin", bindings); count != len(want) || err != nil {
 		t.Fatalf("AppendUser() = %d, %v, want %d, nil", count, err, len(want))
 	}
@@ -34,8 +37,8 @@ func TestAppendUserCreatesAndDeduplicates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(string(before), "[\n\t{") || strings.Count(string(before), `"when"`) != 1 {
-		t.Fatalf("expected tab indentation and one when field, got %q", before)
+	if !strings.HasPrefix(string(before), "[\n\t{") || strings.Count(string(before), `"when"`) != 2 {
+		t.Fatalf("expected tab indentation and two when fields, got %q", before)
 	}
 	if count, err := AppendUser(path, "darwin", bindings); count != 0 || err != nil {
 		t.Fatalf("repeated AppendUser() = %d, %v, want 0, nil", count, err)
