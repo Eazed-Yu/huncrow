@@ -464,6 +464,15 @@ func (w *Workbench) pressGitChanges(k keymap.Key) {
 
 func (w *Workbench) pressAIInput(k keymap.Key) {
 	action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{aiInputFocus: true})
+	if w.ai.comp.open {
+		if (k.Mods == 0 && k.Code == "escape") || action == "ai.cancel" {
+			w.aiDismissCompletion()
+			return
+		}
+		if action == "ai.send" {
+			return
+		}
+	}
 	if action == "" {
 		return
 	}
@@ -479,6 +488,22 @@ func (w *Workbench) pressAIInput(k keymap.Key) {
 // aiInputTextKey handles keys inside the AI chat textarea before TextAreaBase
 // edits with them, resolving against the keymap's aiInputFocus bindings.
 func (w *Workbench) aiInputTextKey(key ui.TextKey) bool {
+	if w.ai.comp.open && key.Mods == 0 {
+		switch key.Key {
+		case ui.KeyDown:
+			w.aiMoveCompletion(1)
+			return true
+		case ui.KeyUp:
+			w.aiMoveCompletion(-1)
+			return true
+		case ui.KeyEnter, ui.KeyTab:
+			w.aiAcceptCompletion(w.ai.comp.sel, key.Text())
+			return true
+		case ui.KeyEscape:
+			w.aiDismissCompletion()
+			return true
+		}
+	}
 	k, ok := chordKey(key.Mods, key.Key)
 	if !ok {
 		return false
@@ -486,6 +511,9 @@ func (w *Workbench) aiInputTextKey(key ui.TextKey) bool {
 	action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{aiInputFocus: true})
 	switch action {
 	case "ai.send":
+		if w.ai.comp.open {
+			return true
+		}
 		text := key.Text()
 		w.ai.draft = text
 		if w.aiSend(text) {

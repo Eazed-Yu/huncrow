@@ -252,6 +252,13 @@ const (
 	AISpinnerSize          float32 = 13
 	AIDiffLineHeight       float32 = 1.4
 	AIPermissionBgAlpha    float32 = 0.14
+	AICompletionWidth      float32 = 340
+	AICompletionMinWidth   float32 = 240
+	AICompletionMaxHeight  float32 = 240
+	AICompletionRowHeight  float32 = 28
+	AIHistoryWidth         float32 = 320
+	AIHistoryMaxHeight     float32 = 340
+	AIHistoryRowHeight     float32 = 34
 
 	BottomPanelHeight float32 = 200
 	BottomPanelMin    float32 = 100

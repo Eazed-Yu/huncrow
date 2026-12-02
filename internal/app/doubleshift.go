@@ -59,7 +59,9 @@ func (w *Workbench) hasModalOrOverlay() bool {
 		w.branches.open ||
 		w.repoPicker.open ||
 		w.projects.open ||
-		w.lsp.defPicker.open
+		w.lsp.defPicker.open ||
+		w.ai.comp.open ||
+		w.ai.history.open
 }
 
 // observeWindowInput observes keyboard and pointer events bubbling within the

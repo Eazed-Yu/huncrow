@@ -4,6 +4,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
 	"github.com/Licoy/huncrow/locales"
@@ -193,6 +194,10 @@ func (w *Workbench) editorContextMenuEntries(t *docTab) []menuEntry {
 				Do:    func() { w.services.WriteClipboard(w.relPath(file)) },
 			},
 		)
+	}
+
+	if ref, ok := aiEditorRef(t); ok {
+		entries = append(entries, menuEntry{Sep: true}, w.aiRefsMenuEntry([]agents.Ref{ref}))
 	}
 
 	return append(entries, menuEntry{Sep: true}, w.editorGitMenu(t))

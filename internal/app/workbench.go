@@ -503,6 +503,7 @@ func (w *Workbench) View(c *ui.Context) {
 	hadContextMenu := w.menu.ctx
 	w.contextMenuView(c, p)
 	w.finishProjectPanel(c, hadContextMenu)
+	w.finishAIHistoryPanel(c, hadContextMenu)
 	w.onboardingView(c, p)
 	w.vsCodeImportDialog(c, p)
 	w.syncOpenDocuments()

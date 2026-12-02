@@ -1,6 +1,7 @@
 package app
 
 import (
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -49,7 +51,23 @@ func (w *Workbench) aiRefsStrip(c *ui.Context, p *theme.Palette) {
 				Padding(0, theme.Space2, 0, theme.Space6).Gap(theme.Space2).AlignItems(ui.Center).
 				Radius(theme.RadiusS).Background(p.Chrome).Border(theme.Hairline, p.Line).
 				MaxWidth(theme.AIRefChipMaxWidth).Children(func() {
-				ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
+				switch ref.Kind {
+				case agents.RefFile:
+					if ref.Path != "" {
+						ui.Image(c, fileicons.Lookup(filepath.Base(ref.Path), false, false)).
+							Size(theme.PathIconSize, theme.PathIconSize).Shrink(0)
+					} else {
+						ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
+					}
+				case agents.RefDir, agents.RefProject:
+					ui.Icon(c, icons.Project).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
+				case agents.RefDiff:
+					ui.Icon(c, icons.Diff).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
+				case agents.RefSelection:
+					ui.Icon(c, icons.CodeFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
+				default:
+					ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
+				}
 				ui.Text(c, label).FontSize(theme.FontCaption).TextColor(p.Text2).
 					SingleLine().MinWidth(0).Shrink(1).Tooltip(label)
 				IconButton{
@@ -66,60 +84,89 @@ func (w *Workbench) aiRefsStrip(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// aiInputBox renders the auto-growing multiline input and the send/stop button.
+// aiInputBox renders the auto-growing multiline input, optional slash-command
+// input hint, send/stop button, and shared @ / completion popup.
 func (w *Workbench) aiInputBox(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
 	running := chat != nil && chat.status == aiChatRunning
 	connecting := chat != nil && chat.status == aiChatConnecting
 	ready := chat != nil && chat.status == aiChatReady
 	canSend := ready && (strings.TrimSpace(w.ai.draft) != "" || len(w.ai.refs) > 0)
 
+	var commands []acp.Command
+	if chat != nil && chat.transcript != nil {
+		commands = chat.transcript.Commands
+	}
+	activeCmd, hasActiveCmd := activeAISlashCommand(w.ai.draft, commands)
+
 	placeholder := locales.AiInputPlaceholder(w.aiActiveAgentName())
-	box := ui.Row(c.Key("ai-input-box")).AlignItems(ui.End).Gap(theme.Space4).
+	box := ui.Column(c.Key("ai-input-box")).Bind(&w.ai.inputBoxHandle).AlignItems(ui.Stretch).Gap(theme.Space4).
 		Padding(theme.Space6, theme.Space6, theme.Space6, theme.Space10).
 		Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
 	if w.ai.inputHandle.Focused(c) {
 		box.BorderColor(p.Accent)
 	}
+	var selStart, selEnd int
 	box.Children(func() {
-		in := ui.TextAreaBase(c.Key("ai-input"), &w.ai.draft).Bind(&w.ai.inputHandle).
-			Grow(1).MinWidth(0).Lines(theme.AIInputMinLines, theme.AIInputMaxLines).
-			MaxHeight(theme.AIInputMaxHeight).Padding(theme.Space2, theme.ScrollbarGutter, theme.Space2, 0).
-			FontSize(theme.FontUI).TextColor(p.Text).
-			Placeholder(placeholder).PlaceholderColor(p.Text3).Label(locales.AiInputLabel())
-		in.OnTextKey(w.aiInputTextKey)
-		if w.ai.insertNewline {
-			w.ai.insertNewline = false
-			start, end := in.TextSelection()
-			in.ReplaceText(start, end, "\n")
-		}
-		for _, k := range w.keyIdx.aiInput {
-			kp := k
-			w.ai.inputHandle.OnShortcut(c, kp.mods, kp.key, func() { w.pressAIInput(kp.km) })
-		}
-		if w.ai.focusInput {
-			w.ai.focusInput = false
-			w.ai.inputHandle.Focus(c)
-		}
-
-		if running || connecting {
-			IconButton{
-				Icon:   icons.Stop,
-				Label:  locales.AiStopButton(),
-				Keys:   w.shortcut("ai.cancel"),
-				Danger: true,
-			}.Build(c.Key("ai-stop")).OnClick(w.aiCancel)
-		} else {
-			IconButton{
-				Icon:     icons.Send,
-				Label:    locales.AiSendButton(),
-				Keys:     w.shortcut("ai.send"),
-				On:       canSend,
-				Disabled: !canSend,
-			}.Build(c.Key("ai-send")).OnClick(func() {
-				w.aiSend(w.ai.draft)
+		if hasActiveCmd && activeCmd.InputHint != "" {
+			cmdLabel := "/" + strings.TrimPrefix(strings.TrimSpace(activeCmd.Name), "/")
+			ui.Row(c.Key("ai-cmd-hint")).Gap(theme.Space6).AlignItems(ui.Center).
+				Padding(0, theme.Space4, theme.Space2, 0).
+				BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+				ui.Text(c, cmdLabel).Font(theme.CodeFont).FontSize(theme.FontCaption).
+					TextColor(p.AccentText).SingleLine().Shrink(0)
+				ui.Text(c, activeCmd.InputHint).FontSize(theme.FontCaption).
+					TextColor(p.Text3).SingleLine().MinWidth(0).Grow(1).Tooltip(activeCmd.InputHint)
 			})
 		}
+		ui.Row(c).AlignItems(ui.End).Gap(theme.Space4).Children(func() {
+			in := ui.TextAreaBase(c.Key("ai-input"), &w.ai.draft).Bind(&w.ai.inputHandle).
+				Grow(1).MinWidth(0).Lines(theme.AIInputMinLines, theme.AIInputMaxLines).
+				MaxHeight(theme.AIInputMaxHeight).Padding(theme.Space2, theme.ScrollbarGutter, theme.Space2, 0).
+				FontSize(theme.FontUI).TextColor(p.Text).
+				Placeholder(placeholder).PlaceholderColor(p.Text3).Label(locales.AiInputLabel())
+			in.OnTextKey(w.aiInputTextKey)
+			if edit := w.ai.comp.pendingEdit; edit != nil {
+				w.ai.comp.pendingEdit = nil
+				in.ReplaceText(edit.startRune, edit.endRune, edit.replacement)
+			}
+			if w.ai.insertNewline {
+				w.ai.insertNewline = false
+				start, end := in.TextSelection()
+				in.ReplaceText(start, end, "\n")
+			}
+			selStart, selEnd = in.TextSelection()
+			for _, k := range w.keyIdx.aiInput {
+				kp := k
+				w.ai.inputHandle.OnShortcut(c, kp.mods, kp.key, func() { w.pressAIInput(kp.km) })
+			}
+			if w.ai.focusInput {
+				w.ai.focusInput = false
+				w.ai.inputHandle.Focus(c)
+			}
+
+			if running || connecting {
+				IconButton{
+					Icon:   icons.Stop,
+					Label:  locales.AiStopButton(),
+					Keys:   w.shortcut("ai.cancel"),
+					Danger: true,
+				}.Build(c.Key("ai-stop")).OnClick(w.aiCancel)
+			} else {
+				IconButton{
+					Icon:     icons.Send,
+					Label:    locales.AiSendButton(),
+					Keys:     w.shortcut("ai.send"),
+					On:       canSend,
+					Disabled: !canSend,
+				}.Build(c.Key("ai-send")).OnClick(func() {
+					w.aiSend(w.ai.draft)
+				})
+			}
+		})
 	})
+
+	w.syncAICompletion(w.ai.inputHandle.FocusWithin(c), w.ai.draft, selStart, selEnd, chat)
+	w.aiCompletionOverlay(c, p, box)
 }
 
 // aiOptionsBar renders the model, thought level, permission mode dropdowns,

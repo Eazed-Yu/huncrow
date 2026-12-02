@@ -135,11 +135,19 @@ type aiChatState struct {
 	// delivers ChatInfo to the UI thread.
 	pending map[agents.ChatID]*agents.Transcript
 
-	draft         string
-	refs          []agents.Ref
-	inputHandle   ui.Handle
-	focusInput    bool
-	insertNewline bool
+	// pendingSend queues a preset prompt from a context action while the panel
+	// is opening or connecting.
+	pendingSend *aiPendingPrompt
+
+	draft          string
+	refs           []agents.Ref
+	inputHandle    ui.Handle
+	inputBoxHandle ui.Handle
+	focusInput     bool
+	insertNewline  bool
+
+	comp    aiCompletionState
+	history aiHistoryState
 
 	// chatIndex is lazily opened in the background; access guarded by chatIndexMu.
 	chatIndexMu    sync.Mutex

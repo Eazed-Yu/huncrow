@@ -26957,3 +26957,435 @@ func GitSubmoduleDivergedConfirmBody() string {
 func (msgs Messages) GitSubmoduleDivergedConfirmBody() string {
 	return Catalog.Format(msgs.locale, "gitSubmoduleDivergedConfirmBody", nil)
 }
+
+// ActionAIAddToChat says "AI: Add to Chat"
+// in the language the app shows.
+//
+// Command palette and keybindings name for adding the current editor file
+// or selection to AI chat.
+func ActionAIAddToChat() string { return In(i18n.Locale()).ActionAIAddToChat() }
+
+// ActionAIAddToChat says "AI: Add to Chat"
+// in the language of msgs.
+//
+// Command palette and keybindings name for adding the current editor file
+// or selection to AI chat.
+func (msgs Messages) ActionAIAddToChat() string {
+	return Catalog.Format(msgs.locale, "actionAIAddToChat", nil)
+}
+
+// ActionAIHistory says "AI: Conversation History"
+// in the language the app shows.
+//
+// Command palette and keybindings name for opening the AI conversation
+// history list.
+func ActionAIHistory() string { return In(i18n.Locale()).ActionAIHistory() }
+
+// ActionAIHistory says "AI: Conversation History"
+// in the language of msgs.
+//
+// Command palette and keybindings name for opening the AI conversation
+// history list.
+func (msgs Messages) ActionAIHistory() string {
+	return Catalog.Format(msgs.locale, "actionAIHistory", nil)
+}
+
+// AiMenu says "AI Assistant"
+// in the language the app shows.
+//
+// Context menu submenu title for AI Assistant actions.
+func AiMenu() string { return In(i18n.Locale()).AiMenu() }
+
+// AiMenu says "AI Assistant"
+// in the language of msgs.
+//
+// Context menu submenu title for AI Assistant actions.
+func (msgs Messages) AiMenu() string {
+	return Catalog.Format(msgs.locale, "aiMenu", nil)
+}
+
+// AiMenuAddToChat says "Add to Chat"
+// in the language the app shows.
+//
+// AI context submenu item that attaches the selected items as references in
+// the AI composer.
+func AiMenuAddToChat() string { return In(i18n.Locale()).AiMenuAddToChat() }
+
+// AiMenuAddToChat says "Add to Chat"
+// in the language of msgs.
+//
+// AI context submenu item that attaches the selected items as references in
+// the AI composer.
+func (msgs Messages) AiMenuAddToChat() string {
+	return Catalog.Format(msgs.locale, "aiMenuAddToChat", nil)
+}
+
+// AiMenuExplain says "Explain"
+// in the language the app shows.
+//
+// AI context submenu item that sends a preset prompt asking the agent to
+// explain the referenced items.
+func AiMenuExplain() string { return In(i18n.Locale()).AiMenuExplain() }
+
+// AiMenuExplain says "Explain"
+// in the language of msgs.
+//
+// AI context submenu item that sends a preset prompt asking the agent to
+// explain the referenced items.
+func (msgs Messages) AiMenuExplain() string {
+	return Catalog.Format(msgs.locale, "aiMenuExplain", nil)
+}
+
+// AiMenuReview says "Review"
+// in the language the app shows.
+//
+// AI context submenu item that sends a preset prompt asking the agent to
+// review the referenced items.
+func AiMenuReview() string { return In(i18n.Locale()).AiMenuReview() }
+
+// AiMenuReview says "Review"
+// in the language of msgs.
+//
+// AI context submenu item that sends a preset prompt asking the agent to
+// review the referenced items.
+func (msgs Messages) AiMenuReview() string {
+	return Catalog.Format(msgs.locale, "aiMenuReview", nil)
+}
+
+// AiMenuReviewChanges says "Review These Changes"
+// in the language the app shows.
+//
+// AI context submenu item on Git changes that sends a preset prompt asking
+// the agent to review the diffs.
+func AiMenuReviewChanges() string { return In(i18n.Locale()).AiMenuReviewChanges() }
+
+// AiMenuReviewChanges says "Review These Changes"
+// in the language of msgs.
+//
+// AI context submenu item on Git changes that sends a preset prompt asking
+// the agent to review the diffs.
+func (msgs Messages) AiMenuReviewChanges() string {
+	return Catalog.Format(msgs.locale, "aiMenuReviewChanges", nil)
+}
+
+// AiMenuAsk says "Ask…"
+// in the language the app shows.
+//
+// AI context submenu item that attaches the referenced items and focuses
+// the AI composer for a custom question.
+func AiMenuAsk() string { return In(i18n.Locale()).AiMenuAsk() }
+
+// AiMenuAsk says "Ask…"
+// in the language of msgs.
+//
+// AI context submenu item that attaches the referenced items and focuses
+// the AI composer for a custom question.
+func (msgs Messages) AiMenuAsk() string {
+	return Catalog.Format(msgs.locale, "aiMenuAsk", nil)
+}
+
+// AiPromptExplain says "Explain the referenced code."
+// in the language the app shows.
+//
+// Preset prompt text sent when the user invokes Explain from the AI context
+// submenu.
+func AiPromptExplain() string { return In(i18n.Locale()).AiPromptExplain() }
+
+// AiPromptExplain says "Explain the referenced code."
+// in the language of msgs.
+//
+// Preset prompt text sent when the user invokes Explain from the AI context
+// submenu.
+func (msgs Messages) AiPromptExplain() string {
+	return Catalog.Format(msgs.locale, "aiPromptExplain", nil)
+}
+
+// AiPromptReview says "Review the referenced code for bugs, edge cases, and potential improvements."
+// in the language the app shows.
+//
+// Preset prompt text sent when the user invokes Review from the AI context
+// submenu.
+func AiPromptReview() string { return In(i18n.Locale()).AiPromptReview() }
+
+// AiPromptReview says "Review the referenced code for bugs, edge cases, and potential improvements."
+// in the language of msgs.
+//
+// Preset prompt text sent when the user invokes Review from the AI context
+// submenu.
+func (msgs Messages) AiPromptReview() string {
+	return Catalog.Format(msgs.locale, "aiPromptReview", nil)
+}
+
+// AiPromptReviewChanges says "Review these Git changes for bugs, regressions, and potential improvements."
+// in the language the app shows.
+//
+// Preset prompt text sent when the user invokes Review These Changes from
+// the Git changes AI submenu.
+func AiPromptReviewChanges() string { return In(i18n.Locale()).AiPromptReviewChanges() }
+
+// AiPromptReviewChanges says "Review these Git changes for bugs, regressions, and potential improvements."
+// in the language of msgs.
+//
+// Preset prompt text sent when the user invokes Review These Changes from
+// the Git changes AI submenu.
+func (msgs Messages) AiPromptReviewChanges() string {
+	return Catalog.Format(msgs.locale, "aiPromptReviewChanges", nil)
+}
+
+// AiBusyQueuedToDraft says "Agent is replying. Added to the input draft."
+// in the language the app shows.
+//
+// Toast shown when an AI context action cannot send immediately because a
+// reply is already running, so the prompt and references are placed in the
+// composer draft.
+func AiBusyQueuedToDraft() string { return In(i18n.Locale()).AiBusyQueuedToDraft() }
+
+// AiBusyQueuedToDraft says "Agent is replying. Added to the input draft."
+// in the language of msgs.
+//
+// Toast shown when an AI context action cannot send immediately because a
+// reply is already running, so the prompt and references are placed in the
+// composer draft.
+func (msgs Messages) AiBusyQueuedToDraft() string {
+	return Catalog.Format(msgs.locale, "aiBusyQueuedToDraft", nil)
+}
+
+// AiContextDisabled says "AI Assistant is disabled in Settings."
+// in the language the app shows.
+//
+// Disabled tooltip on AI context submenu items when AI Assistant is turned
+// off.
+func AiContextDisabled() string { return In(i18n.Locale()).AiContextDisabled() }
+
+// AiContextDisabled says "AI Assistant is disabled in Settings."
+// in the language of msgs.
+//
+// Disabled tooltip on AI context submenu items when AI Assistant is turned
+// off.
+func (msgs Messages) AiContextDisabled() string {
+	return Catalog.Format(msgs.locale, "aiContextDisabled", nil)
+}
+
+// AiContextUntrusted says "Trust this workspace to use AI Assistant."
+// in the language the app shows.
+//
+// Disabled tooltip on AI context submenu items when the workspace is
+// untrusted.
+func AiContextUntrusted() string { return In(i18n.Locale()).AiContextUntrusted() }
+
+// AiContextUntrusted says "Trust this workspace to use AI Assistant."
+// in the language of msgs.
+//
+// Disabled tooltip on AI context submenu items when the workspace is
+// untrusted.
+func (msgs Messages) AiContextUntrusted() string {
+	return Catalog.Format(msgs.locale, "aiContextUntrusted", nil)
+}
+
+// AiContextNoFolder says "Open a folder to use AI Assistant."
+// in the language the app shows.
+//
+// Disabled tooltip on AI context submenu items when no workspace folder is
+// open.
+func AiContextNoFolder() string { return In(i18n.Locale()).AiContextNoFolder() }
+
+// AiContextNoFolder says "Open a folder to use AI Assistant."
+// in the language of msgs.
+//
+// Disabled tooltip on AI context submenu items when no workspace folder is
+// open.
+func (msgs Messages) AiContextNoFolder() string {
+	return Catalog.Format(msgs.locale, "aiContextNoFolder", nil)
+}
+
+// AiCompFilesLabel says "Workspace files"
+// in the language the app shows.
+//
+// Accessible label for the @ file reference completion list in the AI
+// composer.
+func AiCompFilesLabel() string { return In(i18n.Locale()).AiCompFilesLabel() }
+
+// AiCompFilesLabel says "Workspace files"
+// in the language of msgs.
+//
+// Accessible label for the @ file reference completion list in the AI
+// composer.
+func (msgs Messages) AiCompFilesLabel() string {
+	return Catalog.Format(msgs.locale, "aiCompFilesLabel", nil)
+}
+
+// AiCompCommandsLabel says "Slash commands"
+// in the language the app shows.
+//
+// Accessible label for the / slash command completion list in the AI
+// composer.
+func AiCompCommandsLabel() string { return In(i18n.Locale()).AiCompCommandsLabel() }
+
+// AiCompCommandsLabel says "Slash commands"
+// in the language of msgs.
+//
+// Accessible label for the / slash command completion list in the AI
+// composer.
+func (msgs Messages) AiCompCommandsLabel() string {
+	return Catalog.Format(msgs.locale, "aiCompCommandsLabel", nil)
+}
+
+// AiCompIndexing says "Indexing…"
+// in the language the app shows.
+//
+// Placeholder item in the @ file completion popup while the workspace file
+// index is still building.
+func AiCompIndexing() string { return In(i18n.Locale()).AiCompIndexing() }
+
+// AiCompIndexing says "Indexing…"
+// in the language of msgs.
+//
+// Placeholder item in the @ file completion popup while the workspace file
+// index is still building.
+func (msgs Messages) AiCompIndexing() string {
+	return Catalog.Format(msgs.locale, "aiCompIndexing", nil)
+}
+
+// AiCompNoFiles says "No matching files"
+// in the language the app shows.
+//
+// Placeholder item in the @ file completion popup when no indexed files
+// match the query.
+func AiCompNoFiles() string { return In(i18n.Locale()).AiCompNoFiles() }
+
+// AiCompNoFiles says "No matching files"
+// in the language of msgs.
+//
+// Placeholder item in the @ file completion popup when no indexed files
+// match the query.
+func (msgs Messages) AiCompNoFiles() string {
+	return Catalog.Format(msgs.locale, "aiCompNoFiles", nil)
+}
+
+// AiHistory says "Conversation History"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the AI panel header button that opens
+// conversation history.
+func AiHistory() string { return In(i18n.Locale()).AiHistory() }
+
+// AiHistory says "Conversation History"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the AI panel header button that opens
+// conversation history.
+func (msgs Messages) AiHistory() string {
+	return Catalog.Format(msgs.locale, "aiHistory", nil)
+}
+
+// AiHistoryLoading says "Loading history…"
+// in the language the app shows.
+//
+// Progress item shown in the AI conversation history popover while loading
+// sessions.
+func AiHistoryLoading() string { return In(i18n.Locale()).AiHistoryLoading() }
+
+// AiHistoryLoading says "Loading history…"
+// in the language of msgs.
+//
+// Progress item shown in the AI conversation history popover while loading
+// sessions.
+func (msgs Messages) AiHistoryLoading() string {
+	return Catalog.Format(msgs.locale, "aiHistoryLoading", nil)
+}
+
+// AiHistoryLoadFailed says "Failed to load history: {error}"
+// in the language the app shows.
+//
+// Error item shown in the AI conversation history popover when loading
+// sessions fails.
+func AiHistoryLoadFailed(error string) string { return In(i18n.Locale()).AiHistoryLoadFailed(error) }
+
+// AiHistoryLoadFailed says "Failed to load history: {error}"
+// in the language of msgs.
+//
+// Error item shown in the AI conversation history popover when loading
+// sessions fails.
+func (msgs Messages) AiHistoryLoadFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiHistoryLoadFailed", map[string]any{"error": error})
+}
+
+// AiHistoryEmpty says "No conversation history"
+// in the language the app shows.
+//
+// Empty state shown in the AI conversation history popover when no past
+// sessions exist.
+func AiHistoryEmpty() string { return In(i18n.Locale()).AiHistoryEmpty() }
+
+// AiHistoryEmpty says "No conversation history"
+// in the language of msgs.
+//
+// Empty state shown in the AI conversation history popover when no past
+// sessions exist.
+func (msgs Messages) AiHistoryEmpty() string {
+	return Catalog.Format(msgs.locale, "aiHistoryEmpty", nil)
+}
+
+// AiHistoryUntitled says "Untitled conversation"
+// in the language the app shows.
+//
+// Fallback title for a conversation history item that has no title.
+func AiHistoryUntitled() string { return In(i18n.Locale()).AiHistoryUntitled() }
+
+// AiHistoryUntitled says "Untitled conversation"
+// in the language of msgs.
+//
+// Fallback title for a conversation history item that has no title.
+func (msgs Messages) AiHistoryUntitled() string {
+	return Catalog.Format(msgs.locale, "aiHistoryUntitled", nil)
+}
+
+// AiHistoryLoadUnsupported says "This agent does not support resuming conversations."
+// in the language the app shows.
+//
+// Disabled tooltip on conversation history items when the agent does not
+// support loadSession.
+func AiHistoryLoadUnsupported() string { return In(i18n.Locale()).AiHistoryLoadUnsupported() }
+
+// AiHistoryLoadUnsupported says "This agent does not support resuming conversations."
+// in the language of msgs.
+//
+// Disabled tooltip on conversation history items when the agent does not
+// support loadSession.
+func (msgs Messages) AiHistoryLoadUnsupported() string {
+	return Catalog.Format(msgs.locale, "aiHistoryLoadUnsupported", nil)
+}
+
+// AiHistoryRemove says "Remove from History"
+// in the language the app shows.
+//
+// Action label and tooltip to delete a local conversation record from the
+// history index.
+func AiHistoryRemove() string { return In(i18n.Locale()).AiHistoryRemove() }
+
+// AiHistoryRemove says "Remove from History"
+// in the language of msgs.
+//
+// Action label and tooltip to delete a local conversation record from the
+// history index.
+func (msgs Messages) AiHistoryRemove() string {
+	return Catalog.Format(msgs.locale, "aiHistoryRemove", nil)
+}
+
+// AiHistoryRemoveFailed says "Failed to remove from history: {error}"
+// in the language the app shows.
+//
+// Toast shown when removing a conversation from the local history index
+// fails.
+func AiHistoryRemoveFailed(error string) string {
+	return In(i18n.Locale()).AiHistoryRemoveFailed(error)
+}
+
+// AiHistoryRemoveFailed says "Failed to remove from history: {error}"
+// in the language of msgs.
+//
+// Toast shown when removing a conversation from the local history index
+// fails.
+func (msgs Messages) AiHistoryRemoveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiHistoryRemoveFailed", map[string]any{"error": error})
+}

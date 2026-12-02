@@ -17,6 +17,9 @@ func (w *Workbench) toggleAI() {
 	w.aiOpen = !w.aiOpen
 	if w.aiOpen {
 		w.ensureAIAgentsDetected()
+	} else {
+		w.aiCloseHistory()
+		w.aiCloseCompletion()
 	}
 }
 
@@ -86,6 +89,15 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 					Keys:     w.shortcut("ai.newChat"),
 					Disabled: !w.aiCanStartNewChat(),
 				}.Build(c.Key("ai-new-chat")).OnClick(w.aiNewChat)
+				histBtn := IconButton{
+					Icon:     icons.History,
+					Label:    locales.AiHistory(),
+					Keys:     w.shortcut("ai.history"),
+					On:       w.ai.history.open,
+					Disabled: !w.aiCanOpenHistory(),
+				}.Build(c.Key("ai-history")).Bind(&w.ai.history.triggerHandle)
+				histBtn.OnClick(w.aiToggleHistory)
+				w.aiHistoryPopover(c, p, histBtn)
 				moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("ai-more"))
 				w.popupMenu(c, p, moreBtn, popupMenuOptions{
 					ID:        "ai-more",
@@ -97,7 +109,11 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 					Icon:  icons.Close,
 					Label: locales.ActionCloseAI(),
 					Keys:  w.shortcut("view.ai"),
-				}.Build(c.Key("ai-close")).OnClick(func() { w.aiOpen = false })
+				}.Build(c.Key("ai-close")).OnClick(func() {
+					w.aiOpen = false
+					w.aiCloseHistory()
+					w.aiCloseCompletion()
+				})
 			})
 		})
 		w.aiChatBody(c, p)

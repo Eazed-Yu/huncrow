@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	mygomd "github.com/egoist/mygo/ui/markdown"
 
+	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/document"
 	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/fsutil"
@@ -1020,6 +1021,9 @@ func (w *Workbench) tabContextMenuEntries(id int) []menuEntry {
 			},
 		},
 	)
+	if ref, ok := aiTabRef(t); ok {
+		entries = append(entries, menuEntry{Sep: true}, w.aiRefsMenuEntry([]agents.Ref{ref}))
+	}
 	if file := t.file(); file != "" {
 		inWorkspace := w.ws != nil && inside(file, w.ws.Root())
 		entries = append(entries,

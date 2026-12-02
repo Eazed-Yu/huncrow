@@ -33,6 +33,8 @@ var actionNames = map[string]func() string{
 	"ai.cancel":                 locales.ActionAICancel,
 	"ai.newChat":                locales.ActionAINewChat,
 	"ai.focusInput":             locales.ActionAIFocusInput,
+	"ai.addToChat":              locales.ActionAIAddToChat,
+	"ai.history":                locales.ActionAIHistory,
 	"panel.left":                locales.ActionPanelLeft,
 	"panel.bottom":              locales.ActionPanelBottom,
 	"terminal.toggle":           locales.ActionTerminalToggle,

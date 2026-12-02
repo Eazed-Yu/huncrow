@@ -44,6 +44,9 @@ func (w *Workbench) shutdownAI() {
 		w.ai.opCtx, w.ai.opCancel = nil, nil
 	}
 	w.ai.chat = nil
+	w.ai.pendingSend = nil
+	w.aiCloseCompletion()
+	w.aiCloseHistory()
 	clear(w.ai.pending)
 	if svc := w.ai.service; svc != nil {
 		w.ai.service = nil
@@ -56,22 +59,32 @@ func (w *Workbench) shutdownAI() {
 func (w *Workbench) resetAIChatOnWorkspaceChange() {
 	w.closeActiveAIChat()
 	w.ai.refs = nil
+	w.ai.pendingSend = nil
+	w.aiCloseCompletion()
+	w.aiCloseHistory()
 }
 
-// closeActiveAIChat cancels and closes the current conversation (if any) and
-// advances the generation so late results are discarded.
-func (w *Workbench) closeActiveAIChat() {
+// detachActiveAIChat clears the active chat slot, advances generation, and
+// returns the detached chat's Service/ID/running state for cleanup.
+func (w *Workbench) detachActiveAIChat() (svc *agents.Service, chatID agents.ChatID, running bool) {
 	w.ai.nextGen()
 	w.ai.resetOpContext(w.ctx)
 	clear(w.ai.pending)
 	old := w.ai.chat
 	w.ai.chat = nil
 	if old == nil || old.info.ID == "" || w.ai.service == nil {
+		return nil, "", false
+	}
+	return w.ai.service, old.info.ID, old.status == aiChatRunning || (old.transcript != nil && old.transcript.Running)
+}
+
+// closeActiveAIChat cancels and closes the current conversation (if any) and
+// advances the generation so late results are discarded.
+func (w *Workbench) closeActiveAIChat() {
+	svc, chatID, running := w.detachActiveAIChat()
+	if svc == nil || chatID == "" {
 		return
 	}
-	svc := w.ai.service
-	chatID := old.info.ID
-	running := old.status == aiChatRunning || (old.transcript != nil && old.transcript.Running)
 	go func() {
 		if running {
 			_ = svc.Cancel(chatID)
@@ -99,6 +112,9 @@ func (w *Workbench) aiCanConnect() bool {
 func (w *Workbench) aiOnAgentsResolved() {
 	if w.aiOpen && w.ai.chat == nil {
 		w.aiMaybeAutoConnect()
+		if w.ai.chat == nil && w.ai.pendingSend != nil {
+			w.aiRestorePendingSendToDraft()
+		}
 	}
 }
 
@@ -122,6 +138,8 @@ func (w *Workbench) aiMaybeAutoConnect() {
 
 // aiNewChat starts a fresh conversation with the currently preferred ready agent.
 func (w *Workbench) aiNewChat() {
+	w.aiCloseHistory()
+	w.aiRestorePendingSendToDraft()
 	w.aiOpen = true
 	if !w.aiCanConnect() {
 		return
@@ -138,6 +156,8 @@ func (w *Workbench) aiNewChat() {
 
 // aiSelectAgent switches to the chosen ready agent and starts a fresh chat.
 func (w *Workbench) aiSelectAgent(agentID string) {
+	w.aiCloseHistory()
+	w.aiRestorePendingSendToDraft()
 	w.ai.selectedAgentID = agentID
 	if !w.aiCanConnect() {
 		return
@@ -169,6 +189,50 @@ func (w *Workbench) aiStartChat(agent agents.Agent) {
 	}()
 }
 
+// aiResumeSession resumes an existing conversation chosen from history.
+func (w *Workbench) aiResumeSession(agent agents.Agent, sessionID, title string) {
+	w.aiCloseHistory()
+	if !w.aiCanConnect() || sessionID == "" {
+		return
+	}
+	if cur := w.ai.chat; cur != nil && cur.agent.ID == agent.ID && cur.info.SessionID == sessionID &&
+		(cur.status == aiChatReady || cur.status == aiChatRunning) {
+		w.ai.focusInput = true
+		return
+	}
+	w.aiRestorePendingSendToDraft()
+	w.aiStartResume(agent, sessionID, title)
+	w.ai.focusInput = true
+}
+
+// aiStartResume detaches the active chat, closes it synchronously before
+// calling Service.Resume, and replays history through Transcript.Apply.
+func (w *Workbench) aiStartResume(agent agents.Agent, sessionID, fallbackTitle string) {
+	ws, ok := w.aiWorkspace()
+	if !ok || !w.aiCanConnect() || sessionID == "" {
+		return
+	}
+	oldSvc, oldChatID, oldRunning := w.detachActiveAIChat()
+	gen := w.ai.gen
+	ctx := w.ai.ensureOpContext(w.ctx)
+	svc := w.aiService()
+	chat := newAIChatSession(agent)
+	chat.firstPrompt = fallbackTitle
+	w.ai.chat = chat
+	go func() {
+		if oldSvc != nil && oldChatID != "" {
+			if oldRunning {
+				_ = oldSvc.Cancel(oldChatID)
+			}
+			oldSvc.CloseChat(oldChatID)
+		}
+		info, err := svc.Resume(ctx, agent, ws, sessionID)
+		w.updateLive(func() {
+			w.aiFinishOpen(gen, svc, agent, info, err)
+		})
+	}()
+}
+
 // aiReconnect resumes the disconnected conversation when loadSession is
 // supported, or opens a fresh conversation otherwise.
 func (w *Workbench) aiReconnect() {
@@ -181,23 +245,7 @@ func (w *Workbench) aiReconnect() {
 		w.aiStartChat(chat.agent)
 		return
 	}
-	ws, ok := w.aiWorkspace()
-	if !ok {
-		return
-	}
-	agent := chat.agent
-	sessionID := chat.info.SessionID
-	w.closeActiveAIChat()
-	gen := w.ai.gen
-	ctx := w.ai.ensureOpContext(w.ctx)
-	svc := w.aiService()
-	w.ai.chat = newAIChatSession(agent)
-	go func() {
-		info, err := svc.Resume(ctx, agent, ws, sessionID)
-		w.updateLive(func() {
-			w.aiFinishOpen(gen, svc, agent, info, err)
-		})
-	}()
+	w.aiStartResume(chat.agent, chat.info.SessionID, chat.firstPrompt)
 }
 
 func (w *Workbench) aiFinishOpen(gen uint64, svc *agents.Service, agent agents.Agent, info agents.ChatInfo, err error) {
@@ -209,8 +257,18 @@ func (w *Workbench) aiFinishOpen(gen uint64, svc *agents.Service, agent agents.A
 		return
 	}
 	if err == nil {
+		if w.ai.chat != nil && w.ai.chat.transcript != nil && len(w.ai.chat.transcript.Entries) > 0 && w.ai.chat.sentCount == 0 {
+			w.ai.chat.sentCount = 1
+		}
+		if pending := w.ai.pendingSend; pending != nil {
+			w.ai.pendingSend = nil
+			if !w.aiSendWithRefs(pending.text, pending.refs, false) {
+				w.aiRestorePromptToDraft(pending.text, pending.refs)
+			}
+		}
 		return
 	}
+	w.aiRestorePendingSendToDraft()
 	chat := w.ai.chat
 	var authErr *agents.AuthRequiredError
 	if errors.As(err, &authErr) && authErr != nil {
@@ -220,6 +278,10 @@ func (w *Workbench) aiFinishOpen(gen uint64, svc *agents.Service, agent agents.A
 		return
 	}
 	chat.status = aiChatError
+	if errors.Is(err, acp.ErrNotSupported) {
+		chat.errMsg = locales.AiHistoryLoadUnsupported()
+		return
+	}
 	chat.errMsg = err.Error()
 }
 
@@ -299,15 +361,21 @@ func (w *Workbench) aiFocusInput() {
 // aiSend sends the current draft text and attached references to the active
 // conversation. Returns true if a send was started (so callers clear draft).
 func (w *Workbench) aiSend(text string) bool {
+	return w.aiSendWithRefs(text, w.ai.refs, true)
+}
+
+// aiSendWithRefs sends text along with refs to the active ready conversation.
+// When clearComposer is true, the composer draft and reference chips are cleared.
+func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer bool) bool {
 	chat := w.ai.chat
 	if chat == nil || chat.status != aiChatReady || chat.info.ID == "" {
 		return false
 	}
 	trimmed := strings.TrimSpace(text)
-	if trimmed == "" && len(w.ai.refs) == 0 {
+	if trimmed == "" && len(refs) == 0 {
 		return false
 	}
-	refs := slices.Clone(w.ai.refs)
+	refs = slices.Clone(refs)
 	// Snapshot open buffers for referenced files on the main thread before
 	// leaving for the background goroutine that invokes agents.Blocks.
 	snapshots := make(map[string]string, len(refs))
@@ -318,8 +386,11 @@ func (w *Workbench) aiSend(text string) bool {
 			}
 		}
 	}
-	w.ai.draft = ""
-	w.ai.refs = nil
+	if clearComposer {
+		w.ai.draft = ""
+		w.ai.refs = nil
+		w.aiCloseCompletion()
+	}
 	if chat.firstPrompt == "" {
 		chat.firstPrompt = aiFirstPromptSummary(trimmed, refs, w.aiRootPath())
 	}
@@ -422,6 +493,7 @@ func (w *Workbench) aiCancel() {
 		return
 	}
 	if chat.status == aiChatConnecting {
+		w.aiRestorePendingSendToDraft()
 		w.closeActiveAIChat()
 		return
 	}
@@ -542,23 +614,8 @@ func (w *Workbench) aiRecordChatHistory(chat *aiChatSession) {
 		Root:      root,
 		UpdatedAt: time.Now(),
 	}
-	indexPath := filepath.Join(w.opts.UserData, "ai", "chats.json")
 	go func() {
-		w.ai.chatIndexMu.Lock()
-		idx := w.ai.chatIndex
-		if idx == nil && !w.ai.chatIndexTried {
-			w.ai.chatIndexTried = true
-			opened, err := agents.OpenChatIndex(indexPath)
-			if err != nil {
-				slog.Warn("open AI chat index", "path", indexPath, "error", err)
-				w.updateLive(func() {
-					w.logf(outputApp, true, locales.AiChatIndexOpenFailed(err.Error()))
-				})
-			}
-			w.ai.chatIndex = opened
-			idx = opened
-		}
-		w.ai.chatIndexMu.Unlock()
+		idx, _ := w.aiChatIndex()
 		if idx == nil {
 			return
 		}
@@ -584,43 +641,7 @@ func (w *Workbench) aiAddCurrentFileRef() {
 // aiCurrentEditorRef builds a RefSelection (when the active editor has a
 // non-empty selection) or RefFile for the active text editor tab.
 func (w *Workbench) aiCurrentEditorRef() (agents.Ref, bool) {
-	t := w.activeTab()
-	if t == nil || t.kind != kindText || t.path == "" || t.st == nil || t.st.Buffer == nil {
-		return agents.Ref{}, false
-	}
-	buf := t.st.Buffer
-	var parts []string
-	minLine := buf.LineCount()
-	maxLine := 0
-	hasSel := false
-	for _, sel := range t.st.Selections() {
-		if sel.Anchor == sel.Head {
-			continue
-		}
-		startOff, endOff := min(sel.Anchor, sel.Head), max(sel.Anchor, sel.Head)
-		lo, hi := buf.Pos(startOff), buf.Pos(endOff)
-		endLine := hi.Line + 1
-		if hi.Col == 0 && hi.Line > lo.Line {
-			endLine--
-		}
-		minLine = min(minLine, lo.Line+1)
-		maxLine = max(maxLine, endLine)
-		parts = append(parts, buf.Slice(startOff, endOff))
-		hasSel = true
-	}
-	if hasSel {
-		if maxLine < minLine {
-			maxLine = minLine
-		}
-		return agents.Ref{
-			Kind:      agents.RefSelection,
-			Path:      t.path,
-			StartLine: minLine,
-			EndLine:   maxLine,
-			Text:      strings.Join(parts, "\n"),
-		}, true
-	}
-	return agents.Ref{Kind: agents.RefFile, Path: t.path}, true
+	return aiEditorRef(w.activeTab())
 }
 
 func (w *Workbench) aiRootPath() string {
@@ -643,6 +664,10 @@ func (w *Workbench) aiOpenLocation(path string, line int) {
 	target = filepath.Clean(target)
 	if !inside(target, w.ws.Root()) {
 		w.toast(locales.WorkspacePathOutside())
+		return
+	}
+	if w.isDir(target) {
+		w.revealPath(target)
 		return
 	}
 	t := w.openFile(target, false)

@@ -186,6 +186,7 @@ var (
 // AI chat.
 var (
 	NewChat   = load("square-pen")
+	History   = load("history")
 	Send      = load("arrow-up")
 	Stop      = load("square")
 	ArrowDown = load("arrow-down")

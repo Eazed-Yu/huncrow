@@ -165,6 +165,8 @@ func (w *Workbench) gitChangeItemsMenu(items []gitChangeItem) []menuEntry {
 		}},
 		menuEntry{Icon: icons.Discard, Label: locales.GitRollbackMenu(), Shortcut: w.shortcut("git.rollbackChanges").Text, Danger: true, Disabled: rollbackBusy || !cap.rollback, Do: func() { w.rollbackGitChangeItems(items) }},
 		menuEntry{Sep: true},
+		w.aiGitChangesMenuEntry(items),
+		menuEntry{Sep: true},
 		menuEntry{Icon: icons.Copy, Label: locales.ActionCopyPath(), Disabled: len(items) == 0, Do: func() { w.copyGitChangeItemPaths(items, true) }},
 		menuEntry{Icon: icons.Copy, Label: locales.ActionCopyRelativePath(), Disabled: len(items) == 0, Do: func() { w.copyGitChangeItemPaths(items, false) }},
 		menuEntry{Icon: icons.Files, Label: locales.ActionRevealInFiles(), Disabled: !cap.reveal, Do: func() { w.revealGitChangeItems(items) }},

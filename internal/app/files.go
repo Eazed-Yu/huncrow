@@ -502,6 +502,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 	return []menuEntry{
 		w.treeGitMenu(path, w.isDir(path)),
 		{Sep: true},
+		w.aiTreeRowMenuEntry(path),
+		{Sep: true},
 		{
 			Icon:  icons.NewFile,
 			Label: locales.ActionNewFile(),
@@ -556,6 +558,8 @@ func (w *Workbench) treeRowMenuEntries(path string) []menuEntry {
 func (w *Workbench) treeRootMenuEntries(root string) []menuEntry {
 	return []menuEntry{
 		w.treeGitMenu(root, true),
+		{Sep: true},
+		w.aiTreeRootMenuEntry(root),
 		{Sep: true},
 		{
 			Icon:  icons.NewFile,

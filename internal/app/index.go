@@ -122,6 +122,7 @@ func (w *Workbench) runIndex(ctx context.Context, fi *fileIndex) {
 			}
 			fi.ready, fi.failed = true, err != nil
 			w.omniIndexed()
+			w.aiCompIndexed()
 		})
 	}
 	refresh()
@@ -144,6 +145,7 @@ func (w *Workbench) runIndex(ctx context.Context, fi *fileIndex) {
 			w.update(func() {
 				if w.index == fi {
 					w.omniIndexed()
+					w.aiCompIndexed()
 				}
 			})
 		}

@@ -153,6 +153,8 @@ var actionDefaults = [...]struct {
 	{"ai.cancel", platformKeys{{"escape"}, {"escape"}}, platformKeys{{"escape"}, {"escape"}}, aiInputFocus, false},
 	{"ai.newChat", platformKeys{}, platformKeys{}, "", false},
 	{"ai.focusInput", platformKeys{}, platformKeys{}, "", false},
+	{"ai.addToChat", platformKeys{}, platformKeys{}, "", false},
+	{"ai.history", platformKeys{}, platformKeys{}, "", false},
 
 	{"onboarding.show", platformKeys{}, platformKeys{}, "", false},
 	{"import.vscode", platformKeys{}, platformKeys{}, "", false},

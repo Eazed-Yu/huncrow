@@ -47,6 +47,8 @@ func (w *Workbench) commands() map[string]func() {
 		"ai.cancel":             w.aiCancel,
 		"ai.newChat":            w.aiNewChat,
 		"ai.focusInput":         w.aiFocusInput,
+		"ai.addToChat":          w.aiAddCurrentFileRef,
+		"ai.history":            w.aiOpenHistoryCommand,
 		"panel.left":            func() { w.leftOpen = !w.leftOpen },
 		"panel.bottom": func() {
 			w.bottomOpen = !w.bottomOpen
