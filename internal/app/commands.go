@@ -5,6 +5,7 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 
+	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/keymap"
 )
 
@@ -67,26 +68,28 @@ func (w *Workbench) commands() map[string]func() {
 		"git.openCommitOnHosting":  w.openGitCommitOnHosting,
 		"git.createPullRequest":    w.createGitPullRequest,
 
-		"git.focusCommit":       w.focusGitCommit,
-		"git.push":              func() { w.openPushForm("", false) },
-		"git.update":            func() { w.updateGit(false) },
-		"git.rollback":          w.rollbackGit,
-		"git.nextChange":        func() { w.navigateGitChange(editor.NextHunk) },
-		"git.prevChange":        func() { w.navigateGitChange(editor.PreviousHunk) },
-		"git.stageHunk":         func() { w.gitCaretChange(w.stageGutterChange) },
-		"git.showLineDiff":      func() { w.gitCaretChange(w.openGutterChange) },
-		"git.quickMenu":         w.openGitQuickMenu,
-		"git.branches":          w.toggleBranches,
-		actionGitSwitchRepo:     func() { w.openRepoPicker(false) },
-		"git.updateWithOptions": func() { w.updateGit(true) },
-		"git.stash":             func() { w.openStashForm(nil) },
-		"git.merge":             w.openMergeForm,
-		"git.manageRemotes":     w.openRemotesForm,
-		"git.clone":             w.openCloneForm,
-		"git.worktrees":         w.openWorktreesForm,
-		"git.fetch":             func() { w.runRemote(remoteFetch) },
-		"git.pull":              func() { w.runRemote(remotePull) },
-		"git.newBranch":         func() { w.openBranchForm("", "") },
+		"git.focusCommit":         w.focusGitCommit,
+		"git.push":                func() { w.openPushForm("", false) },
+		"git.update":              func() { w.updateGit(false) },
+		"git.rollback":            w.rollbackGit,
+		"git.nextChange":          func() { w.navigateGitChange(editor.NextHunk) },
+		"git.prevChange":          func() { w.navigateGitChange(editor.PreviousHunk) },
+		"git.stageHunk":           func() { w.gitCaretChange(w.stageGutterChange) },
+		"git.showLineDiff":        func() { w.gitCaretChange(w.openGutterChange) },
+		"git.quickMenu":           w.openGitQuickMenu,
+		"git.branches":            w.toggleBranches,
+		actionGitSwitchRepo:       func() { w.openRepoPicker(false) },
+		actionGitUpdateSubmodules: func() { w.runSubmoduleUpdate(gitx.SubmoduleUpdateOptions{Init: true, Recursive: true}) },
+		actionGitSyncSubmodules:   func() { w.runSubmoduleSync(nil, true) },
+		"git.updateWithOptions":   func() { w.updateGit(true) },
+		"git.stash":               func() { w.openStashForm(nil) },
+		"git.merge":               w.openMergeForm,
+		"git.manageRemotes":       w.openRemotesForm,
+		"git.clone":               w.openCloneForm,
+		"git.worktrees":           w.openWorktreesForm,
+		"git.fetch":               func() { w.runRemote(remoteFetch) },
+		"git.pull":                func() { w.runRemote(remotePull) },
+		"git.newBranch":           func() { w.openBranchForm("", "") },
 		"git.submitPush": func() {
 			if w.form != nil && w.form.modSubmit && w.ask == nil {
 				w.form.trySubmit()

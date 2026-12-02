@@ -24,6 +24,7 @@ type gitCloneForm struct {
 	source, parent, name, branch, depth string
 	suggested, lastSource, authLine     string
 	picking                             bool
+	recurseSubmodules                   bool
 }
 
 func cloneDirName(source string) string {
@@ -80,7 +81,7 @@ func (s *gitCloneForm) validateDepth() string {
 }
 
 func (w *Workbench) openCloneForm() {
-	s := &gitCloneForm{}
+	s := &gitCloneForm{recurseSubmodules: !w.cloneSkipSubmodules}
 	if w.ws != nil {
 		s.parent = filepath.Dir(w.ws.Root())
 	}
@@ -104,6 +105,17 @@ func (w *Workbench) openCloneForm() {
 		d.field(c, p, "clone-directory", locales.GitCloneDirectory(), &s.name, false)
 		d.field(c, p, "clone-branch", locales.GitCloneBranch(), &s.branch, false)
 		d.field(c, p, "clone-depth", locales.GitCloneDepth(), &s.depth, false, locales.GitCloneDepthExample())
+		ui.Row(c.Key("clone-submodules-row")).Height(theme.ButtonHeight).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
+			color := p.Text
+			if d.running {
+				color = p.Text3
+			}
+			label := locales.GitCloneRecurseSubmodules()
+			ui.Text(c, label).FontSize(theme.FontUI).TextColor(color).Grow(1).MinWidth(0)
+			sw := setButtonDisabled(ui.Switch(c.Key("clone-submodules"), &s.recurseSubmodules).Label(label), d.running)
+			sw.OnShortcut(0, ui.KeyEnter, d.trySubmit)
+			sw.OnChange(func() { w.cloneSkipSubmodules = !s.recurseSubmodules })
+		})
 		if s.authLine != "" && !d.running {
 			ui.Text(c, s.authLine).FontSize(theme.FontSmall).TextColor(p.Text2).Selectable()
 			IconButton{Icon: icons.Copy, Label: locales.ActionCopyCommand()}.Build(c.Key("clone-copy-command")).
@@ -152,8 +164,12 @@ func (w *Workbench) chooseGitDirectory(d *formDialog, value *string, picking *bo
 func (w *Workbench) runClone(d *formDialog, s *gitCloneForm) {
 	source := strings.TrimSpace(s.source)
 	dir := filepath.Join(strings.TrimSpace(s.parent), strings.TrimSpace(s.name))
-	o := gitx.CloneOptions{Branch: strings.TrimSpace(s.branch)}
+	o := gitx.CloneOptions{
+		Branch:            strings.TrimSpace(s.branch),
+		RecurseSubmodules: s.recurseSubmodules,
+	}
 	o.Depth, _ = strconv.Atoi(strings.TrimSpace(s.depth))
+	w.cloneSkipSubmodules = !s.recurseSubmodules
 	d.err, s.authLine, d.progress, d.running = "", "", locales.GitCloneRunning(), true
 	d.generation++
 	gen := d.generation
@@ -209,6 +225,12 @@ func cloneTerminalLine(source, dir string, o gitx.CloneOptions, shell string) st
 	}
 	if o.Depth > 0 {
 		args = append(args, "--no-local", "--depth="+strconv.Itoa(o.Depth))
+	}
+	if o.RecurseSubmodules {
+		args = append(args, "--recurse-submodules")
+		if o.Depth > 0 {
+			args = append(args, "--shallow-submodules")
+		}
 	}
 	return shellLine(append(args, "--", source, dir), shell)
 }

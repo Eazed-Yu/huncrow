@@ -22015,3 +22015,299 @@ func OutputGitRepoSwitched(name string) string { return In(i18n.Locale()).Output
 func (msgs Messages) OutputGitRepoSwitched(name string) string {
 	return Catalog.Format(msgs.locale, "outputGitRepoSwitched", map[string]any{"name": name})
 }
+
+// GitSubmoduleTagCommitChanged says "New commits"
+// in the language the app shows.
+//
+// Status tag on a submodule row in the Git changes list when its
+// checked-out commit differs from the recorded commit.
+func GitSubmoduleTagCommitChanged() string { return In(i18n.Locale()).GitSubmoduleTagCommitChanged() }
+
+// GitSubmoduleTagCommitChanged says "New commits"
+// in the language of msgs.
+//
+// Status tag on a submodule row in the Git changes list when its
+// checked-out commit differs from the recorded commit.
+func (msgs Messages) GitSubmoduleTagCommitChanged() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleTagCommitChanged", nil)
+}
+
+// GitSubmoduleTagModified says "Modified"
+// in the language the app shows.
+//
+// Status tag on a submodule row in the Git changes list when tracked files
+// inside the submodule are modified.
+func GitSubmoduleTagModified() string { return In(i18n.Locale()).GitSubmoduleTagModified() }
+
+// GitSubmoduleTagModified says "Modified"
+// in the language of msgs.
+//
+// Status tag on a submodule row in the Git changes list when tracked files
+// inside the submodule are modified.
+func (msgs Messages) GitSubmoduleTagModified() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleTagModified", nil)
+}
+
+// GitSubmoduleTagUntracked says "Untracked files"
+// in the language the app shows.
+//
+// Status tag on a submodule row in the Git changes list when untracked
+// files exist inside the submodule.
+func GitSubmoduleTagUntracked() string { return In(i18n.Locale()).GitSubmoduleTagUntracked() }
+
+// GitSubmoduleTagUntracked says "Untracked files"
+// in the language of msgs.
+//
+// Status tag on a submodule row in the Git changes list when untracked
+// files exist inside the submodule.
+func (msgs Messages) GitSubmoduleTagUntracked() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleTagUntracked", nil)
+}
+
+// GitSubmoduleOpenRepo says "Open Submodule Repository"
+// in the language the app shows.
+//
+// Context menu action on a submodule row to switch the Git panel to that
+// submodule repository.
+func GitSubmoduleOpenRepo() string { return In(i18n.Locale()).GitSubmoduleOpenRepo() }
+
+// GitSubmoduleOpenRepo says "Open Submodule Repository"
+// in the language of msgs.
+//
+// Context menu action on a submodule row to switch the Git panel to that
+// submodule repository.
+func (msgs Messages) GitSubmoduleOpenRepo() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleOpenRepo", nil)
+}
+
+// GitSubmoduleUpdateOne says "Update Submodule"
+// in the language the app shows.
+//
+// Context menu action to initialize and update selected submodule(s)
+// recursively.
+func GitSubmoduleUpdateOne() string { return In(i18n.Locale()).GitSubmoduleUpdateOne() }
+
+// GitSubmoduleUpdateOne says "Update Submodule"
+// in the language of msgs.
+//
+// Context menu action to initialize and update selected submodule(s)
+// recursively.
+func (msgs Messages) GitSubmoduleUpdateOne() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleUpdateOne", nil)
+}
+
+// GitSubmoduleSyncURL says "Sync Submodule URL"
+// in the language the app shows.
+//
+// Context menu action to synchronize submodule URL configuration from
+// .gitmodules.
+func GitSubmoduleSyncURL() string { return In(i18n.Locale()).GitSubmoduleSyncURL() }
+
+// GitSubmoduleSyncURL says "Sync Submodule URL"
+// in the language of msgs.
+//
+// Context menu action to synchronize submodule URL configuration from
+// .gitmodules.
+func (msgs Messages) GitSubmoduleSyncURL() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleSyncURL", nil)
+}
+
+// GitSubmoduleUninitializedHint says "{count, plural, one {# submodule is uninitialized} other {# submodules are uninitialized}}"
+// in the language the app shows.
+//
+// Banner message in the Git panel when uninitialized submodules exist.
+func GitSubmoduleUninitializedHint(count int) string {
+	return In(i18n.Locale()).GitSubmoduleUninitializedHint(count)
+}
+
+// GitSubmoduleUninitializedHint says "{count, plural, one {# submodule is uninitialized} other {# submodules are uninitialized}}"
+// in the language of msgs.
+//
+// Banner message in the Git panel when uninitialized submodules exist.
+func (msgs Messages) GitSubmoduleUninitializedHint(count int) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleUninitializedHint", map[string]any{"count": count})
+}
+
+// GitSubmoduleOutOfDateHint says "{count, plural, one {# submodule differs from the recorded commit} other {# submodules differ from the recorded commit}}"
+// in the language the app shows.
+//
+// Banner message in the Git panel when checked-out submodules differ from
+// recorded commits.
+func GitSubmoduleOutOfDateHint(count int) string {
+	return In(i18n.Locale()).GitSubmoduleOutOfDateHint(count)
+}
+
+// GitSubmoduleOutOfDateHint says "{count, plural, one {# submodule differs from the recorded commit} other {# submodules differ from the recorded commit}}"
+// in the language of msgs.
+//
+// Banner message in the Git panel when checked-out submodules differ from
+// recorded commits.
+func (msgs Messages) GitSubmoduleOutOfDateHint(count int) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleOutOfDateHint", map[string]any{"count": count})
+}
+
+// GitSubmoduleBothHint says "{uninitialized, plural, one {# submodule is uninitialized} other {# submodules are uninitialized}}, {outOfDate} out o…"
+// in the language the app shows.
+//
+// Banner message in the Git panel when both uninitialized and out-of-date
+// submodules exist.
+func GitSubmoduleBothHint(uninitialized int, outOfDate int) string {
+	return In(i18n.Locale()).GitSubmoduleBothHint(uninitialized, outOfDate)
+}
+
+// GitSubmoduleBothHint says "{uninitialized, plural, one {# submodule is uninitialized} other {# submodules are uninitialized}}, {outOfDate} out o…"
+// in the language of msgs.
+//
+// Banner message in the Git panel when both uninitialized and out-of-date
+// submodules exist.
+func (msgs Messages) GitSubmoduleBothHint(uninitialized int, outOfDate int) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleBothHint", map[string]any{"uninitialized": uninitialized, "outOfDate": outOfDate})
+}
+
+// GitSubmoduleInitAndUpdate says "Initialize and Update"
+// in the language the app shows.
+//
+// Primary button on the submodule notice to initialize and update
+// submodules recursively.
+func GitSubmoduleInitAndUpdate() string { return In(i18n.Locale()).GitSubmoduleInitAndUpdate() }
+
+// GitSubmoduleInitAndUpdate says "Initialize and Update"
+// in the language of msgs.
+//
+// Primary button on the submodule notice to initialize and update
+// submodules recursively.
+func (msgs Messages) GitSubmoduleInitAndUpdate() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleInitAndUpdate", nil)
+}
+
+// GitSubmoduleUpdateAction says "Update Submodules"
+// in the language the app shows.
+//
+// Primary button on the submodule notice to update out-of-date submodules.
+func GitSubmoduleUpdateAction() string { return In(i18n.Locale()).GitSubmoduleUpdateAction() }
+
+// GitSubmoduleUpdateAction says "Update Submodules"
+// in the language of msgs.
+//
+// Primary button on the submodule notice to update out-of-date submodules.
+func (msgs Messages) GitSubmoduleUpdateAction() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleUpdateAction", nil)
+}
+
+// GitSubmoduleUpdating says "Updating submodules…"
+// in the language the app shows.
+//
+// Progress text shown in the branch card while updating submodules.
+func GitSubmoduleUpdating() string { return In(i18n.Locale()).GitSubmoduleUpdating() }
+
+// GitSubmoduleUpdating says "Updating submodules…"
+// in the language of msgs.
+//
+// Progress text shown in the branch card while updating submodules.
+func (msgs Messages) GitSubmoduleUpdating() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleUpdating", nil)
+}
+
+// GitSubmoduleUpdated says "Submodules updated."
+// in the language the app shows.
+//
+// Toast shown after submodules are successfully updated.
+func GitSubmoduleUpdated() string { return In(i18n.Locale()).GitSubmoduleUpdated() }
+
+// GitSubmoduleUpdated says "Submodules updated."
+// in the language of msgs.
+//
+// Toast shown after submodules are successfully updated.
+func (msgs Messages) GitSubmoduleUpdated() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleUpdated", nil)
+}
+
+// GitSubmoduleSynced says "Submodule URLs synced."
+// in the language the app shows.
+//
+// Toast shown after submodule URLs are successfully synchronized.
+func GitSubmoduleSynced() string { return In(i18n.Locale()).GitSubmoduleSynced() }
+
+// GitSubmoduleSynced says "Submodule URLs synced."
+// in the language of msgs.
+//
+// Toast shown after submodule URLs are successfully synchronized.
+func (msgs Messages) GitSubmoduleSynced() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleSynced", nil)
+}
+
+// GitSubmoduleWriteInProgress says "Another Git write operation is in progress."
+// in the language the app shows.
+//
+// Tooltip explaining why submodule update actions are disabled while
+// another Git write operation runs.
+func GitSubmoduleWriteInProgress() string { return In(i18n.Locale()).GitSubmoduleWriteInProgress() }
+
+// GitSubmoduleWriteInProgress says "Another Git write operation is in progress."
+// in the language of msgs.
+//
+// Tooltip explaining why submodule update actions are disabled while
+// another Git write operation runs.
+func (msgs Messages) GitSubmoduleWriteInProgress() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleWriteInProgress", nil)
+}
+
+// GitSubmoduleRepoUnavailable says "Submodule repository is not available."
+// in the language the app shows.
+//
+// Toast shown when trying to switch to a submodule that is not present in
+// discovered repositories.
+func GitSubmoduleRepoUnavailable() string { return In(i18n.Locale()).GitSubmoduleRepoUnavailable() }
+
+// GitSubmoduleRepoUnavailable says "Submodule repository is not available."
+// in the language of msgs.
+//
+// Toast shown when trying to switch to a submodule that is not present in
+// discovered repositories.
+func (msgs Messages) GitSubmoduleRepoUnavailable() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleRepoUnavailable", nil)
+}
+
+// GitUpdateSubmodules says "Update Submodules"
+// in the language the app shows.
+//
+// Command label for updating all Git submodules recursively.
+func GitUpdateSubmodules() string { return In(i18n.Locale()).GitUpdateSubmodules() }
+
+// GitUpdateSubmodules says "Update Submodules"
+// in the language of msgs.
+//
+// Command label for updating all Git submodules recursively.
+func (msgs Messages) GitUpdateSubmodules() string {
+	return Catalog.Format(msgs.locale, "gitUpdateSubmodules", nil)
+}
+
+// GitSyncSubmodules says "Sync Submodules"
+// in the language the app shows.
+//
+// Command label for synchronizing all Git submodule URLs.
+func GitSyncSubmodules() string { return In(i18n.Locale()).GitSyncSubmodules() }
+
+// GitSyncSubmodules says "Sync Submodules"
+// in the language of msgs.
+//
+// Command label for synchronizing all Git submodule URLs.
+func (msgs Messages) GitSyncSubmodules() string {
+	return Catalog.Format(msgs.locale, "gitSyncSubmodules", nil)
+}
+
+// GitCloneRecurseSubmodules says "Also clone submodules"
+// in the language the app shows.
+//
+// Switch label in the Clone Repository dialog to clone submodules
+// recursively.
+func GitCloneRecurseSubmodules() string { return In(i18n.Locale()).GitCloneRecurseSubmodules() }
+
+// GitCloneRecurseSubmodules says "Also clone submodules"
+// in the language of msgs.
+//
+// Switch label in the Clone Repository dialog to clone submodules
+// recursively.
+func (msgs Messages) GitCloneRecurseSubmodules() string {
+	return Catalog.Format(msgs.locale, "gitCloneRecurseSubmodules", nil)
+}

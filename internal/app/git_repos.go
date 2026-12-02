@@ -278,6 +278,7 @@ func (w *Workbench) stopRepoDiscovery() {
 // repository if it still exists, otherwise selects the next best repository.
 func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 	g := &w.git
+	prev := g.discovery
 	g.discovery = disc
 	if len(disc.Repos) == 0 {
 		w.repoPicker.open = false
@@ -291,6 +292,9 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 					t.baseHead = ""
 				}
 			}
+		}
+		if g.repo != nil && g.ctx != nil && discoverySubmodulesChanged(prev, disc) {
+			w.loadSubmodules()
 		}
 		return
 	}

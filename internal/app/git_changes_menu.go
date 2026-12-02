@@ -41,8 +41,37 @@ func (w *Workbench) changeRowMenu(row gitChangeRow) []menuEntry {
 func (w *Workbench) gitChangeMenu(files []gitx.FileStatus) []menuEntry {
 	cap := gitCapabilities(files)
 	busy := w.git.busy
-	entries := w.gitConflictMenu(files)
-	if len(entries) > 0 {
+	writeBlocked := w.git.writeBlocked()
+	var entries []menuEntry
+	if subPaths := submodulePathsFromFiles(files); len(subPaths) > 0 {
+		if len(files) == 1 && files[0].Submodule {
+			sub := files[0]
+			entries = append(entries, menuEntry{
+				Icon:  icons.Repo,
+				Label: locales.GitSubmoduleOpenRepo(),
+				Do:    func() { w.openSubmoduleRepo(sub) },
+			})
+		}
+		entries = append(entries,
+			menuEntry{
+				Icon:     icons.Pull,
+				Label:    locales.GitSubmoduleUpdateOne(),
+				Disabled: writeBlocked,
+				Do: func() {
+					w.runSubmoduleUpdate(gitx.SubmoduleUpdateOptions{Paths: subPaths, Init: true, Recursive: true})
+				},
+			},
+			menuEntry{
+				Icon:     icons.Sync,
+				Label:    locales.GitSubmoduleSyncURL(),
+				Disabled: writeBlocked,
+				Do:       func() { w.runSubmoduleSync(subPaths, true) },
+			},
+			menuEntry{Sep: true},
+		)
+	}
+	if conflicts := w.gitConflictMenu(files); len(conflicts) > 0 {
+		entries = append(entries, conflicts...)
 		entries = append(entries, menuEntry{Sep: true})
 	}
 	return append(entries,
@@ -120,7 +149,18 @@ func (w *Workbench) toggleSelectedGitChanges() {
 }
 
 func (w *Workbench) showGitChangeDiffs(files []gitx.FileStatus) {
+	if len(files) == 1 && files[0].Submodule {
+		if files[0].Conflict {
+			w.openMergeConflict(files[0].Path)
+		} else {
+			w.openSubmoduleRepo(files[0])
+		}
+		return
+	}
 	for _, f := range files {
+		if f.Submodule {
+			continue
+		}
 		w.openGitFileDiff(f)
 		if len(files) > 1 {
 			w.pinGitFileDiff(f)
@@ -129,7 +169,18 @@ func (w *Workbench) showGitChangeDiffs(files []gitx.FileStatus) {
 }
 
 func (w *Workbench) openGitChangeFiles(files []gitx.FileStatus) {
+	if len(files) == 1 && files[0].Submodule {
+		if files[0].Conflict {
+			w.openMergeConflict(files[0].Path)
+		} else {
+			w.openSubmoduleRepo(files[0])
+		}
+		return
+	}
 	for _, f := range files {
+		if f.Submodule {
+			continue
+		}
 		w.openGitChangeFile(f)
 	}
 }

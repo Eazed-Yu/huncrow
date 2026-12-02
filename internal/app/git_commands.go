@@ -159,6 +159,16 @@ func (w *Workbench) gitOperationMenuEntries() []menuEntry {
 		w.gitMenuAction("git.manageRemotes", locales.GitManageRemotes(), icons.Remote),
 		w.gitMenuAction("git.worktrees", locales.GitWorktrees(), icons.Repo),
 		w.gitMenuAction("git.clone", locales.GitClone(), icons.Pull),
+		{Dynamic: func() []menuEntry {
+			if len(w.git.submodules) == 0 {
+				return nil
+			}
+			return []menuEntry{
+				{Sep: true},
+				w.gitMenuAction(actionGitUpdateSubmodules, locales.GitUpdateSubmodules(), icons.Pull),
+				w.gitMenuAction(actionGitSyncSubmodules, locales.GitSyncSubmodules(), icons.Sync),
+			}
+		}},
 	}
 }
 
@@ -258,6 +268,11 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		return !ready, ""
 	case actionGitSwitchRepo:
 		return w.ws == nil || w.trust.ctx == nil || !w.gitReady || len(g.discovery.Repos) == 0, ""
+	case actionGitUpdateSubmodules, actionGitSyncSubmodules:
+		if !ready || len(g.submodules) == 0 {
+			return true, ""
+		}
+		return g.submoduleActionDisabled()
 	}
 	return false, ""
 }

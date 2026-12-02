@@ -134,6 +134,7 @@ func (w *Workbench) gitView(c *ui.Context, p *theme.Palette) {
 		w.gitReposHintBar(c, p)
 		w.gitRepoRow(c, p)
 		w.branchCard(c, p)
+		w.gitSubmoduleHintBar(c, p)
 		w.gitOperationStrip(c, p, true)
 		w.gitSummary(c, p)
 		w.gitSections(c, p)

@@ -84,6 +84,8 @@ var actionNames = map[string]func() string{
 	"git.quickMenu":             locales.GitQuickMenu,
 	"git.branches":              func() string { return gitActionLabel(locales.GitBranchesMenu()) },
 	actionGitSwitchRepo:         func() string { return gitActionLabel(locales.GitSwitchRepoEllipsis()) },
+	actionGitUpdateSubmodules:   func() string { return gitActionLabel(locales.GitUpdateSubmodules()) },
+	actionGitSyncSubmodules:     func() string { return gitActionLabel(locales.GitSyncSubmodules()) },
 	"git.updateWithOptions":     func() string { return gitActionLabel(locales.GitUpdateOptions()) },
 	"git.stash":                 func() string { return gitActionLabel(locales.GitStashChanges()) },
 	"git.merge":                 func() string { return gitActionLabel(locales.GitMergeDialog()) },

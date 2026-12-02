@@ -273,8 +273,9 @@ type Workbench struct {
 	recoveryDialog   *gitRecoveryState
 	// branches is the branch picker's state; repoPicker is the Git repository
 	// switcher's state.
-	branches   branchPicker
-	repoPicker gitRepoPicker
+	branches            branchPicker
+	repoPicker          gitRepoPicker
+	cloneSkipSubmodules bool
 
 	// ask is a dialog asking to confirm an action, or telling of a
 	// failure.

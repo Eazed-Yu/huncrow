@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -107,6 +108,11 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChang
 	selected := g.changesSelection.paths[change.path] && !change.directory()
 	e := ui.ButtonBase(c).Row().Justify(ui.Start).Height(theme.GitRowHeight).Padding(0, theme.Space6, 0, theme.Space10).Gap(theme.Space6).
 		Radius(theme.RadiusS).FontSize(theme.FontUI).Cursor(ui.CursorPointer).Label(change.name).Selected(selected)
+	if !change.directory() && change.file.Submodule {
+		if tags := submoduleStateTags(change.file.SubmoduleState); len(tags) > 0 {
+			e.Description(strings.Join(tags, ", "))
+		}
+	}
 	if row.Hovered() || row.Pressed() {
 		e.Background(p.Hover)
 	}
@@ -132,9 +138,12 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChang
 	})
 	if e.DoubleClicked() && !change.directory() && click.mods == 0 {
 		click.opened = true
-		if change.file.Conflict {
+		switch {
+		case change.file.Conflict:
 			w.openMergeConflict(change.file.Path)
-		} else {
+		case change.file.Submodule:
+			w.openSubmoduleRepo(change.file)
+		default:
 			w.pinGitFileDiff(change.file)
 			w.openGitChangeFile(change.file)
 		}
@@ -170,9 +179,10 @@ func (w *Workbench) clickGitChange(change gitChangeRow, mods ui.Modifiers) {
 	toggle, extend := mods&mod != 0, mods&ui.Shift != 0
 	g.changesSelection.choose(paths, i, toggle, extend)
 	if !toggle && !extend {
-		if change.file.Conflict {
+		switch {
+		case change.file.Conflict:
 			w.openMergeConflict(change.file.Path)
-		} else {
+		case !change.file.Submodule:
 			w.openGitFileDiff(change.file)
 		}
 	}
@@ -207,7 +217,11 @@ func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChange
 	} else {
 		w.gitStageBox(c, p, row.name, checkOf(f), g.busy || g.pending[f.Path], func() { w.toggleStage(f) })
 	}
-	ui.Image(c, fileicons.Lookup(row.name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+	icon := fileicons.Lookup(row.name, false, false)
+	if f.Submodule {
+		icon = fileicons.Lookup("git", true, false)
+	}
+	ui.Image(c, icon).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 	color, secondary := markColor(p, mark.kind), p.Text3
 	if selected {
 		color, secondary = p.AccentText, p.AccentText
@@ -215,6 +229,9 @@ func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChange
 	title := ui.Text(c, row.name).TextColor(color).SingleLine().MinWidth(0).Shrink(1).MaxWidth(theme.TabTitleMax)
 	if !gitChangeHasWorktree(f) {
 		title.Strikethrough()
+	}
+	if f.Submodule {
+		submoduleTags(c, p, submoduleStateTags(f.SubmoduleState), selected)
 	}
 	if dir := path.Dir(f.Path); !g.changesTree && dir != "." {
 		ui.Text(c, dir).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().MinWidth(0).Shrink(1)

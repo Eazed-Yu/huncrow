@@ -78,6 +78,7 @@ const (
 	// remoteSync fetches, then pulls (fast-forward only).
 	remoteSync
 	remoteUpdate
+	remoteSubmoduleUpdate
 )
 
 // remoteOp is an exchange with the remote under way: its last line of
@@ -199,6 +200,16 @@ type gitState struct {
 	// status, head.
 	headRead bool
 	head     string
+
+	submodules         []gitx.Submodule
+	submodulesGen      uint64
+	submodulesCancel   context.CancelFunc
+	submodulesLoaded   bool
+	submodulesDirty    bool
+	submodulesHead     string
+	submodulesHasHead  bool
+	submodulesGitMod   string
+	submodulesEntrySig string
 
 	// pending are the files whose staging runs; busy tells that a
 	// commit, a discard, an undo or a checkout runs; remote is an
@@ -604,6 +615,7 @@ func (w *Workbench) setRepo(repo *gitx.Repo) {
 	w.watchGitDir(g.ctx, repo, g.sched)
 	w.syncGitAutoFetch()
 	w.loadEditorGitHosting()
+	w.loadSubmodules()
 	g.sched.Focused()
 	w.loadGitHistory(true)
 	if w.branches.open {
@@ -649,6 +661,18 @@ func (w *Workbench) closeRepo() {
 	w.gitGutter = nil
 	g.staged, g.tracked, g.conflicts = 0, 0, 0
 	g.headRead, g.head = false, ""
+	g.submodulesGen++
+	if g.submodulesCancel != nil {
+		g.submodulesCancel()
+		g.submodulesCancel = nil
+	}
+	g.submodules = nil
+	g.submodulesLoaded = false
+	g.submodulesDirty = false
+	g.submodulesHead = ""
+	g.submodulesHasHead = false
+	g.submodulesGitMod = ""
+	g.submodulesEntrySig = ""
 	g.pending = map[string]bool{}
 	g.busy, g.remote = false, nil
 	g.conflictList.ScrollTo(0, ui.Start)
@@ -759,6 +783,9 @@ func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
 		w.scheduleDiscoverRepos()
 	}
 	g := &w.git
+	if changesAffectGitmodules(g, changes) {
+		g.submodulesDirty = true
+	}
 	if g.sched == nil {
 		return
 	}
@@ -869,6 +896,7 @@ func (w *Workbench) refreshGit() {
 		w.git.historyDirty.Store(true)
 		s.GitDirChanged()
 	}
+	w.loadSubmodules()
 	w.loadGitHistory(true)
 	w.invalidateGitLog()
 }
@@ -925,6 +953,21 @@ func (w *Workbench) applyStatus(res statusResult) {
 	w.loadGitLineCounts()
 	w.loadGitStash()
 	w.gitRebaseStashReminder()
+	gitModSig := gitmodulesStatusSig(res.st.Files)
+	subSig := submoduleStatusSig(res.st.Files)
+	needSubmodules := g.submodulesDirty
+	if g.submodulesHasHead {
+		needSubmodules = needSubmodules || g.submodulesHead != res.st.Head ||
+			g.submodulesGitMod != gitModSig || g.submodulesEntrySig != subSig
+	}
+	g.submodulesHasHead = true
+	g.submodulesHead = res.st.Head
+	g.submodulesGitMod = gitModSig
+	g.submodulesEntrySig = subSig
+	if needSubmodules {
+		g.submodulesDirty = false
+		w.loadSubmodules()
+	}
 	if !g.headRead || g.head != res.st.Head {
 		g.headRead, g.head = true, res.st.Head
 		for _, t := range w.tabs {
@@ -1695,6 +1738,8 @@ func remoteRunning(kind remoteKind) string {
 	switch kind {
 	case remoteUpdate:
 		return locales.GitUpdating()
+	case remoteSubmoduleUpdate:
+		return locales.GitSubmoduleUpdating()
 	case remotePull:
 		return locales.GitPulling()
 	case remoteFetch:
