@@ -58,7 +58,7 @@ type rpcTestPeer struct {
 	w    *bufio.Writer
 }
 
-func newRPCPipe(t *testing.T, onNotification func(string, json.RawMessage)) (*rpcClient, rpcTestPeer) {
+func newRPCPipe(t *testing.T, onNotification func(string, json.RawMessage), configuration func() json.RawMessage) (*rpcClient, rpcTestPeer) {
 	t.Helper()
 	client, server := net.Pipe()
 	t.Cleanup(func() {
@@ -68,7 +68,7 @@ func newRPCPipe(t *testing.T, onNotification func(string, json.RawMessage)) (*rp
 	if err := server.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	return newRPC(client, client, onNotification), rpcTestPeer{server, bufio.NewReader(server), bufio.NewWriter(server)}
+	return newRPC(client, client, onNotification, configuration), rpcTestPeer{server, bufio.NewReader(server), bufio.NewWriter(server)}
 }
 
 func (p rpcTestPeer) send(t *testing.T, msg rpcMessage) {
@@ -100,7 +100,7 @@ func TestRPCMatchesOutOfOrderResponsesAndDispatchesNotifications(t *testing.T) {
 	notifications := make(chan string, 2)
 	client, server := newRPCPipe(t, func(method string, params json.RawMessage) {
 		notifications <- method + ":" + string(params)
-	})
+	}, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	first, err := client.beginCall(ctx, "first", nil)
@@ -141,7 +141,7 @@ func TestRPCMatchesOutOfOrderResponsesAndDispatchesNotifications(t *testing.T) {
 }
 
 func TestRPCServerRequestDefaults(t *testing.T) {
-	_, server := newRPCPipe(t, nil)
+	_, server := newRPCPipe(t, nil, nil)
 	cases := []struct {
 		method, params, result string
 		code                   int
@@ -149,6 +149,8 @@ func TestRPCServerRequestDefaults(t *testing.T) {
 		{"workspace/configuration", `{"items":[{}, {"section":"gopls"}]}`, `[null,null]`, 0},
 		{"workspace/configuration", `{"items":[]}`, `[]`, 0},
 		{"workspace/configuration", `{"items":1}`, "", -32602},
+		{"workspace/configuration", `{}`, "", -32602},
+		{"workspace/configuration", `{"items":null}`, "", -32602},
 		{"window/workDoneProgress/create", `{"token":"test"}`, `null`, 0},
 		{"client/registerCapability", `{"registrations":[]}`, `null`, 0},
 		{"workspace/unknown", `{}`, "", -32601},
@@ -167,8 +169,24 @@ func TestRPCServerRequestDefaults(t *testing.T) {
 	}
 }
 
+func TestRPCWorkspaceConfiguration(t *testing.T) {
+	const settings = `{"python":{"defaultInterpreterPath":"/venv/bin/python"}}`
+	_, server := newRPCPipe(t, nil, func() json.RawMessage { return json.RawMessage(settings) })
+	id := json.RawMessage(`"configuration"`)
+	server.send(t, rpcMessage{
+		ID:     id,
+		Method: "workspace/configuration",
+		Params: json.RawMessage(`{"items":[{"section":"python.defaultInterpreterPath","scopeUri":"file:///elsewhere"},{"section":"missing"},{"section":"python"},{},{"section":""}]}`),
+	})
+	reply := server.receive(t)
+	if reply.Version != "2.0" || string(reply.ID) != string(id) || reply.Error != nil {
+		t.Fatalf("configuration reply: id=%s error=%v", reply.ID, reply.Error)
+	}
+	assertConfigurationJSON(t, reply.Result, `["/venv/bin/python",null,{"defaultInterpreterPath":"/venv/bin/python"},`+settings+","+settings+"]")
+}
+
 func TestRPCCancelWhileWriterIsBlocked(t *testing.T) {
-	client, server := newRPCPipe(t, nil)
+	client, server := newRPCPipe(t, nil, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	enqueued := make(chan struct{})
@@ -227,7 +245,7 @@ func TestRPCCancelWhileWriterIsBlocked(t *testing.T) {
 }
 
 func TestRPCTransportEndPreservesCompletedResponse(t *testing.T) {
-	client, server := newRPCPipe(t, nil)
+	client, server := newRPCPipe(t, nil, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	completed, err := client.beginCall(ctx, "completed", nil)

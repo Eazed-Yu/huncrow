@@ -11,8 +11,9 @@ import (
 )
 
 type rpcClient struct {
-	done   chan struct{}
-	nextID atomic.Uint64
+	done          chan struct{}
+	nextID        atomic.Uint64
+	configuration func() json.RawMessage
 
 	mu       sync.Mutex
 	ready    *sync.Cond
@@ -47,8 +48,10 @@ func (e *rpcError) Error() string {
 	return fmt.Sprintf("LSP error %d: %s", e.Code, e.Message)
 }
 
-func newRPC(r io.Reader, w io.Writer, onNotification func(string, json.RawMessage)) *rpcClient {
-	c := &rpcClient{done: make(chan struct{}), pending: make(map[uint64]chan rpcMessage)}
+func newRPC(r io.Reader, w io.Writer, onNotification func(string, json.RawMessage), configuration func() json.RawMessage) *rpcClient {
+	c := &rpcClient{
+		done: make(chan struct{}), pending: make(map[uint64]chan rpcMessage), configuration: configuration,
+	}
 	c.ready = sync.NewCond(&c.mu)
 	go c.readLoop(bufio.NewReader(r), onNotification)
 	go c.writeLoop(bufio.NewWriter(w))
@@ -233,8 +236,7 @@ func (c *rpcClient) replyTo(msg rpcMessage) error {
 		if err := json.Unmarshal(msg.Params, &params); err != nil || params.Items == nil {
 			reply.Error = &rpcError{Code: -32602, Message: "Invalid params"}
 		} else {
-			// A JSON array with one null value per requested configuration item.
-			result, err := json.Marshal(make([]any, len(params.Items)))
+			result, err := json.Marshal(c.configurationResults(params.Items))
 			if err != nil {
 				return err
 			}
@@ -246,4 +248,24 @@ func (c *rpcClient) replyTo(msg rpcMessage) error {
 		reply.Error = &rpcError{Code: -32601, Message: "Method not found"}
 	}
 	return c.enqueue(reply, 0, nil)
+}
+
+func (c *rpcClient) configurationResults(items []json.RawMessage) []json.RawMessage {
+	results := make([]json.RawMessage, len(items))
+	if c.configuration == nil {
+		return results
+	}
+	settings := c.configuration()
+	if settings == nil {
+		return results
+	}
+	for i, raw := range items {
+		var item *struct {
+			Section string `json:"section"`
+		}
+		if err := json.Unmarshal(raw, &item); err == nil && item != nil {
+			results[i] = configurationSection(settings, item.Section)
+		}
+	}
+	return results
 }

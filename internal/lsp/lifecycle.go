@@ -170,7 +170,7 @@ func (m *Manager) serve(s *server, run *serverRun, executable, root string) (cra
 	session := &serverSession{}
 	session.rpc = newRPC(p.out, p.in, func(method string, params json.RawMessage) {
 		m.notification(s, session, method, params)
-	})
+	}, m.configurationSnapshot)
 	// A graceful stop still completes the initialize/initialized handshake.
 	// An explicit restart or shutdown deadline cancels it via run.forced.
 	ctx, cancel := context.WithCancel(run.forced)

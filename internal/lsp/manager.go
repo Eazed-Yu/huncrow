@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -31,6 +32,7 @@ type Manager struct {
 	shutdownErr    error
 	startGuard     func() error
 	workspaceFiles *workspace.Workspace
+	configuration  json.RawMessage
 
 	diagFn   func(string, int, []Diagnostic)
 	statusFn func([]ServerStatus)

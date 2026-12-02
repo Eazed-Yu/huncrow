@@ -13,18 +13,20 @@ import (
 )
 
 const fakeServerEnv = "HUNCROW_TEST_LSP_SERVER"
+const fakeConfigurationResult = "workspace/configuration/result"
 
 type fakeConfig struct {
-	Transcript       string
-	Gate             string
-	Sync             json.RawMessage
-	Encoding         PosEncoding
-	DefinitionURI    string
-	Diagnostic       *int
-	CrashImmediately bool
-	CrashAt          int
-	CrashFirstOnly   bool
-	IgnoreShutdown   bool
+	Transcript         string
+	Gate               string
+	Sync               json.RawMessage
+	Encoding           PosEncoding
+	DefinitionURI      string
+	Diagnostic         *int
+	ConfigurationItems json.RawMessage `json:",omitempty"`
+	CrashImmediately   bool
+	CrashAt            int
+	CrashFirstOnly     bool
+	IgnoreShutdown     bool
 }
 
 type fakeEvent struct {
@@ -78,13 +80,18 @@ func runFakeServer(config fakeConfig) error {
 		if err != nil {
 			return err
 		}
-		var message struct {
-			ID     json.RawMessage `json:"id"`
-			Method string          `json:"method"`
-			Params json.RawMessage `json:"params"`
-		}
+		var message rpcMessage
 		if err := json.Unmarshal(frame, &message); err != nil {
 			return err
+		}
+		if message.Method == "" && len(config.ConfigurationItems) != 0 {
+			if message.Result == nil || message.Error != nil {
+				return fmt.Errorf("configuration response %s: result=%s error=%v", message.ID, message.Result, message.Error)
+			}
+			if err := server.record(fakeConfigurationResult, message.Result); err != nil {
+				return err
+			}
+			continue
 		}
 		if err := server.record(message.Method, message.Params); err != nil {
 			return err
@@ -134,6 +141,14 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	case "textDocument/didChange":
 		return s.publishDiagnostics(params.TextDocument.URI)
 	case completion:
+		if items := s.config.ConfigurationItems; len(items) != 0 {
+			if err := s.send(map[string]any{
+				"jsonrpc": "2.0", "id": fmt.Sprintf("configuration-%d", s.queries),
+				"method": "workspace/configuration", "params": map[string]json.RawMessage{"items": items},
+			}); err != nil {
+				return err
+			}
+		}
 		return s.respond(id, []map[string]any{{"label": "fake", "insertText": "fake()"}})
 	case hover:
 		return s.respond(id, map[string]any{"contents": map[string]string{"kind": "markdown", "value": "**fake**"}})
