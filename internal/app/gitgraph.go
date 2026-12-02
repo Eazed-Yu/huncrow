@@ -104,6 +104,10 @@ func (w *Workbench) gitGraphHeader(c *ui.Context, p *theme.Palette) {
 
 func (w *Workbench) gitGraphTools(c *ui.Context, p *theme.Palette) {
 	g := &w.git
+	if g.repo != nil {
+		IconButton{Icon: icons.Maximize, Label: locales.GitLogOpen(), Keys: w.shortcut("git.showLog")}.
+			Build(c.Key("git-graph-open-log")).OnClick(w.showGitLog)
+	}
 	scopeLabel := locales.GitGraphScopeAll()
 	if g.historyScope == gitx.LogHead {
 		scopeLabel = locales.GitGraphScopeCurrent()
@@ -130,7 +134,7 @@ func (w *Workbench) gitGraphTools(c *ui.Context, p *theme.Palette) {
 		Icon:     icons.Refresh,
 		Label:    locales.GitGraphRefresh(),
 		Disabled: g.historyLoading,
-	}.Build(c.Key("git-graph-refresh")).OnClick(func() { w.loadGitHistory(true) })
+	}.Build(c.Key("git-graph-refresh")).OnClick(w.refreshGit)
 }
 
 // gitGraphPane renders the expanded Git commit history graph section.
@@ -171,20 +175,27 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 }
 
 func gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile) ui.Element {
-	mark := commitFileMark(f.Status)
-	b := ui.ButtonBase(c).Height(theme.GitRowHeight).Padding(0, theme.Space6).Radius(theme.RadiusS).
-		Gap(theme.Space6).Cursor(ui.CursorPointer).Label(f.Path).Tooltip(f.Path)
+	b := gitChangedFileStyle(ui.ButtonBase(c)).Label(f.Path).Tooltip(f.Path)
 	if b.Hovered() || b.Pressed() {
 		b.Background(p.Hover)
 	}
 	b.Children(func() {
-		color := markColor(p, mark.kind)
-		ui.Image(c, fileicons.Lookup(path.Base(f.Path), false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
-		ui.Text(c, f.Path).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Grow(1)
-		ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(color).
-			Width(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).Label(markName(mark)).Tooltip(markName(mark))
+		gitChangedFileContent(c, p, f, f.Path, markColor(p, commitFileMark(f.Status).kind))
 	})
 	return b
+}
+
+func gitChangedFileStyle(row ui.Element) ui.Element {
+	return row.Height(theme.GitRowHeight).Padding(0, theme.Space6).Radius(theme.RadiusS).
+		Gap(theme.Space6).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+}
+
+func gitChangedFileContent(c *ui.Context, p *theme.Palette, f gitx.CommitFile, name string, color ui.Color) {
+	mark := commitFileMark(f.Status)
+	ui.Image(c, fileicons.Lookup(path.Base(f.Path), false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+	ui.Text(c, name).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Grow(1)
+	ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(markColor(p, mark.kind)).
+		Width(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).Label(markName(mark)).Tooltip(markName(mark))
 }
 
 func (r gitGraphRow) key() string {
@@ -363,43 +374,11 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 	if e.RowClicked() {
 		w.toggleCommitExpand(cm.Hash)
 	}
-	w.contextMenu(e, func() []menuEntry { return w.commitContextMenuEntries(cm) })
+	w.contextMenu(e, func() []menuEntry { g.historyList.Choose(row.Index); return w.commitContextMenuEntries(cm) })
 }
 
 func (w *Workbench) commitContextMenuEntries(cm gitx.LogCommit) []menuEntry {
-	entries := []menuEntry{
-		{
-			Icon:  icons.Copy,
-			Label: locales.GitCopyHash(),
-			Note:  cm.Short,
-			Do: func() {
-				w.services.WriteClipboard(cm.Hash)
-				w.toast(locales.GitHashCopied(cm.Short))
-			},
-		},
-		{
-			Icon:  icons.Copy,
-			Label: locales.GitCopyMessage(),
-			Do: func() {
-				msg := cm.Subject
-				if d, ok := w.git.details[cm.Hash]; ok && d.Body != "" {
-					msg = d.Subject + "\n\n" + d.Body
-				}
-				w.services.WriteClipboard(msg)
-			},
-		},
-	}
-	if cm.IsHead && w.git.hasLast && !w.git.busy {
-		entries = append(entries,
-			menuEntry{Sep: true},
-			menuEntry{
-				Icon:  icons.Discard,
-				Label: locales.GitUndoCommitLabel(),
-				Do:    w.undoCommit,
-			},
-		)
-	}
-	return append(entries, w.commitRefMenuEntries(cm)...)
+	return w.gitCommitMenu([]gitx.LogCommit{cm})
 }
 
 func (w *Workbench) gitCommitLoadingRow(row ui.ListRow, p *theme.Palette) {
@@ -437,7 +416,7 @@ func (w *Workbench) gitCommitMetaRow(row ui.ListRow, p *theme.Palette, hash stri
 			ui.Spacer(c)
 			ui.Text(c, relTime(detail.When, time.Now())).FontSize(theme.FontCaption).
 				TextColor(p.Text3).SingleLine().Shrink(0).
-				Tooltip(detail.When.Local().Format(time.DateTime))
+				Tooltip(gitCommitLocalDate(detail.When))
 		})
 		authorTip := detail.Author
 		if detail.Email != "" {
@@ -455,6 +434,8 @@ func (w *Workbench) gitCommitMetaRow(row ui.ListRow, p *theme.Palette, hash stri
 		ui.Text(c, filesSummary).FontSize(theme.FontCount).TextColor(p.Text3).SingleLine()
 	})
 }
+
+func gitCommitLocalDate(when time.Time) string { return when.Local().Format(time.DateTime) }
 
 func (w *Workbench) gitCommitFileRow(row ui.ListRow, p *theme.Palette, hash string, f gitx.CommitFile) {
 	c := row.Context

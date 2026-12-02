@@ -390,18 +390,33 @@ const (
 	GitSectionMin  float32 = 76
 	GitConflictMax float32 = 132
 	// Git commit history graph metrics.
-	GitGraphRowHeight   float32 = 26
-	GitGraphLaneWidth   float32 = 12
-	GitGraphPadLeft     float32 = 10
-	GitGraphStroke      float32 = 1.6
-	GitGraphDotRadius   float32 = 3.5
-	GitGraphRingRadius  float32 = 4.5
-	GitGraphInnerRadius float32 = 1.8
-	GitGraphHaloExtra   float32 = 1.6
-	GitGraphCornerRatio float32 = 0.65
-	GitGraphMin         float32 = 96
-	GitRefMaxWidth      float32 = 84
-	GitRefHeight        float32 = 16
+	GitLogMaxGraphWidth    float32 = 126
+	GitLogSubjectMinWidth  float32 = 112
+	GitLogAuthorWidth      float32 = 104
+	GitLogDateWidth        float32 = 104
+	GitLogHashWidth        float32 = 76
+	GitLogPathWidth        float32 = 120
+	GitLogBranchRatio      float32 = 20
+	GitLogDetailRatio      float32 = 65
+	GitLogPanelHeight      float32 = 370
+	GitLogPathPickerHeight float32 = 180
+	GitLogMetadataHeight   float32 = 120
+	GitRebaseListHeight    float32 = 300
+	GitRebaseActionWidth   float32 = 180
+	GitRebaseSubjectIndent float32 = 14
+	GitGraphRowHeight      float32 = 26
+	GitGraphLaneWidth      float32 = 12
+	GitGraphPadLeft        float32 = 10
+	GitGraphStroke         float32 = 1.6
+	GitGraphDotRadius      float32 = 3.5
+	GitGraphRingRadius     float32 = 4.5
+	GitGraphInnerRadius    float32 = 1.8
+	GitGraphHaloExtra      float32 = 1.6
+	GitGraphCornerRatio    float32 = 0.65
+	GitGraphMin            float32 = 96
+	GitRefMaxWidth         float32 = 84
+	GitRefHeight           float32 = 16
+	GitLogRefMinWidth      float32 = 32
 	// TreeDotSize is the dot after a folder of the tree with changes.
 	TreeDotSize float32 = 6
 

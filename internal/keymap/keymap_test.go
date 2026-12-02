@@ -188,6 +188,7 @@ func TestScopedEnterConflictsWithUnconditionalBinding(t *testing.T) {
 	global := Binding{"file.save", "ENTER", ""}
 	keymap := New("darwin", Defaults("darwin"), []Binding{global})
 	want := [][]Binding{
+		{{"editor.find", "mod+f", ""}, {"git.log.focusFilter", "mod+f", "gitLogFocus"}},
 		{{"tree.rename", "enter", "treeFocus"}, global},
 		{{"git.showChangesDiff", "enter", "gitChangesFocus"}, global},
 	}

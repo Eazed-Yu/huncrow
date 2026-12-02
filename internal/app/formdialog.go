@@ -20,6 +20,7 @@ type formDialog struct {
 	repoBound          bool
 	focusPrimary       bool
 	modSubmit          bool
+	noEnterSubmit      bool
 	open, running      bool
 	disabled           bool
 	err, progress      string
@@ -131,7 +132,7 @@ func (w *Workbench) formView(c *ui.Context, p *theme.Palette) {
 			}
 			w.formButtons(c, p, d)
 		})
-		if d.submit != nil && !d.modSubmit && !d.danger && panel.OverlayShortcut(0, ui.KeyEnter) {
+		if d.submit != nil && !d.modSubmit && !d.noEnterSubmit && !d.danger && panel.OverlayShortcut(0, ui.KeyEnter) {
 			d.trySubmit()
 		}
 	})
@@ -198,7 +199,7 @@ func (d *formDialog) field(c *ui.Context, p *theme.Palette, key, label string, v
 func (d *formDialog) check(c *ui.Context, p *theme.Palette, label string, value *bool, disabled bool) {
 	box := ui.CheckboxBase(c, value).Row().Gap(theme.Space8).Height(theme.ButtonHeight).Label(label)
 	setButtonDisabled(box, disabled || d.running)
-	if !d.modSubmit && !d.danger && d.submit != nil {
+	if !d.modSubmit && !d.noEnterSubmit && !d.danger && d.submit != nil {
 		box.OnShortcut(0, ui.KeyEnter, d.trySubmit)
 	}
 	box.Children(func() {

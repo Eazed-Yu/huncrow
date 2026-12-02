@@ -64,6 +64,8 @@ func panelViewName(sec int) string {
 		return "problems"
 	case sectionOutput:
 		return "output"
+	case sectionGitLog:
+		return "gitLog"
 	}
 	return "terminal"
 }
@@ -74,6 +76,8 @@ func parsePanelView(name string) int {
 		return sectionProblems
 	case "output":
 		return sectionOutput
+	case "gitLog":
+		return sectionGitLog
 	}
 	return sectionTerminal
 }
@@ -156,6 +160,7 @@ func (w *Workbench) sessionState() session.State {
 		Expanded:            expanded,
 		SearchQuery:         w.search.query,
 		GitChangesTree:      w.git.changesTree,
+		GitLog:              cloneGitLogState(w.git.log.state),
 		GitUpdateMethod:     w.git.updatePrefs.method,
 		GitUpdateAutoStash:  w.git.updatePrefs.autoStash,
 		GitUpdateSkipDialog: w.git.updatePrefs.skip,
@@ -176,6 +181,7 @@ func sessionEqual(a, b session.State) bool {
 		a.View == b.View &&
 		a.SearchQuery == b.SearchQuery &&
 		a.GitChangesTree == b.GitChangesTree &&
+		gitLogStatesEqual(a.GitLog, b.GitLog) &&
 		a.GitUpdateMethod == b.GitUpdateMethod &&
 		a.GitUpdateAutoStash == b.GitUpdateAutoStash &&
 		a.GitUpdateSkipDialog == b.GitUpdateSkipDialog &&
@@ -265,6 +271,7 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 	w.git.changesCollapsed = nil
 	w.git.changesTree = st.GitChangesTree
+	w.git.log.state = cloneGitLogState(st.GitLog)
 	w.git.updatePrefs = gitUpdatePreferences{method: st.GitUpdateMethod, autoStash: st.GitUpdateAutoStash, skip: st.GitUpdateSkipDialog}
 	if !hasSavedSession(st) {
 		w.view = viewFiles

@@ -39,6 +39,7 @@ const (
 	sectionTerminal = iota
 	sectionProblems
 	sectionOutput
+	sectionGitLog
 )
 
 // Options are what the workbench needs from the platform, which main

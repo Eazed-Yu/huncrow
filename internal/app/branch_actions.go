@@ -32,7 +32,11 @@ func branchMenuButton(c *ui.Context, p *theme.Palette, item menuEntry) ui.Elemen
 	}
 	e.Children(func() {
 		if item.Icon != nil {
-			ui.Icon(c, item.Icon).FontSize(theme.IconSmall).TextColor(color)
+			iconColor := color
+			if !item.Disabled && item.Tint.A > 0 {
+				iconColor = item.Tint
+			}
+			ui.Icon(c, item.Icon).FontSize(theme.IconSmall).TextColor(iconColor)
 		}
 		label := ui.Text(c, item.Label).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0)
 		if item.Note != "" {

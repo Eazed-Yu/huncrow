@@ -16,6 +16,7 @@ import (
 // menuEntry describes one item, separator, section header, or search box
 // in a custom-drawn popup or context menu.
 type menuEntry struct {
+	Action     string
 	Icon       *ui.SVG
 	Image      ui.ImageSource
 	Label      string
@@ -25,6 +26,8 @@ type menuEntry struct {
 	Tint       ui.Color
 	Disabled   bool
 	Checked    bool
+	KeepOpen   bool
+	Dynamic    func() []menuEntry
 	Danger     bool
 	Sep        bool
 	Header     bool
@@ -222,7 +225,11 @@ func (w *Workbench) contextMenuView(c *ui.Context, p *theme.Palette) {
 	ui.Overlay(c, func() {
 		anchor := ui.Box(c.Key("ctx-menu-anchor")).Absolute().Left(w.menu.x).Top(w.menu.y).
 			Size(0, 0).PassThrough()
-		w.renderMenuOverlay(c, p, anchor, opts, w.menu.entries)
+		entries := w.menu.entries
+		if resolve := entries[0].Dynamic; resolve != nil {
+			entries = resolve()
+		}
+		w.renderMenuOverlay(c, p, anchor, opts, entries)
 	})
 }
 
@@ -411,8 +418,11 @@ func (w *Workbench) menuSearchBar(c *ui.Context, p *theme.Palette, query *string
 			c.Invalidate()
 		case in.Submitted():
 			if m.hi >= 0 && m.hi < len(items) && menuEntrySelectable(items[m.hi]) {
-				do := items[m.hi].Do
-				w.closePopupMenu()
+				item := items[m.hi]
+				do := item.Do
+				if !item.KeepOpen {
+					w.closePopupMenu()
+				}
 				if do != nil {
 					do()
 				}
@@ -567,7 +577,9 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 			m.subHi = firstMenuHighlight(e.Sub)
 		} else {
 			do := e.Do
-			w.closePopupMenu()
+			if !e.KeepOpen {
+				w.closePopupMenu()
+			}
 			if do != nil {
 				do()
 			}
@@ -621,8 +633,11 @@ func (w *Workbench) handleMenuKeys(c *ui.Context, panel ui.Element, items, subIt
 		}
 	case panel.Shortcut(0, ui.KeyEnter), panel.Shortcut(0, ui.KeySpace):
 		if m.inSub && m.subHi >= 0 && m.subHi < len(subItems) && menuEntrySelectable(subItems[m.subHi]) {
-			do := subItems[m.subHi].Do
-			w.closePopupMenu()
+			item := subItems[m.subHi]
+			do := item.Do
+			if !item.KeepOpen {
+				w.closePopupMenu()
+			}
 			if do != nil {
 				do()
 			}
@@ -634,8 +649,11 @@ func (w *Workbench) handleMenuKeys(c *ui.Context, panel ui.Element, items, subIt
 				m.subHi = firstMenuHighlight(items[m.hi].Sub)
 				c.Invalidate()
 			} else {
-				do := items[m.hi].Do
-				w.closePopupMenu()
+				item := items[m.hi]
+				do := item.Do
+				if !item.KeepOpen {
+					w.closePopupMenu()
+				}
 				if do != nil {
 					do()
 				}

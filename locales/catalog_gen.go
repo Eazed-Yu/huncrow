@@ -16693,3 +16693,1467 @@ func GitConflictSideAbsent() string { return In(i18n.Locale()).GitConflictSideAb
 func (msgs Messages) GitConflictSideAbsent() string {
 	return Catalog.Format(msgs.locale, "gitConflictSideAbsent", nil)
 }
+
+// GitLogTitle says "Git Log"
+// in the language the app shows.
+//
+// Git Log text for title.
+func GitLogTitle() string { return In(i18n.Locale()).GitLogTitle() }
+
+// GitLogTitle says "Git Log"
+// in the language of msgs.
+//
+// Git Log text for title.
+func (msgs Messages) GitLogTitle() string {
+	return Catalog.Format(msgs.locale, "gitLogTitle", nil)
+}
+
+// GitLogOpen says "Open in Git Log"
+// in the language the app shows.
+//
+// Git Log text for open.
+func GitLogOpen() string { return In(i18n.Locale()).GitLogOpen() }
+
+// GitLogOpen says "Open in Git Log"
+// in the language of msgs.
+//
+// Git Log text for open.
+func (msgs Messages) GitLogOpen() string {
+	return Catalog.Format(msgs.locale, "gitLogOpen", nil)
+}
+
+// GitLogAll says "All"
+// in the language the app shows.
+//
+// Git Log text for all.
+func GitLogAll() string { return In(i18n.Locale()).GitLogAll() }
+
+// GitLogAll says "All"
+// in the language of msgs.
+//
+// Git Log text for all.
+func (msgs Messages) GitLogAll() string {
+	return Catalog.Format(msgs.locale, "gitLogAll", nil)
+}
+
+// GitLogApply says "Apply"
+// in the language the app shows.
+//
+// Git Log text for apply.
+func GitLogApply() string { return In(i18n.Locale()).GitLogApply() }
+
+// GitLogApply says "Apply"
+// in the language of msgs.
+//
+// Git Log text for apply.
+func (msgs Messages) GitLogApply() string {
+	return Catalog.Format(msgs.locale, "gitLogApply", nil)
+}
+
+// GitLogBranches says "Branches"
+// in the language the app shows.
+//
+// Git Log text for branches.
+func GitLogBranches() string { return In(i18n.Locale()).GitLogBranches() }
+
+// GitLogBranches says "Branches"
+// in the language of msgs.
+//
+// Git Log text for branches.
+func (msgs Messages) GitLogBranches() string {
+	return Catalog.Format(msgs.locale, "gitLogBranches", nil)
+}
+
+// GitLogAuthor says "Author"
+// in the language the app shows.
+//
+// Git Log text for author.
+func GitLogAuthor() string { return In(i18n.Locale()).GitLogAuthor() }
+
+// GitLogAuthor says "Author"
+// in the language of msgs.
+//
+// Git Log text for author.
+func (msgs Messages) GitLogAuthor() string {
+	return Catalog.Format(msgs.locale, "gitLogAuthor", nil)
+}
+
+// GitLogDate says "Date"
+// in the language the app shows.
+//
+// Git Log text for date.
+func GitLogDate() string { return In(i18n.Locale()).GitLogDate() }
+
+// GitLogDate says "Date"
+// in the language of msgs.
+//
+// Git Log text for date.
+func (msgs Messages) GitLogDate() string {
+	return Catalog.Format(msgs.locale, "gitLogDate", nil)
+}
+
+// GitLogHash says "Hash"
+// in the language the app shows.
+//
+// Git Log text for hash.
+func GitLogHash() string { return In(i18n.Locale()).GitLogHash() }
+
+// GitLogHash says "Hash"
+// in the language of msgs.
+//
+// Git Log text for hash.
+func (msgs Messages) GitLogHash() string {
+	return Catalog.Format(msgs.locale, "gitLogHash", nil)
+}
+
+// GitLogPath says "Path"
+// in the language the app shows.
+//
+// Git Log text for path.
+func GitLogPath() string { return In(i18n.Locale()).GitLogPath() }
+
+// GitLogPath says "Path"
+// in the language of msgs.
+//
+// Git Log text for path.
+func (msgs Messages) GitLogPath() string {
+	return Catalog.Format(msgs.locale, "gitLogPath", nil)
+}
+
+// GitLogSubject says "Subject"
+// in the language the app shows.
+//
+// Git Log text for subject.
+func GitLogSubject() string { return In(i18n.Locale()).GitLogSubject() }
+
+// GitLogSubject says "Subject"
+// in the language of msgs.
+//
+// Git Log text for subject.
+func (msgs Messages) GitLogSubject() string {
+	return Catalog.Format(msgs.locale, "gitLogSubject", nil)
+}
+
+// GitLogSearch says "Search Git log"
+// in the language the app shows.
+//
+// Git Log text for search.
+func GitLogSearch() string { return In(i18n.Locale()).GitLogSearch() }
+
+// GitLogSearch says "Search Git log"
+// in the language of msgs.
+//
+// Git Log text for search.
+func (msgs Messages) GitLogSearch() string {
+	return Catalog.Format(msgs.locale, "gitLogSearch", nil)
+}
+
+// GitLogSearchHint says "Commit message or hash"
+// in the language the app shows.
+//
+// Git Log text for search hint.
+func GitLogSearchHint() string { return In(i18n.Locale()).GitLogSearchHint() }
+
+// GitLogSearchHint says "Commit message or hash"
+// in the language of msgs.
+//
+// Git Log text for search hint.
+func (msgs Messages) GitLogSearchHint() string {
+	return Catalog.Format(msgs.locale, "gitLogSearchHint", nil)
+}
+
+// GitLogRegex says "Regular expression"
+// in the language the app shows.
+//
+// Git Log text for regex.
+func GitLogRegex() string { return In(i18n.Locale()).GitLogRegex() }
+
+// GitLogRegex says "Regular expression"
+// in the language of msgs.
+//
+// Git Log text for regex.
+func (msgs Messages) GitLogRegex() string {
+	return Catalog.Format(msgs.locale, "gitLogRegex", nil)
+}
+
+// GitLogMatchCase says "Match case"
+// in the language the app shows.
+//
+// Git Log text for match case.
+func GitLogMatchCase() string { return In(i18n.Locale()).GitLogMatchCase() }
+
+// GitLogMatchCase says "Match case"
+// in the language of msgs.
+//
+// Git Log text for match case.
+func (msgs Messages) GitLogMatchCase() string {
+	return Catalog.Format(msgs.locale, "gitLogMatchCase", nil)
+}
+
+// GitLogFollow says "Follow renames"
+// in the language the app shows.
+//
+// Git Log text for follow.
+func GitLogFollow() string { return In(i18n.Locale()).GitLogFollow() }
+
+// GitLogFollow says "Follow renames"
+// in the language of msgs.
+//
+// Git Log text for follow.
+func (msgs Messages) GitLogFollow() string {
+	return Catalog.Format(msgs.locale, "gitLogFollow", nil)
+}
+
+// GitLogJump says "Jump to {hash} {subject}"
+// in the language the app shows.
+//
+// Git Log text for jump.
+func GitLogJump(hash string, subject string) string {
+	return In(i18n.Locale()).GitLogJump(hash, subject)
+}
+
+// GitLogJump says "Jump to {hash} {subject}"
+// in the language of msgs.
+//
+// Git Log text for jump.
+func (msgs Messages) GitLogJump(hash string, subject string) string {
+	return Catalog.Format(msgs.locale, "gitLogJump", map[string]any{"hash": hash, "subject": subject})
+}
+
+// GitLogUnpushed says "Unpushed commit"
+// in the language the app shows.
+//
+// Git Log text for unpushed.
+func GitLogUnpushed() string { return In(i18n.Locale()).GitLogUnpushed() }
+
+// GitLogUnpushed says "Unpushed commit"
+// in the language of msgs.
+//
+// Git Log text for unpushed.
+func (msgs Messages) GitLogUnpushed() string {
+	return Catalog.Format(msgs.locale, "gitLogUnpushed", nil)
+}
+
+// GitLogSearchAuthors says "Search authors"
+// in the language the app shows.
+//
+// Git Log text for search authors.
+func GitLogSearchAuthors() string { return In(i18n.Locale()).GitLogSearchAuthors() }
+
+// GitLogSearchAuthors says "Search authors"
+// in the language of msgs.
+//
+// Git Log text for search authors.
+func (msgs Messages) GitLogSearchAuthors() string {
+	return Catalog.Format(msgs.locale, "gitLogSearchAuthors", nil)
+}
+
+// GitLogMe says "Me"
+// in the language the app shows.
+//
+// Git Log text for me.
+func GitLogMe() string { return In(i18n.Locale()).GitLogMe() }
+
+// GitLogMe says "Me"
+// in the language of msgs.
+//
+// Git Log text for me.
+func (msgs Messages) GitLogMe() string {
+	return Catalog.Format(msgs.locale, "gitLogMe", nil)
+}
+
+// GitLogNoAuthors says "No authors found"
+// in the language the app shows.
+//
+// Git Log text for no authors.
+func GitLogNoAuthors() string { return In(i18n.Locale()).GitLogNoAuthors() }
+
+// GitLogNoAuthors says "No authors found"
+// in the language of msgs.
+//
+// Git Log text for no authors.
+func (msgs Messages) GitLogNoAuthors() string {
+	return Catalog.Format(msgs.locale, "gitLogNoAuthors", nil)
+}
+
+// GitLogLastDay says "Last 24 hours"
+// in the language the app shows.
+//
+// Git Log text for last day.
+func GitLogLastDay() string { return In(i18n.Locale()).GitLogLastDay() }
+
+// GitLogLastDay says "Last 24 hours"
+// in the language of msgs.
+//
+// Git Log text for last day.
+func (msgs Messages) GitLogLastDay() string {
+	return Catalog.Format(msgs.locale, "gitLogLastDay", nil)
+}
+
+// GitLogLastWeek says "Last 7 days"
+// in the language the app shows.
+//
+// Git Log text for last week.
+func GitLogLastWeek() string { return In(i18n.Locale()).GitLogLastWeek() }
+
+// GitLogLastWeek says "Last 7 days"
+// in the language of msgs.
+//
+// Git Log text for last week.
+func (msgs Messages) GitLogLastWeek() string {
+	return Catalog.Format(msgs.locale, "gitLogLastWeek", nil)
+}
+
+// GitLogLastMonth says "Last 30 days"
+// in the language the app shows.
+//
+// Git Log text for last month.
+func GitLogLastMonth() string { return In(i18n.Locale()).GitLogLastMonth() }
+
+// GitLogLastMonth says "Last 30 days"
+// in the language of msgs.
+//
+// Git Log text for last month.
+func (msgs Messages) GitLogLastMonth() string {
+	return Catalog.Format(msgs.locale, "gitLogLastMonth", nil)
+}
+
+// GitLogCustomDate says "Custom date range"
+// in the language the app shows.
+//
+// Git Log text for custom date.
+func GitLogCustomDate() string { return In(i18n.Locale()).GitLogCustomDate() }
+
+// GitLogCustomDate says "Custom date range"
+// in the language of msgs.
+//
+// Git Log text for custom date.
+func (msgs Messages) GitLogCustomDate() string {
+	return Catalog.Format(msgs.locale, "gitLogCustomDate", nil)
+}
+
+// GitLogSince says "From"
+// in the language the app shows.
+//
+// Git Log text for since.
+func GitLogSince() string { return In(i18n.Locale()).GitLogSince() }
+
+// GitLogSince says "From"
+// in the language of msgs.
+//
+// Git Log text for since.
+func (msgs Messages) GitLogSince() string {
+	return Catalog.Format(msgs.locale, "gitLogSince", nil)
+}
+
+// GitLogUntil says "Through"
+// in the language the app shows.
+//
+// Git Log text for until.
+func GitLogUntil() string { return In(i18n.Locale()).GitLogUntil() }
+
+// GitLogUntil says "Through"
+// in the language of msgs.
+//
+// Git Log text for until.
+func (msgs Messages) GitLogUntil() string {
+	return Catalog.Format(msgs.locale, "gitLogUntil", nil)
+}
+
+// GitLogDateFormat says "YYYY-MM-DD"
+// in the language the app shows.
+//
+// Git Log text for date format.
+func GitLogDateFormat() string { return In(i18n.Locale()).GitLogDateFormat() }
+
+// GitLogDateFormat says "YYYY-MM-DD"
+// in the language of msgs.
+//
+// Git Log text for date format.
+func (msgs Messages) GitLogDateFormat() string {
+	return Catalog.Format(msgs.locale, "gitLogDateFormat", nil)
+}
+
+// GitLogInvalidDate says "Enter valid dates in YYYY-MM-DD order, with the start on or before the end."
+// in the language the app shows.
+//
+// Git Log text for invalid date.
+func GitLogInvalidDate() string { return In(i18n.Locale()).GitLogInvalidDate() }
+
+// GitLogInvalidDate says "Enter valid dates in YYYY-MM-DD order, with the start on or before the end."
+// in the language of msgs.
+//
+// Git Log text for invalid date.
+func (msgs Messages) GitLogInvalidDate() string {
+	return Catalog.Format(msgs.locale, "gitLogInvalidDate", nil)
+}
+
+// GitLogClearFilters says "Clear all filters"
+// in the language the app shows.
+//
+// Git Log text for clear filters.
+func GitLogClearFilters() string { return In(i18n.Locale()).GitLogClearFilters() }
+
+// GitLogClearFilters says "Clear all filters"
+// in the language of msgs.
+//
+// Git Log text for clear filters.
+func (msgs Messages) GitLogClearFilters() string {
+	return Catalog.Format(msgs.locale, "gitLogClearFilters", nil)
+}
+
+// GitLogRemoveFilter says "Remove filter {filter}"
+// in the language the app shows.
+//
+// Git Log text for remove filter.
+func GitLogRemoveFilter(filter string) string { return In(i18n.Locale()).GitLogRemoveFilter(filter) }
+
+// GitLogRemoveFilter says "Remove filter {filter}"
+// in the language of msgs.
+//
+// Git Log text for remove filter.
+func (msgs Messages) GitLogRemoveFilter(filter string) string {
+	return Catalog.Format(msgs.locale, "gitLogRemoveFilter", map[string]any{"filter": filter})
+}
+
+// GitLogAddPath says "Add path"
+// in the language the app shows.
+//
+// Git Log text for add path.
+func GitLogAddPath() string { return In(i18n.Locale()).GitLogAddPath() }
+
+// GitLogAddPath says "Add path"
+// in the language of msgs.
+//
+// Git Log text for add path.
+func (msgs Messages) GitLogAddPath() string {
+	return Catalog.Format(msgs.locale, "gitLogAddPath", nil)
+}
+
+// GitLogInvalidPath says "Enter a path relative to the Git repository."
+// in the language the app shows.
+//
+// Git Log text for invalid path.
+func GitLogInvalidPath() string { return In(i18n.Locale()).GitLogInvalidPath() }
+
+// GitLogInvalidPath says "Enter a path relative to the Git repository."
+// in the language of msgs.
+//
+// Git Log text for invalid path.
+func (msgs Messages) GitLogInvalidPath() string {
+	return Catalog.Format(msgs.locale, "gitLogInvalidPath", nil)
+}
+
+// GitLogPathHint says "src/main.go or docs/"
+// in the language the app shows.
+//
+// Git Log text for path hint.
+func GitLogPathHint() string { return In(i18n.Locale()).GitLogPathHint() }
+
+// GitLogPathHint says "src/main.go or docs/"
+// in the language of msgs.
+//
+// Git Log text for path hint.
+func (msgs Messages) GitLogPathHint() string {
+	return Catalog.Format(msgs.locale, "gitLogPathHint", nil)
+}
+
+// GitLogParentDirectory says "Parent folder"
+// in the language the app shows.
+//
+// Git Log text for parent directory.
+func GitLogParentDirectory() string { return In(i18n.Locale()).GitLogParentDirectory() }
+
+// GitLogParentDirectory says "Parent folder"
+// in the language of msgs.
+//
+// Git Log text for parent directory.
+func (msgs Messages) GitLogParentDirectory() string {
+	return Catalog.Format(msgs.locale, "gitLogParentDirectory", nil)
+}
+
+// GitLogChangedFiles says "Changed files"
+// in the language the app shows.
+//
+// Git Log text for changed files.
+func GitLogChangedFiles() string { return In(i18n.Locale()).GitLogChangedFiles() }
+
+// GitLogChangedFiles says "Changed files"
+// in the language of msgs.
+//
+// Git Log text for changed files.
+func (msgs Messages) GitLogChangedFiles() string {
+	return Catalog.Format(msgs.locale, "gitLogChangedFiles", nil)
+}
+
+// GitLogSelectCommit says "Select a commit to see its details."
+// in the language the app shows.
+//
+// Git Log text for select commit.
+func GitLogSelectCommit() string { return In(i18n.Locale()).GitLogSelectCommit() }
+
+// GitLogSelectCommit says "Select a commit to see its details."
+// in the language of msgs.
+//
+// Git Log text for select commit.
+func (msgs Messages) GitLogSelectCommit() string {
+	return Catalog.Format(msgs.locale, "gitLogSelectCommit", nil)
+}
+
+// GitLogDetailAuthor says "Author {author} · {date}"
+// in the language the app shows.
+//
+// Git Log text for detail author.
+func GitLogDetailAuthor(author string, date string) string {
+	return In(i18n.Locale()).GitLogDetailAuthor(author, date)
+}
+
+// GitLogDetailAuthor says "Author {author} · {date}"
+// in the language of msgs.
+//
+// Git Log text for detail author.
+func (msgs Messages) GitLogDetailAuthor(author string, date string) string {
+	return Catalog.Format(msgs.locale, "gitLogDetailAuthor", map[string]any{"author": author, "date": date})
+}
+
+// GitLogDetailRefs says "References: {refs}"
+// in the language the app shows.
+//
+// Git Log text for detail refs.
+func GitLogDetailRefs(refs string) string { return In(i18n.Locale()).GitLogDetailRefs(refs) }
+
+// GitLogDetailRefs says "References: {refs}"
+// in the language of msgs.
+//
+// Git Log text for detail refs.
+func (msgs Messages) GitLogDetailRefs(refs string) string {
+	return Catalog.Format(msgs.locale, "gitLogDetailRefs", map[string]any{"refs": refs})
+}
+
+// GitLogParent says "Parent {hash}"
+// in the language the app shows.
+//
+// Git Log text for parent.
+func GitLogParent(hash string) string { return In(i18n.Locale()).GitLogParent(hash) }
+
+// GitLogParent says "Parent {hash}"
+// in the language of msgs.
+//
+// Git Log text for parent.
+func (msgs Messages) GitLogParent(hash string) string {
+	return Catalog.Format(msgs.locale, "gitLogParent", map[string]any{"hash": hash})
+}
+
+// GitLogWorkingTree says "Working tree"
+// in the language the app shows.
+//
+// Git Log text for working tree.
+func GitLogWorkingTree() string { return In(i18n.Locale()).GitLogWorkingTree() }
+
+// GitLogWorkingTree says "Working tree"
+// in the language of msgs.
+//
+// Git Log text for working tree.
+func (msgs Messages) GitLogWorkingTree() string {
+	return Catalog.Format(msgs.locale, "gitLogWorkingTree", nil)
+}
+
+// GitLogFocusFilter says "Focus Log Filter"
+// in the language the app shows.
+//
+// Git Log text for focus filter.
+func GitLogFocusFilter() string { return In(i18n.Locale()).GitLogFocusFilter() }
+
+// GitLogFocusFilter says "Focus Log Filter"
+// in the language of msgs.
+//
+// Git Log text for focus filter.
+func (msgs Messages) GitLogFocusFilter() string {
+	return Catalog.Format(msgs.locale, "gitLogFocusFilter", nil)
+}
+
+// GitLogOpenHosting says "Open on Hosting Platform"
+// in the language the app shows.
+//
+// Git Log text for open hosting.
+func GitLogOpenHosting() string { return In(i18n.Locale()).GitLogOpenHosting() }
+
+// GitLogOpenHosting says "Open on Hosting Platform"
+// in the language of msgs.
+//
+// Git Log text for open hosting.
+func (msgs Messages) GitLogOpenHosting() string {
+	return Catalog.Format(msgs.locale, "gitLogOpenHosting", nil)
+}
+
+// GitLogCompareLocal says "Compare with Local"
+// in the language the app shows.
+//
+// Git Log text for compare local.
+func GitLogCompareLocal() string { return In(i18n.Locale()).GitLogCompareLocal() }
+
+// GitLogCompareLocal says "Compare with Local"
+// in the language of msgs.
+//
+// Git Log text for compare local.
+func (msgs Messages) GitLogCompareLocal() string {
+	return Catalog.Format(msgs.locale, "gitLogCompareLocal", nil)
+}
+
+// GitLogCompareCurrent says "Compare with Current Branch"
+// in the language the app shows.
+//
+// Git Log text for compare current.
+func GitLogCompareCurrent() string { return In(i18n.Locale()).GitLogCompareCurrent() }
+
+// GitLogCompareCurrent says "Compare with Current Branch"
+// in the language of msgs.
+//
+// Git Log text for compare current.
+func (msgs Messages) GitLogCompareCurrent() string {
+	return Catalog.Format(msgs.locale, "gitLogCompareCurrent", nil)
+}
+
+// GitLogCherryPick says "Cherry-pick"
+// in the language the app shows.
+//
+// Git Log text for cherry pick.
+func GitLogCherryPick() string { return In(i18n.Locale()).GitLogCherryPick() }
+
+// GitLogCherryPick says "Cherry-pick"
+// in the language of msgs.
+//
+// Git Log text for cherry pick.
+func (msgs Messages) GitLogCherryPick() string {
+	return Catalog.Format(msgs.locale, "gitLogCherryPick", nil)
+}
+
+// GitLogRevert says "Revert Commit"
+// in the language the app shows.
+//
+// Git Log text for revert.
+func GitLogRevert() string { return In(i18n.Locale()).GitLogRevert() }
+
+// GitLogRevert says "Revert Commit"
+// in the language of msgs.
+//
+// Git Log text for revert.
+func (msgs Messages) GitLogRevert() string {
+	return Catalog.Format(msgs.locale, "gitLogRevert", nil)
+}
+
+// GitLogCheckingCommit says "Checking commit history…"
+// in the language the app shows.
+//
+// Git Log text for checking commit.
+func GitLogCheckingCommit() string { return In(i18n.Locale()).GitLogCheckingCommit() }
+
+// GitLogCheckingCommit says "Checking commit history…"
+// in the language of msgs.
+//
+// Git Log text for checking commit.
+func (msgs Messages) GitLogCheckingCommit() string {
+	return Catalog.Format(msgs.locale, "gitLogCheckingCommit", nil)
+}
+
+// GitLogMergeRange says "The range contains a merge commit."
+// in the language the app shows.
+//
+// Git Log text for merge range.
+func GitLogMergeRange() string { return In(i18n.Locale()).GitLogMergeRange() }
+
+// GitLogMergeRange says "The range contains a merge commit."
+// in the language of msgs.
+//
+// Git Log text for merge range.
+func (msgs Messages) GitLogMergeRange() string {
+	return Catalog.Format(msgs.locale, "gitLogMergeRange", nil)
+}
+
+// GitLogOutsideBranch says "The commits must be on the current branch."
+// in the language the app shows.
+//
+// Git Log text for outside branch.
+func GitLogOutsideBranch() string { return In(i18n.Locale()).GitLogOutsideBranch() }
+
+// GitLogOutsideBranch says "The commits must be on the current branch."
+// in the language of msgs.
+//
+// Git Log text for outside branch.
+func (msgs Messages) GitLogOutsideBranch() string {
+	return Catalog.Format(msgs.locale, "gitLogOutsideBranch", nil)
+}
+
+// GitLogRootRebase says "Interactive rebase from a root commit is unavailable."
+// in the language the app shows.
+//
+// Git Log text for root rebase.
+func GitLogRootRebase() string { return In(i18n.Locale()).GitLogRootRebase() }
+
+// GitLogRootRebase says "Interactive rebase from a root commit is unavailable."
+// in the language of msgs.
+//
+// Git Log text for root rebase.
+func (msgs Messages) GitLogRootRebase() string {
+	return Catalog.Format(msgs.locale, "gitLogRootRebase", nil)
+}
+
+// GitLogReset says "Reset Current Branch to Here…"
+// in the language the app shows.
+//
+// Git Log text for reset.
+func GitLogReset() string { return In(i18n.Locale()).GitLogReset() }
+
+// GitLogReset says "Reset Current Branch to Here…"
+// in the language of msgs.
+//
+// Git Log text for reset.
+func (msgs Messages) GitLogReset() string {
+	return Catalog.Format(msgs.locale, "gitLogReset", nil)
+}
+
+// GitLogResetTitle says "Reset Current Branch"
+// in the language the app shows.
+//
+// Git Log text for reset title.
+func GitLogResetTitle() string { return In(i18n.Locale()).GitLogResetTitle() }
+
+// GitLogResetTitle says "Reset Current Branch"
+// in the language of msgs.
+//
+// Git Log text for reset title.
+func (msgs Messages) GitLogResetTitle() string {
+	return Catalog.Format(msgs.locale, "gitLogResetTitle", nil)
+}
+
+// GitLogResetConfirm says "Reset Branch"
+// in the language the app shows.
+//
+// Git Log text for reset confirm.
+func GitLogResetConfirm() string { return In(i18n.Locale()).GitLogResetConfirm() }
+
+// GitLogResetConfirm says "Reset Branch"
+// in the language of msgs.
+//
+// Git Log text for reset confirm.
+func (msgs Messages) GitLogResetConfirm() string {
+	return Catalog.Format(msgs.locale, "gitLogResetConfirm", nil)
+}
+
+// GitLogResetSoft says "Soft"
+// in the language the app shows.
+//
+// Git Log text for reset soft.
+func GitLogResetSoft() string { return In(i18n.Locale()).GitLogResetSoft() }
+
+// GitLogResetSoft says "Soft"
+// in the language of msgs.
+//
+// Git Log text for reset soft.
+func (msgs Messages) GitLogResetSoft() string {
+	return Catalog.Format(msgs.locale, "gitLogResetSoft", nil)
+}
+
+// GitLogResetSoftNote says "Move HEAD and preserve the index and working tree."
+// in the language the app shows.
+//
+// Git Log text for reset soft note.
+func GitLogResetSoftNote() string { return In(i18n.Locale()).GitLogResetSoftNote() }
+
+// GitLogResetSoftNote says "Move HEAD and preserve the index and working tree."
+// in the language of msgs.
+//
+// Git Log text for reset soft note.
+func (msgs Messages) GitLogResetSoftNote() string {
+	return Catalog.Format(msgs.locale, "gitLogResetSoftNote", nil)
+}
+
+// GitLogResetMixed says "Mixed"
+// in the language the app shows.
+//
+// Git Log text for reset mixed.
+func GitLogResetMixed() string { return In(i18n.Locale()).GitLogResetMixed() }
+
+// GitLogResetMixed says "Mixed"
+// in the language of msgs.
+//
+// Git Log text for reset mixed.
+func (msgs Messages) GitLogResetMixed() string {
+	return Catalog.Format(msgs.locale, "gitLogResetMixed", nil)
+}
+
+// GitLogResetMixedNote says "Move HEAD and reset the index while preserving the working tree."
+// in the language the app shows.
+//
+// Git Log text for reset mixed note.
+func GitLogResetMixedNote() string { return In(i18n.Locale()).GitLogResetMixedNote() }
+
+// GitLogResetMixedNote says "Move HEAD and reset the index while preserving the working tree."
+// in the language of msgs.
+//
+// Git Log text for reset mixed note.
+func (msgs Messages) GitLogResetMixedNote() string {
+	return Catalog.Format(msgs.locale, "gitLogResetMixedNote", nil)
+}
+
+// GitLogResetHard says "Hard"
+// in the language the app shows.
+//
+// Git Log text for reset hard.
+func GitLogResetHard() string { return In(i18n.Locale()).GitLogResetHard() }
+
+// GitLogResetHard says "Hard"
+// in the language of msgs.
+//
+// Git Log text for reset hard.
+func (msgs Messages) GitLogResetHard() string {
+	return Catalog.Format(msgs.locale, "gitLogResetHard", nil)
+}
+
+// GitLogResetHardNote says "Move HEAD and reset the index and working tree. Changes to tracked files will be discarded and can be recovered from …"
+// in the language the app shows.
+//
+// Git Log text for reset hard note.
+func GitLogResetHardNote() string { return In(i18n.Locale()).GitLogResetHardNote() }
+
+// GitLogResetHardNote says "Move HEAD and reset the index and working tree. Changes to tracked files will be discarded and can be recovered from …"
+// in the language of msgs.
+//
+// Git Log text for reset hard note.
+func (msgs Messages) GitLogResetHardNote() string {
+	return Catalog.Format(msgs.locale, "gitLogResetHardNote", nil)
+}
+
+// GitLogResetKeep says "Keep"
+// in the language the app shows.
+//
+// Git Log text for reset keep.
+func GitLogResetKeep() string { return In(i18n.Locale()).GitLogResetKeep() }
+
+// GitLogResetKeep says "Keep"
+// in the language of msgs.
+//
+// Git Log text for reset keep.
+func (msgs Messages) GitLogResetKeep() string {
+	return Catalog.Format(msgs.locale, "gitLogResetKeep", nil)
+}
+
+// GitLogResetKeepNote says "Move HEAD and keep local changes where possible. Stop if changes would be lost."
+// in the language the app shows.
+//
+// Git Log text for reset keep note.
+func GitLogResetKeepNote() string { return In(i18n.Locale()).GitLogResetKeepNote() }
+
+// GitLogResetKeepNote says "Move HEAD and keep local changes where possible. Stop if changes would be lost."
+// in the language of msgs.
+//
+// Git Log text for reset keep note.
+func (msgs Messages) GitLogResetKeepNote() string {
+	return Catalog.Format(msgs.locale, "gitLogResetKeepNote", nil)
+}
+
+// GitLogResetKeepFiles says "Keep could not preserve changes to these files:\n{files}"
+// in the language the app shows.
+//
+// Git Log text for reset keep files.
+func GitLogResetKeepFiles(files string) string { return In(i18n.Locale()).GitLogResetKeepFiles(files) }
+
+// GitLogResetKeepFiles says "Keep could not preserve changes to these files:\n{files}"
+// in the language of msgs.
+//
+// Git Log text for reset keep files.
+func (msgs Messages) GitLogResetKeepFiles(files string) string {
+	return Catalog.Format(msgs.locale, "gitLogResetKeepFiles", map[string]any{"files": files})
+}
+
+// GitLogResetDone says "Reset the current branch."
+// in the language the app shows.
+//
+// Git Log text for reset done.
+func GitLogResetDone() string { return In(i18n.Locale()).GitLogResetDone() }
+
+// GitLogResetDone says "Reset the current branch."
+// in the language of msgs.
+//
+// Git Log text for reset done.
+func (msgs Messages) GitLogResetDone() string {
+	return Catalog.Format(msgs.locale, "gitLogResetDone", nil)
+}
+
+// GitLogReword says "Edit Commit Message…"
+// in the language the app shows.
+//
+// Git Log text for reword.
+func GitLogReword() string { return In(i18n.Locale()).GitLogReword() }
+
+// GitLogReword says "Edit Commit Message…"
+// in the language of msgs.
+//
+// Git Log text for reword.
+func (msgs Messages) GitLogReword() string {
+	return Catalog.Format(msgs.locale, "gitLogReword", nil)
+}
+
+// GitLogRewordTitle says "Edit Commit Message"
+// in the language the app shows.
+//
+// Git Log text for reword title.
+func GitLogRewordTitle() string { return In(i18n.Locale()).GitLogRewordTitle() }
+
+// GitLogRewordTitle says "Edit Commit Message"
+// in the language of msgs.
+//
+// Git Log text for reword title.
+func (msgs Messages) GitLogRewordTitle() string {
+	return Catalog.Format(msgs.locale, "gitLogRewordTitle", nil)
+}
+
+// GitLogFixupTo says "Fixup into…"
+// in the language the app shows.
+//
+// Git Log text for fixup to.
+func GitLogFixupTo() string { return In(i18n.Locale()).GitLogFixupTo() }
+
+// GitLogFixupTo says "Fixup into…"
+// in the language of msgs.
+//
+// Git Log text for fixup to.
+func (msgs Messages) GitLogFixupTo() string {
+	return Catalog.Format(msgs.locale, "gitLogFixupTo", nil)
+}
+
+// GitLogFixupTitle says "Fixup Commits"
+// in the language the app shows.
+//
+// Git Log text for fixup title.
+func GitLogFixupTitle() string { return In(i18n.Locale()).GitLogFixupTitle() }
+
+// GitLogFixupTitle says "Fixup Commits"
+// in the language of msgs.
+//
+// Git Log text for fixup title.
+func (msgs Messages) GitLogFixupTitle() string {
+	return Catalog.Format(msgs.locale, "gitLogFixupTitle", nil)
+}
+
+// GitLogSquashTo says "Squash into…"
+// in the language the app shows.
+//
+// Git Log text for squash to.
+func GitLogSquashTo() string { return In(i18n.Locale()).GitLogSquashTo() }
+
+// GitLogSquashTo says "Squash into…"
+// in the language of msgs.
+//
+// Git Log text for squash to.
+func (msgs Messages) GitLogSquashTo() string {
+	return Catalog.Format(msgs.locale, "gitLogSquashTo", nil)
+}
+
+// GitLogSquashTitle says "Squash Commits"
+// in the language the app shows.
+//
+// Git Log text for squash title.
+func GitLogSquashTitle() string { return In(i18n.Locale()).GitLogSquashTitle() }
+
+// GitLogSquashTitle says "Squash Commits"
+// in the language of msgs.
+//
+// Git Log text for squash title.
+func (msgs Messages) GitLogSquashTitle() string {
+	return Catalog.Format(msgs.locale, "gitLogSquashTitle", nil)
+}
+
+// GitLogCombineTarget says "Combine the selected commits into {hash} {subject}."
+// in the language the app shows.
+//
+// Git Log text for combine target.
+func GitLogCombineTarget(hash string, subject string) string {
+	return In(i18n.Locale()).GitLogCombineTarget(hash, subject)
+}
+
+// GitLogCombineTarget says "Combine the selected commits into {hash} {subject}."
+// in the language of msgs.
+//
+// Git Log text for combine target.
+func (msgs Messages) GitLogCombineTarget(hash string, subject string) string {
+	return Catalog.Format(msgs.locale, "gitLogCombineTarget", map[string]any{"hash": hash, "subject": subject})
+}
+
+// GitLogDrop says "Drop Commits…"
+// in the language the app shows.
+//
+// Git Log text for drop.
+func GitLogDrop() string { return In(i18n.Locale()).GitLogDrop() }
+
+// GitLogDrop says "Drop Commits…"
+// in the language of msgs.
+//
+// Git Log text for drop.
+func (msgs Messages) GitLogDrop() string {
+	return Catalog.Format(msgs.locale, "gitLogDrop", nil)
+}
+
+// GitLogDropTitle says "Drop Commits"
+// in the language the app shows.
+//
+// Git Log text for drop title.
+func GitLogDropTitle() string { return In(i18n.Locale()).GitLogDropTitle() }
+
+// GitLogDropTitle says "Drop Commits"
+// in the language of msgs.
+//
+// Git Log text for drop title.
+func (msgs Messages) GitLogDropTitle() string {
+	return Catalog.Format(msgs.locale, "gitLogDropTitle", nil)
+}
+
+// GitLogDropWarning says "Drop {count} selected commits from the current branch?"
+// in the language the app shows.
+//
+// Git Log text for drop warning.
+func GitLogDropWarning(count int) string { return In(i18n.Locale()).GitLogDropWarning(count) }
+
+// GitLogDropWarning says "Drop {count} selected commits from the current branch?"
+// in the language of msgs.
+//
+// Git Log text for drop warning.
+func (msgs Messages) GitLogDropWarning(count int) string {
+	return Catalog.Format(msgs.locale, "gitLogDropWarning", map[string]any{"count": count})
+}
+
+// GitLogRewriteWarning says "Rewrite Pushed Commits"
+// in the language the app shows.
+//
+// Git Log text for rewrite warning.
+func GitLogRewriteWarning() string { return In(i18n.Locale()).GitLogRewriteWarning() }
+
+// GitLogRewriteWarning says "Rewrite Pushed Commits"
+// in the language of msgs.
+//
+// Git Log text for rewrite warning.
+func (msgs Messages) GitLogRewriteWarning() string {
+	return Catalog.Format(msgs.locale, "gitLogRewriteWarning", nil)
+}
+
+// GitLogRewritePushed says "These commits have been pushed to a remote. After rewriting them you will need to force push."
+// in the language the app shows.
+//
+// Git Log text for rewrite pushed.
+func GitLogRewritePushed() string { return In(i18n.Locale()).GitLogRewritePushed() }
+
+// GitLogRewritePushed says "These commits have been pushed to a remote. After rewriting them you will need to force push."
+// in the language of msgs.
+//
+// Git Log text for rewrite pushed.
+func (msgs Messages) GitLogRewritePushed() string {
+	return Catalog.Format(msgs.locale, "gitLogRewritePushed", nil)
+}
+
+// GitLogRewriteDone says "Completed the Git operation."
+// in the language the app shows.
+//
+// Git Log text for rewrite done.
+func GitLogRewriteDone() string { return In(i18n.Locale()).GitLogRewriteDone() }
+
+// GitLogRewriteDone says "Completed the Git operation."
+// in the language of msgs.
+//
+// Git Log text for rewrite done.
+func (msgs Messages) GitLogRewriteDone() string {
+	return Catalog.Format(msgs.locale, "gitLogRewriteDone", nil)
+}
+
+// GitLogHeadChanged says "HEAD changed. Reopen the command to use the current history."
+// in the language the app shows.
+//
+// Git Log text for head changed.
+func GitLogHeadChanged() string { return In(i18n.Locale()).GitLogHeadChanged() }
+
+// GitLogHeadChanged says "HEAD changed. Reopen the command to use the current history."
+// in the language of msgs.
+//
+// Git Log text for head changed.
+func (msgs Messages) GitLogHeadChanged() string {
+	return Catalog.Format(msgs.locale, "gitLogHeadChanged", nil)
+}
+
+// GitLogContinue says "Continue"
+// in the language the app shows.
+//
+// Git Log text for continue.
+func GitLogContinue() string { return In(i18n.Locale()).GitLogContinue() }
+
+// GitLogContinue says "Continue"
+// in the language of msgs.
+//
+// Git Log text for continue.
+func (msgs Messages) GitLogContinue() string {
+	return Catalog.Format(msgs.locale, "gitLogContinue", nil)
+}
+
+// GitLogInteractive says "Interactively Rebase from Here…"
+// in the language the app shows.
+//
+// Git Log text for interactive.
+func GitLogInteractive() string { return In(i18n.Locale()).GitLogInteractive() }
+
+// GitLogInteractive says "Interactively Rebase from Here…"
+// in the language of msgs.
+//
+// Git Log text for interactive.
+func (msgs Messages) GitLogInteractive() string {
+	return Catalog.Format(msgs.locale, "gitLogInteractive", nil)
+}
+
+// GitLogRebaseTitle says "Rebasing Commits"
+// in the language the app shows.
+//
+// Git Log text for rebase title.
+func GitLogRebaseTitle() string { return In(i18n.Locale()).GitLogRebaseTitle() }
+
+// GitLogRebaseTitle says "Rebasing Commits"
+// in the language of msgs.
+//
+// Git Log text for rebase title.
+func (msgs Messages) GitLogRebaseTitle() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseTitle", nil)
+}
+
+// GitLogRebaseStart says "Start Rebase"
+// in the language the app shows.
+//
+// Git Log text for rebase start.
+func GitLogRebaseStart() string { return In(i18n.Locale()).GitLogRebaseStart() }
+
+// GitLogRebaseStart says "Start Rebase"
+// in the language of msgs.
+//
+// Git Log text for rebase start.
+func (msgs Messages) GitLogRebaseStart() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseStart", nil)
+}
+
+// GitLogRebaseOrder says "Execution order: oldest commit first"
+// in the language the app shows.
+//
+// Git Log text for rebase order.
+func GitLogRebaseOrder() string { return In(i18n.Locale()).GitLogRebaseOrder() }
+
+// GitLogRebaseOrder says "Execution order: oldest commit first"
+// in the language of msgs.
+//
+// Git Log text for rebase order.
+func (msgs Messages) GitLogRebaseOrder() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseOrder", nil)
+}
+
+// GitLogRebaseAction says "Action"
+// in the language the app shows.
+//
+// Git Log text for rebase action.
+func GitLogRebaseAction() string { return In(i18n.Locale()).GitLogRebaseAction() }
+
+// GitLogRebaseAction says "Action"
+// in the language of msgs.
+//
+// Git Log text for rebase action.
+func (msgs Messages) GitLogRebaseAction() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseAction", nil)
+}
+
+// GitLogRebasePick says "Pick"
+// in the language the app shows.
+//
+// Git Log text for rebase pick.
+func GitLogRebasePick() string { return In(i18n.Locale()).GitLogRebasePick() }
+
+// GitLogRebasePick says "Pick"
+// in the language of msgs.
+//
+// Git Log text for rebase pick.
+func (msgs Messages) GitLogRebasePick() string {
+	return Catalog.Format(msgs.locale, "gitLogRebasePick", nil)
+}
+
+// GitLogRebaseReword says "Reword"
+// in the language the app shows.
+//
+// Git Log text for rebase reword.
+func GitLogRebaseReword() string { return In(i18n.Locale()).GitLogRebaseReword() }
+
+// GitLogRebaseReword says "Reword"
+// in the language of msgs.
+//
+// Git Log text for rebase reword.
+func (msgs Messages) GitLogRebaseReword() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseReword", nil)
+}
+
+// GitLogRebaseEdit says "Edit"
+// in the language the app shows.
+//
+// Git Log text for rebase edit.
+func GitLogRebaseEdit() string { return In(i18n.Locale()).GitLogRebaseEdit() }
+
+// GitLogRebaseEdit says "Edit"
+// in the language of msgs.
+//
+// Git Log text for rebase edit.
+func (msgs Messages) GitLogRebaseEdit() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseEdit", nil)
+}
+
+// GitLogRebaseSquash says "Squash"
+// in the language the app shows.
+//
+// Git Log text for rebase squash.
+func GitLogRebaseSquash() string { return In(i18n.Locale()).GitLogRebaseSquash() }
+
+// GitLogRebaseSquash says "Squash"
+// in the language of msgs.
+//
+// Git Log text for rebase squash.
+func (msgs Messages) GitLogRebaseSquash() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseSquash", nil)
+}
+
+// GitLogRebaseFixup says "Fixup"
+// in the language the app shows.
+//
+// Git Log text for rebase fixup.
+func GitLogRebaseFixup() string { return In(i18n.Locale()).GitLogRebaseFixup() }
+
+// GitLogRebaseFixup says "Fixup"
+// in the language of msgs.
+//
+// Git Log text for rebase fixup.
+func (msgs Messages) GitLogRebaseFixup() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseFixup", nil)
+}
+
+// GitLogRebaseDrop says "Drop"
+// in the language the app shows.
+//
+// Git Log text for rebase drop.
+func GitLogRebaseDrop() string { return In(i18n.Locale()).GitLogRebaseDrop() }
+
+// GitLogRebaseDrop says "Drop"
+// in the language of msgs.
+//
+// Git Log text for rebase drop.
+func (msgs Messages) GitLogRebaseDrop() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseDrop", nil)
+}
+
+// GitLogMoveUp says "Move Commit Up"
+// in the language the app shows.
+//
+// Git Log text for move up.
+func GitLogMoveUp() string { return In(i18n.Locale()).GitLogMoveUp() }
+
+// GitLogMoveUp says "Move Commit Up"
+// in the language of msgs.
+//
+// Git Log text for move up.
+func (msgs Messages) GitLogMoveUp() string {
+	return Catalog.Format(msgs.locale, "gitLogMoveUp", nil)
+}
+
+// GitLogMoveDown says "Move Commit Down"
+// in the language the app shows.
+//
+// Git Log text for move down.
+func GitLogMoveDown() string { return In(i18n.Locale()).GitLogMoveDown() }
+
+// GitLogMoveDown says "Move Commit Down"
+// in the language of msgs.
+//
+// Git Log text for move down.
+func (msgs Messages) GitLogMoveDown() string {
+	return Catalog.Format(msgs.locale, "gitLogMoveDown", nil)
+}
+
+// GitLogRebaseFirst says "Squash and Fixup require a previous commit that is kept."
+// in the language the app shows.
+//
+// Git Log text for rebase first.
+func GitLogRebaseFirst() string { return In(i18n.Locale()).GitLogRebaseFirst() }
+
+// GitLogRebaseFirst says "Squash and Fixup require a previous commit that is kept."
+// in the language of msgs.
+//
+// Git Log text for rebase first.
+func (msgs Messages) GitLogRebaseFirst() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseFirst", nil)
+}
+
+// GitLogRebaseSquashLast says "Put the combined message on the last Squash in the chain."
+// in the language the app shows.
+//
+// Git Log text for rebase squash last.
+func GitLogRebaseSquashLast() string { return In(i18n.Locale()).GitLogRebaseSquashLast() }
+
+// GitLogRebaseSquashLast says "Put the combined message on the last Squash in the chain."
+// in the language of msgs.
+//
+// Git Log text for rebase squash last.
+func (msgs Messages) GitLogRebaseSquashLast() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseSquashLast", nil)
+}
+
+// GitLogRebaseAllDropped says "This plan drops all commits in the rebase range."
+// in the language the app shows.
+//
+// Git Log text for rebase all dropped.
+func GitLogRebaseAllDropped() string { return In(i18n.Locale()).GitLogRebaseAllDropped() }
+
+// GitLogRebaseAllDropped says "This plan drops all commits in the rebase range."
+// in the language of msgs.
+//
+// Git Log text for rebase all dropped.
+func (msgs Messages) GitLogRebaseAllDropped() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseAllDropped", nil)
+}
+
+// GitLogRebaseNoChanges says "The plan is unchanged."
+// in the language the app shows.
+//
+// Git Log text for rebase no changes.
+func GitLogRebaseNoChanges() string { return In(i18n.Locale()).GitLogRebaseNoChanges() }
+
+// GitLogRebaseNoChanges says "The plan is unchanged."
+// in the language of msgs.
+//
+// Git Log text for rebase no changes.
+func (msgs Messages) GitLogRebaseNoChanges() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseNoChanges", nil)
+}
+
+// GitLogRebaseDirty says "Interactive rebase needs a clean working tree."
+// in the language the app shows.
+//
+// Git Log text for rebase dirty.
+func GitLogRebaseDirty() string { return In(i18n.Locale()).GitLogRebaseDirty() }
+
+// GitLogRebaseDirty says "Interactive rebase needs a clean working tree."
+// in the language of msgs.
+//
+// Git Log text for rebase dirty.
+func (msgs Messages) GitLogRebaseDirty() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseDirty", nil)
+}
+
+// GitLogRebaseStash says "Stash and Continue"
+// in the language the app shows.
+//
+// Git Log text for rebase stash.
+func GitLogRebaseStash() string { return In(i18n.Locale()).GitLogRebaseStash() }
+
+// GitLogRebaseStash says "Stash and Continue"
+// in the language of msgs.
+//
+// Git Log text for rebase stash.
+func (msgs Messages) GitLogRebaseStash() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseStash", nil)
+}
+
+// GitLogRebaseStashMessage says "Before interactive rebase"
+// in the language the app shows.
+//
+// Git Log text for rebase stash message.
+func GitLogRebaseStashMessage() string { return In(i18n.Locale()).GitLogRebaseStashMessage() }
+
+// GitLogRebaseStashMessage says "Before interactive rebase"
+// in the language of msgs.
+//
+// Git Log text for rebase stash message.
+func (msgs Messages) GitLogRebaseStashMessage() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseStashMessage", nil)
+}
+
+// GitLogRebaseRestore says "Your changes are in Stash. Restore them when ready."
+// in the language the app shows.
+//
+// Git Log text for rebase restore.
+func GitLogRebaseRestore() string { return In(i18n.Locale()).GitLogRebaseRestore() }
+
+// GitLogRebaseRestore says "Your changes are in Stash. Restore them when ready."
+// in the language of msgs.
+//
+// Git Log text for rebase restore.
+func (msgs Messages) GitLogRebaseRestore() string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseRestore", nil)
+}
+
+// GitLogRebaseStopped says "Stopped at {commit} for editing."
+// in the language the app shows.
+//
+// Git Log text for rebase stopped.
+func GitLogRebaseStopped(commit string) string { return In(i18n.Locale()).GitLogRebaseStopped(commit) }
+
+// GitLogRebaseStopped says "Stopped at {commit} for editing."
+// in the language of msgs.
+//
+// Git Log text for rebase stopped.
+func (msgs Messages) GitLogRebaseStopped(commit string) string {
+	return Catalog.Format(msgs.locale, "gitLogRebaseStopped", map[string]any{"commit": commit})
+}
+
+// GitLogResetRecover says "Recovery is available for changes saved during Reset."
+// in the language the app shows.
+//
+// Notification offering undo for recoverable changes after an incomplete
+// reset.
+func GitLogResetRecover() string { return In(i18n.Locale()).GitLogResetRecover() }
+
+// GitLogResetRecover says "Recovery is available for changes saved during Reset."
+// in the language of msgs.
+//
+// Notification offering undo for recoverable changes after an incomplete
+// reset.
+func (msgs Messages) GitLogResetRecover() string {
+	return Catalog.Format(msgs.locale, "gitLogResetRecover", nil)
+}
+
+// GitLogCombineTargetField says "Target commit"
+// in the language the app shows.
+//
+// Target revision field for the Fixup or Squash dialog.
+func GitLogCombineTargetField() string { return In(i18n.Locale()).GitLogCombineTargetField() }
+
+// GitLogCombineTargetField says "Target commit"
+// in the language of msgs.
+//
+// Target revision field for the Fixup or Squash dialog.
+func (msgs Messages) GitLogCombineTargetField() string {
+	return Catalog.Format(msgs.locale, "gitLogCombineTargetField", nil)
+}
+
+// GitLogCombineTargetHint says "Revision or branch"
+// in the language the app shows.
+//
+// Target revision hint for the Fixup or Squash dialog.
+func GitLogCombineTargetHint() string { return In(i18n.Locale()).GitLogCombineTargetHint() }
+
+// GitLogCombineTargetHint says "Revision or branch"
+// in the language of msgs.
+//
+// Target revision hint for the Fixup or Squash dialog.
+func (msgs Messages) GitLogCombineTargetHint() string {
+	return Catalog.Format(msgs.locale, "gitLogCombineTargetHint", nil)
+}
+
+// GitLogCombineTargetInvalid says "Choose an earlier commit in the current branch’s linear history."
+// in the language the app shows.
+//
+// Target revision invalid for the Fixup or Squash dialog.
+func GitLogCombineTargetInvalid() string { return In(i18n.Locale()).GitLogCombineTargetInvalid() }
+
+// GitLogCombineTargetInvalid says "Choose an earlier commit in the current branch’s linear history."
+// in the language of msgs.
+//
+// Target revision invalid for the Fixup or Squash dialog.
+func (msgs Messages) GitLogCombineTargetInvalid() string {
+	return Catalog.Format(msgs.locale, "gitLogCombineTargetInvalid", nil)
+}

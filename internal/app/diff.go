@@ -109,6 +109,9 @@ func diffTabName(d *diffDoc) string {
 	}
 	if d.mode == diffCompareFile {
 		left, right := d.parentHash, d.commitHash
+		if right == "" {
+			return locales.GitComparisonDiffTitle(filepath.Base(d.file), gitLogShort(left), locales.GitLogWorkingTree())
+		}
 		return locales.GitComparisonDiffTitle(filepath.Base(d.file), left[:min(7, len(left))], right[:min(7, len(right))])
 	}
 	return diffName(d.mode, d.file)
@@ -242,6 +245,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 	}
 	repo, repoGen := w.git.repo, w.git.gen
 	rel, inRepo := w.git.relPath(d.file)
+	inWorkspace := w.ws != nil && inside(d.file, w.ws.Root())
 	mode, file := d.mode, d.file
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
 	if mode == diffDisk && buf == nil {
@@ -302,7 +306,24 @@ func (w *Workbench) loadDiff(t *docTab) {
 			if parentHash != "" {
 				s.old = blobAt(parentHash, left)
 			}
-			s.new = blobAt(commitHash, right)
+			if mode == diffCompareFile && commitHash == "" && right != "" {
+				if inWorkspace {
+					s.new = disk()
+					break
+				}
+				versions, err := repo.FileVersions(ctx, right)
+				if err != nil {
+					s.err = err
+					break
+				}
+				if versions.InWorktree {
+					var ok bool
+					s.new, ok = blobText(file, versions.Worktree, fallback)
+					s.notText = s.notText || !ok
+				}
+			} else {
+				s.new = blobAt(commitHash, right)
+			}
 		case diffDisk:
 			s.old, s.editor = disk(), true
 		default:

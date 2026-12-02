@@ -224,6 +224,7 @@ type gitState struct {
 	historyErr        string
 	historyKey        string
 	historyDirty      atomic.Bool
+	log               gitLogState
 	historyGen        uint64
 	historyList       ui.ListState
 	historyScroll     ui.ScrollState
@@ -459,6 +460,7 @@ func (w *Workbench) closeRepo() {
 	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy = false, false, false, false
 	g.historyErr, g.historyKey = "", ""
 	g.historyDirty.Store(false)
+	g.log = gitLogState{state: g.log.state}
 	g.historyScroll.X, g.historyScroll.Y = 0, 0
 	g.historyList.Key = nil
 	g.historyList.ScrollTo(0, ui.Start)
@@ -578,6 +580,7 @@ func (w *Workbench) refreshGit() {
 		s.GitDirChanged()
 	}
 	w.loadGitHistory(true)
+	w.invalidateGitLog()
 }
 
 // historyStatusKey identifies branch/head/upstream changes that invalidate
@@ -626,6 +629,7 @@ func (w *Workbench) applyStatus(res statusResult) {
 	}
 	w.loadGitLineCounts()
 	w.loadGitStash()
+	w.gitRebaseStashReminder()
 	if !g.headRead || g.head != res.st.Head {
 		g.headRead, g.head = true, res.st.Head
 		for _, t := range w.tabs {
@@ -637,6 +641,7 @@ func (w *Workbench) applyStatus(res statusResult) {
 	if !g.historyLoaded || g.historyKey != key || dirty {
 		g.historyKey = key
 		w.loadGitHistory(true)
+		w.invalidateGitLog()
 	}
 	w.refreshDiffs()
 }

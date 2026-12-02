@@ -60,6 +60,9 @@ func TestLoadUserTreeBinding(t *testing.T) {
 	wantConflicts := [][]Binding{{
 		{Action: "window.new", Keys: "mod+shift+n"},
 		{Action: "tree.newFile", Keys: "mod+shift+n", When: "treeFocus"},
+	}, {
+		{Action: "editor.find", Keys: "mod+f"},
+		{Action: "git.log.focusFilter", Keys: "mod+f", When: "gitLogFocus"},
 	}}
 	if conflicts := keymap.Conflicts(); !slices.EqualFunc(conflicts, wantConflicts, slices.Equal) {
 		t.Errorf("Conflicts = %v, want %v", conflicts, wantConflicts)

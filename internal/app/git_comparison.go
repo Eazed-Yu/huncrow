@@ -83,6 +83,10 @@ func readGitComparison(ctx context.Context, repo *gitx.Repo, a, b string, previo
 	if err != nil {
 		return gitComparisonResult{err: err}
 	}
+	if b == "" {
+		files, err := repo.DiffFiles(ctx, left, "")
+		return gitComparisonResult{left: left, files: files, fileErr: err}
+	}
 	right, err := repo.ResolveRev(ctx, b)
 	if err != nil {
 		return gitComparisonResult{err: err}
@@ -111,11 +115,13 @@ func (w *Workbench) gitComparisonView(c *ui.Context, p *theme.Palette, d *gitCom
 	}
 	ui.Column(c.Key("git-comparison")).Grow(1).MinHeight(0).Padding(theme.Space12).Gap(theme.Space8).
 		AlignItems(ui.Stretch).Children(func() {
-		Pills(c.Key("comparison-side"), locales.GitBranchCompare(), &d.which, []Pill{
-			{Text: locales.GitComparisonOnly(d.left)},
-			{Text: locales.GitComparisonOnly(d.right)},
-		})
-		w.gitComparisonCommits(c, p, d)
+		if d.rightRef != "" {
+			Pills(c.Key("comparison-side"), locales.GitBranchCompare(), &d.which, []Pill{
+				{Text: locales.GitComparisonOnly(d.left)},
+				{Text: locales.GitComparisonOnly(d.right)},
+			})
+			w.gitComparisonCommits(c, p, d)
+		}
 		ui.Text(c, locales.GitComparisonFiles()).FontSize(theme.FontUI).TextColor(p.Text).FontWeight(theme.WeightSemibold)
 		w.gitComparisonFiles(c, p, d)
 	})

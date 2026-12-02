@@ -280,7 +280,14 @@ func (w *Workbench) nativeEditMenuItems() []*mygo.MenuItem {
 		{
 			Label:       locales.ActionEditorFind(),
 			Accelerator: w.nativeMenuAccel("editor.find"),
-			Click:       w.menuClick(func() { w.run("editor.find") }),
+			Click: w.menuClick(func() {
+				log, editor := w.shortcut("git.log.focusFilter"), w.shortcut("editor.find")
+				if w.bottomOpen && w.section == sectionGitLog && w.git.log.focused && log.Single && log.Key == editor.Key && log.Mods == editor.Mods {
+					w.focusGitLogFilter()
+					return
+				}
+				w.run("editor.find")
+			}),
 		},
 		{
 			Label:       locales.ActionEditorReplace(),

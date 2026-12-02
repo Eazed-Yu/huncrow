@@ -66,7 +66,7 @@ func TestDefaults(t *testing.T) {
 				t.Fatalf("Defaults length = %d, want at least %d", len(bindings), len(want))
 			}
 			keymap := New(goos, bindings, nil)
-			if len(keymap.Warnings()) != 0 || len(keymap.Conflicts()) != 0 {
+			if len(keymap.Warnings()) != 0 || !onlyLogFindConflict(keymap.Conflicts()) {
 				t.Errorf("invalid defaults: warnings=%v, conflicts=%v", keymap.Warnings(), keymap.Conflicts())
 			}
 			active := keymap.Bindings()
@@ -124,7 +124,7 @@ func TestLoadUserEditorGroupBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	keymap := New("linux", Defaults("linux"), bindings)
-	if warnings, conflicts := keymap.Warnings(), keymap.Conflicts(); len(warnings) != 0 || len(conflicts) != 0 {
+	if warnings, conflicts := keymap.Warnings(), keymap.Conflicts(); len(warnings) != 0 || !onlyLogFindConflict(conflicts) {
 		t.Fatalf("unexpected warnings=%v, conflicts=%v", warnings, conflicts)
 	}
 	for _, want := range []Binding{
@@ -154,9 +154,16 @@ func checkStandardKeys(t *testing.T, goos string, bindings []Binding) {
 		chord := mustParse(t, reserved, goos)
 		for _, binding := range bindings {
 			keys := mustParse(t, binding.Keys, goos)
-			if slices.Equal(keys[:1], chord) {
+			if slices.Equal(keys[:1], chord) && !(reserved == "mod+c" && binding.Action == "git.log.copyHash" && binding.When == "gitLogTableFocus") {
 				t.Errorf("standard key %q begins default binding %+v", reserved, binding)
 			}
 		}
 	}
+}
+
+// Editor Find remains globally available, with the Git log taking precedence in its own view.
+func onlyLogFindConflict(conflicts [][]Binding) bool {
+	return len(conflicts) == 1 && len(conflicts[0]) == 2 &&
+		conflicts[0][0].Action == "editor.find" && conflicts[0][0].When == "" &&
+		conflicts[0][1].Action == "git.log.focusFilter" && conflicts[0][1].When == "gitLogFocus"
 }

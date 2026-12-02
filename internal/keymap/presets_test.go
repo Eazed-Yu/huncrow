@@ -70,12 +70,12 @@ func TestPresetDefaults(t *testing.T) {
 func checkPresetBindings(t *testing.T, goos string, defaults []Binding) {
 	t.Helper()
 	km := New(goos, defaults, nil)
-	if warnings, conflicts := km.Warnings(), km.Conflicts(); len(warnings) != 0 || len(conflicts) != 0 {
+	if warnings, conflicts := km.Warnings(), km.Conflicts(); len(warnings) != 0 || !onlyLogFindConflict(conflicts) {
 		t.Fatalf("preset warnings=%v, conflicts=%v", warnings, conflicts)
 	}
 	passToApp := []string{
 		"omnibar.files", "omnibar.commands", "view.files", "view.search", "view.git",
-		"panel.left", "panel.bottom", "terminal.toggle", "terminal.new", "settings.open",
+		"panel.left", "panel.bottom", "terminal.toggle", "terminal.new", "settings.open", "git.showLog",
 	}
 	for _, binding := range defaults {
 		wantPass := slices.Contains(passToApp, binding.Action)
@@ -94,8 +94,12 @@ func checkPresetBindings(t *testing.T, goos string, defaults []Binding) {
 			t.Errorf("Resolve(%q, %v) = (%q, %v), want (%q, false)", binding.Keys, context, action, pending, binding.Action)
 		}
 		if binding.When != "" {
-			if action, pending := km.Resolve(chord, nil); action != "" || pending {
-				t.Errorf("Resolve(%q, nil) = (%q, %v), want no action", binding.Keys, action, pending)
+			outside := ""
+			if binding.Action == "git.log.focusFilter" {
+				outside = "editor.find"
+			}
+			if action, pending := km.Resolve(chord, nil); action != outside || pending {
+				t.Errorf("Resolve(%q, nil) = (%q, %v), want (%q, false)", binding.Keys, action, pending, outside)
 			}
 		}
 		if got := km.PassToApp(chord); got != wantPass {
@@ -236,7 +240,7 @@ func TestPresetEditorBindingsWithUserOverrides(t *testing.T) {
 	for _, preset := range Presets() {
 		t.Run(string(preset), func(t *testing.T) {
 			km := New(goos, PresetDefaults(preset, goos), user)
-			if warnings, conflicts := km.Warnings(), km.Conflicts(); len(warnings) != 0 || len(conflicts) != 0 {
+			if warnings, conflicts := km.Warnings(), km.Conflicts(); len(warnings) != 0 || !onlyLogFindConflict(conflicts) {
 				t.Fatalf("merged preset warnings=%v, conflicts=%v", warnings, conflicts)
 			}
 			for _, action := range []string{"editor.selectAllMatches", "editor.toggleComment"} {

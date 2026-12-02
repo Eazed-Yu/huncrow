@@ -36,6 +36,7 @@ type Tab struct {
 
 // State holds a workspace snapshot. Mutation must be confined to one goroutine.
 type State struct {
+	GitLog      GitLog   `json:"gitLog,omitzero"`
 	Version     int      `json:"version"`
 	Root        string   `json:"root"` // Absolute workspace root.
 	Tabs        []Tab    `json:"tabs"`
@@ -56,6 +57,24 @@ type State struct {
 	GitUpdateMethod     string `json:"gitUpdateMethod,omitempty"`
 	GitUpdateAutoStash  bool   `json:"gitUpdateAutoStash,omitempty"`
 	GitUpdateSkipDialog bool   `json:"gitUpdateSkipDialog,omitempty"`
+}
+
+// GitLog stores the Git log filters and splitter ratios for one workspace.
+type GitLog struct {
+	Refs        []string `json:"refs,omitempty"`
+	Authors     []string `json:"authors,omitempty"`
+	Paths       []string `json:"paths,omitempty"`
+	Text        string   `json:"text,omitempty"`
+	Date        string   `json:"date,omitempty"`
+	Since       string   `json:"since,omitempty"`
+	Until       string   `json:"until,omitempty"`
+	Head        bool     `json:"head,omitempty"`
+	Regex       bool     `json:"regex,omitempty"`
+	MatchCase   bool     `json:"matchCase,omitempty"`
+	Follow      bool     `json:"follow,omitempty"`
+	FileTree    bool     `json:"fileTree,omitempty"`
+	BranchRatio float32  `json:"branchRatio,omitempty"` // Percent; values ≤ 1 use the default.
+	DetailRatio float32  `json:"detailRatio,omitempty"` // Percent; values ≤ 1 use the default.
 }
 
 // Load reads a workspace snapshot, dropping tabs whose files have disappeared.

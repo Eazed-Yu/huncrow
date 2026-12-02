@@ -199,6 +199,7 @@ func (w *Workbench) bottomPanel(c *ui.Context, p *theme.Palette, height float32,
 				{Text: locales.PanelTerminal()},
 				{Text: locales.PanelProblems(), Count: w.problemCount()},
 				{Text: locales.PanelOutput()},
+				{Text: locales.GitLogTitle()},
 			})
 			if w.section != prev && w.section == sectionTerminal && len(w.term.sessions) > 0 {
 				w.term.focus = true
@@ -230,6 +231,8 @@ func (w *Workbench) bottomPanel(c *ui.Context, p *theme.Palette, height float32,
 			w.problemsView(c, p)
 		case sectionOutput:
 			w.outputView(c, p)
+		case sectionGitLog:
+			w.gitLogView(c, p)
 		}
 	})
 }

@@ -85,6 +85,13 @@ func (w *Workbench) openGitQuickMenu() {
 		{Icon: icons.Commit, Label: locales.GitCommitMenu(), Shortcut: w.shortcut("git.focusCommit").Text, Disabled: !ready, Do: w.focusGitCommit},
 	}
 	entries = append(entries, w.gitOperationMenuEntries()...)
+	if e := w.git.log.rebase; e != nil && w.form == e.dialog {
+		for _, action := range gitRebaseActions {
+			entries = append(entries, w.gitMenuAction(action.id, action.name(), action.icon))
+		}
+		entries = append(entries, w.gitMenuAction("rebase.moveUp", locales.GitLogMoveUp(), icons.ChevronUp),
+			w.gitMenuAction("rebase.moveDown", locales.GitLogMoveDown(), icons.ChevronDown))
+	}
 	if t := w.activeTab(); t != nil && t.merge != nil {
 		entries = append(entries, menuEntry{Sep: true},
 			w.gitMenuAction("merge.nextDifference", locales.GitMergeNext(), icons.ChevronDown),
@@ -108,6 +115,15 @@ func (w *Workbench) openGitQuickMenu() {
 
 func (w *Workbench) gitOperationMenuEntries() []menuEntry {
 	return []menuEntry{
+		w.gitMenuAction("git.showLog", locales.GitLogTitle(), icons.Maximize),
+		w.gitMenuAction("git.log.focusFilter", locales.GitLogFocusFilter(), icons.Search),
+		w.gitMenuAction("git.log.copyHash", locales.GitCopyHash(), icons.Copy),
+		w.gitMenuAction("git.cherryPick", locales.GitLogCherryPick(), icons.Add),
+		w.gitMenuAction("git.revertCommit", locales.GitLogRevert(), icons.Discard),
+		w.gitMenuAction("git.resetToCommit", locales.GitLogReset(), icons.Discard),
+		w.gitMenuAction("git.rewordCommit", locales.GitLogReword(), icons.Edit),
+		w.gitMenuAction("git.interactiveRebase", locales.GitLogInteractive(), icons.Branch),
+		{Sep: true},
 		w.gitMenuAction("git.continue", locales.GitOpContinue(), icons.Play),
 		w.gitMenuAction("git.skip", locales.GitOpSkip(), icons.Skip),
 		w.gitMenuAction("git.abort", locales.GitOpAbort(), icons.Close),
@@ -133,6 +149,23 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 	g := &w.git
 	ready := g.repo != nil && g.loaded
 	switch action {
+	case "git.showLog":
+		return g.repo == nil, ""
+	case "git.log.focusFilter":
+		return g.repo == nil, ""
+	case "git.log.copyHash":
+		return len(w.git.log.selectedCommits()) == 0, ""
+	case "git.cherryPick", "git.revertCommit", "git.resetToCommit", "git.rewordCommit", "git.interactiveRebase":
+		commits := w.gitActionCommits()
+		if len(commits) == 0 {
+			return true, ""
+		}
+		if len(commits) != 1 && action != "git.cherryPick" && action != "git.revertCommit" {
+			return true, ""
+		}
+		if g.conflicts > 0 || g.integrationBlocked() || g.writeBlocked() {
+			return true, locales.GitOperationInProgress()
+		}
 	case "git.commit":
 		if g.conflicts > 0 {
 			return true, locales.GitCommitConflicted()
