@@ -14,6 +14,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/internal/aibrands"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/shellenv"
@@ -480,6 +481,9 @@ func (w *Workbench) aiDefaultAgentControl(c *ui.Context, p *theme.Palette) {
 		if unavailable[cur] {
 			color = p.Text2
 		}
+		if brand := aibrands.Agent(cur); brand != nil {
+			aiBrandImage(c, p, brand, theme.SwitcherIcon)
+		}
 		ui.Text(c, display(cur)).FontSize(theme.FontUI).TextColor(color).Grow(1).MinWidth(0).SingleLine()
 		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3)
 	})
@@ -488,7 +492,7 @@ func (w *Workbench) aiDefaultAgentControl(c *ui.Context, p *theme.Palette) {
 			Padding(theme.Space4).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
 		cur := w.set.AIDefaultAgent
 		for _, opt := range options {
-			item := sel.Item(opt.id).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Radius(theme.RadiusS)
+			item := sel.Item(opt.id).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Gap(theme.Space6).Radius(theme.RadiusS)
 			if opt.unavailable {
 				item.Disabled(true).Cursor(ui.CursorDefault)
 			} else {
@@ -507,7 +511,13 @@ func (w *Workbench) aiDefaultAgentControl(c *ui.Context, p *theme.Palette) {
 					color = p.AccentText
 				}
 			}
-			item.Children(func() { ui.Text(c, opt.label).FontSize(theme.FontUI).TextColor(color).SingleLine() })
+			brand := aibrands.Agent(opt.id)
+			item.Children(func() {
+				if brand != nil {
+					aiBrandImage(c, p, brand, theme.SwitcherIcon)
+				}
+				ui.Text(c, opt.label).FontSize(theme.FontUI).TextColor(color).SingleLine()
+			})
 		}
 	})
 	if sel.Trigger.Changed() {
@@ -573,11 +583,18 @@ func (w *Workbench) aiAgentRow(c *ui.Context, p *theme.Palette, agent agents.Age
 			Clip().Role(ui.RoleButton).Label(locales.AiAgentEdit(agent.Name))
 		setButtonDisabled(rowBtn, busy).DimDisabled(false)
 		rowBtn.Children(func() {
-			iconColor := p.Text2
-			if agent.Status == agents.Disabled {
-				iconColor = p.Text3
+			if brand := aibrands.Agent(agent.ID); brand != nil {
+				img := aiBrandImage(c, p, brand, theme.FileIconSize)
+				if agent.Status == agents.Disabled {
+					img.Opacity(theme.AIDisabledAlpha)
+				}
+			} else {
+				iconColor := p.Text2
+				if agent.Status == agents.Disabled {
+					iconColor = p.Text3
+				}
+				ui.Icon(c, icons.AI).FontSize(theme.FileIconSize).TextColor(iconColor).Shrink(0)
 			}
-			ui.Icon(c, icons.AI).FontSize(theme.FileIconSize).TextColor(iconColor).Shrink(0)
 			aiAgentSummary(c.Key("summary"), p, agent, cfg, overridden, adapterInfo)
 			if statusInfo.kind != aiStatusNone {
 				aiAgentStatusView(c, p, key, statusInfo)

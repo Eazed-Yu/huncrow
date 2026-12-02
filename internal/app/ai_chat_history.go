@@ -29,6 +29,44 @@ type aiHistoryItem struct {
 	FromAgent bool
 }
 
+// aiRecentChatLimit is how many recent conversations the empty AI chat lists.
+const aiRecentChatLimit = 3
+
+// aiRecentState holds the cached recent conversations for the empty AI state.
+type aiRecentState struct {
+	loaded    bool
+	loading   bool
+	agentID   string
+	wsGen     uint64
+	gen       uint64
+	canResume bool
+	items     []aiHistoryItem
+}
+
+func (r *aiRecentState) nextGen() uint64 {
+	r.gen++
+	return r.gen
+}
+
+// filterAIRecentItems returns up to limit recent conversations excluding the
+// currently active empty session.
+func filterAIRecentItems(items []aiHistoryItem, currentSessionID string, limit int) []aiHistoryItem {
+	if len(items) == 0 || limit <= 0 {
+		return nil
+	}
+	out := make([]aiHistoryItem, 0, min(len(items), limit))
+	for _, it := range items {
+		if it.SessionID == "" || it.Current || (currentSessionID != "" && it.SessionID == currentSessionID) {
+			continue
+		}
+		out = append(out, it)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
+}
+
 // aiHistoryState holds the state of the AI panel's conversation history popover.
 type aiHistoryState struct {
 	open          bool
@@ -332,6 +370,93 @@ func (w *Workbench) aiOpenHistory() {
 			}
 			items := buildAIHistoryItems(agent.ID, curSess, agentSessions, useAgent, localRecords)
 			w.ai.history.applyResult(gen, items, resumeOK, nil)
+			w.syncAIRecentFromHistory(agent.ID, curSess, items, resumeOK)
+		})
+	}()
+}
+
+func (w *Workbench) syncAIRecentFromHistory(agentID, curSess string, items []aiHistoryItem, canResume bool) {
+	r := &w.ai.recent
+	if r.agentID != "" && r.agentID != agentID {
+		return
+	}
+	r.agentID = agentID
+	r.wsGen = w.wsGen
+	r.loaded = true
+	r.loading = false
+	r.canResume = canResume
+	r.items = filterAIRecentItems(items, curSess, aiRecentChatLimit)
+}
+
+// ensureAIRecentLoaded lazily loads up to 3 recent conversations for the empty
+// chat state using the same agent-sessions / local-index sources as history.
+func (w *Workbench) ensureAIRecentLoaded(chat *aiChatSession) {
+	if chat == nil || chat.agent.ID == "" || !w.aiCanConnect() {
+		return
+	}
+	if w.win == nil && w.updateFn == nil {
+		return
+	}
+	ws, ok := w.aiWorkspace()
+	if !ok {
+		return
+	}
+	r := &w.ai.recent
+	if (r.loaded || r.loading) && r.agentID == chat.agent.ID && r.wsGen == w.wsGen {
+		return
+	}
+	agent := chat.agent
+	r.agentID = agent.ID
+	r.wsGen = w.wsGen
+	r.loaded = false
+	r.loading = true
+	r.items = nil
+	gen := r.nextGen()
+
+	hasInfo := chat.info.ID != ""
+	tryAgentList := hasInfo && chat.info.Agent.AgentCapabilities.SessionCapabilities.List != nil
+	canResume := !hasInfo || chat.info.Agent.AgentCapabilities.LoadSession
+	r.canResume = canResume
+	curSess := chat.info.SessionID
+	wsGen := w.wsGen
+	svc := w.aiService()
+	ctx := w.ai.ensureOpContext(w.ctx)
+
+	go func() {
+		idx, _ := w.aiChatIndex()
+		var localRecords []agents.ChatRecord
+		if idx != nil {
+			localRecords = idx.List(ws.Root)
+		}
+		var (
+			agentSessions []acp.SessionSummary
+			useAgent      bool
+		)
+		if tryAgentList {
+			if sessions, err := svc.Sessions(ctx, agent, ws); err == nil {
+				agentSessions = sessions
+				useAgent = true
+			}
+		}
+		w.updateLive(func() {
+			if w.wsGen != wsGen || w.ai.recent.gen != gen {
+				return
+			}
+			activeSess := curSess
+			resumeOK := canResume
+			if cur := w.ai.chat; cur != nil && cur.agent.ID == agent.ID {
+				if cur.info.SessionID != "" {
+					activeSess = cur.info.SessionID
+				}
+				if cur.info.ID != "" {
+					resumeOK = cur.info.Agent.AgentCapabilities.LoadSession
+				}
+			}
+			items := buildAIHistoryItems(agent.ID, activeSess, agentSessions, useAgent, localRecords)
+			w.ai.recent.loading = false
+			w.ai.recent.loaded = true
+			w.ai.recent.canResume = resumeOK
+			w.ai.recent.items = filterAIRecentItems(items, activeSess, aiRecentChatLimit)
 		})
 	}()
 }
@@ -342,6 +467,9 @@ func (w *Workbench) aiRemoveHistoryItem(item aiHistoryItem) {
 	}
 	h := &w.ai.history
 	h.items = slices.DeleteFunc(h.items, func(it aiHistoryItem) bool {
+		return it.AgentID == item.AgentID && it.SessionID == item.SessionID
+	})
+	w.ai.recent.items = slices.DeleteFunc(w.ai.recent.items, func(it aiHistoryItem) bool {
 		return it.AgentID == item.AgentID && it.SessionID == item.SessionID
 	})
 	if h.hi >= len(h.items) {

@@ -51,6 +51,10 @@ type IconButton struct {
 	// Framed gives the button a border, as high as a form's text
 	// buttons, as the menu beside the commit button.
 	Framed bool
+	// Primary paints the button as a solid accent action button (e.g. AI Send).
+	Primary bool
+	// Round makes the button circular (RadiusFull).
+	Round bool
 }
 
 // Build creates the button; give it a key with c.Key and an action with
@@ -67,7 +71,13 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 	case Compact:
 		side, iconSize = theme.TabCloseSize, theme.IconSmall
 	}
+	if b.Primary {
+		side, iconSize = theme.AISendButtonSize, theme.AISendIconSize
+	}
 	e := ui.ButtonBase(c).Size(side, side).Radius(theme.RadiusS).Shrink(0).Label(b.Label)
+	if b.Round {
+		e.Radius(theme.RadiusFull)
+	}
 	if b.Framed {
 		e.Size(theme.CommitButtonH, theme.CommitButtonH).Radius(theme.RadiusM).Border(theme.Hairline, p.Line).
 			Background(p.Base)
@@ -101,19 +111,44 @@ func (b IconButton) Build(c *ui.Context) ui.Element {
 		idle, hot = p.Deleted, p.Deleted
 	}
 	color := idle
-	if !b.Disabled && (e.Hovered() || e.Pressed()) {
-		hover := p.Hover
-		if b.Framed {
-			hover = hover.Over(p.Base)
+	switch {
+	case b.Primary:
+		if b.Disabled {
+			e.Background(p.Text.Alpha(theme.AIChipMutedAlpha))
+			color = p.Text3
+		} else {
+			bg := p.Accent
+			if e.Hovered() || e.Pressed() {
+				bg = p.Hover.Over(p.Accent)
+			}
+			e.Background(bg)
+			color = p.OnAccent
 		}
-		e.Background(hover)
-		color = hot
-	}
-	if b.On {
-		color = p.AccentText
-	}
-	if b.Tint.A != 0 {
-		color = b.Tint
+	case b.Danger && b.Round:
+		if b.Disabled {
+			e.Opacity(theme.AIDisabledAlpha)
+		} else {
+			bg := p.Deleted.Alpha(theme.AIBannerBgAlpha)
+			if e.Hovered() || e.Pressed() {
+				bg = p.Deleted.Alpha(theme.AIBannerBorderAlpha)
+			}
+			e.Background(bg)
+		}
+	default:
+		if !b.Disabled && (e.Hovered() || e.Pressed()) {
+			hover := p.Hover
+			if b.Framed {
+				hover = hover.Over(p.Base)
+			}
+			e.Background(hover)
+			color = hot
+		}
+		if b.On {
+			color = p.AccentText
+		}
+		if b.Tint.A != 0 {
+			color = b.Tint
+		}
 	}
 	e.Children(func() {
 		ui.Icon(c, b.Icon).FontSize(iconSize).TextColor(color)

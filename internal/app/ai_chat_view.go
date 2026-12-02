@@ -3,10 +3,12 @@ package app
 import (
 	"math"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/internal/aibrands"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -18,6 +20,17 @@ func (w *Workbench) aiCanStartNewChat() bool {
 		return false
 	}
 	return len(aiReadyAgents(w.aiChatAgents())) > 0
+}
+
+// aiActiveAgentID returns the ID of the active or preferred agent, or "" if none.
+func (w *Workbench) aiActiveAgentID() string {
+	if w.ai.chat != nil && w.ai.chat.agent.ID != "" {
+		return w.ai.chat.agent.ID
+	}
+	if a, ok := aiPickAgent(w.aiChatAgents(), w.ai.selectedAgentID, w.set.AIDefaultAgent); ok && a.ID != "" {
+		return a.ID
+	}
+	return ""
 }
 
 // aiActiveAgentName returns the display name of the active or preferred agent.
@@ -34,28 +47,37 @@ func (w *Workbench) aiActiveAgentName() string {
 // aiAgentDropdown renders the header agent selector trigger and popup menu.
 func (w *Workbench) aiAgentDropdown(c *ui.Context, p *theme.Palette) {
 	label := w.aiActiveAgentName()
+	agentID := w.aiActiveAgentID()
 	trigger := ui.ButtonBase(c.Key("ai-agent-trigger")).Height(theme.SwitcherHeight).
-		Padding(0, theme.Space6, 0, theme.Space8).Gap(theme.Space4).Radius(theme.RadiusS).
+		Padding(0, theme.Space6, 0, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusS).
 		MaxWidth(theme.AIAgentTriggerMaxWidth).MinWidth(0).Shrink(1).Justify(ui.Start).
 		Cursor(ui.CursorPointer).Role(ui.RolePopUpButton).Label(locales.AiSelectAgent()).Tooltip(label)
 	if trigger.Hovered() || trigger.Pressed() || (!w.menu.ctx && w.menu.id == "ai-agent-menu") {
 		trigger.Background(p.Hover)
 	}
 	trigger.Children(func() {
+		if brand := aibrands.Agent(agentID); brand != nil {
+			aiBrandImage(c, p, brand, theme.SwitcherIcon)
+		} else {
+			ui.Icon(c, icons.AI).FontSize(theme.IconSize).TextColor(p.Text2).Shrink(0)
+		}
 		ui.Text(c, label).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
 			TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
 		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
 	})
+	dark := p.Dark
 	w.popupMenu(c, p, trigger, popupMenuOptions{
 		ID:        "ai-agent-menu",
 		At:        ui.AnchorBottomStart,
 		Self:      ui.AnchorTopStart,
 		MarginTop: theme.Space4,
 		MaxHeight: theme.AIOptionMenuMaxHeight,
-	}, w.aiChatAgentMenuEntries)
+	}, func() []menuEntry {
+		return w.aiChatAgentMenuEntries(dark)
+	})
 }
 
-func (w *Workbench) aiChatAgentMenuEntries() []menuEntry {
+func (w *Workbench) aiChatAgentMenuEntries(dark bool) []menuEntry {
 	ready := aiReadyAgents(w.aiChatAgents())
 	currentID := ""
 	if w.ai.chat != nil {
@@ -73,13 +95,19 @@ func (w *Workbench) aiChatAgentMenuEntries() []menuEntry {
 		for _, a := range ready {
 			id := a.ID
 			isCurrent := id == currentID
-			entries = append(entries, menuEntry{
+			entry := menuEntry{
 				Key:      "ai-agent-" + id,
 				Label:    a.Name,
 				Checked:  isCurrent,
 				Selected: isCurrent,
 				Do:       func() { w.aiSelectAgent(id) },
-			})
+			}
+			if brand := aibrands.Agent(id); brand != nil {
+				entry.Image = brand.For(dark)
+			} else {
+				entry.Icon = icons.AI
+			}
+			entries = append(entries, entry)
 		}
 	}
 	entries = append(entries,
@@ -94,7 +122,7 @@ func (w *Workbench) aiChatAgentMenuEntries() []menuEntry {
 }
 
 // aiChatBody renders the main body of the AI panel beneath its header.
-func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette) {
+func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette, width float32) {
 	if !w.set.AIEnabled {
 		w.aiDisabledState(c, p)
 		return
@@ -157,14 +185,11 @@ func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette) {
 		w.aiPlanSection(c, p, chat)
 	}
 
-	// Scrollable conversation list occupying remaining height.
+	// Scrollable conversation timeline occupying remaining height.
 	w.aiMessagesArea(c, p, chat)
 
-	// Status bar for connecting / error / disconnected states.
-	w.aiStatusBanner(c, p, chat)
-
-	// Composer (references strip, multiline input, bottom options bar).
-	w.aiComposer(c, p, chat)
+	// Bottom stack: full-access/status banners, permission approval card, and composer.
+	w.aiComposer(c, p, chat, width)
 }
 
 func (w *Workbench) aiNoticeState(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint string, actions func()) {
@@ -312,28 +337,60 @@ func (w *Workbench) aiPlanSection(c *ui.Context, p *theme.Palette, chat *aiChatS
 }
 
 // aiMessagesArea renders the scrollable transcript list, empty chat placeholder,
-// auto-scroll tracking, and floating "Scroll to Bottom" button.
+// inline turn error banners, working spinner, auto-scroll tracking, and floating
+// "Scroll to Bottom" button.
 func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
 	tr := chat.transcript
 	hasEntries := tr != nil && len(tr.Entries) > 0
+	running := tr != nil && tr.Running
+	hasContent := hasEntries || running || len(chat.turnErrors) > 0
 
 	// Track user upward scrolling vs. automatic follow-to-bottom.
-	if hasEntries && chat.updateAutoScroll(tr.Rev, tr.Running) {
+	if hasContent && tr != nil && chat.updateAutoScroll(tr.Rev, tr.Running) {
 		chat.scroll.Y = math.MaxFloat32
 	}
 
 	ui.Box(c.Key("ai-messages-wrap")).Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
-		if !hasEntries {
+		if !hasContent {
 			w.aiEmptyChat(c, p, chat)
 			return
 		}
 		ui.Scroll(c.Key("ai-messages-scroll")).TrackScroll(&chat.scroll).
 			Fill().Padding(0, theme.Space2, 0, 0).Children(func() {
-			ui.Column(c).WidthPercent(100).Padding(theme.Space12, theme.Space12, theme.Space12, theme.Space10).Gap(theme.Space10).
+			ui.Column(c).WidthPercent(100).Padding(theme.Space12, theme.Space12, theme.Space14, theme.Space12).Gap(theme.Space12).
 				AlignItems(ui.Stretch).Children(func() {
-				lastIdx := len(tr.Entries) - 1
-				for i := range tr.Entries {
-					w.aiTranscriptEntry(c, p, chat, i, &tr.Entries[i], i == lastIdx && tr.Running)
+				renderErrorsAt := func(after int) {
+					for ei, errItem := range chat.turnErrors {
+						if errItem.afterIdx != after {
+							continue
+						}
+						w.aiTurnErrorBanner(c, p, chat, ei, errItem)
+					}
+				}
+				renderErrorsAt(0)
+				if tr != nil {
+					lastIdx := len(tr.Entries) - 1
+					for i := range tr.Entries {
+						w.aiTranscriptEntry(c, p, chat, i, &tr.Entries[i], i == lastIdx && tr.Running)
+						renderErrorsAt(i + 1)
+					}
+					for ei, errItem := range chat.turnErrors {
+						if errItem.afterIdx > len(tr.Entries) {
+							w.aiTurnErrorBanner(c, p, chat, ei, errItem)
+						}
+					}
+				}
+
+				working, wait := chat.workingIndicator(c.Now())
+				if wait > 0 {
+					c.After(wait)
+				}
+				if working {
+					ui.Row(c.Key("ai-working")).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
+						ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.Text3).
+							Label(locales.AiWorking())
+						ui.Text(c, locales.AiWorking()).FontSize(theme.FontSmall).TextColor(p.Text3)
+					})
 				}
 			})
 		})
@@ -357,7 +414,28 @@ func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChat
 	})
 }
 
+func (w *Workbench) aiTurnErrorBanner(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, item aiTurnError) {
+	errID := item.id
+	var retry func()
+	if chat.isRetryableTurnError(idx) {
+		retry = func() {
+			IconButton{
+				Icon:     icons.Refresh,
+				Label:    locales.ActionRetry(),
+				Size:     Compact,
+				Disabled: chat.status != aiChatReady,
+			}.Build(c.Key("retry")).OnClick(func() {
+				w.aiRetryTurnError(chat, errID)
+			})
+		}
+	}
+	aiBanner(c.Key("ai-turn-err-"+strconv.FormatUint(errID, 10)), p, p.Deleted, icons.Warning, item.message, retry, func() {
+		chat.dismissTurnError(errID)
+	})
+}
+
 func (w *Workbench) aiEmptyChat(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	w.ensureAIRecentLoaded(chat)
 	name := chat.agent.Name
 	if name == "" {
 		name = locales.ViewAI()
@@ -366,50 +444,105 @@ func (w *Workbench) aiEmptyChat(c *ui.Context, p *theme.Palette, chat *aiChatSes
 	if nl := w.shortcut("ai.newline"); !nl.IsZero() {
 		hint = locales.AiEmptyChatHint(name, nl.Text)
 	}
-	ui.Column(c).Fill().Center().Gap(theme.Space6).Padding(theme.Space24).Children(func() {
-		ui.Icon(c, icons.AI).FontSize(theme.EmptyIconSize).TextColor(p.Text3).Margin(0, 0, theme.Space4, 0)
-		ui.Text(c, name).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text2).TextAlign(ui.Center)
-		ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center).MaxWidth(theme.AICardMaxWidth)
+	ui.Scroll(c.Key("ai-empty-scroll")).Fill().Padding(theme.Space24).Gap(theme.Space8).
+		AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+		brand := aibrands.Agent(chat.agent.ID)
+		tile := ui.Box(c.Key("ai-empty-tile")).Size(theme.AIEmptyTileSize, theme.AIEmptyTileSize).
+			Shrink(0).Radius(theme.RadiusXL).Center().Margin(0, 0, theme.Space4, 0)
+		if brand != nil {
+			tile.Background(p.AIFill()).Border(theme.Hairline, p.Line).Children(func() {
+				aiBrandImage(c, p, brand, theme.AIEmptyIconSize)
+			})
+		} else {
+			tile.Background(p.Accent.Alpha(theme.AIEmptyTileBgAlpha)).Children(func() {
+				ui.Icon(c, icons.AI).FontSize(theme.AIEmptyIconSize).TextColor(p.AccentText)
+			})
+		}
+		ui.Text(c, locales.AiEmptyChatTitle(name)).FontSize(theme.FontTitle).FontWeight(theme.WeightSemibold).
+			TextColor(p.Text).TextAlign(ui.Center).MaxWidth(theme.AICardMaxWidth)
+		ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text2).TextAlign(ui.Center).MaxWidth(theme.AICardMaxWidth)
+		w.aiEmptyRecentChats(c, p, chat)
 	})
 }
 
-// aiStatusBanner renders connecting / error / disconnected banners above the composer.
+func (w *Workbench) aiEmptyRecentChats(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	r := &w.ai.recent
+	if r.agentID != chat.agent.ID || len(r.items) == 0 {
+		return
+	}
+	now := time.Now()
+	canResume := r.canResume
+	if chat.info.ID != "" {
+		canResume = chat.info.Agent.AgentCapabilities.LoadSession
+	}
+	ui.Column(c.Key("ai-empty-recent")).WidthPercent(100).MaxWidth(theme.AIRecentChatsMaxWidth).
+		Margin(theme.Space16, 0, 0, 0).Gap(theme.Space2).AlignItems(ui.Stretch).Children(func() {
+		ui.Text(c, locales.AiRecentChats()).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
+			TextColor(p.Text3).Padding(0, theme.Space8, theme.Space4, theme.Space8)
+		for _, item := range r.items {
+			it := item
+			title := it.Title
+			if title == "" {
+				title = locales.AiHistoryUntitled()
+			}
+			timeText := ""
+			if !it.UpdatedAt.IsZero() {
+				timeText = relTime(it.UpdatedAt, now)
+			}
+			row := ui.ButtonBase(c.Key("recent-"+it.SessionID)).FillWidth().Height(theme.AIRecentRowHeight).
+				Padding(0, theme.Space8).Gap(theme.Space8).Radius(theme.RadiusS).Justify(ui.Start).
+				AlignItems(ui.Center).Label(title).Disabled(!canResume)
+			if canResume {
+				row.Cursor(ui.CursorPointer).Tooltip(title)
+				if row.Hovered() || row.Pressed() {
+					row.Background(p.Hover)
+				}
+				row.OnClick(func() {
+					w.aiResumeSession(chat.agent, it.SessionID, it.Title)
+				})
+			} else {
+				row.Cursor(ui.CursorDefault).Tooltip(locales.AiHistoryLoadUnsupported())
+			}
+			titleColor := p.Text
+			if !canResume {
+				titleColor = p.Text3
+			}
+			row.Children(func() {
+				ui.Icon(c, icons.History).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+				ui.Text(c, title).FontSize(theme.FontUI).TextColor(titleColor).SingleLine().MinWidth(0).Grow(1)
+				if timeText != "" {
+					ui.Text(c, timeText).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().Shrink(0)
+				}
+			})
+		}
+	})
+}
+
+// aiStatusBanner renders connecting / connection-error / disconnected banners
+// above the composer.
 func (w *Workbench) aiStatusBanner(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
 	switch chat.status {
 	case aiChatConnecting:
 		msg := locales.AiConnecting(chat.agent.Name)
-		ui.Row(c.Key("ai-status-connecting")).Shrink(0).Padding(theme.Space6, theme.Space10).Gap(theme.Space8).
-			AlignItems(ui.Center).Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
+		ui.Row(c.Key("ai-status-connecting")).FillWidth().Padding(theme.Space6, theme.Space10).Gap(theme.Space8).
+			AlignItems(ui.Center).Radius(theme.RadiusM).Background(p.AIFill()).Border(theme.Hairline, p.Line).
 			Role(ui.RoleStatus).Children(func() {
 			ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.AccentText).Label(msg)
 			ui.Text(c, msg).FontSize(theme.FontSmall).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
 		})
 	case aiChatError:
-		ui.Row(c.Key("ai-status-error")).Shrink(0).Padding(theme.Space6, theme.Space10).Gap(theme.Space8).
-			AlignItems(ui.Center).Background(p.ErrSoft).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
-			Role(ui.RoleAlert).Children(func() {
-			ui.Icon(c, icons.Error).FontSize(theme.IconSmall).TextColor(p.Deleted).Shrink(0)
-			ui.Text(c, chat.errMsg).FontSize(theme.FontSmall).TextColor(p.Deleted).
-				SingleLine().MinWidth(0).Grow(1).Tooltip(chat.errMsg)
+		aiBanner(c.Key("ai-status-error"), p, p.Deleted, icons.Error, chat.errMsg, func() {
 			textButton(c.Key("ai-error-retry"), p, locales.ActionRetry(), buttonSmall).
 				OnClick(w.aiRetryCurrent)
-		})
+		}, nil)
 	case aiChatDisconnected:
 		btnLabel := locales.AiNewChat()
 		if chat.info.Agent.AgentCapabilities.LoadSession && chat.info.SessionID != "" {
 			btnLabel = locales.AiReconnect()
 		}
-		ui.Row(c.Key("ai-status-disconnected")).Shrink(0).Padding(theme.Space6, theme.Space10).Gap(theme.Space8).
-			AlignItems(ui.Center).Background(p.WarnSoft).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
-			Role(ui.RoleStatus).Children(func() {
-			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
-			txt := ui.Text(c, locales.AiDisconnected()).FontSize(theme.FontSmall).TextColor(p.Text).
-				SingleLine().MinWidth(0).Grow(1)
-			if chat.errMsg != "" {
-				txt.Tooltip(chat.errMsg)
-			}
+		aiBanner(c.Key("ai-status-disconnected"), p, p.Warning, icons.Warning, locales.AiDisconnected(), func() {
 			textButton(c.Key("ai-reconnect"), p, btnLabel, buttonSmall).
 				OnClick(w.aiReconnect)
-		})
+		}, nil)
 	}
 }

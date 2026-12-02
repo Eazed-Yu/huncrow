@@ -1,95 +1,58 @@
 package app
 
 import (
-	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/acp"
-	"github.com/Licoy/huncrow/internal/agents"
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
-// aiComposer renders the reference strip, multiline message input with send/stop
-// button, and bottom options + context usage bar.
-func (w *Workbench) aiComposer(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
-	ui.Column(c.Key("ai-composer")).Shrink(0).AlignItems(ui.Stretch).
-		Padding(theme.Space8, theme.Space10, theme.Space8, theme.Space10).Gap(theme.Space6).
-		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Background(p.Base).Children(func() {
-		w.aiRefsStrip(c, p)
-		w.aiInputBox(c, p, chat)
-		w.aiOptionsBar(c, p, chat)
-	})
-}
-
-// aiRefsStrip renders the add-current-file button and removable reference chips.
-func (w *Workbench) aiRefsStrip(c *ui.Context, p *theme.Palette) {
-	curRef, hasCur := w.aiCurrentEditorRef()
-	addLabel := locales.AiAddCurrentFile()
-	if hasCur && curRef.Kind == agents.RefSelection {
-		addLabel = locales.AiAddCurrentSelection()
+// aiComposer renders the full-access/status banners, permission approval card,
+// single unified composer box (references strip, auto-growing multiline input,
+// and bottom toolbar with mode/attach/model/thought/send controls), and the
+// shared @ / completion overlay.
+func (w *Workbench) aiComposer(c *ui.Context, p *theme.Palette, chat *aiChatSession, panelWidth float32) {
+	var optModel aiOptionsModel
+	if chat != nil && chat.transcript != nil {
+		optModel = buildAIOptionsModel(chat.transcript.Options)
 	}
-	root := w.aiRootPath()
 
-	ui.Row(c.Key("ai-refs-strip")).Wrap().Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
-		IconButton{
-			Icon:     icons.Attach,
-			Label:    addLabel,
-			Size:     Small,
-			Disabled: !hasCur,
-		}.Build(c.Key("ai-add-current-ref")).OnClick(w.aiAddCurrentFileRef)
-
-		for i, ref := range w.ai.refs {
-			idx := i
-			label := ref.Label(root)
-			ui.Row(c.Key("ai-ref-chip-"+strconv.Itoa(i))).Height(theme.ChipHeight).
-				Padding(0, theme.Space2, 0, theme.Space6).Gap(theme.Space2).AlignItems(ui.Center).
-				Radius(theme.RadiusS).Background(p.Chrome).Border(theme.Hairline, p.Line).
-				MaxWidth(theme.AIRefChipMaxWidth).Children(func() {
-				switch ref.Kind {
-				case agents.RefFile:
-					if ref.Path != "" {
-						ui.Image(c, fileicons.Lookup(filepath.Base(ref.Path), false, false)).
-							Size(theme.PathIconSize, theme.PathIconSize).Shrink(0)
-					} else {
-						ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-					}
-				case agents.RefDir, agents.RefProject:
-					ui.Icon(c, icons.Project).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-				case agents.RefDiff:
-					ui.Icon(c, icons.Diff).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-				case agents.RefSelection:
-					ui.Icon(c, icons.CodeFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-				default:
-					ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-				}
-				ui.Text(c, label).FontSize(theme.FontCaption).TextColor(p.Text2).
-					SingleLine().MinWidth(0).Shrink(1).Tooltip(label)
-				IconButton{
-					Icon:  icons.Close,
-					Label: locales.AiRemoveRef(label),
-					Size:  Compact,
-				}.Build(c.Key("rm")).OnClick(func() {
-					if idx >= 0 && idx < len(w.ai.refs) {
-						w.ai.refs = append(w.ai.refs[:idx], w.ai.refs[idx+1:]...)
-					}
+	ui.Column(c.Key("ai-composer")).Shrink(0).AlignItems(ui.Stretch).
+		Padding(theme.Space4, theme.Space10, theme.Space10, theme.Space10).Gap(theme.Space8).Children(func() {
+		// Dismissible Danger banner when an unrestricted permission mode is active.
+		if chat != nil && optModel.Mode != nil {
+			modeVal := aiOptionCurrentValue(*optModel.Mode)
+			modeName := aiOptionCurrentLabel(*optModel.Mode)
+			if !isFullAccessAIMode(modeVal, modeName) {
+				chat.fullAccessDismissed = false
+			} else if !chat.fullAccessDismissed {
+				aiBanner(c.Key("ai-full-bar"), p, p.Deleted, icons.Warning, locales.AiFullAccessBanner(modeName), nil, func() {
+					chat.fullAccessDismissed = true
 				})
-			})
+			}
 		}
+
+		// Connection status / disconnect / open-error banners.
+		w.aiStatusBanner(c, p, chat)
+
+		// Active permission approval card right above the composer box.
+		w.aiApprovalCard(c, p, chat)
+
+		// Unified rounded composer box.
+		w.aiComposerBox(c, p, chat, optModel, composerFit(panelWidth))
 	})
 }
 
-// aiInputBox renders the auto-growing multiline input, optional slash-command
-// input hint, send/stop button, and shared @ / completion popup.
-func (w *Workbench) aiInputBox(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+func (w *Workbench) aiComposerBox(c *ui.Context, p *theme.Palette, chat *aiChatSession, optModel aiOptionsModel, fit aiFit) {
 	running := chat != nil && chat.status == aiChatRunning
 	connecting := chat != nil && chat.status == aiChatConnecting
 	ready := chat != nil && chat.status == aiChatReady
+	interactive := ready || running
 	canSend := ready && (strings.TrimSpace(w.ai.draft) != "" || len(w.ai.refs) > 0)
 
 	var commands []acp.Command
@@ -97,20 +60,48 @@ func (w *Workbench) aiInputBox(c *ui.Context, p *theme.Palette, chat *aiChatSess
 		commands = chat.transcript.Commands
 	}
 	activeCmd, hasActiveCmd := activeAISlashCommand(w.ai.draft, commands)
-
 	placeholder := locales.AiInputPlaceholder(w.aiActiveAgentName())
-	box := ui.Column(c.Key("ai-input-box")).Bind(&w.ai.inputBoxHandle).AlignItems(ui.Stretch).Gap(theme.Space4).
-		Padding(theme.Space6, theme.Space6, theme.Space6, theme.Space10).
-		Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
-	if w.ai.inputHandle.Focused(c) {
-		box.BorderColor(p.Accent)
+
+	box := ui.Column(c.Key("ai-input-box")).Bind(&w.ai.inputBoxHandle).AlignItems(ui.Stretch).
+		Padding(theme.Space6).Gap(theme.Space4).Radius(theme.RadiusXL).Background(p.AIFill())
+	edge := p.Line
+	if box.FocusWithin() || w.ai.inputHandle.FocusWithin(c) {
+		edge = p.Focus()
 	}
+	drag := box.FileDragOver() && w.ws != nil
+	if drag {
+		edge = p.Accent
+	}
+	if paths := box.DroppedFiles(); len(paths) > 0 {
+		w.aiDropAttachPaths(paths)
+	}
+
 	var selStart, selEnd int
-	box.Children(func() {
+	box.Border(theme.Hairline, edge).Children(func() {
+		if drag {
+			ui.Text(c.Key("ai-drop-hint"), locales.AiDropFiles()).FontSize(theme.FontSmall).
+				TextColor(p.AccentText).Padding(theme.Space2, theme.Space6, 0, theme.Space6)
+		}
+
+		if len(w.ai.refs) > 0 {
+			root := w.aiRootPath()
+			items := make([]aiAttachItem, len(w.ai.refs))
+			for i, ref := range w.ai.refs {
+				items[i] = aiAttachItemForRef(ref, root)
+			}
+			ui.Column(c.Key("ai-refs-strip")).FillWidth().Padding(theme.Space2, theme.Space2, 0, theme.Space2).Children(func() {
+				aiAttachStrip(c, p, items, func(idx int) {
+					if idx >= 0 && idx < len(w.ai.refs) {
+						w.ai.refs = append(w.ai.refs[:idx], w.ai.refs[idx+1:]...)
+					}
+				}, nil)
+			})
+		}
+
 		if hasActiveCmd && activeCmd.InputHint != "" {
 			cmdLabel := "/" + strings.TrimPrefix(strings.TrimSpace(activeCmd.Name), "/")
 			ui.Row(c.Key("ai-cmd-hint")).Gap(theme.Space6).AlignItems(ui.Center).
-				Padding(0, theme.Space4, theme.Space2, 0).
+				Padding(0, theme.Space6, theme.Space2, theme.Space6).
 				BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 				ui.Text(c, cmdLabel).Font(theme.CodeFont).FontSize(theme.FontCaption).
 					TextColor(p.AccentText).SingleLine().Shrink(0)
@@ -118,82 +109,44 @@ func (w *Workbench) aiInputBox(c *ui.Context, p *theme.Palette, chat *aiChatSess
 					TextColor(p.Text3).SingleLine().MinWidth(0).Grow(1).Tooltip(activeCmd.InputHint)
 			})
 		}
-		ui.Row(c).AlignItems(ui.End).Gap(theme.Space4).Children(func() {
-			in := ui.TextAreaBase(c.Key("ai-input"), &w.ai.draft).Bind(&w.ai.inputHandle).
-				Grow(1).MinWidth(0).Lines(theme.AIInputMinLines, theme.AIInputMaxLines).
-				MaxHeight(theme.AIInputMaxHeight).Padding(theme.Space2, theme.ScrollbarGutter, theme.Space2, 0).
-				FontSize(theme.FontUI).TextColor(p.Text).
-				Placeholder(placeholder).PlaceholderColor(p.Text3).Label(locales.AiInputLabel())
-			in.OnTextKey(w.aiInputTextKey)
-			if edit := w.ai.comp.pendingEdit; edit != nil {
-				w.ai.comp.pendingEdit = nil
-				in.ReplaceText(edit.startRune, edit.endRune, edit.replacement)
-			}
-			if w.ai.insertNewline {
-				w.ai.insertNewline = false
-				start, end := in.TextSelection()
-				in.ReplaceText(start, end, "\n")
-			}
-			selStart, selEnd = in.TextSelection()
-			for _, k := range w.keyIdx.aiInput {
-				kp := k
-				w.ai.inputHandle.OnShortcut(c, kp.mods, kp.key, func() { w.pressAIInput(kp.km) })
-			}
-			if w.ai.focusInput {
-				w.ai.focusInput = false
-				w.ai.inputHandle.Focus(c)
-			}
 
-			if running || connecting {
-				IconButton{
-					Icon:   icons.Stop,
-					Label:  locales.AiStopButton(),
-					Keys:   w.shortcut("ai.cancel"),
-					Danger: true,
-				}.Build(c.Key("ai-stop")).OnClick(w.aiCancel)
-			} else {
-				IconButton{
-					Icon:     icons.Send,
-					Label:    locales.AiSendButton(),
-					Keys:     w.shortcut("ai.send"),
-					On:       canSend,
-					Disabled: !canSend,
-				}.Build(c.Key("ai-send")).OnClick(func() {
-					w.aiSend(w.ai.draft)
-				})
-			}
-		})
-	})
+		in := ui.TextAreaBase(c.Key("ai-input"), &w.ai.draft).Bind(&w.ai.inputHandle).
+			FillWidth().MinWidth(0).Lines(theme.AIInputMinLines, theme.AIInputMaxLines).
+			Padding(theme.Space4, theme.ScrollbarGutter, theme.Space2, theme.Space6).
+			FontSize(theme.FontBody).TextColor(p.Text).
+			Placeholder(placeholder).PlaceholderColor(p.Text3).Label(locales.AiInputLabel())
+		in.OnTextKey(w.aiInputTextKey)
+		if edit := w.ai.comp.pendingEdit; edit != nil {
+			w.ai.comp.pendingEdit = nil
+			in.ReplaceText(edit.startRune, edit.endRune, edit.replacement)
+		}
+		if w.ai.insertNewline {
+			w.ai.insertNewline = false
+			start, end := in.TextSelection()
+			in.ReplaceText(start, end, "\n")
+		}
+		selStart, selEnd = in.TextSelection()
+		for _, k := range w.keyIdx.aiInput {
+			kp := k
+			w.ai.inputHandle.OnShortcut(c, kp.mods, kp.key, func() { w.pressAIInput(kp.km) })
+		}
+		if w.ai.focusInput {
+			w.ai.focusInput = false
+			w.ai.inputHandle.Focus(c)
+		}
 
-	w.syncAICompletion(w.ai.inputHandle.FocusWithin(c), w.ai.draft, selStart, selEnd, chat)
-	w.aiCompletionOverlay(c, p, box)
-}
-
-// aiOptionsBar renders the model, thought level, permission mode dropdowns,
-// the "More Options" overflow menu, and context token usage.
-func (w *Workbench) aiOptionsBar(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
-	if chat == nil || chat.transcript == nil {
-		return
-	}
-	optModel := buildAIOptionsModel(chat.transcript.Options)
-	usageText := formatAIUsageShort(chat.transcript.Usage)
-	hasOptions := optModel.Model != nil || optModel.ThoughtLevel != nil || optModel.Mode != nil || len(optModel.More) > 0
-	if !hasOptions && usageText == "" {
-		return
-	}
-	interactive := chat.status == aiChatReady || chat.status == aiChatRunning
-
-	ui.Row(c.Key("ai-options-bar")).Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).MinWidth(0).Grow(1).Gap(theme.Space4).AlignItems(ui.Center).Wrap().Children(func() {
-			if optModel.Model != nil {
-				w.aiOptionDropdown(c, p, "ai-opt-model", locales.AiOptionModel(), *optModel.Model, interactive)
-			}
-			if optModel.ThoughtLevel != nil {
-				w.aiOptionDropdown(c, p, "ai-opt-thought", locales.AiOptionThoughtLevel(), *optModel.ThoughtLevel, interactive)
-			}
+		// Unified bottom toolbar inside the composer box.
+		ui.Row(c.Key("ai-tools")).FillWidth().Gap(theme.Space4).AlignItems(ui.Center).Children(func() {
 			if optModel.Mode != nil {
-				w.aiOptionDropdown(c, p, "ai-opt-mode", locales.AiOptionMode(), *optModel.Mode, interactive)
+				w.aiModeChip(c, p, *optModel.Mode, interactive, fit)
 			}
+			IconButton{
+				Icon:     icons.Attach,
+				Label:    locales.AiAttach(),
+				Size:     Small,
+				Disabled: w.ws == nil,
+			}.Build(c.Key("ai-attach-btn")).OnClick(w.aiPickAttachFiles)
+
 			if len(optModel.More) > 0 {
 				moreOpts := optModel.More
 				moreBtn := IconButton{
@@ -212,55 +165,214 @@ func (w *Workbench) aiOptionsBar(c *ui.Context, p *theme.Palette, chat *aiChatSe
 					return w.aiMoreOptionEntries(moreOpts)
 				})
 			}
+
+			ui.Spacer(c).Shrink(1)
+
+			agentID := ""
+			if chat != nil {
+				agentID = chat.agent.ID
+			}
+			if optModel.Model != nil {
+				w.aiModelChip(c, p, agentID, *optModel.Model, interactive, fit)
+			}
+			if optModel.ThoughtLevel != nil {
+				w.aiThoughtChip(c, p, *optModel.ThoughtLevel, interactive, fit)
+			}
+
+			if running || connecting {
+				IconButton{
+					Icon:   icons.Stop,
+					Label:  locales.AiStopButton(),
+					Keys:   w.shortcut("ai.cancel"),
+					Danger: true,
+					Round:  true,
+				}.Build(c.Key("ai-stop")).OnClick(w.aiCancel)
+			} else {
+				IconButton{
+					Icon:     icons.Send,
+					Label:    locales.AiSendButton(),
+					Keys:     w.shortcut("ai.send"),
+					Primary:  true,
+					Round:    true,
+					Disabled: !canSend,
+				}.Build(c.Key("ai-send")).OnClick(func() {
+					w.aiSend(w.ai.draft)
+				})
+			}
 		})
-		if usageText != "" {
-			tip := formatAIUsageTooltip(chat.transcript.Usage)
-			ui.Text(c, usageText).Font(theme.CodeFont).FontSize(theme.FontCaption).
-				TextColor(p.Text3).SingleLine().Shrink(0).Tooltip(tip)
-		}
 	})
+
+	w.syncAICompletion(w.ai.inputHandle.FocusWithin(c), w.ai.draft, selStart, selEnd, chat)
+	w.aiCompletionOverlay(c, p, box)
 }
 
-func (w *Workbench) aiOptionDropdown(c *ui.Context, p *theme.Palette, id, fallbackLabel string, opt acp.ConfigOption, enabled bool) {
-	valueLabel := aiOptionCurrentLabel(opt)
-	if valueLabel == "" {
-		valueLabel = fallbackLabel
+func (w *Workbench) aiModeChip(c *ui.Context, p *theme.Palette, opt acp.ConfigOption, enabled bool, fit aiFit) {
+	const menuID = "ai-opt-mode"
+	curVal := aiOptionCurrentValue(opt)
+	curLabel := aiOptionCurrentLabel(opt)
+	if curLabel == "" {
+		curLabel = locales.AiOptionMode()
 	}
-	title := opt.Name
-	if title == "" {
-		title = fallbackLabel
+	full := isFullAccessAIMode(curVal, curLabel)
+	ic := icons.Shield
+	tint := p.AccentText
+	if full {
+		ic = icons.ShieldAlert
+		tint = p.Deleted
 	}
-	tip := title + ": " + valueLabel
-	if opt.Description != "" {
-		tip += "\n" + opt.Description
-	}
-
-	open := !w.menu.ctx && w.menu.id == id
-	btn := ui.ButtonBase(c.Key(id)).Height(theme.AISelectorHeight).
-		Padding(0, theme.Space6).Gap(theme.Space3).Radius(theme.RadiusS).
-		MaxWidth(theme.AISelectorMaxWidth).MinWidth(0).Shrink(1).Justify(ui.Start).
-		Role(ui.RolePopUpButton).Label(title).Description(valueLabel).Tooltip(tip)
-	setButtonDisabled(btn, !enabled)
-	if enabled && (btn.Hovered() || btn.Pressed() || open) {
-		btn.Background(p.Hover)
-	}
-	textColor := p.Text2
-	if !enabled {
-		textColor = p.Text3
-	}
-	btn.Children(func() {
-		ui.Text(c, valueLabel).FontSize(theme.FontCaption).TextColor(textColor).SingleLine().MinWidth(0).Shrink(1)
-		ui.Icon(c, icons.ChevronDown).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-	})
-	w.popupMenu(c, p, btn, popupMenuOptions{
-		ID:           id,
+	ch := aiChip{
+		Icon:     ic,
+		Label:    curLabel,
+		Tip:      locales.AiOptionMode(),
+		Tint:     tint,
+		Open:     !w.menu.ctx && w.menu.id == menuID,
+		Disabled: !enabled,
+	}.fit(fit, aiChipMode)
+	el := ch.build(c, p, menuID)
+	w.popupMenu(c, p, el, popupMenuOptions{
+		ID:           menuID,
 		At:           ui.AnchorTopStart,
 		Self:         ui.AnchorBottomStart,
 		MarginBottom: theme.Space4,
 		MaxHeight:    theme.AIOptionMenuMaxHeight,
 	}, func() []menuEntry {
+		return w.aiModeMenuEntries(p, opt)
+	})
+}
+
+func (w *Workbench) aiModelChip(c *ui.Context, p *theme.Palette, agentID string, opt acp.ConfigOption, enabled bool, fit aiFit) {
+	const menuID = "ai-opt-model"
+	curVal := aiOptionCurrentValue(opt)
+	curLabel := aiOptionCurrentLabel(opt)
+	if curLabel == "" {
+		curLabel = locales.AiOptionModel()
+	}
+	ch := aiChip{
+		Icon:     icons.Model,
+		Brand:    aiModelBrand(agentID, curVal, curLabel),
+		Label:    curLabel,
+		Tip:      locales.AiOptionModel(),
+		Open:     !w.menu.ctx && w.menu.id == menuID,
+		Disabled: !enabled,
+	}.fit(fit, aiChipModel)
+	el := ch.build(c, p, menuID)
+	dark := p.Dark
+	w.popupMenu(c, p, el, popupMenuOptions{
+		ID:           menuID,
+		At:           ui.AnchorTopEnd,
+		Self:         ui.AnchorBottomEnd,
+		MarginBottom: theme.Space4,
+		MaxHeight:    theme.AIOptionMenuMaxHeight,
+	}, func() []menuEntry {
+		return w.aiModelMenuEntries(agentID, dark, opt)
+	})
+}
+
+func (w *Workbench) aiThoughtChip(c *ui.Context, p *theme.Palette, opt acp.ConfigOption, enabled bool, fit aiFit) {
+	const menuID = "ai-opt-thought"
+	curVal := aiOptionCurrentValue(opt)
+	curLabel := aiOptionCurrentLabel(opt)
+	if curLabel == "" {
+		curLabel = locales.AiOptionThoughtLevel()
+	}
+	bars, known := aiThoughtLevelBars(curVal)
+	ch := aiChip{
+		Icon:     icons.Thinking,
+		Label:    curLabel,
+		Tip:      locales.AiOptionThoughtLevel(),
+		Open:     !w.menu.ctx && w.menu.id == menuID,
+		Disabled: !enabled,
+	}
+	if known {
+		ch.Meter = true
+		ch.Level = bars
+		if bars > 0 {
+			ch.Tint = p.AccentText
+		}
+	}
+	ch = ch.fit(fit, aiChipThought)
+	el := ch.build(c, p, menuID)
+	w.popupMenu(c, p, el, popupMenuOptions{
+		ID:           menuID,
+		At:           ui.AnchorTopEnd,
+		Self:         ui.AnchorBottomEnd,
+		MarginBottom: theme.Space4,
+		MaxHeight:    theme.AIOptionMenuMaxHeight,
+	}, func() []menuEntry {
 		return w.aiOptionMenuEntries(opt)
 	})
+}
+
+func (w *Workbench) aiModeMenuEntries(p *theme.Palette, opt acp.ConfigOption) []menuEntry {
+	rows := flattenAIOptionRows(opt)
+	entries := make([]menuEntry, 0, len(rows))
+	optionID := opt.ID
+	for i, row := range rows {
+		if row.IsHeader {
+			entries = append(entries, menuEntry{
+				Key:    "hdr-" + strconv.Itoa(i),
+				Header: true,
+				Label:  row.Header,
+			})
+			continue
+		}
+		ch := row.Choice
+		val := ch.Value
+		full := isFullAccessAIMode(val, ch.Name)
+		ic := icons.Shield
+		tint := p.AccentText
+		if full {
+			ic = icons.ShieldAlert
+			tint = p.Deleted
+		}
+		entries = append(entries, menuEntry{
+			Key:      "opt-" + strconv.Itoa(i) + "-" + val,
+			Icon:     ic,
+			Tint:     tint,
+			Label:    ch.Name,
+			Subtitle: ch.Description,
+			Tooltip:  ch.Description,
+			Checked:  ch.Selected,
+			Selected: ch.Selected,
+			Danger:   full,
+			Do:       func() { w.aiSetOption(optionID, val) },
+		})
+	}
+	return entries
+}
+
+func (w *Workbench) aiModelMenuEntries(agentID string, dark bool, opt acp.ConfigOption) []menuEntry {
+	rows := flattenAIOptionRows(opt)
+	entries := make([]menuEntry, 0, len(rows))
+	optionID := opt.ID
+	for i, row := range rows {
+		if row.IsHeader {
+			entries = append(entries, menuEntry{
+				Key:    "hdr-" + strconv.Itoa(i),
+				Header: true,
+				Label:  row.Header,
+			})
+			continue
+		}
+		ch := row.Choice
+		val := ch.Value
+		e := menuEntry{
+			Key:      "opt-" + strconv.Itoa(i) + "-" + val,
+			Label:    ch.Name,
+			Subtitle: ch.Description,
+			Tooltip:  ch.Description,
+			Checked:  ch.Selected,
+			Selected: ch.Selected,
+			Do:       func() { w.aiSetOption(optionID, val) },
+		}
+		if brand := aiModelBrand(agentID, val, ch.Name); brand != nil {
+			e.Image = brand.For(dark)
+		} else {
+			e.Icon = icons.Model
+		}
+		entries = append(entries, e)
+	}
+	return entries
 }
 
 func (w *Workbench) aiOptionMenuEntries(opt acp.ConfigOption) []menuEntry {

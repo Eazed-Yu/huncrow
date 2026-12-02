@@ -82,6 +82,13 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 			w.aiAgentDropdown(c, p)
 			ui.Spacer(c)
+			if w.ai.chat != nil && w.ai.chat.transcript != nil && w.ai.chat.transcript.Usage != nil {
+				if usageText := formatAIUsageShort(w.ai.chat.transcript.Usage); usageText != "" {
+					tip := formatAIUsageTooltip(w.ai.chat.transcript.Usage)
+					ui.Text(c.Key("ai-usage"), usageText).Font(theme.CodeFont).FontSize(theme.FontCaption).
+						TextColor(p.Text3).SingleLine().Shrink(0).Padding(0, theme.Space4, 0, 0).Tooltip(tip)
+				}
+			}
 			ui.Row(c).Shrink(0).Children(func() {
 				IconButton{
 					Icon:     icons.NewChat,
@@ -116,7 +123,7 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 				})
 			})
 		})
-		w.aiChatBody(c, p)
+		w.aiChatBody(c, p, width)
 	})
 }
 

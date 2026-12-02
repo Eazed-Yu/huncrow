@@ -11,11 +11,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/locales"
 )
 
@@ -45,6 +47,8 @@ func (w *Workbench) shutdownAI() {
 	}
 	w.ai.chat = nil
 	w.ai.pendingSend = nil
+	w.ai.pickingFiles = false
+	w.ai.recent = aiRecentState{}
 	w.aiCloseCompletion()
 	w.aiCloseHistory()
 	clear(w.ai.pending)
@@ -60,6 +64,8 @@ func (w *Workbench) resetAIChatOnWorkspaceChange() {
 	w.closeActiveAIChat()
 	w.ai.refs = nil
 	w.ai.pendingSend = nil
+	w.ai.pickingFiles = false
+	w.ai.recent = aiRecentState{}
 	w.aiCloseCompletion()
 	w.aiCloseHistory()
 }
@@ -180,7 +186,9 @@ func (w *Workbench) aiStartChat(agent agents.Agent) {
 	gen := w.ai.gen
 	ctx := w.ai.ensureOpContext(w.ctx)
 	svc := w.aiService()
-	w.ai.chat = newAIChatSession(agent)
+	chat := newAIChatSession(agent)
+	chat.applyDefaults = true
+	w.ai.chat = chat
 	go func() {
 		info, err := svc.Open(ctx, agent, ws)
 		w.updateLive(func() {
@@ -257,8 +265,18 @@ func (w *Workbench) aiFinishOpen(gen uint64, svc *agents.Service, agent agents.A
 		return
 	}
 	if err == nil {
-		if w.ai.chat != nil && w.ai.chat.transcript != nil && len(w.ai.chat.transcript.Entries) > 0 && w.ai.chat.sentCount == 0 {
-			w.ai.chat.sentCount = 1
+		chat := w.ai.chat
+		if chat != nil && chat.transcript != nil && len(chat.transcript.Entries) > 0 && chat.sentCount == 0 {
+			chat.sentCount = 1
+		}
+		if chat != nil && chat.applyDefaults && chat.transcript != nil {
+			chat.applyDefaults = false
+			if updates := aiOptionsToApplyOnOpen(chat.transcript.Options, w.ai.agentOptionDefaultsFor(agent.ID)); len(updates) > 0 {
+				w.aiApplyDefaultOptions(gen, svc, chat, updates)
+			}
+		}
+		if chat != nil && (chat.transcript == nil || len(chat.transcript.Entries) == 0) {
+			w.ensureAIRecentLoaded(chat)
 		}
 		if pending := w.ai.pendingSend; pending != nil {
 			w.ai.pendingSend = nil
@@ -394,6 +412,7 @@ func (w *Workbench) aiSendWithRefs(text string, refs []agents.Ref, clearComposer
 	if chat.firstPrompt == "" {
 		chat.firstPrompt = aiFirstPromptSummary(trimmed, refs, w.aiRootPath())
 	}
+	chat.resetWorkingTracking()
 	chat.status = aiChatRunning
 	chat.transcript.Begin()
 	chat.autoScroll = true
@@ -467,15 +486,47 @@ func (w *Workbench) aiRunPrompt(ctx context.Context, gen uint64, svc *agents.Ser
 			return
 		}
 		chat.status = aiChatReady
+		chat.resetWorkingTracking()
 		if err != nil {
 			if !errors.Is(err, context.Canceled) && stop != acp.StopCancelled {
-				w.toast(locales.AiPromptFailed(err.Error()))
+				chat.addTurnError(locales.AiPromptFailed(err.Error()), blocks)
+				chat.wantScrollBottom = true
 			}
 			return
 		}
 		chat.sentCount++
+		w.ai.recent.loaded = false
 		w.aiRecordChatHistory(chat)
 	})
+}
+
+// aiRetryTurnError dismisses the failed turn banner and retries its prompt blocks.
+func (w *Workbench) aiRetryTurnError(chat *aiChatSession, errID uint64) {
+	if chat == nil || w.ai.chat != chat || chat.status != aiChatReady || chat.info.ID == "" {
+		return
+	}
+	var blocks []acp.ContentBlock
+	for _, e := range chat.turnErrors {
+		if e.id == errID {
+			blocks = slices.Clone(e.blocks)
+			break
+		}
+	}
+	if len(blocks) == 0 {
+		return
+	}
+	chat.dismissTurnError(errID)
+	chat.resetWorkingTracking()
+	chat.status = aiChatRunning
+	chat.transcript.Begin()
+	chat.autoScroll = true
+	chat.wantScrollBottom = true
+
+	gen := w.ai.gen
+	chatID := chat.info.ID
+	ctx := w.ai.ensureOpContext(w.ctx)
+	svc := w.aiService()
+	go w.aiRunPrompt(ctx, gen, svc, chat, chatID, blocks)
 }
 
 func (w *Workbench) aiSendFromCommand() {
@@ -507,35 +558,170 @@ func (w *Workbench) aiCancel() {
 	}()
 }
 
-// aiSetOption sends a session option update in the background (allowed while
-// running) and replaces Transcript.Options on success.
+// aiSetOption optimistically updates the selected option in the UI, remembers
+// it as the window-session default for this agent's new chats, sends SetOption
+// in the background, and rolls back with a toast on failure.
 func (w *Workbench) aiSetOption(optionID, value string) {
 	chat := w.ai.chat
-	if chat == nil || chat.info.ID == "" || w.ai.service == nil {
+	if chat == nil || chat.info.ID == "" || (w.ai.service == nil && w.ai.setOptionFn == nil) {
 		return
 	}
 	if chat.status != aiChatReady && chat.status != aiChatRunning {
 		return
 	}
+	seq, prev, ok := chat.beginOptionChange(optionID, value)
+	if !ok {
+		return
+	}
+	agentID := chat.agent.ID
+	prevDef, hadPrevDef := w.ai.rememberAgentOption(agentID, optionID, value)
+
 	gen := w.ai.gen
 	chatID := chat.info.ID
 	ctx := w.ai.ensureOpContext(w.ctx)
-	svc := w.aiService()
+	setFn := w.aiSetOptionCaller(w.ai.service)
 	go func() {
-		opts, err := svc.SetOption(ctx, chatID, optionID, value)
+		opts, err := setFn(ctx, chatID, optionID, value)
 		w.updateLive(func() {
 			if gen != w.ai.gen || w.ai.chat != chat {
 				return
 			}
 			if err != nil {
-				if !errors.Is(err, context.Canceled) {
-					w.toast(locales.AiSetOptionFailed(err.Error()))
+				if chat.finishOptionError(optionID, seq, value, prev) {
+					w.ai.restoreAgentOption(agentID, optionID, value, prevDef, hadPrevDef)
+					if !errors.Is(err, context.Canceled) {
+						w.toast(locales.AiSetOptionFailed(err.Error()))
+					}
 				}
 				return
 			}
-			chat.transcript.SetOptions(opts)
+			chat.finishOptionSuccess(optionID, seq, opts)
 		})
 	}()
+}
+
+func (w *Workbench) aiSetOptionCaller(svc *agents.Service) func(context.Context, agents.ChatID, string, string) ([]acp.ConfigOption, error) {
+	if w.ai.setOptionFn != nil {
+		return w.ai.setOptionFn
+	}
+	if svc == nil {
+		svc = w.aiService()
+	}
+	return svc.SetOption
+}
+
+// aiApplyDefaultOptions applies remembered per-agent option defaults after a
+// new session opens, updating the UI optimistically and rolling back on error.
+func (w *Workbench) aiApplyDefaultOptions(gen uint64, svc *agents.Service, chat *aiChatSession, updates []aiOptionUpdate) {
+	if chat == nil || chat.info.ID == "" || len(updates) == 0 {
+		return
+	}
+	type pendingOpt struct {
+		optionID string
+		value    string
+		prev     string
+		seq      uint64
+	}
+	queue := make([]pendingOpt, 0, len(updates))
+	for _, u := range updates {
+		seq, prev, ok := chat.beginOptionChange(u.OptionID, u.Value)
+		if !ok {
+			continue
+		}
+		queue = append(queue, pendingOpt{optionID: u.OptionID, value: u.Value, prev: prev, seq: seq})
+	}
+	if len(queue) == 0 {
+		return
+	}
+	chatID := chat.info.ID
+	ctx := w.ai.ensureOpContext(w.ctx)
+	setFn := w.aiSetOptionCaller(svc)
+	go func() {
+		for _, item := range queue {
+			if ctx.Err() != nil {
+				return
+			}
+			opts, err := setFn(ctx, chatID, item.optionID, item.value)
+			item := item
+			w.updateLive(func() {
+				if gen != w.ai.gen || w.ai.chat != chat {
+					return
+				}
+				if err != nil {
+					if chat.finishOptionError(item.optionID, item.seq, item.value, item.prev) && !errors.Is(err, context.Canceled) {
+						w.toast(locales.AiSetOptionFailed(err.Error()))
+					}
+					return
+				}
+				chat.finishOptionSuccess(item.optionID, item.seq, opts)
+			})
+		}
+	}()
+}
+
+// aiPickAttachFiles opens the native file picker for attaching workspace files
+// as AI chat references.
+func (w *Workbench) aiPickAttachFiles() {
+	if w.ai.pickingFiles || w.win == nil || w.ws == nil {
+		return
+	}
+	w.ai.pickingFiles = true
+	opts := mygo.OpenDialogOptions{
+		Parent:      w.win,
+		Title:       locales.AiAttachTitle(),
+		DefaultPath: w.ws.Root(),
+		Multiple:    true,
+	}
+	wsGen := w.wsGen
+	go func() {
+		paths, err := mygo.Dialog.Open(opts)
+		if err != nil || len(paths) == 0 {
+			w.updateLive(func() {
+				w.ai.pickingFiles = false
+				if err != nil {
+					w.toast(locales.AiAttachFailed(err.Error()))
+				}
+			})
+			return
+		}
+		dirs, files := fsutil.SplitDirs(paths)
+		w.updateLive(func() {
+			w.ai.pickingFiles = false
+			if w.wsGen != wsGen {
+				return
+			}
+			w.aiAttachResolvedPaths(dirs, files)
+		})
+	}()
+}
+
+// aiDropAttachPaths resolves paths dropped onto the AI composer off the UI
+// thread and attaches those inside the open workspace.
+func (w *Workbench) aiDropAttachPaths(paths []string) {
+	if len(paths) == 0 || w.ws == nil {
+		return
+	}
+	cloned := slices.Clone(paths)
+	wsGen := w.wsGen
+	go func() {
+		dirs, files := fsutil.SplitDirs(cloned)
+		w.updateLive(func() {
+			if w.wsGen != wsGen {
+				return
+			}
+			w.aiAttachResolvedPaths(dirs, files)
+		})
+	}()
+}
+
+func (w *Workbench) aiAttachResolvedPaths(dirs, files []string) {
+	refs, outside := aiPartitionWorkspaceRefs(dirs, files, w.aiRootPath())
+	if len(refs) > 0 {
+		w.aiAddRefs(refs...)
+	}
+	if outside > 0 {
+		w.toast(locales.AiAttachOutsideWorkspace())
+	}
 }
 
 // aiRespondPermission resolves a pending permission request.

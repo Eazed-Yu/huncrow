@@ -234,31 +234,77 @@ const (
 	AIPanelEditorMin float32 = 240
 
 	// AI chat view metrics, in DIPs.
-	AIInputMaxHeight       float32 = 160
-	AIInputMinLines                = 1
-	AIInputMaxLines                = 6
-	AIUserBubbleMaxPercent float32 = 88
-	AIAgentTriggerMaxWidth float32 = 200
-	AISelectorHeight       float32 = 24
-	AISelectorMaxWidth     float32 = 148
-	AIOptionMenuMaxHeight  float32 = 300
-	AIRefChipMaxWidth      float32 = 180
-	AIDiffMaxHeight        float32 = 220
-	AIToolOutputMaxHeight  float32 = 240
-	AIPlanListMaxHeight    float32 = 160
-	AICardMaxWidth         float32 = 320
-	AIScrollBottomOffset   float32 = 12
-	AIScrollBottomMargin   float32 = 24
-	AISpinnerSize          float32 = 13
-	AIDiffLineHeight       float32 = 1.4
-	AIPermissionBgAlpha    float32 = 0.14
-	AICompletionWidth      float32 = 340
-	AICompletionMinWidth   float32 = 240
-	AICompletionMaxHeight  float32 = 240
-	AICompletionRowHeight  float32 = 28
-	AIHistoryWidth         float32 = 320
-	AIHistoryMaxHeight     float32 = 340
-	AIHistoryRowHeight     float32 = 34
+	AIInputMaxHeight        float32 = 180
+	AIInputMinLines                 = 2
+	AIInputMaxLines                 = 8
+	AIUserBubbleMaxPercent  float32 = 88
+	AIUserBubbleMarginStart float32 = 32
+	AIUserBubbleAlphaLight  float32 = 0.12
+	AIUserBubbleAlphaDark   float32 = 0.22
+	AIAgentTriggerMaxWidth  float32 = 200
+	AISelectorHeight        float32 = 24
+	AISelectorMaxWidth      float32 = 148
+	AIOptionMenuMaxHeight   float32 = 300
+	AIRefChipMaxWidth       float32 = 180
+	AIDiffMaxHeight         float32 = 220
+	AIToolOutputMaxHeight   float32 = 240
+	AIPlanListMaxHeight     float32 = 160
+	AICardMaxWidth          float32 = 320
+	AIScrollBottomOffset    float32 = 12
+	AIScrollBottomMargin    float32 = 24
+	AISpinnerSize           float32 = 13
+	AIDiffLineHeight        float32 = 1.4
+	AIPermissionBgAlpha     float32 = 0.12
+	AIPermissionBorderAlpha float32 = 0.22
+	AIBannerBgAlpha         float32 = 0.12
+	AIBannerBorderAlpha     float32 = 0.22
+	AIApprovalCmdMaxHeight  float32 = 96
+	AIApprovalDiffMaxHeight float32 = 180
+	AIFillAlphaLight        float32 = 0.045
+	AIFillAlphaDark         float32 = 0.06
+	AIFocusBorderAlpha      float32 = 0.55
+	AIDisabledAlpha         float32 = 0.45
+	AIChipIconSize          float32 = 14
+	AIChipChevronSize       float32 = 12
+	AIChipLabelMaxWidth     float32 = 150
+	AIChipModelFullWidth    float32 = 120
+	AIChipModelCompactWidth float32 = 90
+	AIChipModelShortWidth   float32 = 100
+	AIChipModeFullWidth     float32 = 80
+	AIChipModeCompactWidth  float32 = 56
+	AIChipEffortFullWidth   float32 = 56
+	AIChipTintAlpha         float32 = 0.12
+	AIChipMutedAlpha        float32 = 0.10
+	AIChipHoverScale        float32 = 1.7
+	AIChipPressScale        float32 = 2.4
+	AIChipMeterBars                 = 4
+	AIChipMeterBarW         float32 = 2
+	AIChipMeterBarBase      float32 = 3
+	AIChipMeterBarStep      float32 = 3
+	AIChipMeterDimAlpha     float32 = 0.30
+	AIComposerFullWidth     float32 = 468
+	AIComposerCompactWidth  float32 = 380
+	AIComposerShortWidth    float32 = 324
+	AISendButtonSize        float32 = 24
+	AISendIconSize          float32 = 13
+	AIPillMinWidth          float32 = 72
+	AIPillHoverAlpha        float32 = 0.10
+	AIPillPressAlpha        float32 = 0.14
+	AIAttachCardSide        float32 = 38
+	AIAttachCardMaxWidth    float32 = 216
+	AIAttachTextMaxWidth    float32 = 136
+	AIEmptyTileSize         float32 = 44
+	AIEmptyTileBgAlpha      float32 = 0.15
+	AIEmptyIconSize         float32 = 26
+	AIRecentChatsMaxWidth   float32 = 300
+	AIRecentRowHeight       float32 = 30
+	AICompletionWidth       float32 = 340
+	AICompletionMinWidth    float32 = 240
+	AICompletionMaxHeight   float32 = 240
+	AICompletionRowHeight   float32 = 28
+	AIHistoryWidth          float32 = 320
+	AIHistoryMaxHeight      float32 = 340
+	AIHistoryRowHeight      float32 = 34
 
 	BottomPanelHeight float32 = 200
 	BottomPanelMin    float32 = 100
@@ -814,15 +860,34 @@ func (p *Palette) DiffDeletedTint() ui.Color {
 	return p.Deleted.Alpha(DiffPreviewTintLight)
 }
 
-// AIMessageBg returns the subtle background behind user chat bubbles.
+// AIFill returns the quiet surface fill used for the AI composer, tool cards,
+// and pill controls at rest across light, dark, and custom themes.
+func (p *Palette) AIFill() ui.Color {
+	if p.Dark {
+		return p.Text.Alpha(AIFillAlphaDark)
+	}
+	return p.Text.Alpha(AIFillAlphaLight)
+}
+
+// Focus returns the accent-tinted focus border color.
+func (p *Palette) Focus() ui.Color {
+	return p.Accent.Alpha(AIFocusBorderAlpha)
+}
+
+// AIMessageBg returns the accent-tinted background behind user chat bubbles.
 func (p *Palette) AIMessageBg() ui.Color {
 	if p.Dark {
-		return p.Elev
+		return p.Accent.Alpha(AIUserBubbleAlphaDark)
 	}
-	return p.Chrome
+	return p.Accent.Alpha(AIUserBubbleAlphaLight)
 }
 
 // AIPermissionBg returns the accent-tinted background for permission cards.
 func (p *Palette) AIPermissionBg() ui.Color {
-	return p.Accent.Alpha(AIPermissionBgAlpha).Over(p.Elev)
+	return p.Accent.Alpha(AIPermissionBgAlpha)
+}
+
+// AIPermissionBorder returns the accent-tinted hairline border for permission cards.
+func (p *Palette) AIPermissionBorder() ui.Color {
+	return p.Accent.Alpha(AIPermissionBorderAlpha)
 }

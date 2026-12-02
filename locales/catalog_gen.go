@@ -27389,3 +27389,357 @@ func AiHistoryRemoveFailed(error string) string {
 func (msgs Messages) AiHistoryRemoveFailed(error string) string {
 	return Catalog.Format(msgs.locale, "aiHistoryRemoveFailed", map[string]any{"error": error})
 }
+
+// AiEmptyChatTitle says "Chat with {agent}"
+// in the language the app shows.
+//
+// Heading in an empty AI chat panel naming the active agent.
+func AiEmptyChatTitle(agent string) string { return In(i18n.Locale()).AiEmptyChatTitle(agent) }
+
+// AiEmptyChatTitle says "Chat with {agent}"
+// in the language of msgs.
+//
+// Heading in an empty AI chat panel naming the active agent.
+func (msgs Messages) AiEmptyChatTitle(agent string) string {
+	return Catalog.Format(msgs.locale, "aiEmptyChatTitle", map[string]any{"agent": agent})
+}
+
+// AiRecentChats says "Recent Conversations"
+// in the language the app shows.
+//
+// Section heading above recent conversations shown in an empty AI chat
+// panel.
+func AiRecentChats() string { return In(i18n.Locale()).AiRecentChats() }
+
+// AiRecentChats says "Recent Conversations"
+// in the language of msgs.
+//
+// Section heading above recent conversations shown in an empty AI chat
+// panel.
+func (msgs Messages) AiRecentChats() string {
+	return Catalog.Format(msgs.locale, "aiRecentChats", nil)
+}
+
+// AiWorking says "Working…"
+// in the language the app shows.
+//
+// Progress indicator label shown at the end of the AI timeline while the
+// agent is processing.
+func AiWorking() string { return In(i18n.Locale()).AiWorking() }
+
+// AiWorking says "Working…"
+// in the language of msgs.
+//
+// Progress indicator label shown at the end of the AI timeline while the
+// agent is processing.
+func (msgs Messages) AiWorking() string {
+	return Catalog.Format(msgs.locale, "aiWorking", nil)
+}
+
+// AiDropFiles says "Drop to attach"
+// in the language the app shows.
+//
+// Hint shown inside the AI composer while files are dragged over it.
+func AiDropFiles() string { return In(i18n.Locale()).AiDropFiles() }
+
+// AiDropFiles says "Drop to attach"
+// in the language of msgs.
+//
+// Hint shown inside the AI composer while files are dragged over it.
+func (msgs Messages) AiDropFiles() string {
+	return Catalog.Format(msgs.locale, "aiDropFiles", nil)
+}
+
+// AiAttach says "Attach Files"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the attachment button in the AI composer
+// toolbar.
+func AiAttach() string { return In(i18n.Locale()).AiAttach() }
+
+// AiAttach says "Attach Files"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the attachment button in the AI composer
+// toolbar.
+func (msgs Messages) AiAttach() string {
+	return Catalog.Format(msgs.locale, "aiAttach", nil)
+}
+
+// AiAttachTitle says "Attach Files to Chat"
+// in the language the app shows.
+//
+// Title of the file picker dialog for attaching workspace files to AI chat.
+func AiAttachTitle() string { return In(i18n.Locale()).AiAttachTitle() }
+
+// AiAttachTitle says "Attach Files to Chat"
+// in the language of msgs.
+//
+// Title of the file picker dialog for attaching workspace files to AI chat.
+func (msgs Messages) AiAttachTitle() string {
+	return Catalog.Format(msgs.locale, "aiAttachTitle", nil)
+}
+
+// AiAttachFailed says "Failed to choose files: {error}"
+// in the language the app shows.
+//
+// Toast shown when the file picker for AI attachments returns an error.
+func AiAttachFailed(error string) string { return In(i18n.Locale()).AiAttachFailed(error) }
+
+// AiAttachFailed says "Failed to choose files: {error}"
+// in the language of msgs.
+//
+// Toast shown when the file picker for AI attachments returns an error.
+func (msgs Messages) AiAttachFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiAttachFailed", map[string]any{"error": error})
+}
+
+// AiAttachOutsideWorkspace says "Only files inside the current workspace can be attached."
+// in the language the app shows.
+//
+// Toast shown when the user selects or drops paths outside the open
+// workspace into AI chat.
+func AiAttachOutsideWorkspace() string { return In(i18n.Locale()).AiAttachOutsideWorkspace() }
+
+// AiAttachOutsideWorkspace says "Only files inside the current workspace can be attached."
+// in the language of msgs.
+//
+// Toast shown when the user selects or drops paths outside the open
+// workspace into AI chat.
+func (msgs Messages) AiAttachOutsideWorkspace() string {
+	return Catalog.Format(msgs.locale, "aiAttachOutsideWorkspace", nil)
+}
+
+// AiAttachDiff says "diff"
+// in the language the app shows.
+//
+// Short secondary label on a Git diff attachment card in AI chat.
+func AiAttachDiff() string { return In(i18n.Locale()).AiAttachDiff() }
+
+// AiAttachDiff says "diff"
+// in the language of msgs.
+//
+// Short secondary label on a Git diff attachment card in AI chat.
+func (msgs Messages) AiAttachDiff() string {
+	return Catalog.Format(msgs.locale, "aiAttachDiff", nil)
+}
+
+// AiAttachFolder says "Folder"
+// in the language the app shows.
+//
+// Short secondary label on a directory attachment card in AI chat.
+func AiAttachFolder() string { return In(i18n.Locale()).AiAttachFolder() }
+
+// AiAttachFolder says "Folder"
+// in the language of msgs.
+//
+// Short secondary label on a directory attachment card in AI chat.
+func (msgs Messages) AiAttachFolder() string {
+	return Catalog.Format(msgs.locale, "aiAttachFolder", nil)
+}
+
+// AiAttachProject says "Workspace"
+// in the language the app shows.
+//
+// Short secondary label on a workspace root attachment card in AI chat.
+func AiAttachProject() string { return In(i18n.Locale()).AiAttachProject() }
+
+// AiAttachProject says "Workspace"
+// in the language of msgs.
+//
+// Short secondary label on a workspace root attachment card in AI chat.
+func (msgs Messages) AiAttachProject() string {
+	return Catalog.Format(msgs.locale, "aiAttachProject", nil)
+}
+
+// AiChipValue says "{name}: {value}"
+// in the language the app shows.
+//
+// Tooltip format for an icon-only AI option chip naming both the selector
+// and its active value.
+func AiChipValue(name string, value string) string { return In(i18n.Locale()).AiChipValue(name, value) }
+
+// AiChipValue says "{name}: {value}"
+// in the language of msgs.
+//
+// Tooltip format for an icon-only AI option chip naming both the selector
+// and its active value.
+func (msgs Messages) AiChipValue(name string, value string) string {
+	return Catalog.Format(msgs.locale, "aiChipValue", map[string]any{"name": name, "value": value})
+}
+
+// AiFullAccessBanner says "{mode} — Actions may run without asking for confirmation"
+// in the language the app shows.
+//
+// Warning banner shown above the AI composer when an unrestricted
+// permission mode is active.
+func AiFullAccessBanner(mode string) string { return In(i18n.Locale()).AiFullAccessBanner(mode) }
+
+// AiFullAccessBanner says "{mode} — Actions may run without asking for confirmation"
+// in the language of msgs.
+//
+// Warning banner shown above the AI composer when an unrestricted
+// permission mode is active.
+func (msgs Messages) AiFullAccessBanner(mode string) string {
+	return Catalog.Format(msgs.locale, "aiFullAccessBanner", map[string]any{"mode": mode})
+}
+
+// AiDismissBanner says "Dismiss"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the close button on an AI notice or
+// error banner.
+func AiDismissBanner() string { return In(i18n.Locale()).AiDismissBanner() }
+
+// AiDismissBanner says "Dismiss"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the close button on an AI notice or
+// error banner.
+func (msgs Messages) AiDismissBanner() string {
+	return Catalog.Format(msgs.locale, "aiDismissBanner", nil)
+}
+
+// AiPermAllowOnce says "Allow Once"
+// in the language the app shows.
+//
+// Button label for the allow_once ACP permission option.
+func AiPermAllowOnce() string { return In(i18n.Locale()).AiPermAllowOnce() }
+
+// AiPermAllowOnce says "Allow Once"
+// in the language of msgs.
+//
+// Button label for the allow_once ACP permission option.
+func (msgs Messages) AiPermAllowOnce() string {
+	return Catalog.Format(msgs.locale, "aiPermAllowOnce", nil)
+}
+
+// AiPermAllowAlways says "Always Allow"
+// in the language the app shows.
+//
+// Button label for the allow_always ACP permission option.
+func AiPermAllowAlways() string { return In(i18n.Locale()).AiPermAllowAlways() }
+
+// AiPermAllowAlways says "Always Allow"
+// in the language of msgs.
+//
+// Button label for the allow_always ACP permission option.
+func (msgs Messages) AiPermAllowAlways() string {
+	return Catalog.Format(msgs.locale, "aiPermAllowAlways", nil)
+}
+
+// AiPermRejectOnce says "Reject"
+// in the language the app shows.
+//
+// Button label for the reject_once ACP permission option.
+func AiPermRejectOnce() string { return In(i18n.Locale()).AiPermRejectOnce() }
+
+// AiPermRejectOnce says "Reject"
+// in the language of msgs.
+//
+// Button label for the reject_once ACP permission option.
+func (msgs Messages) AiPermRejectOnce() string {
+	return Catalog.Format(msgs.locale, "aiPermRejectOnce", nil)
+}
+
+// AiPermRejectAlways says "Always Reject"
+// in the language the app shows.
+//
+// Button label for the reject_always ACP permission option.
+func AiPermRejectAlways() string { return In(i18n.Locale()).AiPermRejectAlways() }
+
+// AiPermRejectAlways says "Always Reject"
+// in the language of msgs.
+//
+// Button label for the reject_always ACP permission option.
+func (msgs Messages) AiPermRejectAlways() string {
+	return Catalog.Format(msgs.locale, "aiPermRejectAlways", nil)
+}
+
+// AiApprovalMorePending says "{count, plural, one {# more waiting} other {# more waiting}}"
+// in the language the app shows.
+//
+// Badge in the AI permission approval header showing how many additional
+// permission requests are queued.
+func AiApprovalMorePending(count int) string { return In(i18n.Locale()).AiApprovalMorePending(count) }
+
+// AiApprovalMorePending says "{count, plural, one {# more waiting} other {# more waiting}}"
+// in the language of msgs.
+//
+// Badge in the AI permission approval header showing how many additional
+// permission requests are queued.
+func (msgs Messages) AiApprovalMorePending(count int) string {
+	return Catalog.Format(msgs.locale, "aiApprovalMorePending", map[string]any{"count": count})
+}
+
+// AiOnlyChanges says "Only changes"
+// in the language the app shows.
+//
+// Checkbox label in the AI permission approval card to hide unchanged
+// context lines in a diff preview.
+func AiOnlyChanges() string { return In(i18n.Locale()).AiOnlyChanges() }
+
+// AiOnlyChanges says "Only changes"
+// in the language of msgs.
+//
+// Checkbox label in the AI permission approval card to hide unchanged
+// context lines in a diff preview.
+func (msgs Messages) AiOnlyChanges() string {
+	return Catalog.Format(msgs.locale, "aiOnlyChanges", nil)
+}
+
+// AiToolExpand says "Show details"
+// in the language the app shows.
+//
+// Tooltip and accessible label for expanding an AI tool call card.
+func AiToolExpand() string { return In(i18n.Locale()).AiToolExpand() }
+
+// AiToolExpand says "Show details"
+// in the language of msgs.
+//
+// Tooltip and accessible label for expanding an AI tool call card.
+func (msgs Messages) AiToolExpand() string {
+	return Catalog.Format(msgs.locale, "aiToolExpand", nil)
+}
+
+// AiToolCollapse says "Hide details"
+// in the language the app shows.
+//
+// Tooltip and accessible label for collapsing an AI tool call card.
+func AiToolCollapse() string { return In(i18n.Locale()).AiToolCollapse() }
+
+// AiToolCollapse says "Hide details"
+// in the language of msgs.
+//
+// Tooltip and accessible label for collapsing an AI tool call card.
+func (msgs Messages) AiToolCollapse() string {
+	return Catalog.Format(msgs.locale, "aiToolCollapse", nil)
+}
+
+// AiToolWaitingApproval says "Waiting for confirmation"
+// in the language the app shows.
+//
+// Status text on an AI tool call card waiting for user permission approval.
+func AiToolWaitingApproval() string { return In(i18n.Locale()).AiToolWaitingApproval() }
+
+// AiToolWaitingApproval says "Waiting for confirmation"
+// in the language of msgs.
+//
+// Status text on an AI tool call card waiting for user permission approval.
+func (msgs Messages) AiToolWaitingApproval() string {
+	return Catalog.Format(msgs.locale, "aiToolWaitingApproval", nil)
+}
+
+// AiToolCancelled says "Cancelled"
+// in the language the app shows.
+//
+// Status text on a cancelled AI tool call card.
+func AiToolCancelled() string { return In(i18n.Locale()).AiToolCancelled() }
+
+// AiToolCancelled says "Cancelled"
+// in the language of msgs.
+//
+// Status text on a cancelled AI tool call card.
+func (msgs Messages) AiToolCancelled() string {
+	return Catalog.Format(msgs.locale, "aiToolCancelled", nil)
+}

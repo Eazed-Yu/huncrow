@@ -2,13 +2,16 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 	mygomd "github.com/egoist/mygo/ui/markdown"
@@ -44,32 +47,61 @@ type aiMarkdownEntryCache struct {
 	opts      *mygomd.Options
 }
 
+// aiTurnError records a failed prompt turn shown inline as a dismissible danger
+// banner in the timeline (with Retry on the latest turn).
+type aiTurnError struct {
+	id       uint64
+	afterIdx int
+	message  string
+	blocks   []acp.ContentBlock
+}
+
+// aiOptionUpdate pairs an ACP option ID with a target value to apply.
+type aiOptionUpdate struct {
+	OptionID string
+	Value    string
+}
+
+// aiWorkingQuietDelay is how long streaming agent text may stop growing before
+// the timeline displays the "Working…" spinner again.
+const aiWorkingQuietDelay = 800 * time.Millisecond
+
 // aiChatSession holds the UI state for the single active conversation in a window.
 type aiChatSession struct {
-	agent            agents.Agent
-	info             agents.ChatInfo
-	transcript       *agents.Transcript
-	status           aiChatStatus
-	errMsg           string
-	authErr          *agents.AuthRequiredError
-	authBusy         bool
-	authNotice       string
-	authErrMsg       string
-	sentCount        int
-	firstPrompt      string
-	planExpanded     bool
-	expandedThoughts map[int]bool
-	expandedTools    map[string]bool
-	permResponding   map[agents.PermissionID]bool
-	permFocused      map[agents.PermissionID]bool
-	permHandles      map[agents.PermissionID]*ui.Handle
-	scroll           ui.ScrollState
-	autoScroll       bool
-	wantScrollBottom bool
-	lastScrollRev    uint64
-	lastScrollY      float32
-	lastScrollMaxY   float32
-	mdCache          map[int]*aiMarkdownEntryCache
+	agent               agents.Agent
+	info                agents.ChatInfo
+	transcript          *agents.Transcript
+	status              aiChatStatus
+	errMsg              string
+	authErr             *agents.AuthRequiredError
+	authBusy            bool
+	authNotice          string
+	authErrMsg          string
+	sentCount           int
+	firstPrompt         string
+	planExpanded        bool
+	applyDefaults       bool
+	fullAccessDismissed bool
+	approvalOnlyChanges bool
+	expandedThoughts    map[int]*bool
+	expandedTools       map[string]bool
+	permResponding      map[agents.PermissionID]bool
+	permFocused         map[agents.PermissionID]bool
+	permHandles         map[agents.PermissionID]*ui.Handle
+	optSeq              map[string]uint64
+	optInFlight         map[string]string
+	turnErrors          []aiTurnError
+	nextTurnErrID       uint64
+	lastTextN           int
+	lastTextLen         int
+	lastTextAt          time.Time
+	scroll              ui.ScrollState
+	autoScroll          bool
+	wantScrollBottom    bool
+	lastScrollRev       uint64
+	lastScrollY         float32
+	lastScrollMaxY      float32
+	mdCache             map[int]*aiMarkdownEntryCache
 }
 
 // updateAIAutoScroll updates autoScroll based on the committed scroll position
@@ -114,14 +146,146 @@ func newAIChatSession(agent agents.Agent) *aiChatSession {
 		transcript:       &agents.Transcript{},
 		status:           aiChatConnecting,
 		planExpanded:     true,
-		expandedThoughts: make(map[int]bool),
+		expandedThoughts: make(map[int]*bool),
 		expandedTools:    make(map[string]bool),
 		permResponding:   make(map[agents.PermissionID]bool),
 		permFocused:      make(map[agents.PermissionID]bool),
 		permHandles:      make(map[agents.PermissionID]*ui.Handle),
+		optSeq:           make(map[string]uint64),
+		optInFlight:      make(map[string]string),
 		autoScroll:       true,
 		mdCache:          make(map[int]*aiMarkdownEntryCache),
 	}
+}
+
+// resetWorkingTracking clears streaming-text quiet tracking between turns.
+func (c *aiChatSession) resetWorkingTracking() {
+	c.lastTextN = 0
+	c.lastTextLen = 0
+	c.lastTextAt = time.Time{}
+}
+
+// workingIndicator reports whether a running turn should display the "Working…"
+// spinner at the end of the timeline, and when to recheck via c.After if agent
+// text is currently streaming and might go quiet after aiWorkingQuietDelay.
+func (c *aiChatSession) workingIndicator(now time.Time) (working bool, wait time.Duration) {
+	if c == nil || c.status != aiChatRunning || c.transcript == nil || !c.transcript.Running {
+		return false, 0
+	}
+	entries := c.transcript.Entries
+	n := len(entries)
+	if n == 0 || entries[n-1].Kind != agents.EntryAgent || strings.TrimSpace(entries[n-1].Text) == "" {
+		return true, 0
+	}
+	l := len(entries[n-1].Text)
+	if n != c.lastTextN || l != c.lastTextLen {
+		c.lastTextN, c.lastTextLen, c.lastTextAt = n, l, now
+	}
+	if wait = c.lastTextAt.Add(aiWorkingQuietDelay).Sub(now); wait > 0 {
+		return false, wait
+	}
+	return true, 0
+}
+
+// addTurnError appends a dismissible error banner anchored at the current end
+// of the transcript.
+func (c *aiChatSession) addTurnError(message string, blocks []acp.ContentBlock) {
+	if c == nil || message == "" {
+		return
+	}
+	c.nextTurnErrID++
+	after := 0
+	if c.transcript != nil {
+		after = len(c.transcript.Entries)
+	}
+	c.turnErrors = append(c.turnErrors, aiTurnError{
+		id:       c.nextTurnErrID,
+		afterIdx: after,
+		message:  message,
+		blocks:   slices.Clone(blocks),
+	})
+}
+
+// dismissTurnError removes the error banner with id.
+func (c *aiChatSession) dismissTurnError(id uint64) {
+	if c == nil {
+		return
+	}
+	c.turnErrors = slices.DeleteFunc(c.turnErrors, func(e aiTurnError) bool {
+		return e.id == id
+	})
+}
+
+// isRetryableTurnError reports whether turnErrors[idx] sits at the very end of
+// the timeline and carries prompt blocks to retry.
+func (c *aiChatSession) isRetryableTurnError(idx int) bool {
+	if c == nil || idx < 0 || idx != len(c.turnErrors)-1 {
+		return false
+	}
+	e := c.turnErrors[idx]
+	if len(e.blocks) == 0 {
+		return false
+	}
+	n := 0
+	if c.transcript != nil {
+		n = len(c.transcript.Entries)
+	}
+	return e.afterIdx >= n
+}
+
+// beginOptionChange optimistically updates optionID to value in the session's
+// transcript and returns a sequence token and previous value for reconciliation.
+func (c *aiChatSession) beginOptionChange(optionID, value string) (seq uint64, prev string, ok bool) {
+	if c == nil || c.transcript == nil || optionID == "" {
+		return 0, "", false
+	}
+	updated, prevVal, found := setAIOptionCurrent(c.transcript.Options, optionID, value)
+	if !found {
+		return 0, "", false
+	}
+	if c.optSeq == nil {
+		c.optSeq = make(map[string]uint64)
+	}
+	if c.optInFlight == nil {
+		c.optInFlight = make(map[string]string)
+	}
+	c.optSeq[optionID]++
+	seq = c.optSeq[optionID]
+	c.optInFlight[optionID] = value
+	c.transcript.SetOptions(updated)
+	return seq, prevVal, true
+}
+
+// finishOptionSuccess applies the server's updated option list when seq is still
+// the latest change for optionID, preserving any other concurrent optimistic changes.
+func (c *aiChatSession) finishOptionSuccess(optionID string, seq uint64, opts []acp.ConfigOption) bool {
+	if c == nil || c.transcript == nil || c.optSeq[optionID] != seq {
+		return false
+	}
+	delete(c.optInFlight, optionID)
+	merged := slices.Clone(opts)
+	for id, val := range c.optInFlight {
+		if next, _, ok := setAIOptionCurrent(merged, id, val); ok {
+			merged = next
+		}
+	}
+	c.transcript.SetOptions(merged)
+	return true
+}
+
+// finishOptionError rolls back optionID to prev when seq is still the latest
+// change for optionID and no newer value replaced failedValue.
+func (c *aiChatSession) finishOptionError(optionID string, seq uint64, failedValue, prev string) bool {
+	if c == nil || c.transcript == nil || c.optSeq[optionID] != seq {
+		return false
+	}
+	delete(c.optInFlight, optionID)
+	if cur, ok := findAIOptionCurrent(c.transcript.Options, optionID); ok && cur == failedValue {
+		if rolled, _, found := setAIOptionCurrent(c.transcript.Options, optionID, prev); found {
+			c.transcript.SetOptions(rolled)
+		}
+	}
+	return true
 }
 
 // aiChatState holds all AI chat state owned by a Workbench.
@@ -130,6 +294,10 @@ type aiChatState struct {
 	chat            *aiChatSession
 	gen             uint64
 	selectedAgentID string
+
+	// agentOptionDefaults remembers per-agent option choices (agentID -> optionID -> value)
+	// in window memory for automatically applying to new sessions of that agent.
+	agentOptionDefaults map[string]map[string]string
 
 	// pending buffers updates and permissions that arrive before Open/Resume
 	// delivers ChatInfo to the UI thread.
@@ -145,9 +313,11 @@ type aiChatState struct {
 	inputBoxHandle ui.Handle
 	focusInput     bool
 	insertNewline  bool
+	pickingFiles   bool
 
 	comp    aiCompletionState
 	history aiHistoryState
+	recent  aiRecentState
 
 	// chatIndex is lazily opened in the background; access guarded by chatIndexMu.
 	chatIndexMu    sync.Mutex
@@ -170,6 +340,48 @@ type aiChatState struct {
 	// opCtx/opCancel bound in-flight Open/Resume/Prompt/SetOption/Authenticate calls.
 	opCtx    context.Context
 	opCancel context.CancelFunc
+
+	// setOptionFn overrides Service.SetOption in unit tests.
+	setOptionFn func(ctx context.Context, id agents.ChatID, optionID, value string) ([]acp.ConfigOption, error)
+}
+
+func (s *aiChatState) rememberAgentOption(agentID, optionID, value string) (prev string, hadPrev bool) {
+	if agentID == "" || optionID == "" {
+		return "", false
+	}
+	if s.agentOptionDefaults == nil {
+		s.agentOptionDefaults = make(map[string]map[string]string)
+	}
+	perAgent := s.agentOptionDefaults[agentID]
+	if perAgent == nil {
+		perAgent = make(map[string]string)
+		s.agentOptionDefaults[agentID] = perAgent
+	}
+	prev, hadPrev = perAgent[optionID]
+	perAgent[optionID] = value
+	return prev, hadPrev
+}
+
+func (s *aiChatState) restoreAgentOption(agentID, optionID, failedValue, prev string, hadPrev bool) {
+	if agentID == "" || optionID == "" || s.agentOptionDefaults == nil {
+		return
+	}
+	perAgent := s.agentOptionDefaults[agentID]
+	if perAgent == nil || perAgent[optionID] != failedValue {
+		return
+	}
+	if hadPrev {
+		perAgent[optionID] = prev
+	} else {
+		delete(perAgent, optionID)
+	}
+}
+
+func (s *aiChatState) agentOptionDefaultsFor(agentID string) map[string]string {
+	if agentID == "" || s.agentOptionDefaults == nil {
+		return nil
+	}
+	return maps.Clone(s.agentOptionDefaults[agentID])
 }
 
 func (s *aiChatState) nextGen() uint64 {
@@ -566,6 +778,7 @@ const (
 	aiToneMuted aiToolTone = iota
 	aiToneRunning
 	aiToneSuccess
+	aiToneWarning
 	aiToneDanger
 )
 
@@ -800,4 +1013,266 @@ func splitDiffLines(text string) []string {
 		lines = lines[:len(lines)-1]
 	}
 	return lines
+}
+
+// filterAIDiffOnlyChanges omits unchanged context lines (' ') while keeping
+// hunk headers and added/removed lines.
+func filterAIDiffOnlyChanges(lines []aiDiffLine) []aiDiffLine {
+	out := make([]aiDiffLine, 0, len(lines))
+	for _, l := range lines {
+		if l.Kind == ' ' {
+			continue
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+// --- Option optimistic updates, defaults, thought levels, and full-access modes ---
+
+func findAIOptionCurrent(opts []acp.ConfigOption, optionID string) (string, bool) {
+	for _, opt := range opts {
+		if opt.ID == optionID {
+			return aiOptionCurrentValue(opt), true
+		}
+	}
+	return "", false
+}
+
+// setAIOptionCurrent returns a shallow clone of opts with optionID's CurrentValue
+// replaced by value, plus the previous value.
+func setAIOptionCurrent(opts []acp.ConfigOption, optionID, value string) (updated []acp.ConfigOption, prev string, found bool) {
+	for i, opt := range opts {
+		if opt.ID != optionID {
+			continue
+		}
+		prev = aiOptionCurrentValue(opt)
+		updated = slices.Clone(opts)
+		updated[i].CurrentValue = value
+		return updated, prev, true
+	}
+	return nil, "", false
+}
+
+// aiOptionsToApplyOnOpen returns the remembered per-agent defaults that are
+// offered by opts and differ from each option's current value, preserving opts order.
+func aiOptionsToApplyOnOpen(opts []acp.ConfigOption, defaults map[string]string) []aiOptionUpdate {
+	if len(opts) == 0 || len(defaults) == 0 {
+		return nil
+	}
+	var updates []aiOptionUpdate
+	for _, opt := range opts {
+		if opt.Type != "select" {
+			continue
+		}
+		want, ok := defaults[opt.ID]
+		if !ok || want == "" || aiOptionCurrentValue(opt) == want {
+			continue
+		}
+		offered := false
+		for _, v := range opt.Values() {
+			if v.Value == want {
+				offered = true
+				break
+			}
+		}
+		if !offered {
+			continue
+		}
+		updates = append(updates, aiOptionUpdate{OptionID: opt.ID, Value: want})
+	}
+	return updates
+}
+
+// aiThoughtLevelBars maps an ACP thought_level value (case-insensitive) to the
+// number of lit signal bars (0..4). ok is false for unknown/auto values, which
+// fall back to the lightbulb icon.
+func aiThoughtLevelBars(value string) (bars int, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "off", "none":
+		return 0, true
+	case "minimal", "low":
+		return 1, true
+	case "medium":
+		return 2, true
+	case "high":
+		return 3, true
+	case "xhigh", "max":
+		return 4, true
+	default:
+		return 0, false
+	}
+}
+
+// isFullAccessAIMode reports whether an ACP permission mode value or display
+// name represents an unrestricted / bypass mode that runs actions without asking.
+func isFullAccessAIMode(value, name string) bool {
+	for _, raw := range []string{value, name} {
+		s := strings.ToLower(strings.TrimSpace(raw))
+		if s == "" {
+			continue
+		}
+		compact := strings.NewReplacer("-", "", "_", "", " ", "").Replace(s)
+		if compact == "full" ||
+			compact == "bypass" ||
+			strings.HasPrefix(compact, "dangerously") ||
+			strings.Contains(compact, "bypasspermission") ||
+			strings.Contains(compact, "fullaccess") ||
+			strings.Contains(compact, "yolo") {
+			return true
+		}
+	}
+	return false
+}
+
+// aiToolStatusPresentation returns the localized status text and semantic tone
+// for a tool call header. Pending permission confirmation takes precedence.
+func aiToolStatusPresentation(status string, waitingApproval bool) (label string, tone aiToolTone) {
+	if waitingApproval {
+		return locales.AiToolWaitingApproval(), aiToneWarning
+	}
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "in_progress":
+		return locales.AiToolRunning(), aiToneRunning
+	case "completed":
+		return locales.AiToolCompleted(), aiToneSuccess
+	case "failed":
+		return locales.AiToolFailed(), aiToneDanger
+	case "cancelled", "canceled":
+		return locales.AiToolCancelled(), aiToneMuted
+	default:
+		return locales.AiToolPending(), aiToneMuted
+	}
+}
+
+// aiPermissionOptionLabel maps ACP permission option kinds to localized labels,
+// falling back to the agent's option name or ID for unknown kinds.
+func aiPermissionOptionLabel(opt acp.PermissionOption) string {
+	switch opt.Kind {
+	case "allow_once":
+		return locales.AiPermAllowOnce()
+	case "allow_always":
+		return locales.AiPermAllowAlways()
+	case "reject_once":
+		return locales.AiPermRejectOnce()
+	case "reject_always":
+		return locales.AiPermRejectAlways()
+	default:
+		if opt.Name != "" {
+			return opt.Name
+		}
+		return opt.OptionID
+	}
+}
+
+// aiPartitionPermissionOptions splits permission options into allow options
+// (shown on the left) and reject options (shown on the right), preserving order
+// within each group.
+func aiPartitionPermissionOptions(options []acp.PermissionOption) (allow, reject []acp.PermissionOption) {
+	for _, opt := range options {
+		if aiPermissionOptionIsSecondary(opt.Kind) {
+			reject = append(reject, opt)
+		} else {
+			allow = append(allow, opt)
+		}
+	}
+	return allow, reject
+}
+
+// aiApprovalDefaultFocusOptionID chooses the option ID that receives default
+// keyboard focus on a permission approval card: reject_once first, then any
+// reject* option, then the first allow option.
+func aiApprovalDefaultFocusOptionID(allow, reject []acp.PermissionOption) string {
+	for _, opt := range reject {
+		if opt.Kind == "reject_once" {
+			return opt.OptionID
+		}
+	}
+	if len(reject) > 0 {
+		return reject[0].OptionID
+	}
+	if len(allow) > 0 {
+		return allow[0].OptionID
+	}
+	return ""
+}
+
+// aiPendingPermissions returns all unresolved tool permission requests in
+// transcript order.
+func aiPendingPermissions(tr *agents.Transcript) []*agents.ToolCall {
+	if tr == nil {
+		return nil
+	}
+	var out []*agents.ToolCall
+	for i := range tr.Entries {
+		if tool := tr.Entries[i].Tool; tool != nil && tool.Permission != nil {
+			out = append(out, tool)
+		}
+	}
+	return out
+}
+
+// aiApprovalRawInputSummary extracts common command, path, and description/reason
+// fields from a tool call's raw JSON input when available.
+func aiApprovalRawInputSummary(raw json.RawMessage) (command, path, reason string) {
+	if len(raw) == 0 {
+		return "", "", ""
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+		return "", "", ""
+	}
+	strField := func(keys ...string) string {
+		for _, k := range keys {
+			if v, ok := obj[k]; ok {
+				if s, ok := v.(string); ok {
+					if trimmed := strings.TrimSpace(s); trimmed != "" {
+						return trimmed
+					}
+				}
+			}
+		}
+		return ""
+	}
+	command = strField("command", "cmd", "CommandLine")
+	path = strField("path", "file_path", "filePath", "target_file", "TargetFile", "directory", "cwd")
+	reason = strField("description", "reason")
+	return command, path, reason
+}
+
+// aiPartitionWorkspaceRefs converts resolved directory and file paths into
+// deduplicated workspace references, counting paths outside root as rejected.
+func aiPartitionWorkspaceRefs(dirs, files []string, root string) (refs []agents.Ref, outsideCount int) {
+	if root == "" {
+		return nil, len(dirs) + len(files)
+	}
+	cleanRoot := filepath.Clean(root)
+	var out []agents.Ref
+	for _, d := range dirs {
+		if d == "" {
+			continue
+		}
+		clean := filepath.Clean(d)
+		if !inside(clean, cleanRoot) {
+			outsideCount++
+			continue
+		}
+		if fsutil.EqualPath(clean, cleanRoot) {
+			out = append(out, agents.Ref{Kind: agents.RefProject, Path: cleanRoot})
+		} else {
+			out = append(out, agents.Ref{Kind: agents.RefDir, Path: clean})
+		}
+	}
+	for _, f := range files {
+		if f == "" {
+			continue
+		}
+		clean := filepath.Clean(f)
+		if !inside(clean, cleanRoot) {
+			outsideCount++
+			continue
+		}
+		out = append(out, agents.Ref{Kind: agents.RefFile, Path: clean})
+	}
+	return dedupAIRefs(nil, out...), outsideCount
 }

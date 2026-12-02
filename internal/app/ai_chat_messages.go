@@ -77,54 +77,28 @@ func (w *Workbench) aiTranscriptEntry(c *ui.Context, p *theme.Palette, chat *aiC
 	}
 }
 
-// aiUserMessage renders a user turn as a restrained tinted bubble with optional
-// resource reference chips.
+// aiUserMessage renders a right-aligned, selectable accent-tinted rounded card
+// with any attached references displayed as compact cards above the text.
 func (w *Workbench) aiUserMessage(c *ui.Context, p *theme.Palette, idx int, entry *agents.Entry) {
-	ui.Row(c.Key("ai-user-" + strconv.Itoa(idx))).Justify(ui.End).MinWidth(0).Children(func() {
-		ui.Column(c).MaxWidthPercent(theme.AIUserBubbleMaxPercent).MinWidth(0).
-			Padding(theme.Space8, theme.Space10).Gap(theme.Space6).
-			Radius(theme.RadiusL).Background(p.AIMessageBg()).Border(theme.Hairline, p.Line).
-			AlignItems(ui.Stretch).Children(func() {
-			if len(entry.Blocks) > 0 {
-				var chips []struct {
-					label string
-					uri   string
-				}
-				for _, b := range entry.Blocks {
-					if label, uri, ok := aiBlockRefLabel(b); ok {
-						chips = append(chips, struct{ label, uri string }{label, uri})
-					}
-				}
-				if len(chips) > 0 {
-					ui.Row(c).Wrap().Gap(theme.Space4).Children(func() {
-						for ci, chip := range chips {
-							ch := chip
-							el := ui.ButtonBase(c.Key("ai-user-ref-"+strconv.Itoa(ci))).
-								Height(theme.ChipHeight).Padding(0, theme.Space6).Gap(theme.Space4).
-								Radius(theme.RadiusS).Background(p.Base).Border(theme.Hairline, p.Line).
-								MaxWidth(theme.AIRefChipMaxWidth).Label(ch.label)
-							if ch.uri != "" {
-								el.Cursor(ui.CursorPointer).Tooltip(ch.label)
-								if el.Hovered() || el.Pressed() {
-									el.Background(p.Hover.Over(p.Base))
-								}
-								el.OnClick(func() { w.aiHandleMarkdownLink(ch.uri) })
-							} else {
-								el.Cursor(ui.CursorDefault)
-							}
-							el.Children(func() {
-								ui.Icon(c, icons.OpenFile).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-								ui.Text(c, ch.label).FontSize(theme.FontCaption).TextColor(p.Text2).
-									SingleLine().MinWidth(0).Shrink(1)
-							})
-						}
-					})
-				}
+	root := w.aiRootPath()
+	var items []aiAttachItem
+	for _, b := range entry.Blocks {
+		if it, ok := aiAttachItemForBlock(b, root); ok {
+			items = append(items, it)
+		}
+	}
+	if len(items) == 0 && entry.Text == "" {
+		return
+	}
+	ui.Row(c.Key("ai-user-" + strconv.Itoa(idx))).FillWidth().Justify(ui.End).MinWidth(0).Children(func() {
+		ui.Column(c).Shrink(1).MinWidth(0).Margin(0, 0, 0, theme.AIUserBubbleMarginStart).
+			Padding(theme.Space7, theme.Space12).Gap(theme.Space6).
+			Radius(theme.RadiusXL).Background(p.AIMessageBg()).Selectable().Children(func() {
+			if len(items) > 0 {
+				aiAttachStrip(c, p, items, nil, w.aiHandleMarkdownLink)
 			}
 			if entry.Text != "" {
-				ui.Column(c).Selectable().MinWidth(0).Children(func() {
-					ui.Text(c, entry.Text).FontSize(theme.FontBody).TextColor(p.Text).MinWidth(0)
-				})
+				ui.Text(c, entry.Text).FontSize(theme.FontBody).TextColor(p.Text).MinWidth(0)
 			}
 		})
 	})
@@ -180,141 +154,142 @@ func (w *Workbench) aiAgentMessage(c *ui.Context, p *theme.Palette, chat *aiChat
 	})
 }
 
-// aiThoughtEntry renders a collapsible thought block (collapsed by default).
+// aiThoughtEntry renders a collapsible thought block with a 2px vertical bar
+// and muted small text. Blank thoughts are hidden.
 func (w *Workbench) aiThoughtEntry(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, entry *agents.Entry, streaming bool) {
-	if strings.TrimSpace(entry.Text) == "" && !streaming {
+	text := strings.TrimSpace(entry.Text)
+	if text == "" {
 		return
 	}
-	expanded := chat.expandedThoughts[idx]
+	if chat.expandedThoughts == nil {
+		chat.expandedThoughts = make(map[int]*bool)
+	}
+	open := chat.expandedThoughts[idx]
+	if open == nil {
+		v := false
+		open = &v
+		chat.expandedThoughts[idx] = open
+	}
 	label := locales.AiThoughtDone()
 	if streaming {
 		label = locales.AiThoughtRunning()
 	}
 
-	ui.Column(c.Key("ai-thought-" + strconv.Itoa(idx))).MinWidth(0).AlignItems(ui.Stretch).Gap(theme.Space4).Children(func() {
-		row := ui.ButtonBase(c.Key("toggle")).Height(theme.GitRowHeight).Padding(0, theme.Space6).
-			Gap(theme.Space6).Radius(theme.RadiusS).Justify(ui.Start).Cursor(ui.CursorPointer).
-			Label(label).Expanded(expanded)
-		if row.Hovered() || row.Pressed() {
-			row.Background(p.Hover)
+	ui.Column(c.Key("ai-thought-" + strconv.Itoa(idx))).FillWidth().MinWidth(0).AlignItems(ui.Stretch).Gap(theme.Space4).Children(func() {
+		col := ui.CollapsibleBase(c.Key("think"), open)
+		tr := col.Trigger.AlignSelf(ui.Start).AlignItems(ui.Center).
+			Padding(theme.Space3, theme.Space8, theme.Space3, theme.Space4).Gap(theme.Space6).
+			Radius(theme.RadiusS).Cursor(ui.CursorPointer).Label(label)
+		if tr.Hovered() || tr.Pressed() {
+			tr.Background(p.Hover)
 		}
-		row.Children(func() {
-			if streaming {
-				ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.Text3).Label(label)
-			} else {
-				ui.Icon(c, icons.Brain).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
-			}
-			ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
+		tr.Children(func() {
 			chev := icons.ChevronRight
-			if expanded {
+			if *open {
 				chev = icons.ChevronDown
 			}
 			ui.Icon(c, chev).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-		})
-		row.OnClick(func() {
-			if chat.expandedThoughts == nil {
-				chat.expandedThoughts = make(map[int]bool)
+			if streaming {
+				ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.Text3).Label(label)
 			}
-			chat.expandedThoughts[idx] = !expanded
+			ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
 		})
-
-		if expanded && strings.TrimSpace(entry.Text) != "" {
-			opts := w.aiEntryMarkdownOpts(p, chat, idx, entry.Rev, entry.Text, streaming, true)
-			ui.Column(c).MinWidth(0).AlignItems(ui.Stretch).
-				Margin(0, 0, 0, theme.Space8).Padding(theme.Space2, theme.Space4, theme.Space2, theme.Space10).
-				BorderWidth(0, 0, 0, theme.Space2).BorderColor(p.Line).Children(func() {
-				key := c.Key("ai-thought-md-" + strconv.Itoa(idx))
-				if streaming {
-					mygomd.Stream(key, entry.Text, opts)
-				} else {
-					mygomd.View(key, entry.Text, opts)
-				}
+		if panel := col.Panel(func() {
+			ui.Row(c).Gap(theme.Space8).FillWidth().Padding(theme.Space2, 0, theme.Space2, theme.Space6).Children(func() {
+				ui.Box(c).Width(theme.Space2).Shrink(0).AlignSelf(ui.Stretch).Radius(theme.Space1).Background(p.Line)
+				ui.Text(c, text).FontSize(theme.FontSmall).TextColor(p.Text2).Grow(1).Shrink(1).MinWidth(0).Selectable()
 			})
+		}); panel.Valid() {
+			panel.FillWidth()
 		}
 	})
 }
 
-// aiToolCard renders an expandable tool call card and any attached permission request.
+// aiToolCard renders a compact tool call card matching sshyard's toolCard:
+// Fill background, Line border, left collapse toggle, muted kind icon, bold
+// single-line title, and right-aligned colored status text.
 func (w *Workbench) aiToolCard(c *ui.Context, p *theme.Palette, chat *aiChatSession, idx int, tool *agents.ToolCall) {
 	toolKey := tool.ID
 	if toolKey == "" {
 		toolKey = "idx-" + strconv.Itoa(idx)
 	}
 	title, content, locations := w.aiResolvedToolDetails(tool)
-	hasBody := len(content) > 0 || len(locations) > 0
+	cmd, rawPath, _ := aiApprovalRawInputSummary(tool.RawInput)
+	hasRawFallback := len(content) == 0 && len(locations) == 0 && (cmd != "" || rawPath != "")
+	hasBody := len(content) > 0 || len(locations) > 0 || hasRawFallback
 	expanded := chat.expandedTools[toolKey]
 
-	statusIcon, tone, spinning := aiToolStatusVisual(tool.Status)
+	statusText, tone := aiToolStatusPresentation(tool.Status, tool.Permission != nil)
 	statusColor := p.Text3
 	switch tone {
 	case aiToneRunning:
 		statusColor = p.AccentText
 	case aiToneSuccess:
 		statusColor = p.Added
+	case aiToneWarning:
+		statusColor = p.Warning
 	case aiToneDanger:
 		statusColor = p.Deleted
 	}
 
-	ui.Column(c.Key("ai-tool-" + toolKey)).MinWidth(0).AlignItems(ui.Stretch).Gap(theme.Space6).Children(func() {
-		ui.Column(c).MinWidth(0).AlignItems(ui.Stretch).Radius(theme.RadiusM).
-			Background(p.Elev).Border(theme.Hairline, p.Line).Children(func() {
-			head := ui.ButtonBase(c.Key("head")).MinHeight(theme.ButtonHeight).
-				Padding(theme.Space4, theme.Space8).Gap(theme.Space6).Radius(theme.RadiusM).
-				Justify(ui.Start).Label(title).Description(aiToolStatusLabel(tool.Status))
+	ui.Column(c.Key("ai-tool-"+toolKey)).FillWidth().MinWidth(0).AlignItems(ui.Stretch).
+		Radius(theme.RadiusM).Background(p.AIFill()).Border(theme.Hairline, p.Line).Clip().Children(func() {
+		ui.Row(c.Key("head")).FillWidth().Padding(theme.Space4, theme.Space8, theme.Space4, theme.Space4).
+			Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+			toggleIcon, toggleLabel := icons.ChevronRight, locales.AiToolExpand()
+			if expanded {
+				toggleIcon, toggleLabel = icons.ChevronDown, locales.AiToolCollapse()
+			}
+			btn := IconButton{
+				Icon:     toggleIcon,
+				Label:    toggleLabel,
+				Size:     Compact,
+				On:       expanded,
+				Disabled: !hasBody,
+			}.Build(c.Key("toggle"))
 			if hasBody {
-				head.Cursor(ui.CursorPointer).Expanded(expanded)
-				if head.Hovered() || head.Pressed() {
-					head.Background(p.Hover)
-				}
-				head.OnClick(func() {
+				btn.Expanded(expanded).OnClick(func() {
 					if chat.expandedTools == nil {
 						chat.expandedTools = make(map[string]bool)
 					}
 					chat.expandedTools[toolKey] = !expanded
 				})
-			} else {
-				head.Cursor(ui.CursorDefault)
 			}
-			head.Children(func() {
-				ui.Icon(c, aiToolKindIcon(tool.Kind)).FontSize(theme.IconSmall).TextColor(p.Text2).Shrink(0)
-				titleColor := p.Text
-				if tone == aiToneMuted {
-					titleColor = p.Text2
-				}
-				ui.Text(c, title).FontSize(theme.FontSmall).FontWeight(theme.WeightMedium).
-					TextColor(titleColor).SingleLine().MinWidth(0).Grow(1).Tooltip(title)
-				if spinning {
-					ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(statusColor).
-						Label(aiToolStatusLabel(tool.Status))
-				} else if statusIcon != nil {
-					ui.Icon(c, statusIcon).FontSize(theme.IconSmall).TextColor(statusColor).Shrink(0)
-				}
-				if hasBody {
-					chev := icons.ChevronRight
-					if expanded {
-						chev = icons.ChevronDown
-					}
-					ui.Icon(c, chev).FontSize(theme.PathIconSize).TextColor(p.Text3).Shrink(0)
-				}
-			})
-
-			if expanded && hasBody {
-				ui.Column(c).MinWidth(0).AlignItems(ui.Stretch).
-					Padding(theme.Space6, theme.Space8, theme.Space8, theme.Space8).Gap(theme.Space8).
-					BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
-					if len(locations) > 0 {
-						w.aiToolLocations(c, p, locations)
-					}
-					for ci, item := range content {
-						w.aiToolContentItem(c.Key("content-"+strconv.Itoa(ci)), p, item)
-					}
-				})
-			}
+			ui.Icon(c, aiToolKindIcon(tool.Kind)).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+			ui.Text(c, title).FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).
+				TextColor(p.Text).SingleLine().Shrink(1).MinWidth(0).Tooltip(title)
+			ui.Spacer(c)
+			ui.Text(c, statusText).FontSize(theme.FontCaption).FontWeight(theme.WeightMedium).
+				TextColor(statusColor).SingleLine().Shrink(0)
 		})
 
-		if tool.Permission != nil {
-			w.aiPermissionCard(c, p, chat, tool, content)
+		if expanded && hasBody {
+			ui.Column(c.Key("details")).MinWidth(0).AlignItems(ui.Stretch).
+				Padding(theme.Space6, theme.Space8, theme.Space8, theme.Space8).Gap(theme.Space8).
+				BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
+				if len(locations) > 0 {
+					w.aiToolLocations(c, p, locations)
+				}
+				for ci, item := range content {
+					w.aiToolContentItem(c.Key("content-"+strconv.Itoa(ci)), p, item)
+				}
+				if hasRawFallback {
+					if cmd != "" {
+						aiMonospaceDetail(c.Key("raw-cmd"), p, cmd, p.Text, theme.FontSmall)
+					}
+					if rawPath != "" {
+						aiMonospaceDetail(c.Key("raw-path"), p, rawPath, p.Text2, theme.FontCaption)
+					}
+				}
+			})
 		}
+	})
+}
+
+func aiMonospaceDetail(c *ui.Context, p *theme.Palette, text string, color ui.Color, size float32) {
+	ui.Box(c).FillWidth().Padding(theme.Space4, theme.Space8).Radius(theme.RadiusS).
+		Background(p.Base).Border(theme.Hairline, p.Line).Selectable().Children(func() {
+		ui.Text(c, text).Font(theme.CodeFont).FontSize(size).TextColor(color).MinWidth(0)
 	})
 }
 
@@ -390,7 +365,7 @@ func (w *Workbench) aiToolContentItem(c *ui.Context, p *theme.Palette, item acp.
 			}
 		}
 	case "diff":
-		w.aiToolDiffPreview(c, p, item)
+		w.aiToolDiffPreview(c, p, item, false, theme.AIDiffMaxHeight)
 	case "terminal":
 		if item.TerminalID != "" {
 			ui.Row(c).Gap(theme.Space6).Padding(theme.Space4, theme.Space6).Radius(theme.RadiusS).
@@ -405,7 +380,7 @@ func (w *Workbench) aiToolContentItem(c *ui.Context, p *theme.Palette, item acp.
 
 const aiDiffContextLines = 2
 
-func (w *Workbench) aiToolDiffPreview(c *ui.Context, p *theme.Palette, item acp.ToolCallContent) {
+func (w *Workbench) aiToolDiffPreview(c *ui.Context, p *theme.Palette, item acp.ToolCallContent, onlyChanges bool, maxH float32) {
 	oldText := ""
 	if item.OldText != nil {
 		oldText = *item.OldText
@@ -439,10 +414,13 @@ func (w *Workbench) aiToolDiffPreview(c *ui.Context, p *theme.Palette, item acp.
 		})
 
 		lines := buildCompactUnifiedDiff(oldText, newText, aiDiffContextLines)
+		if onlyChanges {
+			lines = filterAIDiffOnlyChanges(lines)
+		}
 		if len(lines) == 0 {
 			return
 		}
-		ui.Scroll(c.Key("diff-scroll")).MaxHeight(theme.AIDiffMaxHeight).
+		ui.Scroll(c.Key("diff-scroll")).MaxHeight(maxH).
 			Padding(theme.Space4, 0).Children(func() {
 			ui.Column(c).WidthPercent(100).AlignItems(ui.Stretch).Selectable().Children(func() {
 				for i, l := range lines {
@@ -470,85 +448,145 @@ func (w *Workbench) aiToolDiffPreview(c *ui.Context, p *theme.Palette, item acp.
 	})
 }
 
-// aiPermissionCard renders the highlighted permission prompt underneath its tool call.
-func (w *Workbench) aiPermissionCard(c *ui.Context, p *theme.Palette, chat *aiChatSession, tool *agents.ToolCall, content []acp.ToolCallContent) {
+// aiApprovalCard renders the active pending permission request right above the
+// composer box (matching sshyard's aiApproval): 12% accent fill, 22% accent
+// border, shield + title + kind header, scrollable command/path/diff details,
+// and capsule buttons (allow on the left, danger-tinted reject on the right).
+func (w *Workbench) aiApprovalCard(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	if chat == nil || chat.transcript == nil {
+		return
+	}
+	pending := aiPendingPermissions(chat.transcript)
+	if len(pending) == 0 {
+		return
+	}
+	tool := pending[0]
 	perm := tool.Permission
 	if perm == nil {
 		return
 	}
 	responding := chat.permResponding[perm.ID]
-	defaultFocusIdx := aiPermissionDefaultFocusIndex(perm.Options)
+	title, content, locations := w.aiResolvedToolDetails(tool)
+	kindLabel := ""
+	if tool.Kind != "" {
+		kindLabel = aiToolKindFallbackTitle(tool.Kind)
+	}
+	headTitle := title
+	if kindLabel != "" && !strings.EqualFold(kindLabel, title) {
+		headTitle = title + " · " + kindLabel
+	}
 
-	ui.Column(c.Key("ai-perm-"+string(perm.ID))).MinWidth(0).AlignItems(ui.Stretch).
-		Padding(theme.Space8, theme.Space10).Gap(theme.Space8).
-		Radius(theme.RadiusM).Background(p.AIPermissionBg()).Border(theme.Hairline, p.Accent).
-		Role(ui.RoleAlert).Label(locales.AiPermissionTitle()).Children(func() {
-		ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icons.ShieldAlert).FontSize(theme.IconSize).TextColor(p.AccentText).Shrink(0)
-			ui.Text(c, locales.AiPermissionTitle()).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).
-				TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
-		})
-		ui.Text(c, locales.AiPermissionHint()).FontSize(theme.FontSmall).TextColor(p.Text2)
-
-		// Show compact diff preview inline when the tool isn't expanded yet.
-		toolKey := tool.ID
-		if !chat.expandedTools[toolKey] {
-			for ci, item := range content {
-				if item.Type == "diff" {
-					w.aiToolDiffPreview(c.Key("perm-diff-"+strconv.Itoa(ci)), p, item)
-				}
+	var diffs []acp.ToolCallContent
+	var textItems []string
+	var terminals []string
+	for _, item := range content {
+		switch item.Type {
+		case "diff":
+			diffs = append(diffs, item)
+		case "content":
+			if item.Content != nil && item.Content.Type == "text" && strings.TrimSpace(item.Content.Text) != "" {
+				textItems = append(textItems, item.Content.Text)
+			}
+		case "terminal":
+			if item.TerminalID != "" {
+				terminals = append(terminals, item.TerminalID)
 			}
 		}
+	}
+	cmd, rawPath, reason := aiApprovalRawInputSummary(tool.RawInput)
+	hasDetails := cmd != "" || len(diffs) > 0 || len(textItems) > 0 || len(locations) > 0 || rawPath != "" || len(terminals) > 0 || reason != ""
 
-		ui.Row(c).Wrap().Gap(theme.Space6).Children(func() {
-			for i, opt := range perm.Options {
+	allow, reject := aiPartitionPermissionOptions(perm.Options)
+	focusOptionID := aiApprovalDefaultFocusOptionID(allow, reject)
+
+	ui.Column(c.Key("ai-approval-"+string(perm.ID))).FillWidth().MinWidth(0).AlignItems(ui.Stretch).
+		Padding(theme.Space8, theme.Space12).Gap(theme.Space8).
+		Radius(theme.RadiusXL).Background(p.AIPermissionBg()).
+		Border(theme.Hairline, p.AIPermissionBorder()).
+		Role(ui.RoleAlert).Label(locales.AiPermissionTitle()).Children(func() {
+		// Header row: shield icon + tool title/kind + optional "+N more waiting".
+		ui.Row(c.Key("head")).FillWidth().Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, icons.Shield).FontSize(theme.AIChipIconSize).TextColor(p.AccentText).Shrink(0)
+			ui.Text(c, headTitle).FontSize(theme.FontSmall).FontWeight(theme.WeightSemibold).
+				TextColor(p.Text).SingleLine().MinWidth(0).Grow(1).Tooltip(headTitle)
+			if len(pending) > 1 {
+				ui.Text(c, locales.AiApprovalMorePending(len(pending)-1)).FontSize(theme.FontCaption).
+					TextColor(p.Text2).SingleLine().Shrink(0)
+			}
+		})
+
+		if cmd != "" {
+			ui.Scroll(c.Key("cmd")).MaxHeight(theme.AIApprovalCmdMaxHeight).FillWidth().Children(func() {
+				aiMonospaceDetail(c, p, cmd, p.Text, theme.FontSmall)
+			})
+		}
+		if len(textItems) > 0 {
+			joined := strings.Join(textItems, "\n")
+			ui.Scroll(c.Key("text")).MaxHeight(theme.AIApprovalCmdMaxHeight).FillWidth().Children(func() {
+				aiMonospaceDetail(c, p, joined, p.Text, theme.FontCaption)
+			})
+		}
+		if len(diffs) > 0 {
+			aiCheckbox(c.Key("only-changes"), p, locales.AiOnlyChanges(), &chat.approvalOnlyChanges)
+			for di, item := range diffs {
+				w.aiToolDiffPreview(c.Key("diff-"+strconv.Itoa(di)), p, item, chat.approvalOnlyChanges, theme.AIApprovalDiffMaxHeight)
+			}
+		} else if len(locations) > 0 {
+			w.aiToolLocations(c, p, locations)
+		} else if rawPath != "" {
+			ui.Text(c, w.relPath(rawPath)).Font(theme.CodeFont).FontSize(theme.FontSmall).
+				TextColor(p.Text2).FillWidth().Selectable()
+		}
+		for ti, tid := range terminals {
+			ui.Row(c.Key("term-" + strconv.Itoa(ti))).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, icons.Session).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+				ui.Text(c, locales.AiToolTerminalRef(tid)).Font(theme.CodeFont).FontSize(theme.FontCaption).
+					TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
+			})
+		}
+		if reason != "" {
+			ui.Text(c, reason).FontSize(theme.FontSmall).TextColor(p.Text2).FillWidth()
+		}
+		if !hasDetails {
+			ui.Text(c, locales.AiPermissionHint()).FontSize(theme.FontSmall).TextColor(p.Text2).FillWidth()
+		}
+
+		// Capsule button row: allow options on the left, reject options on the right (Danger text).
+		ui.Row(c.Key("answers")).FillWidth().Wrap().Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+			bindFocus := func(opt acp.PermissionOption, btn ui.Element) {
+				if opt.OptionID == "" || opt.OptionID != focusOptionID {
+					return
+				}
+				if chat.permHandles == nil {
+					chat.permHandles = make(map[agents.PermissionID]*ui.Handle)
+				}
+				h := chat.permHandles[perm.ID]
+				if h == nil {
+					h = &ui.Handle{}
+					chat.permHandles[perm.ID] = h
+				}
+				btn.Bind(h)
+				if !chat.permFocused[perm.ID] && w.ai.draft == "" {
+					if chat.permFocused == nil {
+						chat.permFocused = make(map[agents.PermissionID]bool)
+					}
+					chat.permFocused[perm.ID] = true
+					h.Focus(c)
+				}
+			}
+			for i, opt := range allow {
 				o := opt
-				label := o.Name
-				if label == "" {
-					label = o.OptionID
-				}
-				var btn ui.Element
-				if aiPermissionOptionIsSecondary(o.Kind) {
-					btn = aiSecondaryTextButton(c.Key("opt-"+strconv.Itoa(i)), p, label)
-				} else {
-					btn = textButton(c.Key("opt-"+strconv.Itoa(i)), p, label, buttonNormal)
-				}
-				if i == defaultFocusIdx {
-					if chat.permHandles == nil {
-						chat.permHandles = make(map[agents.PermissionID]*ui.Handle)
-					}
-					h := chat.permHandles[perm.ID]
-					if h == nil {
-						h = &ui.Handle{}
-						chat.permHandles[perm.ID] = h
-					}
-					btn.Bind(h)
-					if !chat.permFocused[perm.ID] {
-						if chat.permFocused == nil {
-							chat.permFocused = make(map[agents.PermissionID]bool)
-						}
-						chat.permFocused[perm.ID] = true
-						h.Focus(c)
-					}
-				}
-				setButtonDisabled(btn, responding).OnClick(func() {
-					w.aiRespondPermission(perm.ID, o.OptionID)
-				})
+				btn := aiPillButton(c.Key("allow-"+strconv.Itoa(i)), p, aiPermissionOptionLabel(o), false, responding)
+				bindFocus(o, btn)
+				btn.OnClick(func() { w.aiRespondPermission(perm.ID, o.OptionID) })
+			}
+			ui.Spacer(c)
+			for i, opt := range reject {
+				o := opt
+				btn := aiPillButton(c.Key("reject-"+strconv.Itoa(i)), p, aiPermissionOptionLabel(o), true, responding)
+				bindFocus(o, btn)
+				btn.OnClick(func() { w.aiRespondPermission(perm.ID, o.OptionID) })
 			}
 		})
 	})
-}
-
-// aiSecondaryTextButton is a subtle secondary text button used for reject
-// options in permission confirmation cards.
-func aiSecondaryTextButton(c *ui.Context, p *theme.Palette, label string) ui.Element {
-	b := ui.ButtonBase(c).Height(theme.ButtonHeight).Padding(0, theme.Space12).Radius(theme.RadiusM).
-		Border(theme.Hairline, p.Line).Background(p.Base).Label(label).Cursor(ui.CursorPointer)
-	if b.Hovered() || b.Pressed() {
-		b.Background(p.Hover.Over(p.Base))
-	}
-	b.Children(func() {
-		ui.Text(c, label).FontSize(theme.FontUI).FontWeight(theme.WeightMedium).TextColor(p.Text2).SingleLine()
-	})
-	return b
 }
