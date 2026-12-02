@@ -109,13 +109,39 @@ func listTheme(c *ui.Context, p *theme.Palette) ui.Element {
 }
 
 // center is the editor area: the editor group(s) (tab bar, path bar, editor)
-// and the bottom panel under them.
+// alongside the optional right-side structure panel, and the bottom panel under them.
 func (w *Workbench) center(c *ui.Context, p *theme.Palette) {
+	maxed := w.bottomOpen && w.bottomMax
 	ui.Column(c).Grow(1).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Background(p.Base).Role(ui.RoleMain).
 		Children(func() {
-			w.editorSplitArea(c, p)
+			top := ui.Row(c).MinWidth(0).MinHeight(0).AlignItems(ui.Stretch)
+			if maxed {
+				top.Shrink(0)
+			} else {
+				top.Grow(1)
+			}
+			top.Children(func() {
+				w.editorSplitArea(c, p)
+				if w.structureOpen && !maxed {
+					winW, _ := c.Size()
+					maxW := theme.StructurePanelMax
+					if winW > 0 {
+						used := theme.RailWidth
+						if w.leftOpen {
+							used += w.leftWidth
+						}
+						maxW = max(theme.StructurePanelMin, min(theme.StructurePanelMax, winW-used-theme.StructurePanelEditorMin))
+					}
+					split := Splitter{
+						Value: &w.structureWidth, Min: theme.StructurePanelMin, Max: maxW,
+						Reset: theme.StructurePanelWidth, Reverse: true, Label: locales.ResizeStructurePanel(),
+					}
+					split.Build(c.Key("split-structure"))
+					w.structurePanel(c, p, split.Size())
+				}
+			})
 			if w.bottomOpen {
-				if w.bottomMax {
+				if maxed {
 					w.bottomPanel(c, p, 0, true)
 					return
 				}

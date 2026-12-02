@@ -1552,5 +1552,16 @@
   "actionProjectOpenRecent": "開啟最近的專案…",
   "omniProjectPlaceholder": "輸入專案名稱",
   "omniNoRecentProjects": "沒有最近的專案",
-  "omniNoProjects": "沒有符合的專案"
+  "omniNoProjects": "沒有符合的專案",
+  "viewStructure": "結構",
+  "actionViewStructure": "開關結構面板",
+  "actionCloseStructure": "關閉結構面板",
+  "resizeStructurePanel": "調整結構面板大小",
+  "structureEmptyNoFile": "沒有開啟的文字檔案",
+  "structureEmptyMarkdown": "沒有標題",
+  "structureEmptySymbols": "沒有符號",
+  "structureNoLSP": "需要語言伺服器",
+  "structureUnsupported": "伺服器不提供結構",
+  "structureLoading": "正在載入結構…",
+  "structureError": "載入結構失敗：{error}"
 }

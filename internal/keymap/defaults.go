@@ -51,6 +51,7 @@ var actionDefaults = [...]struct {
 	{"view.files", platformKeys{{"mod+shift+e"}, {"ctrl+shift+e"}}, platformKeys{{"mod+1"}, {"alt+1"}}, "", true},
 	{"view.search", platformKeys{{"mod+shift+f"}, {"ctrl+shift+f"}}, platformKeys{{"mod+shift+f"}, {"ctrl+shift+f"}}, "", true},
 	{"view.git", platformKeys{{"ctrl+shift+g"}, {"ctrl+shift+g"}}, platformKeys{{"mod+0"}, {"alt+0"}}, "", true},
+	{"view.structure", platformKeys{}, platformKeys{{"mod+7"}, {"alt+7"}}, "", true},
 	{"panel.left", platformKeys{{"mod+b"}, {"ctrl+b"}}, platformKeys{}, "", true},
 	{"panel.bottom", platformKeys{{"mod+j"}, {"ctrl+j"}}, platformKeys{}, "", true},
 	{"terminal.toggle", platformKeys{{"ctrl+`"}, {"ctrl+`"}}, platformKeys{{"alt+f12"}, {"alt+f12"}}, "", true},

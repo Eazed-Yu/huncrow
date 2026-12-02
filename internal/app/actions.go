@@ -25,6 +25,7 @@ var actionNames = map[string]func() string{
 	"view.files":                locales.ActionViewFiles,
 	"view.search":               locales.ActionViewSearch,
 	"view.git":                  locales.ActionViewGit,
+	"view.structure":            locales.ActionViewStructure,
 	"panel.left":                locales.ActionPanelLeft,
 	"panel.bottom":              locales.ActionPanelBottom,
 	"terminal.toggle":           locales.ActionTerminalToggle,

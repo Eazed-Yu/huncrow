@@ -600,8 +600,6 @@ func (w *Workbench) editorGroupPane(c *ui.Context, p *theme.Palette, gi int, wid
 	pane := ui.Column(c.Key("editor-group-" + gs)).Bind(&w.paneHandles[gi]).
 		MinWidth(0).MinHeight(0).AlignItems(ui.Stretch).Background(p.Base)
 	switch {
-	case !w.splitOpen && maxed:
-		pane.Shrink(0)
 	case grow:
 		pane.Grow(1)
 	default:
@@ -667,6 +665,9 @@ func (w *Workbench) editorSplitArea(c *ui.Context, p *theme.Palette) {
 		if w.leftOpen {
 			est -= w.leftWidth
 		}
+		if w.structureOpen {
+			est -= w.structureWidth
+		}
 		if est > 0 {
 			availW = est
 		}
@@ -677,13 +678,8 @@ func (w *Workbench) editorSplitArea(c *ui.Context, p *theme.Palette) {
 	}
 
 	spec := computeEditorSplitLayout(availW, w.splitRatio)
-	row := ui.Row(c.Key("editor-split-area")).Bind(&w.splitArea).MinWidth(0).MinHeight(0).
+	row := ui.Row(c.Key("editor-split-area")).Bind(&w.splitArea).Grow(1).MinWidth(0).MinHeight(0).
 		AlignItems(ui.Stretch)
-	if w.bottomOpen && w.bottomMax {
-		row.Shrink(0)
-	} else {
-		row.Grow(1)
-	}
 	row.Children(func() {
 		if spec.leftW > 0 {
 			w.splitLeftPx = spec.leftW

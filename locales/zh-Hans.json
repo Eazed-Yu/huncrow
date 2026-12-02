@@ -1552,5 +1552,16 @@
   "actionProjectOpenRecent": "打开最近项目…",
   "omniProjectPlaceholder": "输入项目名称",
   "omniNoRecentProjects": "没有最近的项目",
-  "omniNoProjects": "没有匹配的项目"
+  "omniNoProjects": "没有匹配的项目",
+  "viewStructure": "结构",
+  "actionViewStructure": "开关结构面板",
+  "actionCloseStructure": "关闭结构面板",
+  "resizeStructurePanel": "调整结构面板大小",
+  "structureEmptyNoFile": "没有打开的文本文件",
+  "structureEmptyMarkdown": "没有标题",
+  "structureEmptySymbols": "没有符号",
+  "structureNoLSP": "需要语言服务器",
+  "structureUnsupported": "服务器不提供结构",
+  "structureLoading": "正在加载结构…",
+  "structureError": "加载结构失败：{error}"
 }

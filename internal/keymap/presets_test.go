@@ -84,7 +84,7 @@ func checkPresetBindings(t *testing.T, goos string, defaults []Binding) {
 		t.Fatalf("preset warnings=%v, conflicts=%v", warnings, conflicts)
 	}
 	passToApp := []string{
-		"omnibar.files", "omnibar.commands", "view.files", "view.search", "view.git",
+		"omnibar.files", "omnibar.commands", "view.files", "view.search", "view.git", "view.structure",
 		"panel.left", "panel.bottom", "terminal.toggle", "terminal.new", "settings.open", "git.showLog",
 	}
 	for _, binding := range defaults {
@@ -175,6 +175,12 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		{PresetJetBrains, "darwin", "project.openRecent", []string{"ctrl+r"}},
 		{PresetJetBrains, "windows", "project.openRecent", nil},
 		{PresetJetBrains, "linux", "project.openRecent", nil},
+		{PresetVSCode, "darwin", "view.structure", nil},
+		{PresetVSCode, "windows", "view.structure", nil},
+		{PresetVSCode, "linux", "view.structure", nil},
+		{PresetJetBrains, "darwin", "view.structure", []string{"mod+7"}},
+		{PresetJetBrains, "windows", "view.structure", []string{"alt+7"}},
+		{PresetJetBrains, "linux", "view.structure", []string{"alt+7"}},
 	} {
 		km := New(tc.goos, PresetDefaults(tc.preset, tc.goos), nil)
 		var want []Chord

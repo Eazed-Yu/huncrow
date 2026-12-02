@@ -381,6 +381,7 @@ func (w *Workbench) stopLSP() {
 		}
 	}
 	w.clearAllProblems()
+	w.invalidateLSPStructure()
 
 	if mgr := w.lsp.mgr; mgr != nil {
 		w.lsp.mgr = nil
@@ -496,6 +497,9 @@ func (w *Workbench) onLSPStatus(next []lsp.ServerStatus) {
 		case lsp.Stopped:
 			w.clearLSPWarning(st.Name)
 		case lsp.Ready:
+			if !existed || prev.State != lsp.Ready || prev.Restarts != st.Restarts {
+				w.invalidateLSPStructureForLanguages(st.Languages)
+			}
 			if v := shortLSPVersion(st.Version); v != "" {
 				w.logf(outputLSP, false, locales.OutputLSPReadyVersion(st.Name, v))
 			} else {

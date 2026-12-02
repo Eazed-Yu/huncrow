@@ -131,9 +131,13 @@ type Workbench struct {
 
 	view     leftView
 	leftOpen bool
-	// leftWidth and bottomHeight are the panels' sizes, kept while they
-	// are hidden.
+	// leftWidth, structureWidth and bottomHeight are the panels' sizes, kept
+	// while they are hidden.
 	leftWidth float32
+
+	structureOpen  bool
+	structureWidth float32
+	structure      structurePanelState
 
 	bottomOpen   bool
 	bottomMax    bool
@@ -300,16 +304,17 @@ type Workbench struct {
 // settings and keymap.
 func New(o Options) *Workbench {
 	w := &Workbench{
-		goos:         runtime.GOOS,
-		opts:         o,
-		leftOpen:     true,
-		leftWidth:    theme.LeftPanelWidth,
-		bottomOpen:   false,
-		bottomHeight: theme.BottomPanelHeight,
-		nextID:       1,
-		mdSplitPct:   theme.MarkdownSplitDefault,
-		splitRatio:   splitRatioDefault,
-		openWait:     openLoadWait,
+		goos:           runtime.GOOS,
+		opts:           o,
+		leftOpen:       true,
+		leftWidth:      theme.LeftPanelWidth,
+		structureWidth: theme.StructurePanelWidth,
+		bottomOpen:     false,
+		bottomHeight:   theme.BottomPanelHeight,
+		nextID:         1,
+		mdSplitPct:     theme.MarkdownSplitDefault,
+		splitRatio:     splitRatioDefault,
+		openWait:       openLoadWait,
 	}
 	w.ctx, w.stop = context.WithCancel(context.Background())
 	w.lsp.words = completion.NewWords()

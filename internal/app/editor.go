@@ -274,15 +274,18 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 	case document.Text:
 	case document.Image, document.Video, document.Audio:
 		w.lspCloseTab(t)
+		w.cancelTabStructure(t)
 		t.st = nil
 		w.installMediaPreview(t, doc, preview)
 		return
 	case document.TooLarge:
 		w.lspCloseTab(t)
+		w.cancelTabStructure(t)
 		t.kind, t.st = kindTooLarge, nil
 		return
 	default:
 		w.lspCloseTab(t)
+		w.cancelTabStructure(t)
 		t.kind, t.st = kindBinary, nil
 		return
 	}
@@ -339,6 +342,9 @@ func (w *Workbench) loaded(t *docTab, doc *document.Doc, err error, long bool, p
 		t.st.ReadOnly = sharedPeer.st.ReadOnly
 	} else {
 		t.st.ReadOnly = doc.ReadOnly || long
+	}
+	if !keep {
+		w.cancelTabStructure(t)
 	}
 	t.kind = kindText
 	w.attachEditorLSP(t)
@@ -801,6 +807,10 @@ func (w *Workbench) editorAreaFor(c *ui.Context, p *theme.Palette, gi int) {
 		switch t.mdMode {
 		case mdModeSplit:
 			w.markdownSplitView(c, p, t)
+			if w.focusGroupPending == gi+1 {
+				w.focusGroupPending = 0
+				t.editorHandle.Focus(c)
+			}
 		case mdModePreview:
 			w.markdownPreviewPane(c, p, t, true)
 		default:
@@ -1058,6 +1068,11 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			Build(c.Key("editor-wrap-" + gs)).OnClick(func() {
 			w.setActiveGroup(gi)
 			w.wrap = !w.wrap
+		})
+		IconButton{Icon: icons.ListTree, Label: locales.ActionViewStructure(), Keys: w.shortcut("view.structure"), On: w.structureOpen}.
+			Build(c.Key("editor-structure-" + gs)).OnClick(func() {
+			w.setActiveGroup(gi)
+			w.toggleStructure()
 		})
 		hasFileMenu := t != nil && (t.file() != "" || t.kind == kindRevision) && t.kind != kindMerge
 		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: !hasFileMenu}.

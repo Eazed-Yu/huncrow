@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	mygomd "github.com/egoist/mygo/ui/markdown"
+	"github.com/egoist/mygo/ui/markdown/parser"
 
 	mdpkg "github.com/Licoy/huncrow/internal/markdown"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -48,6 +49,7 @@ func (w *Workbench) setMarkdownMode(t *docTab, mode markdownMode) {
 	if t.mdMode != mode {
 		t.mdMode = mode
 		t.mdSyncInit = false
+		t.mdSyncSuppress = false
 	}
 }
 
@@ -114,7 +116,12 @@ func (w *Workbench) markdownOptions(p *theme.Palette, t *docTab) *mygomd.Options
 	}
 	opts := t.mdOpts
 	opts.Theme = w.markdownTheme(p)
+	opts.Anchor = t.mdAnchor
+	opts.AnchorVersion = t.mdAnchorVer
 	tab := t
+	opts.AnchorBlock = func(d *parser.Document, name string) int {
+		return w.resolveMarkdownAnchorBlock(tab, d, name)
+	}
 	opts.OnLink = func(rawURL string) {
 		w.handleMarkdownLink(tab, rawURL)
 	}
@@ -122,6 +129,38 @@ func (w *Workbench) markdownOptions(p *theme.Palette, t *docTab) *mygomd.Options
 		w.applyMarkdownTask(tab, line, checked)
 	}
 	return opts
+}
+
+// setMarkdownAnchor requests scrolling t's Markdown preview to anchor on the
+// next build of mygomd.View.
+func (w *Workbench) setMarkdownAnchor(t *docTab, anchor string) {
+	if t == nil || anchor == "" {
+		return
+	}
+	t.mdAnchor = anchor
+	t.mdAnchorVer++
+	// MyGo reveals the anchor with ScrollNearest, which leaves a heading
+	// already on screen where it is. Starting from the end puts every
+	// heading above the view, so it lines up with the top (or the view stays
+	// at the end when the heading is in the last screen).
+	t.mdScroll.Y = t.mdScroll.MaxY
+	if t.mdOpts != nil {
+		t.mdOpts.Anchor = t.mdAnchor
+		t.mdOpts.AnchorVersion = t.mdAnchorVer
+	}
+}
+
+// scrollMarkdownPreviewToLine scrolls t's Markdown preview to the heading on
+// 1-based line. When suppressSplitSync is true, split scroll synchronization
+// aligns to the editor's post-jump scroll instead of overriding the preview.
+func (w *Workbench) scrollMarkdownPreviewToLine(t *docTab, line int, suppressSplitSync bool) {
+	if t == nil || line < 1 {
+		return
+	}
+	if suppressSplitSync {
+		t.mdSyncSuppress = true
+	}
+	w.setMarkdownAnchor(t, formatMarkdownLineAnchor(line))
 }
 
 func markdownSVGParser(p *theme.Palette) func([]byte) (mdpkg.SVGPreview, error) {
@@ -150,10 +189,7 @@ func (w *Workbench) handleMarkdownLink(t *docTab, rawURL string) {
 	kind, resolved := mdpkg.ResolveAsset(t.path, rawURL)
 	switch kind {
 	case mdpkg.AssetAnchor:
-		if t.mdOpts != nil {
-			t.mdOpts.Anchor = resolved
-			t.mdOpts.AnchorVersion++
-		}
+		w.setMarkdownAnchor(t, resolved)
 	case mdpkg.AssetRemote:
 		if ui.SafeToOpen(resolved) {
 			w.services.OpenURL(resolved)
@@ -275,6 +311,14 @@ func (w *Workbench) syncMarkdownSplitScroll(t *docTab) {
 		return
 	}
 	edY := t.st.ScrollY()
+	if t.mdSyncSuppress {
+		t.mdLastEditorScroll = edY
+		t.mdSyncInit = true
+		if t.mdAnchor == "" && t.st.ViewportHeight() > 0 {
+			t.mdSyncSuppress = false
+		}
+		return
+	}
 	if !t.mdSyncInit {
 		t.mdSyncInit = true
 		t.mdLastEditorScroll = edY
@@ -299,7 +343,6 @@ func (w *Workbench) markdownSplitView(c *ui.Context, p *theme.Palette, t *docTab
 	if w.mdSplitPct <= 0 || w.mdSplitPct >= 100 {
 		w.mdSplitPct = theme.MarkdownSplitDefault
 	}
-	w.syncMarkdownSplitScroll(t)
 	ui.SplitPercent(
 		c.Key("md-split-"+strconv.Itoa(t.id)),
 		&w.mdSplitPct,
@@ -307,6 +350,7 @@ func (w *Workbench) markdownSplitView(c *ui.Context, p *theme.Palette, t *docTab
 			w.codeEditorView(c, p, t, "editor-"+strconv.Itoa(t.id))
 		},
 		func() {
+			w.syncMarkdownSplitScroll(t)
 			w.markdownPreviewPane(c, p, t, false)
 		},
 	).SplitReset(theme.MarkdownSplitDefault).Grow(1).MinHeight(0)
@@ -315,6 +359,7 @@ func (w *Workbench) markdownSplitView(c *ui.Context, p *theme.Palette, t *docTab
 // markdownPreviewPane renders the scrollable native MyGo Markdown view for t.
 // In fullscreen mode it centers the content within a comfortable reading width.
 func (w *Workbench) markdownPreviewPane(c *ui.Context, p *theme.Palette, t *docTab, fullscreen bool) {
+	appliedAnchor, appliedVer := t.mdAnchor, t.mdAnchorVer
 	opts := w.markdownOptions(p, t)
 	src := t.st.Buffer.String()
 	ui.Scroll(c.Key("md-scroll-"+strconv.Itoa(t.id))).TrackScroll(&t.mdScroll).
@@ -333,4 +378,11 @@ func (w *Workbench) markdownPreviewPane(c *ui.Context, p *theme.Palette, t *docT
 			mygomd.View(c.Key("md-view-"+strconv.Itoa(t.id)), src, opts)
 		})
 	})
+	if appliedAnchor != "" && t.mdAnchorVer == appliedVer {
+		t.mdAnchor = ""
+		opts.Anchor = ""
+		if t.mdSyncSuppress {
+			c.Services().Invalidate()
+		}
+	}
 }

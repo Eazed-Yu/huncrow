@@ -139,6 +139,13 @@ type docTab struct {
 	mdScroll           ui.ScrollState
 	mdLastEditorScroll float64
 	mdSyncInit         bool
+	mdAnchor           string
+	mdAnchorVer        uint64
+	mdSyncSuppress     bool
+	focusEditor        bool
+
+	// Per-tab cached document structure (Markdown headings or LSP symbols).
+	structure tabStructureState
 
 	// loadGen is the generation of the load under way or last done.
 	loadGen  uint64
@@ -413,6 +420,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 			t.pinEditedDiff()
 			if t.group == gi && t.preview && !t.needsClosePrompt() && w.savingTab(t) == nil && !w.tree.changingPath(t.path) {
 				releaseMedia(t)
+				w.cancelTabStructure(t)
 				if w.hasSurvivingPeer(t, map[int]bool{t.id: true}) {
 					w.cancelTabRequests(t)
 					t.lspOpen = false
@@ -559,6 +567,7 @@ func (w *Workbench) dropTabs(ids []int) {
 			continue
 		}
 		releaseMedia(t)
+		w.cancelTabStructure(t)
 		if w.hasSurvivingPeer(t, closing) {
 			w.cancelTabRequests(t)
 			t.lspOpen = false

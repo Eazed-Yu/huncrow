@@ -39,6 +39,7 @@ func (w *Workbench) commands() map[string]func() {
 		"view.files":            func() { w.showView(viewFiles) },
 		"view.search":           w.focusSearch,
 		"view.git":              func() { w.showView(viewGit) },
+		"view.structure":        w.toggleStructure,
 		"panel.left":            func() { w.leftOpen = !w.leftOpen },
 		"panel.bottom": func() {
 			w.bottomOpen = !w.bottomOpen

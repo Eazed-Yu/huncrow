@@ -22383,3 +22383,173 @@ func OmniNoProjects() string { return In(i18n.Locale()).OmniNoProjects() }
 func (msgs Messages) OmniNoProjects() string {
 	return Catalog.Format(msgs.locale, "omniNoProjects", nil)
 }
+
+// ViewStructure says "Structure"
+// in the language the app shows.
+//
+// Title of the right-side structure panel showing Markdown headings and
+// code symbols.
+func ViewStructure() string { return In(i18n.Locale()).ViewStructure() }
+
+// ViewStructure says "Structure"
+// in the language of msgs.
+//
+// Title of the right-side structure panel showing Markdown headings and
+// code symbols.
+func (msgs Messages) ViewStructure() string {
+	return Catalog.Format(msgs.locale, "viewStructure", nil)
+}
+
+// ActionViewStructure says "Toggle Structure"
+// in the language the app shows.
+//
+// Command, menu item, and toolbar button label for showing or hiding the
+// Structure panel.
+func ActionViewStructure() string { return In(i18n.Locale()).ActionViewStructure() }
+
+// ActionViewStructure says "Toggle Structure"
+// in the language of msgs.
+//
+// Command, menu item, and toolbar button label for showing or hiding the
+// Structure panel.
+func (msgs Messages) ActionViewStructure() string {
+	return Catalog.Format(msgs.locale, "actionViewStructure", nil)
+}
+
+// ActionCloseStructure says "Close Structure"
+// in the language the app shows.
+//
+// Button label and tooltip for closing the Structure panel.
+func ActionCloseStructure() string { return In(i18n.Locale()).ActionCloseStructure() }
+
+// ActionCloseStructure says "Close Structure"
+// in the language of msgs.
+//
+// Button label and tooltip for closing the Structure panel.
+func (msgs Messages) ActionCloseStructure() string {
+	return Catalog.Format(msgs.locale, "actionCloseStructure", nil)
+}
+
+// ResizeStructurePanel says "Resize Structure Panel"
+// in the language the app shows.
+//
+// Accessible label for the divider between the editor and the Structure
+// panel.
+func ResizeStructurePanel() string { return In(i18n.Locale()).ResizeStructurePanel() }
+
+// ResizeStructurePanel says "Resize Structure Panel"
+// in the language of msgs.
+//
+// Accessible label for the divider between the editor and the Structure
+// panel.
+func (msgs Messages) ResizeStructurePanel() string {
+	return Catalog.Format(msgs.locale, "resizeStructurePanel", nil)
+}
+
+// StructureEmptyNoFile says "No text file open"
+// in the language the app shows.
+//
+// Empty state in the Structure panel when no text file is active.
+func StructureEmptyNoFile() string { return In(i18n.Locale()).StructureEmptyNoFile() }
+
+// StructureEmptyNoFile says "No text file open"
+// in the language of msgs.
+//
+// Empty state in the Structure panel when no text file is active.
+func (msgs Messages) StructureEmptyNoFile() string {
+	return Catalog.Format(msgs.locale, "structureEmptyNoFile", nil)
+}
+
+// StructureEmptyMarkdown says "No headings"
+// in the language the app shows.
+//
+// Empty state in the Structure panel when the active Markdown file has no
+// headings.
+func StructureEmptyMarkdown() string { return In(i18n.Locale()).StructureEmptyMarkdown() }
+
+// StructureEmptyMarkdown says "No headings"
+// in the language of msgs.
+//
+// Empty state in the Structure panel when the active Markdown file has no
+// headings.
+func (msgs Messages) StructureEmptyMarkdown() string {
+	return Catalog.Format(msgs.locale, "structureEmptyMarkdown", nil)
+}
+
+// StructureEmptySymbols says "No symbols"
+// in the language the app shows.
+//
+// Empty state in the Structure panel when the language server returns no
+// symbols for the active document.
+func StructureEmptySymbols() string { return In(i18n.Locale()).StructureEmptySymbols() }
+
+// StructureEmptySymbols says "No symbols"
+// in the language of msgs.
+//
+// Empty state in the Structure panel when the language server returns no
+// symbols for the active document.
+func (msgs Messages) StructureEmptySymbols() string {
+	return Catalog.Format(msgs.locale, "structureEmptySymbols", nil)
+}
+
+// StructureNoLSP says "Requires a language server"
+// in the language the app shows.
+//
+// Empty state in the Structure panel when no active language server serves
+// the current file.
+func StructureNoLSP() string { return In(i18n.Locale()).StructureNoLSP() }
+
+// StructureNoLSP says "Requires a language server"
+// in the language of msgs.
+//
+// Empty state in the Structure panel when no active language server serves
+// the current file.
+func (msgs Messages) StructureNoLSP() string {
+	return Catalog.Format(msgs.locale, "structureNoLSP", nil)
+}
+
+// StructureUnsupported says "Server does not provide structure"
+// in the language the app shows.
+//
+// Empty state in the Structure panel when the active language server does
+// not support document symbols.
+func StructureUnsupported() string { return In(i18n.Locale()).StructureUnsupported() }
+
+// StructureUnsupported says "Server does not provide structure"
+// in the language of msgs.
+//
+// Empty state in the Structure panel when the active language server does
+// not support document symbols.
+func (msgs Messages) StructureUnsupported() string {
+	return Catalog.Format(msgs.locale, "structureUnsupported", nil)
+}
+
+// StructureLoading says "Loading structure…"
+// in the language the app shows.
+//
+// Status message in the Structure panel while document headings or symbols
+// are loading.
+func StructureLoading() string { return In(i18n.Locale()).StructureLoading() }
+
+// StructureLoading says "Loading structure…"
+// in the language of msgs.
+//
+// Status message in the Structure panel while document headings or symbols
+// are loading.
+func (msgs Messages) StructureLoading() string {
+	return Catalog.Format(msgs.locale, "structureLoading", nil)
+}
+
+// StructureError says "Failed to load structure: {error}"
+// in the language the app shows.
+//
+// Error state in the Structure panel when loading document symbols fails.
+func StructureError(error string) string { return In(i18n.Locale()).StructureError(error) }
+
+// StructureError says "Failed to load structure: {error}"
+// in the language of msgs.
+//
+// Error state in the Structure panel when loading document symbols fails.
+func (msgs Messages) StructureError(error string) string {
+	return Catalog.Format(msgs.locale, "structureError", map[string]any{"error": error})
+}

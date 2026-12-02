@@ -33,42 +33,44 @@ type titleBarMenuSection struct {
 // native menu bar (checkmarks and enabled states) so syncNativeAppMenu only
 // rebuilds the native menu when something actually changed.
 type nativeMenuSnapshot struct {
-	hasWS        bool
-	hasTabs      bool
-	leftOpen     bool
-	bottomOpen   bool
-	bottomMax    bool
-	wrap         bool
-	minimap      bool
-	tabsWrap     bool
-	columnSel    bool
-	splitOpen    bool
-	canMoveGroup bool
-	canBack      bool
-	canForward   bool
-	canClearTerm bool
-	hasEditor    bool
-	hasWritable  bool
+	hasWS         bool
+	hasTabs       bool
+	leftOpen      bool
+	structureOpen bool
+	bottomOpen    bool
+	bottomMax     bool
+	wrap          bool
+	minimap       bool
+	tabsWrap      bool
+	columnSel     bool
+	splitOpen     bool
+	canMoveGroup  bool
+	canBack       bool
+	canForward    bool
+	canClearTerm  bool
+	hasEditor     bool
+	hasWritable   bool
 }
 
 func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 	return nativeMenuSnapshot{
-		hasWS:        w.ws != nil,
-		hasTabs:      len(w.tabs) > 0,
-		leftOpen:     w.leftOpen,
-		bottomOpen:   w.bottomOpen,
-		bottomMax:    w.bottomMax,
-		wrap:         w.wrap,
-		minimap:      w.set.EditorMinimap,
-		tabsWrap:     w.set.WorkbenchTabsWrap,
-		columnSel:    editorSelectionModeIsColumn(w.set.EditorSelectionMode),
-		splitOpen:    w.splitOpen,
-		canMoveGroup: w.canMoveActiveToOtherGroup(),
-		canBack:      w.nav.CanBack(),
-		canForward:   w.nav.CanForward(),
-		canClearTerm: w.canClearActiveTerminal(),
-		hasEditor:    w.hasEditor(),
-		hasWritable:  w.hasWritableEditor(),
+		hasWS:         w.ws != nil,
+		hasTabs:       len(w.tabs) > 0,
+		leftOpen:      w.leftOpen,
+		structureOpen: w.structureOpen,
+		bottomOpen:    w.bottomOpen,
+		bottomMax:     w.bottomMax,
+		wrap:          w.wrap,
+		minimap:       w.set.EditorMinimap,
+		tabsWrap:      w.set.WorkbenchTabsWrap,
+		columnSel:     editorSelectionModeIsColumn(w.set.EditorSelectionMode),
+		splitOpen:     w.splitOpen,
+		canMoveGroup:  w.canMoveActiveToOtherGroup(),
+		canBack:       w.nav.CanBack(),
+		canForward:    w.nav.CanForward(),
+		canClearTerm:  w.canClearActiveTerminal(),
+		hasEditor:     w.hasEditor(),
+		hasWritable:   w.hasWritableEditor(),
 	}
 }
 
@@ -407,6 +409,13 @@ func (w *Workbench) nativeViewMenuItems() []*mygo.MenuItem {
 			Checked:     w.leftOpen,
 			Accelerator: w.nativeMenuAccel("panel.left"),
 			Click:       w.menuClick(func() { w.run("panel.left") }),
+		},
+		{
+			Label:       locales.ActionViewStructure(),
+			Type:        mygo.MenuItemCheckbox,
+			Checked:     w.structureOpen,
+			Accelerator: w.nativeMenuAccel("view.structure"),
+			Click:       w.menuClick(func() { w.run("view.structure") }),
 		},
 		{
 			Label:       locales.ActionPanelBottom(),
@@ -879,6 +888,12 @@ func (w *Workbench) appViewMenuEntries() []menuEntry {
 			Shortcut: w.shortcut("panel.left").Text,
 			Checked:  w.leftOpen,
 			Do:       func() { w.run("panel.left") },
+		},
+		{
+			Label:    locales.ActionViewStructure(),
+			Shortcut: w.shortcut("view.structure").Text,
+			Checked:  w.structureOpen,
+			Do:       func() { w.run("view.structure") },
 		},
 		{
 			Label:    locales.ActionPanelBottom(),

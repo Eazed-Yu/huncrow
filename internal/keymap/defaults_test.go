@@ -28,6 +28,7 @@ func TestDefaults(t *testing.T) {
 		{"view.files", "mod+shift+e", "ctrl+shift+e", "", true},
 		{"view.search", "mod+shift+f", "ctrl+shift+f", "", true},
 		{"view.git", "ctrl+shift+g", "ctrl+shift+g", "", true},
+		{"view.structure", "", "", "", true},
 		{"panel.left", "mod+b", "ctrl+b", "", true},
 		{"panel.bottom", "mod+j", "ctrl+j", "", true},
 		{"terminal.toggle", "ctrl+`", "ctrl+`", "", true},

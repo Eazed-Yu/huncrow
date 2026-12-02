@@ -266,6 +266,7 @@ func (w *Workbench) closeWorkspace() {
 	}
 	w.stopWorkspaceTrust()
 	w.stopLSP()
+	w.resetStructureOnWorkspaceChange()
 	w.stopIndex()
 	w.dropResults()
 	w.stopRepoDiscovery()
