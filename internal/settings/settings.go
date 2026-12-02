@@ -4,6 +4,7 @@ package settings
 import (
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"slices"
 	"time"
@@ -19,6 +20,13 @@ const (
 	ThemeLight Theme = "light"
 	// ThemeDark selects the dark color scheme.
 	ThemeDark Theme = "dark"
+)
+
+const (
+	// MinGitAutoFetchPeriod is the shortest auto-fetch period in seconds.
+	MinGitAutoFetchPeriod = 60
+	// MaxGitAutoFetchPeriod is the largest period in seconds that fits both an int and a time.Duration.
+	MaxGitAutoFetchPeriod = int(min(math.MaxInt, math.MaxInt64/int64(time.Second)))
 )
 
 // Settings is a mutable snapshot for use by one goroutine unless callers synchronize shared access.
@@ -53,6 +61,14 @@ type Settings struct {
 	SearchUseIgnore        bool
 	GitPath                string
 	GitAutoFetch           bool
+	GitAutoFetchPeriod     int // Seconds.
+	GitUpdateMethod        string
+	GitAutoStash           bool
+	GitConfirmForcePush    bool
+	GitSignoff             bool
+	GitCommitSign          bool
+	GitBlameInline         bool
+	GitHostingKind         map[string]string
 	TerminalShell          string
 	TerminalFontSize       float32
 	TerminalEnv            map[string]string
@@ -87,6 +103,12 @@ func Defaults() Settings {
 		FilesExclude:           []string{".git", ".DS_Store", "Thumbs.db"},
 		SearchExclude:          []string{"**/node_modules", "**/dist", "**/build"},
 		SearchUseIgnore:        true,
+		GitAutoFetchPeriod:     180,
+		GitUpdateMethod:        "merge",
+		GitAutoStash:           true,
+		GitConfirmForcePush:    true,
+		GitBlameInline:         true,
+		GitHostingKind:         map[string]string{},
 		TerminalFontSize:       13,
 		TerminalEnv:            map[string]string{},
 		LSPServers:             map[string][]string{},

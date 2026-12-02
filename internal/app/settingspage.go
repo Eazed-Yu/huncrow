@@ -126,6 +126,14 @@ var settingTexts = map[string][2]func() string{
 	"search.useIgnoreFiles":         {locales.SettingSearchUseIgnoreFiles, locales.SettingSearchUseIgnoreFilesHint},
 	"git.path":                      {locales.SettingGitPath, locales.SettingGitPathHint},
 	"git.autofetch":                 {locales.SettingGitAutofetch, locales.SettingGitAutofetchHint},
+	"git.autofetchPeriod":           {locales.SettingGitAutofetchPeriod, locales.SettingGitAutofetchPeriodHint},
+	"git.updateMethod":              {locales.SettingGitUpdateMethod, locales.SettingGitUpdateMethodHint},
+	"git.autoStash":                 {locales.SettingGitAutoStash, locales.SettingGitAutoStashHint},
+	"git.confirmForcePush":          {locales.SettingGitConfirmForcePush, locales.SettingGitConfirmForcePushHint},
+	"git.signoff":                   {locales.SettingGitSignoff, locales.SettingGitSignoffHint},
+	"git.commitSign":                {locales.SettingGitCommitSign, locales.SettingGitCommitSignHint},
+	"git.blameInline":               {locales.SettingGitBlameInline, locales.SettingGitBlameInlineHint},
+	"git.hostingKind":               {locales.SettingGitHostingKind, locales.SettingGitHostingKindHint},
 	"terminal.shell":                {locales.SettingTerminalShell, locales.SettingTerminalShellHint},
 	"terminal.fontSize":             {locales.SettingTerminalFontSize, locales.SettingTerminalFontSizeHint},
 	"terminal.env":                  {locales.SettingTerminalEnv, locales.SettingTerminalEnvHint},
@@ -188,6 +196,12 @@ func enumLabel(key, value string) string {
 		return locales.SettingEditorCursorBlock()
 	case "editor.cursorShape=underline":
 		return locales.SettingEditorCursorUnderline()
+	case "git.updateMethod=merge":
+		return locales.SettingGitUpdateMerge()
+	case "git.updateMethod=rebase":
+		return locales.SettingGitUpdateRebase()
+	case "git.updateMethod=ffOnly":
+		return locales.SettingGitUpdateFastForwardOnly()
 	case "update.checkInterval=1h":
 		return locales.SettingUpdateEveryHour()
 	case "update.checkInterval=6h":
@@ -442,8 +456,8 @@ func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyI
 func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
 	s := &w.set
 	switch k.Key {
-	case "workbench.keymap":
-		enumSelect(c.Key("ctl"), p, k, &s.WorkbenchKeymap, false)
+	case "workbench.keymap", "git.updateMethod":
+		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
 		return
 	case "workbench.theme":
 		modes := []theme.Mode{theme.ModeSystem, theme.ModeLight, theme.ModeDark}
@@ -762,6 +776,16 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.SearchUseIgnore
 	case "git.autofetch":
 		return &s.GitAutoFetch
+	case "git.autoStash":
+		return &s.GitAutoStash
+	case "git.confirmForcePush":
+		return &s.GitConfirmForcePush
+	case "git.signoff":
+		return &s.GitSignoff
+	case "git.commitSign":
+		return &s.GitCommitSign
+	case "git.blameInline":
+		return &s.GitBlameInline
 	case "lsp.enabled":
 		return &s.LSPEnabled
 	case "update.autoCheck":
@@ -790,6 +814,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.FilesAutoSave
 	case "git.path":
 		return &s.GitPath
+	case "git.updateMethod":
+		return &s.GitUpdateMethod
 	case "terminal.shell":
 		return &s.TerminalShell
 	case "update.checkInterval":
@@ -818,6 +844,8 @@ func numberRange(key string) (lo, hi, step float64, ok bool) {
 		return 1, 16, 1, true
 	case "files.autoSaveDelay":
 		return 100, 60000, 100, true
+	case "git.autofetchPeriod":
+		return settings.MinGitAutoFetchPeriod, float64(settings.MaxGitAutoFetchPeriod), 1, true
 	}
 	return 0, 0, 0, false
 }
@@ -834,6 +862,8 @@ func numberSetting(s *settings.Settings, key string) float64 {
 		return float64(s.EditorWordWrapColumn)
 	case "files.autoSaveDelay":
 		return float64(s.FilesAutoSaveDelay)
+	case "git.autofetchPeriod":
+		return float64(s.GitAutoFetchPeriod)
 	}
 	return 0
 }
@@ -850,6 +880,8 @@ func setNumberSetting(s *settings.Settings, key string, v float64) {
 		s.EditorWordWrapColumn = int(v)
 	case "files.autoSaveDelay":
 		s.FilesAutoSaveDelay = int(v)
+	case "git.autofetchPeriod":
+		s.GitAutoFetchPeriod = int(v)
 	}
 }
 

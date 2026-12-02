@@ -4716,6 +4716,294 @@ func (msgs Messages) SettingGitAutofetchHint() string {
 	return Catalog.Format(msgs.locale, "settingGitAutofetchHint", nil)
 }
 
+// SettingGitAutofetchPeriod says "Auto Fetch Interval"
+// in the language the app shows.
+//
+// The name of the Git auto fetch interval setting.
+func SettingGitAutofetchPeriod() string { return In(i18n.Locale()).SettingGitAutofetchPeriod() }
+
+// SettingGitAutofetchPeriod says "Auto Fetch Interval"
+// in the language of msgs.
+//
+// The name of the Git auto fetch interval setting.
+func (msgs Messages) SettingGitAutofetchPeriod() string {
+	return Catalog.Format(msgs.locale, "settingGitAutofetchPeriod", nil)
+}
+
+// SettingGitAutofetchPeriodHint says "Saves the interval between automatic fetches from Git remotes, in seconds. This preference takes effect in a future u…"
+// in the language the app shows.
+//
+// Explains the units and availability of the Git auto fetch interval
+// preference.
+func SettingGitAutofetchPeriodHint() string { return In(i18n.Locale()).SettingGitAutofetchPeriodHint() }
+
+// SettingGitAutofetchPeriodHint says "Saves the interval between automatic fetches from Git remotes, in seconds. This preference takes effect in a future u…"
+// in the language of msgs.
+//
+// Explains the units and availability of the Git auto fetch interval
+// preference.
+func (msgs Messages) SettingGitAutofetchPeriodHint() string {
+	return Catalog.Format(msgs.locale, "settingGitAutofetchPeriodHint", nil)
+}
+
+// SettingGitUpdateMethod says "Update Method"
+// in the language the app shows.
+//
+// The name of the Git branch update method setting.
+func SettingGitUpdateMethod() string { return In(i18n.Locale()).SettingGitUpdateMethod() }
+
+// SettingGitUpdateMethod says "Update Method"
+// in the language of msgs.
+//
+// The name of the Git branch update method setting.
+func (msgs Messages) SettingGitUpdateMethod() string {
+	return Catalog.Format(msgs.locale, "settingGitUpdateMethod", nil)
+}
+
+// SettingGitUpdateMethodHint says "Saves how to integrate upstream changes when updating the current branch. This preference takes effect in a future up…"
+// in the language the app shows.
+//
+// Explains the purpose and availability of the Git branch update method
+// preference.
+func SettingGitUpdateMethodHint() string { return In(i18n.Locale()).SettingGitUpdateMethodHint() }
+
+// SettingGitUpdateMethodHint says "Saves how to integrate upstream changes when updating the current branch. This preference takes effect in a future up…"
+// in the language of msgs.
+//
+// Explains the purpose and availability of the Git branch update method
+// preference.
+func (msgs Messages) SettingGitUpdateMethodHint() string {
+	return Catalog.Format(msgs.locale, "settingGitUpdateMethodHint", nil)
+}
+
+// SettingGitUpdateMerge says "Merge"
+// in the language the app shows.
+//
+// The Git update method that merges upstream changes.
+func SettingGitUpdateMerge() string { return In(i18n.Locale()).SettingGitUpdateMerge() }
+
+// SettingGitUpdateMerge says "Merge"
+// in the language of msgs.
+//
+// The Git update method that merges upstream changes.
+func (msgs Messages) SettingGitUpdateMerge() string {
+	return Catalog.Format(msgs.locale, "settingGitUpdateMerge", nil)
+}
+
+// SettingGitUpdateRebase says "Rebase"
+// in the language the app shows.
+//
+// The Git update method that rebases local commits onto the upstream
+// branch.
+func SettingGitUpdateRebase() string { return In(i18n.Locale()).SettingGitUpdateRebase() }
+
+// SettingGitUpdateRebase says "Rebase"
+// in the language of msgs.
+//
+// The Git update method that rebases local commits onto the upstream
+// branch.
+func (msgs Messages) SettingGitUpdateRebase() string {
+	return Catalog.Format(msgs.locale, "settingGitUpdateRebase", nil)
+}
+
+// SettingGitUpdateFastForwardOnly says "Fast-Forward Only"
+// in the language the app shows.
+//
+// The Git update method that allows only fast-forward updates.
+func SettingGitUpdateFastForwardOnly() string {
+	return In(i18n.Locale()).SettingGitUpdateFastForwardOnly()
+}
+
+// SettingGitUpdateFastForwardOnly says "Fast-Forward Only"
+// in the language of msgs.
+//
+// The Git update method that allows only fast-forward updates.
+func (msgs Messages) SettingGitUpdateFastForwardOnly() string {
+	return Catalog.Format(msgs.locale, "settingGitUpdateFastForwardOnly", nil)
+}
+
+// SettingGitAutoStash says "Auto Stash"
+// in the language the app shows.
+//
+// The name of the Git auto stash setting.
+func SettingGitAutoStash() string { return In(i18n.Locale()).SettingGitAutoStash() }
+
+// SettingGitAutoStash says "Auto Stash"
+// in the language of msgs.
+//
+// The name of the Git auto stash setting.
+func (msgs Messages) SettingGitAutoStash() string {
+	return Catalog.Format(msgs.locale, "settingGitAutoStash", nil)
+}
+
+// SettingGitAutoStashHint says "Saves whether to stash local changes before updating or switching branches and restore them afterward. This preferenc…"
+// in the language the app shows.
+//
+// Explains the purpose and availability of the Git auto stash preference.
+func SettingGitAutoStashHint() string { return In(i18n.Locale()).SettingGitAutoStashHint() }
+
+// SettingGitAutoStashHint says "Saves whether to stash local changes before updating or switching branches and restore them afterward. This preferenc…"
+// in the language of msgs.
+//
+// Explains the purpose and availability of the Git auto stash preference.
+func (msgs Messages) SettingGitAutoStashHint() string {
+	return Catalog.Format(msgs.locale, "settingGitAutoStashHint", nil)
+}
+
+// SettingGitConfirmForcePush says "Confirm Force Push"
+// in the language the app shows.
+//
+// The name of the Git force push confirmation setting.
+func SettingGitConfirmForcePush() string { return In(i18n.Locale()).SettingGitConfirmForcePush() }
+
+// SettingGitConfirmForcePush says "Confirm Force Push"
+// in the language of msgs.
+//
+// The name of the Git force push confirmation setting.
+func (msgs Messages) SettingGitConfirmForcePush() string {
+	return Catalog.Format(msgs.locale, "settingGitConfirmForcePush", nil)
+}
+
+// SettingGitConfirmForcePushHint says "Saves whether to ask for confirmation before force pushing. This preference takes effect in a future update."
+// in the language the app shows.
+//
+// Explains the purpose and availability of the Git force push confirmation
+// preference.
+func SettingGitConfirmForcePushHint() string {
+	return In(i18n.Locale()).SettingGitConfirmForcePushHint()
+}
+
+// SettingGitConfirmForcePushHint says "Saves whether to ask for confirmation before force pushing. This preference takes effect in a future update."
+// in the language of msgs.
+//
+// Explains the purpose and availability of the Git force push confirmation
+// preference.
+func (msgs Messages) SettingGitConfirmForcePushHint() string {
+	return Catalog.Format(msgs.locale, "settingGitConfirmForcePushHint", nil)
+}
+
+// SettingGitSignoff says "Commit Sign-Off"
+// in the language the app shows.
+//
+// The name of the setting to include a Signed-off-by trailer on Git
+// commits.
+func SettingGitSignoff() string { return In(i18n.Locale()).SettingGitSignoff() }
+
+// SettingGitSignoff says "Commit Sign-Off"
+// in the language of msgs.
+//
+// The name of the setting to include a Signed-off-by trailer on Git
+// commits.
+func (msgs Messages) SettingGitSignoff() string {
+	return Catalog.Format(msgs.locale, "settingGitSignoff", nil)
+}
+
+// SettingGitSignoffHint says "Saves whether to add a Signed-off-by trailer to commit messages. This preference takes effect in a future update."
+// in the language the app shows.
+//
+// Explains the purpose and availability of the Git commit sign-off
+// preference.
+func SettingGitSignoffHint() string { return In(i18n.Locale()).SettingGitSignoffHint() }
+
+// SettingGitSignoffHint says "Saves whether to add a Signed-off-by trailer to commit messages. This preference takes effect in a future update."
+// in the language of msgs.
+//
+// Explains the purpose and availability of the Git commit sign-off
+// preference.
+func (msgs Messages) SettingGitSignoffHint() string {
+	return Catalog.Format(msgs.locale, "settingGitSignoffHint", nil)
+}
+
+// SettingGitCommitSign says "Sign Commits"
+// in the language the app shows.
+//
+// The name of the setting to cryptographically sign Git commits.
+func SettingGitCommitSign() string { return In(i18n.Locale()).SettingGitCommitSign() }
+
+// SettingGitCommitSign says "Sign Commits"
+// in the language of msgs.
+//
+// The name of the setting to cryptographically sign Git commits.
+func (msgs Messages) SettingGitCommitSign() string {
+	return Catalog.Format(msgs.locale, "settingGitCommitSign", nil)
+}
+
+// SettingGitCommitSignHint says "Saves whether to sign commits with the signing key and format configured in Git. This preference takes effect in a fu…"
+// in the language the app shows.
+//
+// Explains the purpose and availability of the Git commit signing
+// preference.
+func SettingGitCommitSignHint() string { return In(i18n.Locale()).SettingGitCommitSignHint() }
+
+// SettingGitCommitSignHint says "Saves whether to sign commits with the signing key and format configured in Git. This preference takes effect in a fu…"
+// in the language of msgs.
+//
+// Explains the purpose and availability of the Git commit signing
+// preference.
+func (msgs Messages) SettingGitCommitSignHint() string {
+	return Catalog.Format(msgs.locale, "settingGitCommitSignHint", nil)
+}
+
+// SettingGitBlameInline says "Inline Blame"
+// in the language the app shows.
+//
+// The name of the setting for inline Git blame annotations in the editor.
+func SettingGitBlameInline() string { return In(i18n.Locale()).SettingGitBlameInline() }
+
+// SettingGitBlameInline says "Inline Blame"
+// in the language of msgs.
+//
+// The name of the setting for inline Git blame annotations in the editor.
+func (msgs Messages) SettingGitBlameInline() string {
+	return Catalog.Format(msgs.locale, "settingGitBlameInline", nil)
+}
+
+// SettingGitBlameInlineHint says "Saves whether to show the author and time of the last change at the end of the current line. This preference takes ef…"
+// in the language the app shows.
+//
+// Explains the purpose and availability of the inline Git blame preference.
+func SettingGitBlameInlineHint() string { return In(i18n.Locale()).SettingGitBlameInlineHint() }
+
+// SettingGitBlameInlineHint says "Saves whether to show the author and time of the last change at the end of the current line. This preference takes ef…"
+// in the language of msgs.
+//
+// Explains the purpose and availability of the inline Git blame preference.
+func (msgs Messages) SettingGitBlameInlineHint() string {
+	return Catalog.Format(msgs.locale, "settingGitBlameInlineHint", nil)
+}
+
+// SettingGitHostingKind says "Git Hosting Providers"
+// in the language the app shows.
+//
+// The name of the setting that maps custom Git hostnames to hosting
+// providers.
+func SettingGitHostingKind() string { return In(i18n.Locale()).SettingGitHostingKind() }
+
+// SettingGitHostingKind says "Git Hosting Providers"
+// in the language of msgs.
+//
+// The name of the setting that maps custom Git hostnames to hosting
+// providers.
+func (msgs Messages) SettingGitHostingKind() string {
+	return Catalog.Format(msgs.locale, "settingGitHostingKind", nil)
+}
+
+// SettingGitHostingKindHint says "Saves a map from custom Git hostnames to provider identifiers for repository links, for example github or gitlab. Thi…"
+// in the language the app shows.
+//
+// Explains the purpose, format and availability of the Git hosting provider
+// map.
+func SettingGitHostingKindHint() string { return In(i18n.Locale()).SettingGitHostingKindHint() }
+
+// SettingGitHostingKindHint says "Saves a map from custom Git hostnames to provider identifiers for repository links, for example github or gitlab. Thi…"
+// in the language of msgs.
+//
+// Explains the purpose, format and availability of the Git hosting provider
+// map.
+func (msgs Messages) SettingGitHostingKindHint() string {
+	return Catalog.Format(msgs.locale, "settingGitHostingKindHint", nil)
+}
+
 // SettingTerminalShell says "Shell"
 // in the language the app shows.
 //

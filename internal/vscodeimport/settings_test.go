@@ -3,6 +3,7 @@ package vscodeimport
 import (
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/Licoy/huncrow/internal/settings"
@@ -33,13 +34,15 @@ func TestMapSettingsFields(t *testing.T) {
 		"search.useIgnoreFiles": false,
 		"git.path": ["/one/git", null, 3],
 		"git.autofetch": "all",
+		"git.autofetchPeriod": 60,
+		"git.alwaysSignOff": true,
 		"terminal.integrated.fontSize": 16
 	}`)
 	current := settings.Defaults()
 	current.FilesExclude = []string{".user", ".dup", ".dup"}
 	mapped := mapSettings(raw, "linux")
-	if len(mapped) != 24 {
-		t.Fatalf("mapped %d values, want 24", len(mapped))
+	if len(mapped) != 26 {
+		t.Fatalf("mapped %d values, want 26", len(mapped))
 	}
 	for _, entry := range mapped {
 		if !entry.apply(&current) || entry.apply(&current) {
@@ -70,6 +73,8 @@ func TestMapSettingsFields(t *testing.T) {
 	want.SearchUseIgnore = false
 	want.GitPath = "/one/git"
 	want.GitAutoFetch = true
+	want.GitAutoFetchPeriod = 60
+	want.GitSignoff = true
 	want.TerminalFontSize = 16
 	if !reflect.DeepEqual(current, want) {
 		t.Errorf("settings = %+v, want %+v", current, want)
@@ -165,6 +170,12 @@ func TestMapSettingsInvalid(t *testing.T) {
 		{"git.path", `[null, "git"]`},
 		{"git.path", `[1, "git"]`},
 		{"git.autofetch", `"true"`},
+		{"git.autofetchPeriod", `59`},
+		{"git.autofetchPeriod", `60.5`},
+		{"git.autofetchPeriod", `"60"`},
+		{"git.autofetchPeriod", strconv.FormatInt(int64(settings.MaxGitAutoFetchPeriod)+1, 10)},
+		{"git.alwaysSignOff", `"true"`},
+		{"git.alwaysSignOff", `null`},
 		{"terminal.integrated.env.osx", `{"TEST":"mac"}`},
 		{"terminal.integrated.env.linux", `{"NULL":null,"NUMBER":1,"NUL":"\u0000","BAD=NAME":"value"}`},
 		{"terminal.integrated.env.linux", `["A=1"]`},

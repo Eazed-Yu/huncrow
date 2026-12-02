@@ -18,63 +18,63 @@ func (file document) hasColorSettings(values map[string]json.RawMessage) bool {
 	})
 }
 
-func (file document) editColorSetting(property property, value json.RawMessage) ([]textEdit, bool) {
+func (file document) editCommentedSetting(property property, value json.RawMessage) ([]textEdit, bool) {
 	if value == nil {
-		return file.removeColorProperty(property), true
+		return file.removePropertyKeepingComments(property), true
 	}
-	if property.key == colorCustomizationsKey && property.value[0] == '{' {
-		edited, ok := editColorObject(file.source[property.valueStart:property.end], value)
+	if (property.key == colorCustomizationsKey || property.key == gitHostingKindKey) && property.value[0] == '{' {
+		edited, ok := editStringMap(file.source[property.valueStart:property.end], value)
 		return []textEdit{{property.valueStart, property.end, edited}}, ok
 	}
 	return []textEdit{file.keepComments(textEdit{property.valueStart, property.end, value})}, true
 }
 
-func editColorObject(source, value []byte) ([]byte, bool) {
+func editStringMap(source, value []byte) ([]byte, bool) {
 	file, warning := parseDocument(source)
 	if warning != nil {
 		return nil, false
 	}
-	var colors map[string]string
-	if err := json.Unmarshal(value, &colors); err != nil {
+	var entries map[string]string
+	if err := json.Unmarshal(value, &entries); err != nil {
 		return nil, false
 	}
 	var edits []textEdit
 	var lastRemaining *property
-	seen := make(map[string]bool, len(colors))
+	seen := make(map[string]bool, len(entries))
 	for i := range file.properties {
 		property := &file.properties[i]
-		color, wanted := colors[property.key]
+		entry, wanted := entries[property.key]
 		if !wanted {
-			edits = append(edits, file.removeColorProperty(*property)...)
+			edits = append(edits, file.removePropertyKeepingComments(*property)...)
 			continue
 		}
 		lastRemaining = property
 		seen[property.key] = true
 		var previous *string
-		if json.Unmarshal(property.value, &previous) == nil && previous != nil && *previous == color {
+		if json.Unmarshal(property.value, &previous) == nil && previous != nil && *previous == entry {
 			continue
 		}
-		encoded, _ := json.Marshal(color) // Strings always marshal successfully.
+		encoded, _ := json.Marshal(entry) // Strings always marshal successfully.
 		edits = append(edits, file.keepComments(textEdit{property.valueStart, property.end, encoded}))
 	}
 	var additions []string
-	for _, key := range slices.Sorted(maps.Keys(colors)) {
+	for _, key := range slices.Sorted(maps.Keys(entries)) {
 		if !seen[key] {
 			encodedKey, _ := json.Marshal(key)
-			encodedColor, _ := json.Marshal(colors[key])
-			additions = append(additions, string(encodedKey)+": "+string(encodedColor))
+			encodedEntry, _ := json.Marshal(entries[key])
+			additions = append(additions, string(encodedKey)+": "+string(encodedEntry))
 		}
 	}
 	if lastRemaining != nil {
 		edits = append(edits, editComma(*lastRemaining, len(additions) > 0 || file.hasTrailingComma())...)
 	}
 	if len(additions) > 0 {
-		edits = append(edits, file.insertColorProperties(additions))
+		edits = append(edits, file.insertStringMapProperties(additions))
 	}
 	return applyEdits(source, edits)
 }
 
-func (file document) insertColorProperties(additions []string) textEdit {
+func (file document) insertStringMapProperties(additions []string) textEdit {
 	source := file.source
 	trailing := file.hasTrailingComma()
 	if !bytes.ContainsAny(source, lineBreaks) {
@@ -109,7 +109,7 @@ func lineIndent(source []byte, offset int) (string, bool) {
 	return string(prefix), skipSpace(prefix, 0) == len(prefix)
 }
 
-func (file document) removeColorProperty(property property) []textEdit {
+func (file document) removePropertyKeepingComments(property property) []textEdit {
 	if edits, ok := removeProperty(file, property); ok && !file.hasComment(edits[0]) {
 		return edits
 	}

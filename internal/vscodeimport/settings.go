@@ -52,6 +52,8 @@ var settingMappings = [...]settingMapping{
 	{"search.useIgnoreFiles", "search.useIgnoreFiles", replaceSetting(func(s *settings.Settings) *bool { return &s.SearchUseIgnore }, decodeSetting[bool])},
 	{"git.path", "git.path", replaceSetting(func(s *settings.Settings) *string { return &s.GitPath }, gitPath)},
 	{"git.autofetch", "git.autofetch", replaceSetting(func(s *settings.Settings) *bool { return &s.GitAutoFetch }, gitAutoFetch)},
+	{"git.autofetchPeriod", "git.autofetchPeriod", replaceSetting(func(s *settings.Settings) *int { return &s.GitAutoFetchPeriod }, allowedInt(settings.MinGitAutoFetchPeriod, settings.MaxGitAutoFetchPeriod))},
+	{"git.alwaysSignOff", "git.signoff", replaceSetting(func(s *settings.Settings) *bool { return &s.GitSignoff }, decodeSetting[bool])},
 	{"terminal.integrated.fontSize", "terminal.fontSize", replaceSetting(func(s *settings.Settings) *float32 { return &s.TerminalFontSize }, fontSize)},
 }
 

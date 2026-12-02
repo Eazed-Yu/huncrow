@@ -1553,6 +1553,82 @@
   "@settingGitAutofetchHint": {
     "description": "The description of a setting on the settings page."
   },
+  "settingGitAutofetchPeriod": "Auto Fetch Interval",
+  "@settingGitAutofetchPeriod": {
+    "description": "The name of the Git auto fetch interval setting."
+  },
+  "settingGitAutofetchPeriodHint": "Saves the interval between automatic fetches from Git remotes, in seconds. This preference takes effect in a future update.",
+  "@settingGitAutofetchPeriodHint": {
+    "description": "Explains the units and availability of the Git auto fetch interval preference."
+  },
+  "settingGitUpdateMethod": "Update Method",
+  "@settingGitUpdateMethod": {
+    "description": "The name of the Git branch update method setting."
+  },
+  "settingGitUpdateMethodHint": "Saves how to integrate upstream changes when updating the current branch. This preference takes effect in a future update.",
+  "@settingGitUpdateMethodHint": {
+    "description": "Explains the purpose and availability of the Git branch update method preference."
+  },
+  "settingGitUpdateMerge": "Merge",
+  "@settingGitUpdateMerge": {
+    "description": "The Git update method that merges upstream changes."
+  },
+  "settingGitUpdateRebase": "Rebase",
+  "@settingGitUpdateRebase": {
+    "description": "The Git update method that rebases local commits onto the upstream branch."
+  },
+  "settingGitUpdateFastForwardOnly": "Fast-Forward Only",
+  "@settingGitUpdateFastForwardOnly": {
+    "description": "The Git update method that allows only fast-forward updates."
+  },
+  "settingGitAutoStash": "Auto Stash",
+  "@settingGitAutoStash": {
+    "description": "The name of the Git auto stash setting."
+  },
+  "settingGitAutoStashHint": "Saves whether to stash local changes before updating or switching branches and restore them afterward. This preference takes effect in a future update.",
+  "@settingGitAutoStashHint": {
+    "description": "Explains the purpose and availability of the Git auto stash preference."
+  },
+  "settingGitConfirmForcePush": "Confirm Force Push",
+  "@settingGitConfirmForcePush": {
+    "description": "The name of the Git force push confirmation setting."
+  },
+  "settingGitConfirmForcePushHint": "Saves whether to ask for confirmation before force pushing. This preference takes effect in a future update.",
+  "@settingGitConfirmForcePushHint": {
+    "description": "Explains the purpose and availability of the Git force push confirmation preference."
+  },
+  "settingGitSignoff": "Commit Sign-Off",
+  "@settingGitSignoff": {
+    "description": "The name of the setting to include a Signed-off-by trailer on Git commits."
+  },
+  "settingGitSignoffHint": "Saves whether to add a Signed-off-by trailer to commit messages. This preference takes effect in a future update.",
+  "@settingGitSignoffHint": {
+    "description": "Explains the purpose and availability of the Git commit sign-off preference."
+  },
+  "settingGitCommitSign": "Sign Commits",
+  "@settingGitCommitSign": {
+    "description": "The name of the setting to cryptographically sign Git commits."
+  },
+  "settingGitCommitSignHint": "Saves whether to sign commits with the signing key and format configured in Git. This preference takes effect in a future update.",
+  "@settingGitCommitSignHint": {
+    "description": "Explains the purpose and availability of the Git commit signing preference."
+  },
+  "settingGitBlameInline": "Inline Blame",
+  "@settingGitBlameInline": {
+    "description": "The name of the setting for inline Git blame annotations in the editor."
+  },
+  "settingGitBlameInlineHint": "Saves whether to show the author and time of the last change at the end of the current line. This preference takes effect in a future update.",
+  "@settingGitBlameInlineHint": {
+    "description": "Explains the purpose and availability of the inline Git blame preference."
+  },
+  "settingGitHostingKind": "Git Hosting Providers",
+  "@settingGitHostingKind": {
+    "description": "The name of the setting that maps custom Git hostnames to hosting providers."
+  },
+  "settingGitHostingKindHint": "Saves a map from custom Git hostnames to provider identifiers for repository links, for example github or gitlab. This preference takes effect in a future update.",
+  "@settingGitHostingKindHint": {
+    "description": "Explains the purpose, format and availability of the Git hosting provider map."
+  },
   "settingTerminalShell": "Shell",
   "@settingTerminalShell": {
     "description": "The name of a setting on the settings page."

@@ -294,6 +294,9 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		"editor.wordWrapColumn":   func(s *Settings) { s.EditorWordWrapColumn = 20 },
 		"editor.renderWhitespace": func(s *Settings) { s.EditorRenderWhitespace = "invalid" },
 		"editor.cursorShape":      func(s *Settings) { s.EditorCursorShape = "beam" },
+		"git.autofetchPeriod":     func(s *Settings) { s.GitAutoFetchPeriod = 59 },
+		"git.updateMethod":        func(s *Settings) { s.GitUpdateMethod = "ff-only" },
+		"git.hostingKind":         func(s *Settings) { s.GitHostingKind["git.example"] = "unknown" },
 		"terminal.env":            func(s *Settings) { s.TerminalEnv["BAD=NAME"] = "value" },
 	}
 	for key, change := range tests {

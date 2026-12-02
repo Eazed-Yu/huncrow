@@ -11,12 +11,37 @@ import (
 )
 
 // CommitOptions selects the options for a Git commit.
+// CommitOptions values are safe to copy and share.
 type CommitOptions struct {
 	Amend, All, Signoff, AllowEmpty bool
+	Author                          string    // Name <email>
+	NoVerify                        bool      // Skip pre-commit and commit-msg hooks.
+	Sign                            bool      // Sign with Git's configured key and format.
+	Date                            time.Time // Override the author date when nonzero.
 }
 
 // Commit records the selected changes using msg as the commit message.
 func (r *Repo) Commit(ctx context.Context, msg string, options CommitOptions) error {
+	return r.write(ctx, func() error {
+		out, err := r.runWith(ctx, commandOptions{stdin: strings.NewReader(msg)}, commitArgs(options)...)
+		if err == nil {
+			return nil
+		}
+		var exit *exec.ExitError
+		if hasExitCode(err, 128) && errors.As(err, &exit) {
+			stderr := strings.ReplaceAll(string(exit.Stderr), "\r\n", "\n")
+			if strings.Contains(stderr, "\n*** Please tell me who you are.\n") {
+				err = fmt.Errorf("%w: %w", ErrNoIdentity, err)
+			}
+		}
+		if output := strings.TrimSpace(string(out)); output != "" {
+			err = fmt.Errorf("%w\n%s", err, output)
+		}
+		return err
+	})
+}
+
+func commitArgs(options CommitOptions) []string {
 	args := []string{"commit", "-F", "-"}
 	if options.Amend {
 		args = append(args, "--amend")
@@ -30,10 +55,19 @@ func (r *Repo) Commit(ctx context.Context, msg string, options CommitOptions) er
 	if options.AllowEmpty {
 		args = append(args, "--allow-empty")
 	}
-	return r.write(ctx, func() error {
-		_, err := r.runWith(ctx, commandOptions{stdin: strings.NewReader(msg)}, args...)
-		return err
-	})
+	if options.Author != "" {
+		args = append(args, "--author="+options.Author)
+	}
+	if options.NoVerify {
+		args = append(args, "--no-verify")
+	}
+	if options.Sign {
+		args = append(args, "-S")
+	}
+	if !options.Date.IsZero() {
+		args = append(args, "--date="+options.Date.Format(time.RFC3339))
+	}
+	return args
 }
 
 // Commit is the identifying information and author date of a commit.

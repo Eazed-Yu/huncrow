@@ -76,6 +76,7 @@ func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 		"workbench.theme": "dark",
 		"workbench.keymap": "jetbrains",
 		"files.exclude": [".user"], // keep pattern comment
+		"git.signoff": true,
 		"other.extension.key": { "a": true }, // keep unknown comment
 	}`)
 	src := &Source{settings: decodeImportSettings(t, `{
@@ -83,6 +84,8 @@ func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 		"editor.fontFamily": "Target Mono",
 		"files.exclude": { "**/tmp": true, ".user": true },
 		"search.useIgnoreFiles": false,
+		"git.autofetchPeriod": 90,
+		"git.alwaysSignOff": false,
 		"workbench.colorTheme": "Quiet Light",
 		"workbench.locale": "en",
 		"workbench.theme": "light",
@@ -91,13 +94,14 @@ func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 	parts := Parts{Settings: true, Theme: true}
 	dst := Targets{SettingsPath: path}
 	got := Import(t.Context(), src, parts, dst, "linux")
-	wantKeys := []string{"editor.fontSize", "files.exclude", "search.useIgnoreFiles", "workbench.colorTheme"}
+	wantKeys := []string{"editor.fontSize", "files.exclude", "git.autofetchPeriod", "git.signoff", "search.useIgnoreFiles", "workbench.colorTheme"}
 	if len(got.Errors) != 0 || got.ThemeID != "quiet-light" || !slices.Equal(got.SettingsKeys, wantKeys) {
 		t.Fatalf("Import = %+v, want %v and quiet-light", got, wantKeys)
 	}
 	s := readImportSettings(t, path)
 	if s.ColorTheme != "quiet-light" || s.EditorFontSize != 13 || s.EditorFontFamily != "Target Mono" || s.EditorTabSize != 7 || s.SearchUseIgnore ||
-		s.Locale != "zh-Hans" || s.Theme != settings.ThemeDark || !slices.Equal(s.FilesExclude, []string{".user", "**/tmp"}) {
+		s.GitAutoFetchPeriod != 90 || s.GitSignoff || s.Locale != "zh-Hans" || s.Theme != settings.ThemeDark ||
+		!slices.Equal(s.FilesExclude, []string{".user", "**/tmp"}) {
 		t.Errorf("imported settings = %+v", s)
 	}
 	data := readImportFile(t, path)

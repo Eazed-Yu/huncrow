@@ -20,7 +20,9 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
-		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `terminal.shell=""`,
+		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `git.autofetchPeriod=180`,
+		`git.updateMethod="merge"`, `git.autoStash=true`, `git.confirmForcePush=true`, `git.signoff=false`,
+		`git.commitSign=false`, `git.blameInline=true`, `git.hostingKind={}`, `terminal.shell=""`,
 		`terminal.fontSize=13`, `terminal.env={}`, `lsp.servers={}`, `lsp.enabled=true`,
 		`update.autoCheck=true`, `update.checkInterval="6h"`,
 	}
@@ -33,6 +35,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		"files.encoding":          {"utf-8", "utf-8-bom", "utf-16le", "utf-16be", "gbk", "gb18030", "big5", "shift_jis", "latin1"},
 		"files.eol":               {"auto", "lf", "crlf"},
 		"files.autoSave":          {"off", "afterDelay", "onFocusChange"},
+		"git.updateMethod":        {"merge", "rebase", "ffOnly"},
 		"update.checkInterval":    {"1h", "6h", "12h", "24h", "168h"},
 	}
 	var got []string
@@ -64,7 +67,8 @@ func TestDefaultsAndKeys(t *testing.T) {
 	settings.LSPServers["go"] = []string{"gopls"}
 	settings.ColorCustomizations["editor.background"] = "#123456"
 	settings.TerminalEnv["PATH"] = "changed"
-	if defaults := Defaults(); defaults.FilesExclude[0] != ".git" || defaults.SearchExclude[0] != "**/node_modules" || len(defaults.LSPServers) != 0 || len(defaults.ColorCustomizations) != 0 || len(defaults.TerminalEnv) != 0 {
+	settings.GitHostingKind["git.example"] = "gitea"
+	if defaults := Defaults(); defaults.FilesExclude[0] != ".git" || defaults.SearchExclude[0] != "**/node_modules" || len(defaults.LSPServers) != 0 || len(defaults.ColorCustomizations) != 0 || len(defaults.TerminalEnv) != 0 || len(defaults.GitHostingKind) != 0 {
 		t.Fatalf("Defaults returned shared data: %+v", defaults)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 const (
 	colorThemeKey              = "workbench.colorTheme"
 	colorCustomizationsKey     = "workbench.colorCustomizations"
+	gitHostingKindKey          = "git.hostingKind"
 	defaultUpdateCheckInterval = "6h"
 )
 
@@ -57,6 +59,14 @@ var fields = [...]settingField{
 	field("search.useIgnoreFiles", func(s *Settings) *bool { return &s.SearchUseIgnore }, nil),
 	field("git.path", func(s *Settings) *string { return &s.GitPath }, nil),
 	field("git.autofetch", func(s *Settings) *bool { return &s.GitAutoFetch }, nil),
+	field("git.autofetchPeriod", func(s *Settings) *int { return &s.GitAutoFetchPeriod }, intRange(MinGitAutoFetchPeriod, MaxGitAutoFetchPeriod)),
+	enumField("git.updateMethod", func(s *Settings) *string { return &s.GitUpdateMethod }, "merge", "rebase", "ffOnly"),
+	field("git.autoStash", func(s *Settings) *bool { return &s.GitAutoStash }, nil),
+	field("git.confirmForcePush", func(s *Settings) *bool { return &s.GitConfirmForcePush }, nil),
+	field("git.signoff", func(s *Settings) *bool { return &s.GitSignoff }, nil),
+	field("git.commitSign", func(s *Settings) *bool { return &s.GitCommitSign }, nil),
+	field("git.blameInline", func(s *Settings) *bool { return &s.GitBlameInline }, nil),
+	field(gitHostingKindKey, func(s *Settings) *map[string]string { return &s.GitHostingKind }, validateGitHostingKind),
 	field("terminal.shell", func(s *Settings) *string { return &s.TerminalShell }, nil),
 	field("terminal.fontSize", func(s *Settings) *float32 { return &s.TerminalFontSize }, validateFontSize),
 	field("terminal.env", func(s *Settings) *map[string]string { return &s.TerminalEnv }, validateTerminalEnv),
@@ -158,6 +168,20 @@ func normalizeCollections(value any) any {
 func validateColorTheme(value string, _ []byte) error {
 	if strings.TrimSpace(value) == "" {
 		return errors.New("expected a non-blank color theme")
+	}
+	return nil
+}
+
+func validateGitHostingKind(value map[string]string, _ []byte) error {
+	kinds := [...]string{"github", "gitlab", "bitbucket", "gitee", "azure", "gitea"}
+	for host, kind := range value {
+		authority, err := url.Parse("https://" + host)
+		if err != nil || authority.Host != host || authority.Hostname() == "" {
+			return fmt.Errorf("expected a hostname, got %q", host)
+		}
+		if !slices.Contains(kinds[:], kind) {
+			return fmt.Errorf("expected one of %v for %q", kinds, host)
+		}
 	}
 	return nil
 }

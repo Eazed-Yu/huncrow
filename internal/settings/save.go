@@ -150,8 +150,8 @@ func (file document) editProperty(property property, field settingField, value j
 	if value != nil && equivalentValue(property.value, field, value) {
 		return nil, true
 	}
-	if isColorSetting(property.key) {
-		return file.editColorSetting(property, value)
+	if isColorSetting(property.key) || property.key == gitHostingKindKey {
+		return file.editCommentedSetting(property, value)
 	}
 	start := property.start
 	if value != nil {
