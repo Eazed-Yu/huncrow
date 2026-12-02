@@ -421,6 +421,7 @@ const (
 	SettingControl          float32 = 240
 	SettingsSearchH         float32 = 30
 	SettingsNavItemH        float32 = 28
+	DefaultAppRowHeight     float32 = 26
 	KeyActionWidth          float32 = 260
 	AIAgentStatusMaxPercent float32 = 45
 

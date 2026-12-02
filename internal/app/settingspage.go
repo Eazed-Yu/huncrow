@@ -422,6 +422,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		}
 		about := cat == catAbout && matches(categoryName(cat), locales.AppName(), locales.SettingsAboutVersion(w.opts.AppVersion),
 			locales.SettingsAboutDescription(), menuActionGitHubRepo(), locales.SettingsReportIssue(), locales.SettingsLicense())
+		if cat == catFiles && w.opts.FileAssoc != nil && filter != "" {
+			w.ensureDefaultAppLoaded()
+		}
 		defaultApp := cat == catFiles && w.opts.FileAssoc != nil && matches(w.defaultAppSearchTexts(cat)...)
 		if !about && !defaultApp && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue

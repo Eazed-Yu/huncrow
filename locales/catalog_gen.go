@@ -24068,6 +24068,176 @@ func (msgs Messages) SettingsDefaultAppSystemSettings() string {
 	return Catalog.Format(msgs.locale, "settingsDefaultAppSystemSettings", nil)
 }
 
+// SettingsDefaultAppSelectAll says "Select All"
+// in the language the app shows.
+//
+// Checkbox label above the file types list in Default Editor settings to
+// select or deselect all non-default file type groups.
+func SettingsDefaultAppSelectAll() string { return In(i18n.Locale()).SettingsDefaultAppSelectAll() }
+
+// SettingsDefaultAppSelectAll says "Select All"
+// in the language of msgs.
+//
+// Checkbox label above the file types list in Default Editor settings to
+// select or deselect all non-default file type groups.
+func (msgs Messages) SettingsDefaultAppSelectAll() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppSelectAll", nil)
+}
+
+// SettingsDefaultAppGroupAll says "Default"
+// in the language the app shows.
+//
+// Trailing label on a file type row when Huncrow is already the default
+// editor for every extension in that group.
+func SettingsDefaultAppGroupAll() string { return In(i18n.Locale()).SettingsDefaultAppGroupAll() }
+
+// SettingsDefaultAppGroupAll says "Default"
+// in the language of msgs.
+//
+// Trailing label on a file type row when Huncrow is already the default
+// editor for every extension in that group.
+func (msgs Messages) SettingsDefaultAppGroupAll() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppGroupAll", nil)
+}
+
+// SettingsDefaultAppGroupPartial says "{count}/{total}"
+// in the language the app shows.
+//
+// Trailing count on a file type row showing how many extensions in that
+// group already open with Huncrow by default.
+func SettingsDefaultAppGroupPartial(count int, total int) string {
+	return In(i18n.Locale()).SettingsDefaultAppGroupPartial(count, total)
+}
+
+// SettingsDefaultAppGroupPartial says "{count}/{total}"
+// in the language of msgs.
+//
+// Trailing count on a file type row showing how many extensions in that
+// group already open with Huncrow by default.
+func (msgs Messages) SettingsDefaultAppGroupPartial(count int, total int) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppGroupPartial", map[string]any{"count": count, "total": total})
+}
+
+// SettingsDefaultAppStop says "Stop"
+// in the language the app shows.
+//
+// Primary action button label while setting Huncrow as the default editor
+// is in progress.
+func SettingsDefaultAppStop() string { return In(i18n.Locale()).SettingsDefaultAppStop() }
+
+// SettingsDefaultAppStop says "Stop"
+// in the language of msgs.
+//
+// Primary action button label while setting Huncrow as the default editor
+// is in progress.
+func (msgs Messages) SettingsDefaultAppStop() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppStop", nil)
+}
+
+// SettingsDefaultAppStopped says "Stopped"
+// in the language the app shows.
+//
+// Status notice shown after the user stops setting the default editor.
+func SettingsDefaultAppStopped() string { return In(i18n.Locale()).SettingsDefaultAppStopped() }
+
+// SettingsDefaultAppStopped says "Stopped"
+// in the language of msgs.
+//
+// Status notice shown after the user stops setting the default editor.
+func (msgs Messages) SettingsDefaultAppStopped() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppStopped", nil)
+}
+
+// SettingsDefaultAppDeclined says "Stopped: you chose to keep the previous app in the system dialog."
+// in the language the app shows.
+//
+// Non-error status notice shown on macOS when setting the default editor
+// stops because the user chose to keep the previous app in a system
+// confirmation dialog.
+func SettingsDefaultAppDeclined() string { return In(i18n.Locale()).SettingsDefaultAppDeclined() }
+
+// SettingsDefaultAppDeclined says "Stopped: you chose to keep the previous app in the system dialog."
+// in the language of msgs.
+//
+// Non-error status notice shown on macOS when setting the default editor
+// stops because the user chose to keep the previous app in a system
+// confirmation dialog.
+func (msgs Messages) SettingsDefaultAppDeclined() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppDeclined", nil)
+}
+
+// SettingsDefaultAppProgress says "Setting {done}/{total}…"
+// in the language the app shows.
+//
+// Progress text shown while setting Huncrow as the default editor without
+// per-type confirmation dialogs.
+func SettingsDefaultAppProgress(done int, total int) string {
+	return In(i18n.Locale()).SettingsDefaultAppProgress(done, total)
+}
+
+// SettingsDefaultAppProgress says "Setting {done}/{total}…"
+// in the language of msgs.
+//
+// Progress text shown while setting Huncrow as the default editor without
+// per-type confirmation dialogs.
+func (msgs Messages) SettingsDefaultAppProgress(done int, total int) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppProgress", map[string]any{"done": done, "total": total})
+}
+
+// SettingsDefaultAppProgressConfirm says "Setting {done}/{total}. Confirm in the system dialog…"
+// in the language the app shows.
+//
+// Progress text shown on macOS while setting Huncrow as the default editor
+// and waiting for per-type system confirmations.
+func SettingsDefaultAppProgressConfirm(done int, total int) string {
+	return In(i18n.Locale()).SettingsDefaultAppProgressConfirm(done, total)
+}
+
+// SettingsDefaultAppProgressConfirm says "Setting {done}/{total}. Confirm in the system dialog…"
+// in the language of msgs.
+//
+// Progress text shown on macOS while setting Huncrow as the default editor
+// and waiting for per-type system confirmations.
+func (msgs Messages) SettingsDefaultAppProgressConfirm(done int, total int) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppProgressConfirm", map[string]any{"done": done, "total": total})
+}
+
+// SettingsDefaultAppConfirmHint says "macOS asks for confirmation once per file type ({count, plural, one {# time total} other {# times total}}). Choosing …"
+// in the language the app shows.
+//
+// Hint shown on macOS when at least one file type group is selected,
+// stating the total number of confirmation dialogs and what keeping the
+// previous app does.
+func SettingsDefaultAppConfirmHint(count int) string {
+	return In(i18n.Locale()).SettingsDefaultAppConfirmHint(count)
+}
+
+// SettingsDefaultAppConfirmHint says "macOS asks for confirmation once per file type ({count, plural, one {# time total} other {# times total}}). Choosing …"
+// in the language of msgs.
+//
+// Hint shown on macOS when at least one file type group is selected,
+// stating the total number of confirmation dialogs and what keeping the
+// previous app does.
+func (msgs Messages) SettingsDefaultAppConfirmHint(count int) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppConfirmHint", map[string]any{"count": count})
+}
+
+// SettingsDefaultAppFinderHint says "You can also select a file in Finder, press ⌘I, choose Huncrow under Open With, and click Change All."
+// in the language the app shows.
+//
+// Alternative tip shown on macOS explaining how to change default file
+// associations in Finder without per-type dialogs.
+func SettingsDefaultAppFinderHint() string { return In(i18n.Locale()).SettingsDefaultAppFinderHint() }
+
+// SettingsDefaultAppFinderHint says "You can also select a file in Finder, press ⌘I, choose Huncrow under Open With, and click Change All."
+// in the language of msgs.
+//
+// Alternative tip shown on macOS explaining how to change default file
+// associations in Finder without per-type dialogs.
+func (msgs Messages) SettingsDefaultAppFinderHint() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppFinderHint", nil)
+}
+
 // GitRepoPin says "Pin Repository"
 // in the language the app shows.
 //

@@ -5991,6 +5991,49 @@
   "@settingsDefaultAppButton": {"description": "Primary button in Files settings to set Huncrow as the default editor for code files."},
   "settingsDefaultAppSystemSettings": "Opened System Settings. Please select Huncrow there.",
   "@settingsDefaultAppSystemSettings": {"description": "Hint shown after opening Windows default apps settings so the user can choose Huncrow."},
+  "settingsDefaultAppSelectAll": "Select All",
+  "@settingsDefaultAppSelectAll": {"description": "Checkbox label above the file types list in Default Editor settings to select or deselect all non-default file type groups."},
+  "settingsDefaultAppGroupAll": "Default",
+  "@settingsDefaultAppGroupAll": {"description": "Trailing label on a file type row when Huncrow is already the default editor for every extension in that group."},
+  "settingsDefaultAppGroupPartial": "{count}/{total}",
+  "@settingsDefaultAppGroupPartial": {
+    "description": "Trailing count on a file type row showing how many extensions in that group already open with Huncrow by default.",
+    "placeholders": {
+      "count": {"type": "int", "example": "2"},
+      "total": {"type": "int", "example": "3"}
+    }
+  },
+  "settingsDefaultAppStop": "Stop",
+  "@settingsDefaultAppStop": {"description": "Primary action button label while setting Huncrow as the default editor is in progress."},
+  "settingsDefaultAppStopped": "Stopped",
+  "@settingsDefaultAppStopped": {"description": "Status notice shown after the user stops setting the default editor."},
+  "settingsDefaultAppDeclined": "Stopped: you chose to keep the previous app in the system dialog.",
+  "@settingsDefaultAppDeclined": {"description": "Non-error status notice shown on macOS when setting the default editor stops because the user chose to keep the previous app in a system confirmation dialog."},
+  "settingsDefaultAppProgress": "Setting {done}/{total}…",
+  "@settingsDefaultAppProgress": {
+    "description": "Progress text shown while setting Huncrow as the default editor without per-type confirmation dialogs.",
+    "placeholders": {
+      "done": {"type": "int", "example": "3"},
+      "total": {"type": "int", "example": "10"}
+    }
+  },
+  "settingsDefaultAppProgressConfirm": "Setting {done}/{total}. Confirm in the system dialog…",
+  "@settingsDefaultAppProgressConfirm": {
+    "description": "Progress text shown on macOS while setting Huncrow as the default editor and waiting for per-type system confirmations.",
+    "placeholders": {
+      "done": {"type": "int", "example": "3"},
+      "total": {"type": "int", "example": "10"}
+    }
+  },
+  "settingsDefaultAppConfirmHint": "macOS asks for confirmation once per file type ({count, plural, one {# time total} other {# times total}}). Choosing to keep the previous app stops setting the remaining types.",
+  "@settingsDefaultAppConfirmHint": {
+    "description": "Hint shown on macOS when at least one file type group is selected, stating the total number of confirmation dialogs and what keeping the previous app does.",
+    "placeholders": {
+      "count": {"type": "int", "example": "4"}
+    }
+  },
+  "settingsDefaultAppFinderHint": "You can also select a file in Finder, press ⌘I, choose Huncrow under Open With, and click Change All.",
+  "@settingsDefaultAppFinderHint": {"description": "Alternative tip shown on macOS explaining how to change default file associations in Finder without per-type dialogs."},
   "gitRepoPin": "Pin Repository",
   "@gitRepoPin": {"description": "Button label and tooltip to pin the active Git repository in the Git panel so it stops following the active editor file."},
   "gitRepoUnpin": "Unpin Repository (Follow Active File)",
