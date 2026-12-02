@@ -13,6 +13,23 @@
     "download_description": "Download Huncrow {version}: native code editor without Electron. Signed DMG for macOS, installer or portable ZIP for Windows, .deb, .rpm or .tar.gz for Linux.",
     "notfound_title": "Page not found — Huncrow"
   },
+  "og": {
+    "eyebrow": "Native code editor",
+    "lead": "Pure Go with zero Electron and zero WebView: LSP, Git, terminal and Markdown preview in one light desktop app.",
+    "features": [
+      "LSP intelligence",
+      "Git graph",
+      "Terminal",
+      "Split editors",
+      "Markdown preview",
+      "17 themes"
+    ],
+    "stats": [
+      "~42 ms cold start",
+      "~80 MB memory",
+      "macOS · Windows · Linux"
+    ]
+  },
   "boot": {
     "label": "Waking native workbench…"
   },

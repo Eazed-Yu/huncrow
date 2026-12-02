@@ -13,6 +13,23 @@
     "download_description": "下载 Huncrow {version} 纯原生代码编辑器：提供 macOS 签名公证 DMG、Windows 安装包与便携 ZIP、Linux .deb / .rpm / .tar.gz。",
     "notfound_title": "页面未找到 — Huncrow"
   },
+  "og": {
+    "eyebrow": "纯原生代码编辑器",
+    "lead": "Go 纯原生渲染，零 Electron、零 WebView，把 LSP、Git、终端与 Markdown 预览装进一个轻巧的桌面应用。",
+    "features": [
+      "LSP 语言智能",
+      "Git 提交图谱",
+      "集成终端",
+      "分屏编辑",
+      "Markdown 预览",
+      "17 套配色主题"
+    ],
+    "stats": [
+      "约 42 ms 冷启动",
+      "约 80 MB 内存",
+      "macOS · Windows · Linux"
+    ]
+  },
   "boot": {
     "label": "正在唤醒原生工作台…"
   },

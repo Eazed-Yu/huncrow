@@ -8,8 +8,9 @@ Every page is rendered at build time from Jinja2 templates and the language cata
 
 | Path | Contents |
 | --- | --- |
-| `build.py` | Static generator: pages, favicons, OG images, sitemap, robots, `llms.txt`, `index.md` |
-| `og.py` | 1200×630 Open Graph cards drawn with Pillow |
+| `build.py` | Static generator: pages, favicons, sitemap, robots, `llms.txt`, `index.md`; copies the OG images |
+| `og.py` | Draws the 1200×630 Open Graph cards into `og/` with headless Chrome and the locally installed Source Han Sans |
+| `og/<lang>.png` | Committed Open Graph cards, also used as the README banners |
 | `templates/` | `base.html`, `home.html`, `download.html`, `_platforms.html`, `404.html`, `site.css` |
 | `static/site.js` | Zero-dependency client-side interaction & interactive Huncrow demo |
 | `i18n/*.json` | Language catalogs (`en.json`, `zh-Hans.json`, `zh-Hant.json`) |
@@ -30,8 +31,18 @@ Options:
 - `--out DIR`: output directory (default: `website/_site`)
 - `--release FILE`: saved GitHub release JSON instead of querying the GitHub API
 - `--strict`: fail if the GitHub release cannot be read
-- `--no-og`: skip drawing Open Graph images for faster local builds
 - `--serve [PORT]`: build for `http://127.0.0.1:PORT` (default `8000`) and serve locally
+
+## Open Graph images
+
+`og/en.png`, `og/zh-Hans.png` and `og/zh-Hant.png` are generated locally and committed; CI only copies them. Redraw them after changing the `og` or `meta.og_title` texts in `i18n/`, `resources/icon.png` or the `docs/editor*.webp` screenshots:
+
+```sh
+python3 website/og.py                  # all languages
+python3 website/og.py --lang zh-Hant   # one language; --keep-html keeps the card HTML
+```
+
+It needs Source Han Sans (思源黑体, Regular and Bold at least) installed on the machine and Google Chrome, Chromium or Edge (`CHROME=/path/to/browser` to override). It stops instead of falling back to another font.
 
 ## Languages
 

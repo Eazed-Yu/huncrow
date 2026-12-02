@@ -1,241 +1,256 @@
-"""Draws 1200x630 Open Graph cards for Huncrow in obsidian & brand amber (#F2A93B).
+#!/usr/bin/env python3
+"""Generates Huncrow's 1200×630 Open Graph images, one per website language,
+into website/og/<lang>.png. The PNGs are committed: build.py copies them into
+the site, and README.md / README_ZH.md show them as banners.
 
-Prefers Source Han Sans (cached in website/.cache/fonts and SHA-256 verified)
-and gracefully falls back to local system CJK/Latin fonts when offline.
+The card is an HTML page rendered by headless Chrome. Text is set in the
+locally installed Source Han Sans (思源黑体); the script stops if it is not
+installed rather than falling back to another font. Colors are Huncrow's dark
+palette (internal/theme/theme.go), icons are the repository's Lucide SVGs.
+
+Re-run after changing the "og" / "meta.og_title" texts in i18n/, the logo or
+the screenshots in docs/:
+
+    python3 website/og.py                    # every language
+    python3 website/og.py --lang zh-Hans     # one language
+    python3 website/og.py --keep-html        # also keep og/<lang>.html for inspection
+
+Needs Pillow (website/requirements.txt) and Google Chrome, Chromium or Edge
+(set CHROME=/path/to/browser if it is not found).
 """
 
 from __future__ import annotations
 
-import hashlib
+import argparse
+import html
+import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageFont
 
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent
+OUT = HERE / "og"
 W, H = 1200, 630
-S = 2  # draw at 2x then downsample for crisp edges
 
-FONT_COMMIT = "a4f7cf94edfb9d7ffbdfc4841de276358bd7e0f2"  # 2.005R
-FONT_SHA256 = {
-    "SourceHanSansCN-Bold.otf": "62383707c086a32f3afd5e293f34c7eff64c7fea31f579fdc6cbe34d920519a6",
-    "SourceHanSansCN-Regular.otf": "e2bc8a2e7f37474b774fff8db758681ece40bb6947a90d571bce9dd60671a8e4",
-    "SourceHanSansTW-Bold.otf": "a586990078d8fe4e97202e38fa3c2e0a61ce54009affdd9e2cfe59351ad3f5c7",
-    "SourceHanSansTW-Regular.otf": "5034bc32aa64bc93ce673fe05752724bb31fc6757c6bc1d23e925052c54fd2ac",
+# Website language -> (screenshot suffix in docs/, preferred Source Han Sans regions)
+LANGS = {
+    "en": ("", ("SC", "CN", "TC", "TW", "HK", "J", "K")),
+    "zh-Hans": ("-zh", ("SC", "CN", "TC", "TW", "HK", "J", "K")),
+    "zh-Hant": ("-zh", ("TC", "TW", "HK", "SC", "CN", "J", "K")),
 }
-CACHE = Path(__file__).resolve().parent / ".cache" / "fonts"
+WEIGHTS = ("Regular", "Medium", "Bold", "Heavy")
+FEATURE_ICONS = ("square-code", "git-branch", "terminal", "columns-2", "eye", "palette")
+STAT_ICONS = ("zap", "cpu", "monitor")
+ICON_DIRS = (HERE / "icons", REPO / "internal" / "icons" / "svg")
 
-# Huncrow dark tokens (internal/theme/theme.go)
-BG_TOP = (20, 21, 23)      # #141517
-BG_BOT = (15, 16, 18)      # #0f1012
-ELEV = (29, 31, 34)        # #1d1f22
-LINE = (37, 40, 44)        # #25282c
-BRAND = (242, 169, 59)     # #F2A93B
-ACCENT_TXT = (245, 185, 87)
-TEXT = (229, 227, 222)     # #e5e3de
-TEXT2 = (164, 161, 154)    # #a4a19a
-
-TOKEN = re.compile(r"[A-Za-z0-9À-ɏ][A-Za-z0-9À-ɏ.,'’&+/:@#%_\-]*|\s+|.", re.S)
-NO_LINE_START = set("，。、：；！？）」』》〉】,.;:!?)]}…·")
-
-SYSTEM_FONT_CANDIDATES = (
-    "/System/Library/Fonts/PingFang.ttc",
-    "/System/Library/Fonts/Hiragino Sans GB.ttc",
-    "/System/Library/Fonts/STHeiti Medium.ttc",
-    "/Library/Fonts/Arial Unicode.ttf",
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-)
+TITLE_WIDTH = 560  # px available to each headline line
+TITLE_SIZES = range(58, 39, -1)
 
 
-def sha256(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def fail(msg: str) -> None:
+    sys.exit(f"og.py: {msg}")
 
 
-def font_path(region: str, weight: str) -> Path | None:
-    name = f"SourceHanSans{region}-{weight}.otf"
-    want = FONT_SHA256.get(name)
-    path = CACHE / name
-    if want and path.exists() and sha256(path) == want:
-        return path
-    if want:
-        url = f"https://raw.githubusercontent.com/adobe-fonts/source-han-sans/{FONT_COMMIT}/SubsetOTF/{region}/{name}"
-        try:
-            CACHE.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as tmp:
-                with urllib.request.urlopen(url, timeout=15) as r:
-                    while chunk := r.read(1 << 20):
-                        tmp.write(chunk)
-            got = sha256(Path(tmp.name))
-            if got == want:
-                Path(tmp.name).replace(path)
-                return path
-            Path(tmp.name).unlink(missing_ok=True)
-        except (urllib.error.URLError, TimeoutError, OSError):
-            pass
-    for cand in SYSTEM_FONT_CANDIDATES:
-        p = Path(cand)
+# ---------------------------------------------------------------- fonts
+
+
+def font_dirs() -> list[Path]:
+    home = Path.home()
+    dirs = [home / "Library/Fonts", Path("/Library/Fonts"), Path("/System/Library/Fonts"),
+            home / ".local/share/fonts", home / ".fonts", Path("/usr/local/share/fonts"), Path("/usr/share/fonts")]
+    for var in ("WINDIR", "LOCALAPPDATA"):
+        if os.environ.get(var):
+            base = Path(os.environ[var])
+            dirs.append(base / "Fonts" if var == "WINDIR" else base / "Microsoft/Windows/Fonts")
+    return [d for d in dirs if d.is_dir()]
+
+
+FONT_NAME = re.compile(r"SourceHanSans(?P<region>[A-Z]{0,2})-(?P<weight>[A-Za-z]+)\.(otf|ttf|ttc|otc)$")
+
+
+def find_fonts(regions: tuple[str, ...]) -> dict[str, Path]:
+    """Installed Source Han Sans files by weight, preferring the given regions."""
+    found: dict[tuple[str, str], Path] = {}
+    for d in font_dirs():
+        for p in d.rglob("SourceHanSans*"):
+            m = FONT_NAME.match(p.name)
+            if m and m["weight"] in WEIGHTS:
+                found.setdefault((m["region"], m["weight"]), p)
+    fonts = {}
+    for weight in WEIGHTS:
+        for region in (*regions, ""):  # "" is the Pan-CJK SourceHanSans-*.ttc
+            if (region, weight) in found:
+                fonts[weight] = found[(region, weight)]
+                break
+    for weight in ("Regular", "Bold"):
+        if weight not in fonts:
+            fail(f"Source Han Sans (思源黑体) {weight} is not installed; searched {', '.join(map(str, font_dirs()))}")
+    fonts.setdefault("Medium", fonts["Regular"])
+    fonts.setdefault("Heavy", fonts["Bold"])
+    return fonts
+
+
+def font_faces(fonts: dict[str, Path]) -> str:
+    css = []
+    for weight, num in zip(WEIGHTS, (400, 500, 700, 900)):
+        css.append(f'@font-face{{font-family:"OG Sans";font-weight:{num};'
+                   f'src:url("{fonts[weight].as_uri()}")}}')
+    return "\n".join(css)
+
+
+def title_size(lines: list[str], bold: Path) -> int:
+    for size in TITLE_SIZES:
+        f = ImageFont.truetype(str(bold), size)
+        if all(f.getlength(line) <= TITLE_WIDTH for line in lines):
+            return size
+    return TITLE_SIZES[-1]
+
+
+# ---------------------------------------------------------------- card
+
+
+def icon(name: str) -> str:
+    for d in ICON_DIRS:
+        p = d / f"{name}.svg"
         if p.exists():
-            return p
-    return None
+            svg = re.sub(r"<!--.*?-->\s*", "", p.read_text("utf-8"), flags=re.S).strip()
+            svg = re.sub(r'\s(class|width|height)="[^"]*"', "", svg[: svg.index(">")]) + svg[svg.index(">"):]
+            return svg.replace("<svg", '<svg class="i" aria-hidden="true"', 1)
+    fail(f"no icon {name}.svg in {', '.join(map(str, ICON_DIRS))}")
+    return ""
 
 
-def load_font(region: str, weight: str, size: float) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    p = font_path(region, weight)
-    if p is not None:
+CSS = """
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1200px;height:630px;overflow:hidden}
+body{position:relative;font-family:"OG Sans",sans-serif;color:#e5e3de;-webkit-font-smoothing:antialiased;
+  background:
+    radial-gradient(640px 520px at 96% 4%,rgba(242,169,59,.24),transparent 70%),
+    radial-gradient(520px 420px at -6% 108%,rgba(242,169,59,.10),transparent 70%),
+    linear-gradient(160deg,#17181b 0%,#121315 45%,#0e0f11 100%)}
+body::before{content:"";position:absolute;inset:0;
+  background-image:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.2px);background-size:24px 24px;
+  -webkit-mask-image:linear-gradient(100deg,#000 0%,rgba(0,0,0,.35) 55%,transparent 80%)}
+.bar{position:absolute;left:0;top:0;width:100%;height:5px;background:linear-gradient(90deg,#F2A93B,rgba(242,169,59,.15) 70%,transparent)}
+.left{position:absolute;left:68px;top:54px;width:580px}
+.brand{display:flex;align-items:center;gap:16px}
+.brand img{width:68px;height:68px;filter:drop-shadow(0 8px 18px rgba(242,169,59,.28))}
+.name{font-size:38px;font-weight:900;letter-spacing:-.01em;line-height:1}
+.eyebrow{margin-top:9px;font-size:16px;font-weight:500;color:#f5b957;letter-spacing:.04em}
+h1{margin-top:36px;font-weight:900;line-height:1.2;letter-spacing:-.01em;white-space:nowrap}
+h1 span{display:block}
+h1 span:last-child{color:#f5b957}
+.lead{margin-top:16px;width:540px;word-break:keep-all;line-break:strict;font-size:19px;line-height:1.6;color:#a4a19a;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.feats{margin-top:26px;display:grid;grid-template-columns:repeat(3,auto);justify-content:start;column-gap:26px;row-gap:14px}
+.feat{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:500;white-space:nowrap}
+.feat .ic{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;
+  background:rgba(242,169,59,.13);border:1px solid rgba(242,169,59,.28);color:#f5b957}
+.i{width:18px;height:18px;stroke-width:2}
+.stats{position:absolute;left:68px;bottom:50px;display:flex;gap:10px}
+.stat{display:flex;align-items:center;gap:8px;height:38px;padding:0 15px;border-radius:19px;font-size:15px;font-weight:500;
+  color:#e5e3de;background:#1d1f22;border:1px solid #2c2f34;white-space:nowrap}
+.stat .i{width:16px;height:16px;color:#F2A93B}
+.shot{position:absolute;left:688px;top:118px;width:800px;transform:perspective(1600px) rotateY(-11deg) rotateX(3deg);
+  transform-origin:left center;filter:drop-shadow(0 30px 50px rgba(0,0,0,.6)) drop-shadow(0 0 1px rgba(255,255,255,.25))}
+.shot img{display:block;width:100%;border-radius:14px}
+.glow{position:absolute;left:660px;top:90px;width:620px;height:520px;border-radius:50%;
+  background:radial-gradient(closest-side,rgba(242,169,59,.20),transparent);filter:blur(20px)}
+"""
+
+
+def card(lang: str, t: dict, fonts: dict[str, Path]) -> str:
+    suffix, _ = LANGS[lang]
+    og, lines = t["og"], t["meta"]["og_title"]
+    if len(og["features"]) != len(FEATURE_ICONS) or len(og["stats"]) != len(STAT_ICONS):
+        fail(f"{lang}.json: og.features needs {len(FEATURE_ICONS)} items and og.stats {len(STAT_ICONS)}")
+    e = html.escape
+    feats = "".join(f'<div class="feat"><span class="ic">{icon(i)}</span>{e(x)}</div>'
+                    for i, x in zip(FEATURE_ICONS, og["features"]))
+    stats = "".join(f'<div class="stat">{icon(i)}{e(x)}</div>' for i, x in zip(STAT_ICONS, og["stats"]))
+    shot = REPO / "docs" / f"editor{suffix}.webp"
+    logo = REPO / "resources" / "icon.png"
+    for p in (shot, logo):
+        if not p.exists():
+            fail(f"missing {p.relative_to(REPO)}")
+    return f"""<!doctype html>
+<html lang="{lang}"><head><meta charset="utf-8"><style>{font_faces(fonts)}{CSS}</style></head>
+<body>
+<div class="bar"></div>
+<div class="glow"></div>
+<div class="shot"><img src="{shot.as_uri()}" alt=""></div>
+<div class="left">
+  <div class="brand"><img src="{logo.as_uri()}" alt=""><div><div class="name">Huncrow</div><div class="eyebrow">{e(og["eyebrow"])}</div></div></div>
+  <h1 style="font-size:{title_size(lines, fonts["Heavy"])}px">{"".join(f"<span>{e(x)}</span>" for x in lines)}</h1>
+  <p class="lead">{e(og["lead"])}</p>
+  <div class="feats">{feats}</div>
+</div>
+<div class="stats">{stats}</div>
+</body></html>
+"""
+
+
+# ---------------------------------------------------------------- render
+
+
+def chrome() -> str:
+    cands = [os.environ.get("CHROME", ""),
+             "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+             "/Applications/Chromium.app/Contents/MacOS/Chromium",
+             "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+             *(shutil.which(n) or "" for n in ("google-chrome", "google-chrome-stable", "chromium",
+                                               "chromium-browser", "chrome", "msedge"))]
+    for c in cands:
+        if c and Path(c).exists():
+            return c
+    fail("Google Chrome, Chromium or Edge not found; set CHROME=/path/to/browser")
+    return ""
+
+
+def render(page: Path, out: Path, browser: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        shot = Path(tmp) / "shot.png"
+        cmd = [browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+               "--allow-file-access-from-files", f"--user-data-dir={tmp}/profile",
+               "--force-device-scale-factor=1", f"--window-size={W},{H}", "--virtual-time-budget=5000",
+               f"--screenshot={shot}", page.as_uri()]
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        if not shot.exists():
+            fail(f"Chrome did not write a screenshot:\n{r.stderr.strip()}")
+        img = Image.open(shot).convert("RGB")
+        if img.size != (W, H):
+            img = img.crop((0, 0, W, H))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        img.save(out, "PNG", optimize=True)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lang", action="append", choices=list(LANGS), help="language to draw (repeatable; default all)")
+    ap.add_argument("--keep-html", action="store_true", help="keep og/<lang>.html next to the PNG")
+    args = ap.parse_args()
+
+    browser = chrome()
+    for lang in args.lang or LANGS:
+        t = json.loads((HERE / "i18n" / f"{lang}.json").read_text("utf-8"))
+        fonts = find_fonts(LANGS[lang][1])
+        page = OUT / f"{lang}.html"
+        OUT.mkdir(exist_ok=True)
+        page.write_text(card(lang, t, fonts), "utf-8")
         try:
-            return ImageFont.truetype(str(p), round(size * S))
-        except OSError:
-            pass
-    return ImageFont.load_default()
+            render(page, OUT / f"{lang}.png", browser)
+        finally:
+            if not args.keep_html:
+                page.unlink(missing_ok=True)
+        print(f"og/{lang}.png  ({', '.join(sorted({p.name for p in fonts.values()}))})")
 
 
-def wrap(text: str, f: ImageFont.ImageFont, width: float) -> list[str]:
-    lines, cur = [], ""
-    for tok in TOKEN.findall(text):
-        if not cur.strip() or tok in NO_LINE_START or f.getlength(cur + tok) <= width:
-            cur += tok
-        else:
-            lines.append(cur.rstrip())
-            cur = tok.lstrip()
-    if cur.strip():
-        lines.append(cur.rstrip())
-    return lines
-
-
-def clamp_lines(lines: list[str], f: ImageFont.ImageFont, width: float, n: int) -> list[str]:
-    if len(lines) <= n:
-        return lines
-    last = lines[n - 1]
-    while last and f.getlength(last + "…") > width:
-        last = last[:-1]
-    return lines[: n - 1] + [last.rstrip(" ,，、") + "…"]
-
-
-def render(out: Path, *, region: str, title: list[str], subtitle: str, tags: list[str],
-           logo: Path) -> None:
-    w, h = W * S, H * S
-    px = lambda v: round(v * S)
-
-    grad = Image.linear_gradient("L").resize((w, h))
-    img = Image.composite(
-        Image.new("RGBA", (w, h), BG_BOT + (255,)),
-        Image.new("RGBA", (w, h), BG_TOP + (255,)),
-        grad,
-    )
-
-    # Subtle warm amber radial aura behind the mock editor
-    aura = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ad = ImageDraw.Draw(aura)
-    ad.ellipse((px(580), px(-80), px(1320), px(580)), fill=BRAND + (48,))
-    ad.ellipse((px(-120), px(260), px(460), px(780)), fill=BRAND + (22,))
-    img.alpha_composite(aura.filter(ImageFilter.GaussianBlur(px(90))))
-
-    # Stylized native workbench preview bleeding off the right/bottom edge
-    sx, sy, sw, sh = px(660), px(112), px(620), px(580)
-    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle((sx, sy + px(16), sx + sw, sy + sh + px(16)), px(18), fill=(0, 0, 0, 140))
-    img.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(px(26))))
-
-    panel = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    pd = ImageDraw.Draw(panel)
-    pd.rounded_rectangle((sx, sy, sx + sw, sy + sh), px(16), fill=BG_TOP + (255,), outline=LINE + (255,), width=px(1.5))
-    # Title bar
-    pd.rounded_rectangle((sx, sy, sx + sw, sy + px(42)), px(16), fill=BG_BOT + (255,))
-    pd.rectangle((sx, sy + px(26), sx + sw, sy + px(42)), fill=BG_BOT + (255,))
-    pd.line((sx, sy + px(42), sx + sw, sy + px(42)), fill=LINE + (255,), width=px(1))
-    # Traffic lights
-    for i, col in enumerate(((255, 95, 87), (254, 188, 46), (40, 200, 64))):
-        cx = sx + px(22 + i * 18)
-        cy = sy + px(21)
-        pd.ellipse((cx - px(5), cy - px(5), cx + px(5), cy + px(5)), fill=col + (255,))
-    # Omnibar pill
-    pd.rounded_rectangle((sx + px(170), sy + px(10), sx + px(450), sy + px(32)), px(7), fill=BG_TOP + (255,), outline=LINE + (255,), width=px(1))
-    # Left rail + sidebar
-    pd.rectangle((sx + px(1), sy + px(43), sx + px(40), sy + sh), fill=BG_BOT + (255,))
-    pd.line((sx + px(40), sy + px(43), sx + px(40), sy + sh), fill=LINE + (255,), width=px(1))
-    # Active rail icon indicator
-    pd.rounded_rectangle((sx + px(12), sy + px(58), sx + px(28), sy + px(74)), px(4), fill=BRAND + (230,))
-    # Code lines with Huncrow dark syntax colors
-    code_lines = [
-        [(90, (240, 168, 72)), (140, (124, 183, 255)), (110, (95, 208, 192))],
-        [(60, (107, 110, 117)), (210, (107, 110, 117))],
-        [(70, (240, 168, 72)), (120, (229, 227, 222)), (150, (165, 214, 138))],
-        [(110, (124, 183, 255)), (90, (243, 139, 122)), (130, (165, 214, 138))],
-        [(55, (240, 168, 72)), (170, (95, 208, 192)), (80, (229, 227, 222))],
-        [(130, (165, 214, 138)), (110, (124, 183, 255))],
-        [(85, (240, 168, 72)), (160, (229, 227, 222)), (95, (243, 139, 122))],
-        [(140, (124, 183, 255)), (180, (165, 214, 138))],
-        [(65, (107, 110, 117)), (195, (107, 110, 117))],
-        [(95, (240, 168, 72)), (130, (95, 208, 192)), (120, (229, 227, 222))],
-    ]
-    # Current line highlight
-    pd.rectangle((sx + px(42), sy + px(138), sx + sw - px(2), sy + px(168)), fill=(242, 169, 59, 24))
-    pd.rectangle((sx + px(42), sy + px(138), sx + px(45), sy + px(168)), fill=BRAND + (255,))
-    for idx, segs in enumerate(code_lines):
-        ly = sy + px(78 + idx * 32)
-        lx = sx + px(68)
-        # Line number
-        pd.rounded_rectangle((sx + px(48), ly + px(3), sx + px(60), ly + px(9)), px(2), fill=(111, 108, 102, 160))
-        for seg_w, col in segs:
-            pd.rounded_rectangle((lx, ly, lx + px(seg_w), ly + px(11)), px(4), fill=col + (225,))
-            lx += px(seg_w + 14)
-    img.alpha_composite(panel)
-
-    draw = ImageDraw.Draw(img)
-    x, text_w = px(68), px(540)
-
-    # Logo and name
-    mark = Image.open(logo).convert("RGBA").resize((px(80), px(80)), Image.LANCZOS)
-    img.alpha_composite(mark, (x - px(4), px(58)))
-    draw.text((x + px(90), px(98)), "Huncrow", font=load_font(region, "Bold", 40), fill=TEXT, anchor="lm")
-
-    # Title
-    tf = load_font(region, "Bold", 54)
-    for size in range(60, 40, -2):
-        cand = load_font(region, "Bold", size)
-        if all(cand.getlength(part) <= text_w for part in title):
-            tf = cand
-            lines = title
-            break
-    else:
-        lines = clamp_lines([line for part in title for line in wrap(part, tf, text_w)], tf, text_w, 3)
-
-    y = px(188)
-    step = round(getattr(tf, "size", px(54)) * 1.22)
-    for i, line in enumerate(lines):
-        fill_col = ACCENT_TXT if i == len(lines) - 1 else TEXT
-        draw.text((x, y), line, font=tf, fill=fill_col, anchor="la")
-        y += step
-
-    # Subtitle
-    sf = load_font(region, "Regular", 23)
-    y += px(24)
-    for line in clamp_lines(wrap(subtitle, sf, text_w), sf, text_w, 3):
-        draw.text((x, y), line, font=sf, fill=TEXT2, anchor="la")
-        y += round(getattr(sf, "size", px(23)) * 1.52)
-
-    # Tags along bottom
-    tag_font = load_font(region, "Regular", 19)
-    tx, ty, th = x, px(H - 64 - 42), px(42)
-    pills = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    ppd = ImageDraw.Draw(pills)
-    for tag in tags:
-        tw = round(tag_font.getlength(tag)) + px(34)
-        if tx + tw > x + px(560):
-            break
-        ppd.rounded_rectangle((tx, ty, tx + tw, ty + th), th // 2,
-                              fill=BRAND + (34,), outline=BRAND + (120,), width=px(1.5))
-        ppd.text((tx + tw // 2, ty + th // 2), tag, font=tag_font, fill=ACCENT_TXT, anchor="mm")
-        tx += tw + px(10)
-    img.alpha_composite(pills)
-
-    out.parent.mkdir(parents=True, exist_ok=True)
-    img.resize((W, H), Image.LANCZOS).convert("RGB").save(out, "PNG", optimize=True)
+if __name__ == "__main__":
+    main()

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Builds the Huncrow website: static HTML rendered with Jinja2 for every
 page in every language of i18n/ (matching Huncrow's built-in locales), with
-latest GitHub release assets, Open Graph images, sitemap, robots.txt and
-llms.txt.
+latest GitHub release assets, the Open Graph images from og/ (drawn by
+og.py), sitemap, robots.txt and llms.txt.
 
     python3 website/build.py                         # into website/_site
     python3 website/build.py --serve                 # build for localhost, then serve
@@ -35,8 +35,6 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 from PIL import Image
 
-import og
-
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 REPOSITORY = "Licoy/huncrow"
@@ -52,15 +50,14 @@ class Lang:
     prefix: str  # URL directory; "" for the default language
     hreflang: tuple[str, ...]
     og_locale: str
-    font: str  # Source Han Sans region
     shots: str  # suffix of the docs/<name><shots>.webp screenshots in this language
 
 
 # Matches Huncrow's built-in locales/ catalogs: en, zh-Hans, zh-Hant.
 LANGS = [
-    Lang("en", "", ("en",), "en_US", "CN", ""),
-    Lang("zh-Hans", "zh-hans", ("zh-Hans", "zh-CN", "zh-SG"), "zh_CN", "CN", "-zh"),
-    Lang("zh-Hant", "zh-hant", ("zh-Hant", "zh-TW", "zh-HK"), "zh_TW", "TW", "-zh"),
+    Lang("en", "", ("en",), "en_US", ""),
+    Lang("zh-Hans", "zh-hans", ("zh-Hans", "zh-CN", "zh-SG"), "zh_CN", "-zh"),
+    Lang("zh-Hant", "zh-hant", ("zh-Hant", "zh-TW", "zh-HK"), "zh_TW", "-zh"),
 ]
 DEFAULT = LANGS[0]
 
@@ -113,6 +110,7 @@ SHOTS = {
     "diff": "diff-viewer",
 }
 SHOT_WIDTHS = (960, 1600, 2400)
+OG_W, OG_H = 1200, 630  # og/<lang>.png, drawn by og.py
 PLATFORM_ICONS = {"macos": "apple", "windows": "windows", "linux": "linux"}
 
 # Built-in color themes from internal/colortheme/builtins.go & builtins_palettes.go
@@ -455,13 +453,12 @@ def build_screenshots(out: Path) -> dict:
 
 
 class Site:
-    def __init__(self, base_url: str, out: Path, release: dict, cats: dict, og_images: bool):
+    def __init__(self, base_url: str, out: Path, release: dict, cats: dict):
         self.base_url = base_url.rstrip("/")
         self.base_path = urlsplit(self.base_url).path.rstrip("/")
         self.out = out
         self.release = release
         self.cats = cats
-        self.og_images = og_images
         self.lastmod = last_modified(release)
         self.size_range = size_range(release)
         self.verify = [
@@ -530,29 +527,18 @@ class Site:
         (self.out / ".nojekyll").write_text("")
 
     def build_og(self) -> dict:
+        """Copies the committed og/<lang>.png cards (python3 website/og.py redraws them)."""
         images = {}
         (self.out / "og").mkdir()
-        logo = REPO / "resources" / "icon.png"
         for lang in LANGS:
-            t = self.cats[lang.code]
-            v = self.values(lang)
-            platforms = " · ".join(t["download"]["platforms"][p]["name"] for p in PLATFORMS)
-            specs = {
-                "home": (t["meta"]["og_title"], t["meta"]["description"]),
-                "download": ([t["download"]["title"]], fill(t["download"]["version"], **v)),
-            }
-            for kind, (title, sub) in specs.items():
-                rel = f"og/{kind}-{lang.code}.png"
-                if self.og_images:
-                    og.render(
-                        self.out / rel,
-                        region=lang.font,
-                        title=title,
-                        subtitle=sub,
-                        tags=[platforms, t["glance"]["rows"][2][1], f"v{v['version']}"],
-                        logo=logo,
-                    )
-                images[(lang.code, kind)] = self.abs(self.file(rel))
+            src = HERE / "og" / f"{lang.code}.png"
+            if not src.exists():
+                fail(f"missing og/{src.name}; run python3 website/og.py")
+            with Image.open(src) as img:
+                if img.size != (OG_W, OG_H):
+                    fail(f"og/{src.name} is {img.size[0]}x{img.size[1]}, expected {OG_W}x{OG_H}")
+            shutil.copyfile(src, self.out / "og" / src.name)
+            images[lang.code] = self.abs(self.file(f"og/{src.name}"))
         return images
 
     def alternates(self, page: Page) -> list[dict]:
@@ -610,7 +596,7 @@ class Site:
             "canonical": self.abs(path), "alternates": self.alternates(page),
             "url": lambda key, l=lang: self.path(key, l), "file": self.file,
             "lang_url": lambda l, p=page: self.path(p, l),
-            "og_image": self.og[(lang.code, "home" if page.key == "home" else "download")],
+            "og_image": self.og[lang.code],
             "og_locales": [l.og_locale for l in LANGS if l != lang],
             "css": self.css, "js": self.js, "shots": self.shots[lang.shots], "verify": self.verify,
             "markdown": self.file(f"{lang.prefix + '/' if lang.prefix else ''}index.md") if page.key == "home" else None,
@@ -633,7 +619,7 @@ class Site:
             t=t, lang=lang, langs=LANGS, cats=self.cats, page=Page("404", "", "404.html"), v=self.values(),
             release=self.release, title=t["meta"]["notfound_title"], description=t["notfound"]["text"],
             canonical=None, alternates=[], url=lambda key, l=lang: self.path(key, l), file=self.file,
-            lang_url=lambda l: self.path("home", l), og_image=self.og[(lang.code, "home")], og_locales=[],
+            lang_url=lambda l: self.path("home", l), og_image=self.og[lang.code], og_locales=[],
             css=self.css, js=self.js, verify=[], markdown=None, jsonld=None,
             site_data=self.site_data(lang, page), notfound=Markup(script_json(notfound)),
         )
@@ -681,8 +667,7 @@ class Site:
              "inLanguage": lang.code, "isPartOf": {"@id": f"{root}#website"}, "about": {"@id": f"{root}#software"},
              "dateModified": self.lastmod.isoformat(),
              "primaryImageOfPage": {"@type": "ImageObject",
-                                    "url": self.og[(lang.code, "home" if page.key == "home" else "download")],
-                                    "width": og.W, "height": og.H}},
+                                    "url": self.og[lang.code], "width": OG_W, "height": OG_H}},
         ]
         if page.key == "home":
             graph.append({
@@ -869,7 +854,6 @@ def main() -> None:
     ap.add_argument("--out", default=str(HERE / "_site"), help="output directory")
     ap.add_argument("--release", help="GitHub release JSON to use instead of fetching the latest")
     ap.add_argument("--strict", action="store_true", help="fail instead of falling back when the release can't be read")
-    ap.add_argument("--no-og", action="store_true", help="skip drawing Open Graph images")
     ap.add_argument("--serve", nargs="?", const=8000, type=int, metavar="PORT",
                     help="build for http://127.0.0.1:PORT and serve it")
     args = ap.parse_args()
@@ -878,7 +862,7 @@ def main() -> None:
     if not re.fullmatch(r"https?://[^/\s]+(/[^\s]*)?", base_url):
         fail(f"--base-url must be an absolute http(s) URL, not {base_url!r}")
     out = Path(args.out).resolve()
-    site = Site(base_url, out, read_release(args.release, args.strict), load_catalogs(), not args.no_og)
+    site = Site(base_url, out, read_release(args.release, args.strict), load_catalogs())
     site.build()
     pages = len(LANGS) * len(PAGES)
     print(f"Built {pages} pages in {len(LANGS)} languages for {site.base_url} into {out} (release {site.release['tag']})")

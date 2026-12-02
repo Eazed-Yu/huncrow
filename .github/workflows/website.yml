@@ -50,12 +50,6 @@ jobs:
           cache: pip
           cache-dependency-path: website/requirements.txt
 
-      # Source Han Sans subsets for OG images, pinned and checked by og.py.
-      - uses: actions/cache@v6
-        with:
-          path: website/.cache/fonts
-          key: og-fonts-${{ hashFiles('website/og.py') }}
-
       - run: pip install -r website/requirements.txt
 
       - id: pages
