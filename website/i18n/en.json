@@ -404,6 +404,10 @@
       {
         "q": "Which platforms and languages are supported?",
         "a": "Huncrow runs natively on macOS 13+ (Apple Silicon & Intel), Windows (x64 & Arm64) and Linux (x64 & Arm64). English, Simplified Chinese and Traditional Chinese are built in, and you can drop in external JSON language packs."
+      },
+      {
+        "q": "Is Huncrow free and open source?",
+        "a": "Yes. Huncrow is free to download and use, and its full source code is published on GitHub under the GNU Affero General Public License v3.0 (AGPL-3.0)."
       }
     ]
   },
@@ -418,6 +422,7 @@
     "release_notes": "Release notes",
     "source": "Source on GitHub",
     "issues": "Issues",
+    "license": "License (AGPL-3.0)",
     "copyright": "© {year} Huncrow · Crafted by Licoy"
   },
   "copy": {

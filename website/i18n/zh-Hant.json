@@ -404,6 +404,10 @@
       {
         "q": "支援哪些作業系統與語言？",
         "a": "原生支援 macOS 13+（Apple Silicon 與 Intel）、Windows（x64 與 Arm64）以及 Linux（x64 與 Arm64）。預設內建繁體中文、简体中文與 English，亦可載入外部 JSON 語言包。"
+      },
+      {
+        "q": "Huncrow 是免費開源的嗎？",
+        "a": "是的。Huncrow 可免費下載與使用，完整原始碼以 GNU Affero General Public License v3.0（AGPL-3.0）在 GitHub 上開源。"
       }
     ]
   },
@@ -418,6 +422,7 @@
     "release_notes": "更新日誌",
     "source": "GitHub 原始碼",
     "issues": "問題回報",
+    "license": "開源授權（AGPL-3.0）",
     "copyright": "© {year} Huncrow · Licoy 出品"
   },
   "copy": {

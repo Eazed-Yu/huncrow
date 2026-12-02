@@ -41,6 +41,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 REPOSITORY = "Licoy/huncrow"
 GITHUB = f"https://github.com/{REPOSITORY}"
+LICENSE_URL = f"{GITHUB}/blob/main/LICENSE"
 AUTHOR = "https://github.com/Licoy"
 DEFAULT_BASE_URL = "https://licoy.github.io/huncrow"
 
@@ -451,6 +452,7 @@ class Site:
             icon=lambda name: Markup(icon_svg(name)),
             file_icon=lambda name: Markup(file_icon_svg(name)),
             github=GITHUB,
+            license_url=LICENSE_URL,
             platforms=PLATFORMS,
             platform_icons=PLATFORM_ICONS,
             format_size=format_size,
@@ -628,6 +630,7 @@ class Site:
             "releaseNotes": self.release["url"],
             "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
             "isAccessibleForFree": True,
+            "license": LICENSE_URL,
             "image": self.abs(self.file("icon-512.png")),
             "featureList": [f"{f['title']}: {f['text']}" for f in t["features"]["items"]],
             "inLanguage": [l.code for l in LANGS],
@@ -789,6 +792,7 @@ class Site:
         out.append(f"- [SHA256SUMS]({a['sha256sums']['url']})")
         out.append("\n## Project\n")
         out.append(f"- [Source code on GitHub]({GITHUB})")
+        out.append(f"- [License: GNU AGPL v3.0]({LICENSE_URL})")
         out.append(f"- [Full description in Markdown]({self.abs(self.file('llms-full.txt'))})")
         return "\n".join(out) + "\n"
 
