@@ -5132,13 +5132,13 @@ func (msgs Messages) SettingLspServers() string {
 	return Catalog.Format(msgs.locale, "settingLspServers", nil)
 }
 
-// SettingLspServersHint says "The command of each language's server."
+// SettingLspServersHint says "Change built-in server commands and arguments, or add custom language servers."
 // in the language the app shows.
 //
 // The description of a setting on the settings page.
 func SettingLspServersHint() string { return In(i18n.Locale()).SettingLspServersHint() }
 
-// SettingLspServersHint says "The command of each language's server."
+// SettingLspServersHint says "Change built-in server commands and arguments, or add custom language servers."
 // in the language of msgs.
 //
 // The description of a setting on the settings page.
@@ -7580,6 +7580,688 @@ func (msgs Messages) LspStatusVersion(version string) string {
 	return Catalog.Format(msgs.locale, "lspStatusVersion", map[string]any{"version": version})
 }
 
+// LspServerAdd says "Add Language Server"
+// in the language the app shows.
+//
+// Button and form title for adding a custom language server.
+func LspServerAdd() string { return In(i18n.Locale()).LspServerAdd() }
+
+// LspServerAdd says "Add Language Server"
+// in the language of msgs.
+//
+// Button and form title for adding a custom language server.
+func (msgs Messages) LspServerAdd() string {
+	return Catalog.Format(msgs.locale, "lspServerAdd", nil)
+}
+
+// LspServerEdit says "Edit {name}"
+// in the language the app shows.
+//
+// Server row action and editor title.
+func LspServerEdit(name string) string { return In(i18n.Locale()).LspServerEdit(name) }
+
+// LspServerEdit says "Edit {name}"
+// in the language of msgs.
+//
+// Server row action and editor title.
+func (msgs Messages) LspServerEdit(name string) string {
+	return Catalog.Format(msgs.locale, "lspServerEdit", map[string]any{"name": name})
+}
+
+// LspServerEnable says "Enable {name}"
+// in the language the app shows.
+//
+// Accessible label for the switch enabling a server.
+func LspServerEnable(name string) string { return In(i18n.Locale()).LspServerEnable(name) }
+
+// LspServerEnable says "Enable {name}"
+// in the language of msgs.
+//
+// Accessible label for the switch enabling a server.
+func (msgs Messages) LspServerEnable(name string) string {
+	return Catalog.Format(msgs.locale, "lspServerEnable", map[string]any{"name": name})
+}
+
+// LspServerReset says "Restore Defaults"
+// in the language the app shows.
+//
+// Action clearing an override of a built-in server.
+func LspServerReset() string { return In(i18n.Locale()).LspServerReset() }
+
+// LspServerReset says "Restore Defaults"
+// in the language of msgs.
+//
+// Action clearing an override of a built-in server.
+func (msgs Messages) LspServerReset() string {
+	return Catalog.Format(msgs.locale, "lspServerReset", nil)
+}
+
+// LspServerDeleteConfirm says "Delete {name}?"
+// in the language the app shows.
+//
+// Confirmation before deleting a custom language server.
+func LspServerDeleteConfirm(name string) string {
+	return In(i18n.Locale()).LspServerDeleteConfirm(name)
+}
+
+// LspServerDeleteConfirm says "Delete {name}?"
+// in the language of msgs.
+//
+// Confirmation before deleting a custom language server.
+func (msgs Messages) LspServerDeleteConfirm(name string) string {
+	return Catalog.Format(msgs.locale, "lspServerDeleteConfirm", map[string]any{"name": name})
+}
+
+// LspServerModified says "Modified"
+// in the language the app shows.
+//
+// Secondary text marking an overridden built-in language server.
+func LspServerModified() string { return In(i18n.Locale()).LspServerModified() }
+
+// LspServerModified says "Modified"
+// in the language of msgs.
+//
+// Secondary text marking an overridden built-in language server.
+func (msgs Messages) LspServerModified() string {
+	return Catalog.Format(msgs.locale, "lspServerModified", nil)
+}
+
+// LspServerCustom says "Custom"
+// in the language the app shows.
+//
+// Secondary text marking a custom language server.
+func LspServerCustom() string { return In(i18n.Locale()).LspServerCustom() }
+
+// LspServerCustom says "Custom"
+// in the language of msgs.
+//
+// Secondary text marking a custom language server.
+func (msgs Messages) LspServerCustom() string {
+	return Catalog.Format(msgs.locale, "lspServerCustom", nil)
+}
+
+// LspServerSummary says "{languages} · {fileTypes}"
+// in the language the app shows.
+//
+// Summary of a server's language IDs and file types.
+func LspServerSummary(languages string, fileTypes string) string {
+	return In(i18n.Locale()).LspServerSummary(languages, fileTypes)
+}
+
+// LspServerSummary says "{languages} · {fileTypes}"
+// in the language of msgs.
+//
+// Summary of a server's language IDs and file types.
+func (msgs Messages) LspServerSummary(languages string, fileTypes string) string {
+	return Catalog.Format(msgs.locale, "lspServerSummary", map[string]any{"languages": languages, "fileTypes": fileTypes})
+}
+
+// LspServerDisabled says "Disabled"
+// in the language the app shows.
+//
+// Settings status for a disabled server.
+func LspServerDisabled() string { return In(i18n.Locale()).LspServerDisabled() }
+
+// LspServerDisabled says "Disabled"
+// in the language of msgs.
+//
+// Settings status for a disabled server.
+func (msgs Messages) LspServerDisabled() string {
+	return Catalog.Format(msgs.locale, "lspServerDisabled", nil)
+}
+
+// LspServerNoCommand says "Command not configured"
+// in the language the app shows.
+//
+// Settings status for a custom server without a command.
+func LspServerNoCommand() string { return In(i18n.Locale()).LspServerNoCommand() }
+
+// LspServerNoCommand says "Command not configured"
+// in the language of msgs.
+//
+// Settings status for a custom server without a command.
+func (msgs Messages) LspServerNoCommand() string {
+	return Catalog.Format(msgs.locale, "lspServerNoCommand", nil)
+}
+
+// LspServerRunning says "Running"
+// in the language the app shows.
+//
+// Settings status for a ready server.
+func LspServerRunning() string { return In(i18n.Locale()).LspServerRunning() }
+
+// LspServerRunning says "Running"
+// in the language of msgs.
+//
+// Settings status for a ready server.
+func (msgs Messages) LspServerRunning() string {
+	return Catalog.Format(msgs.locale, "lspServerRunning", nil)
+}
+
+// LspServerStarting says "Starting"
+// in the language the app shows.
+//
+// Settings status for a server being started.
+func LspServerStarting() string { return In(i18n.Locale()).LspServerStarting() }
+
+// LspServerStarting says "Starting"
+// in the language of msgs.
+//
+// Settings status for a server being started.
+func (msgs Messages) LspServerStarting() string {
+	return Catalog.Format(msgs.locale, "lspServerStarting", nil)
+}
+
+// LspServerMissing says "Not installed"
+// in the language the app shows.
+//
+// Settings status for a server whose executable is missing.
+func LspServerMissing() string { return In(i18n.Locale()).LspServerMissing() }
+
+// LspServerMissing says "Not installed"
+// in the language of msgs.
+//
+// Settings status for a server whose executable is missing.
+func (msgs Messages) LspServerMissing() string {
+	return Catalog.Format(msgs.locale, "lspServerMissing", nil)
+}
+
+// LspServerCrashed says "Crashed"
+// in the language the app shows.
+//
+// Settings status for a crashed server.
+func LspServerCrashed() string { return In(i18n.Locale()).LspServerCrashed() }
+
+// LspServerCrashed says "Crashed"
+// in the language of msgs.
+//
+// Settings status for a crashed server.
+func (msgs Messages) LspServerCrashed() string {
+	return Catalog.Format(msgs.locale, "lspServerCrashed", nil)
+}
+
+// LspServerStopped says "Not started"
+// in the language the app shows.
+//
+// Settings status for a server yet to start.
+func LspServerStopped() string { return In(i18n.Locale()).LspServerStopped() }
+
+// LspServerStopped says "Not started"
+// in the language of msgs.
+//
+// Settings status for a server yet to start.
+func (msgs Messages) LspServerStopped() string {
+	return Catalog.Format(msgs.locale, "lspServerStopped", nil)
+}
+
+// LspServerName says "Name"
+// in the language the app shows.
+//
+// Label of the name input for a custom language server.
+func LspServerName() string { return In(i18n.Locale()).LspServerName() }
+
+// LspServerName says "Name"
+// in the language of msgs.
+//
+// Label of the name input for a custom language server.
+func (msgs Messages) LspServerName() string {
+	return Catalog.Format(msgs.locale, "lspServerName", nil)
+}
+
+// LspServerCommand says "Command"
+// in the language the app shows.
+//
+// Label of the language server executable and arguments input.
+func LspServerCommand() string { return In(i18n.Locale()).LspServerCommand() }
+
+// LspServerCommand says "Command"
+// in the language of msgs.
+//
+// Label of the language server executable and arguments input.
+func (msgs Messages) LspServerCommand() string {
+	return Catalog.Format(msgs.locale, "lspServerCommand", nil)
+}
+
+// LspServerLanguages says "Language IDs"
+// in the language the app shows.
+//
+// Label of the language server language IDs field.
+func LspServerLanguages() string { return In(i18n.Locale()).LspServerLanguages() }
+
+// LspServerLanguages says "Language IDs"
+// in the language of msgs.
+//
+// Label of the language server language IDs field.
+func (msgs Messages) LspServerLanguages() string {
+	return Catalog.Format(msgs.locale, "lspServerLanguages", nil)
+}
+
+// LspServerLanguagesPlaceholder says "Defaults to the server name"
+// in the language the app shows.
+//
+// Placeholder for a custom server's language IDs.
+func LspServerLanguagesPlaceholder() string { return In(i18n.Locale()).LspServerLanguagesPlaceholder() }
+
+// LspServerLanguagesPlaceholder says "Defaults to the server name"
+// in the language of msgs.
+//
+// Placeholder for a custom server's language IDs.
+func (msgs Messages) LspServerLanguagesPlaceholder() string {
+	return Catalog.Format(msgs.locale, "lspServerLanguagesPlaceholder", nil)
+}
+
+// LspServerFileTypes says "File Types"
+// in the language the app shows.
+//
+// Label of the language server file types field.
+func LspServerFileTypes() string { return In(i18n.Locale()).LspServerFileTypes() }
+
+// LspServerFileTypes says "File Types"
+// in the language of msgs.
+//
+// Label of the language server file types field.
+func (msgs Messages) LspServerFileTypes() string {
+	return Catalog.Format(msgs.locale, "lspServerFileTypes", nil)
+}
+
+// LspServerFileTypesPlaceholder says "e.g. .lua, Dockerfile"
+// in the language the app shows.
+//
+// Examples of a filename or single extension in the file types field.
+func LspServerFileTypesPlaceholder() string { return In(i18n.Locale()).LspServerFileTypesPlaceholder() }
+
+// LspServerFileTypesPlaceholder says "e.g. .lua, Dockerfile"
+// in the language of msgs.
+//
+// Examples of a filename or single extension in the file types field.
+func (msgs Messages) LspServerFileTypesPlaceholder() string {
+	return Catalog.Format(msgs.locale, "lspServerFileTypesPlaceholder", nil)
+}
+
+// LspServerDefaultFileTypes says "Default file types: {fileTypes}. Add more above."
+// in the language the app shows.
+//
+// Shows the built-in file type mappings which the field extends.
+func LspServerDefaultFileTypes(fileTypes string) string {
+	return In(i18n.Locale()).LspServerDefaultFileTypes(fileTypes)
+}
+
+// LspServerDefaultFileTypes says "Default file types: {fileTypes}. Add more above."
+// in the language of msgs.
+//
+// Shows the built-in file type mappings which the field extends.
+func (msgs Messages) LspServerDefaultFileTypes(fileTypes string) string {
+	return Catalog.Format(msgs.locale, "lspServerDefaultFileTypes", map[string]any{"fileTypes": fileTypes})
+}
+
+// LspServerEnabled says "Enabled"
+// in the language the app shows.
+//
+// Label of the checkbox enabling the language server.
+func LspServerEnabled() string { return In(i18n.Locale()).LspServerEnabled() }
+
+// LspServerEnabled says "Enabled"
+// in the language of msgs.
+//
+// Label of the checkbox enabling the language server.
+func (msgs Messages) LspServerEnabled() string {
+	return Catalog.Format(msgs.locale, "lspServerEnabled", nil)
+}
+
+// LspServerAdvanced says "Advanced"
+// in the language the app shows.
+//
+// Heading toggling the language server's advanced settings.
+func LspServerAdvanced() string { return In(i18n.Locale()).LspServerAdvanced() }
+
+// LspServerAdvanced says "Advanced"
+// in the language of msgs.
+//
+// Heading toggling the language server's advanced settings.
+func (msgs Messages) LspServerAdvanced() string {
+	return Catalog.Format(msgs.locale, "lspServerAdvanced", nil)
+}
+
+// LspServerRootMarkers says "Root Markers"
+// in the language the app shows.
+//
+// Label of the workspace root markers field.
+func LspServerRootMarkers() string { return In(i18n.Locale()).LspServerRootMarkers() }
+
+// LspServerRootMarkers says "Root Markers"
+// in the language of msgs.
+//
+// Label of the workspace root markers field.
+func (msgs Messages) LspServerRootMarkers() string {
+	return Catalog.Format(msgs.locale, "lspServerRootMarkers", nil)
+}
+
+// LspServerRootMarkersHint says "Names of files or folders that identify a project root."
+// in the language the app shows.
+//
+// Help text for the workspace root markers field.
+func LspServerRootMarkersHint() string { return In(i18n.Locale()).LspServerRootMarkersHint() }
+
+// LspServerRootMarkersHint says "Names of files or folders that identify a project root."
+// in the language of msgs.
+//
+// Help text for the workspace root markers field.
+func (msgs Messages) LspServerRootMarkersHint() string {
+	return Catalog.Format(msgs.locale, "lspServerRootMarkersHint", nil)
+}
+
+// LspServerEnv says "Environment Variables"
+// in the language the app shows.
+//
+// Label of the language server's environment variable field.
+func LspServerEnv() string { return In(i18n.Locale()).LspServerEnv() }
+
+// LspServerEnv says "Environment Variables"
+// in the language of msgs.
+//
+// Label of the language server's environment variable field.
+func (msgs Messages) LspServerEnv() string {
+	return Catalog.Format(msgs.locale, "lspServerEnv", nil)
+}
+
+// LspServerEnvHint says "Enter one KEY=VALUE pair per line."
+// in the language the app shows.
+//
+// Help text for entering the language server's environment variables.
+func LspServerEnvHint() string { return In(i18n.Locale()).LspServerEnvHint() }
+
+// LspServerEnvHint says "Enter one KEY=VALUE pair per line."
+// in the language of msgs.
+//
+// Help text for entering the language server's environment variables.
+func (msgs Messages) LspServerEnvHint() string {
+	return Catalog.Format(msgs.locale, "lspServerEnvHint", nil)
+}
+
+// LspServerEnvLegacy says "Some existing entries cannot be edited one per line. Edit them in settings.json."
+// in the language the app shows.
+//
+// Help text for environment values that cannot be represented as single
+// lines.
+func LspServerEnvLegacy() string { return In(i18n.Locale()).LspServerEnvLegacy() }
+
+// LspServerEnvLegacy says "Some existing entries cannot be edited one per line. Edit them in settings.json."
+// in the language of msgs.
+//
+// Help text for environment values that cannot be represented as single
+// lines.
+func (msgs Messages) LspServerEnvLegacy() string {
+	return Catalog.Format(msgs.locale, "lspServerEnvLegacy", nil)
+}
+
+// LspServerInitOptions says "Initialization Options"
+// in the language the app shows.
+//
+// Label of the server's initial JSON options.
+func LspServerInitOptions() string { return In(i18n.Locale()).LspServerInitOptions() }
+
+// LspServerInitOptions says "Initialization Options"
+// in the language of msgs.
+//
+// Label of the server's initial JSON options.
+func (msgs Messages) LspServerInitOptions() string {
+	return Catalog.Format(msgs.locale, "lspServerInitOptions", nil)
+}
+
+// LspServerInitOptionsHint says "JSON value sent when the server starts."
+// in the language the app shows.
+//
+// Help text for the initialization options field.
+func LspServerInitOptionsHint() string { return In(i18n.Locale()).LspServerInitOptionsHint() }
+
+// LspServerInitOptionsHint says "JSON value sent when the server starts."
+// in the language of msgs.
+//
+// Help text for the initialization options field.
+func (msgs Messages) LspServerInitOptionsHint() string {
+	return Catalog.Format(msgs.locale, "lspServerInitOptionsHint", nil)
+}
+
+// LspServerSettings says "Server Settings"
+// in the language the app shows.
+//
+// Label of the server's JSON settings field.
+func LspServerSettings() string { return In(i18n.Locale()).LspServerSettings() }
+
+// LspServerSettings says "Server Settings"
+// in the language of msgs.
+//
+// Label of the server's JSON settings field.
+func (msgs Messages) LspServerSettings() string {
+	return Catalog.Format(msgs.locale, "lspServerSettings", nil)
+}
+
+// LspServerSettingsHint says "JSON object merged into the server's workspace configuration."
+// in the language the app shows.
+//
+// Help text for the server settings field.
+func LspServerSettingsHint() string { return In(i18n.Locale()).LspServerSettingsHint() }
+
+// LspServerSettingsHint says "JSON object merged into the server's workspace configuration."
+// in the language of msgs.
+//
+// Help text for the server settings field.
+func (msgs Messages) LspServerSettingsHint() string {
+	return Catalog.Format(msgs.locale, "lspServerSettingsHint", nil)
+}
+
+// LspCheckCommand says "Check Command"
+// in the language the app shows.
+//
+// Action that finds the executable for the currently entered command.
+func LspCheckCommand() string { return In(i18n.Locale()).LspCheckCommand() }
+
+// LspCheckCommand says "Check Command"
+// in the language of msgs.
+//
+// Action that finds the executable for the currently entered command.
+func (msgs Messages) LspCheckCommand() string {
+	return Catalog.Format(msgs.locale, "lspCheckCommand", nil)
+}
+
+// LspCheckingCommand says "Checking command…"
+// in the language the app shows.
+//
+// Progress text while the executable lookup runs.
+func LspCheckingCommand() string { return In(i18n.Locale()).LspCheckingCommand() }
+
+// LspCheckingCommand says "Checking command…"
+// in the language of msgs.
+//
+// Progress text while the executable lookup runs.
+func (msgs Messages) LspCheckingCommand() string {
+	return Catalog.Format(msgs.locale, "lspCheckingCommand", nil)
+}
+
+// LspCommandFound says "Found: {path}"
+// in the language the app shows.
+//
+// Successful command lookup result with the executable path.
+func LspCommandFound(path string) string { return In(i18n.Locale()).LspCommandFound(path) }
+
+// LspCommandFound says "Found: {path}"
+// in the language of msgs.
+//
+// Successful command lookup result with the executable path.
+func (msgs Messages) LspCommandFound(path string) string {
+	return Catalog.Format(msgs.locale, "lspCommandFound", map[string]any{"path": path})
+}
+
+// LspCommandNotFound says "Could not find {command}"
+// in the language the app shows.
+//
+// Failed command lookup result with the executable name.
+func LspCommandNotFound(command string) string { return In(i18n.Locale()).LspCommandNotFound(command) }
+
+// LspCommandNotFound says "Could not find {command}"
+// in the language of msgs.
+//
+// Failed command lookup result with the executable name.
+func (msgs Messages) LspCommandNotFound(command string) string {
+	return Catalog.Format(msgs.locale, "lspCommandNotFound", map[string]any{"command": command})
+}
+
+// LspConfigureCommand says "Configure Command…"
+// in the language the app shows.
+//
+// Action that opens language server settings from the missing server
+// dialog.
+func LspConfigureCommand() string { return In(i18n.Locale()).LspConfigureCommand() }
+
+// LspConfigureCommand says "Configure Command…"
+// in the language of msgs.
+//
+// Action that opens language server settings from the missing server
+// dialog.
+func (msgs Messages) LspConfigureCommand() string {
+	return Catalog.Format(msgs.locale, "lspConfigureCommand", nil)
+}
+
+// LspInvalidName says "Enter a name for the server."
+// in the language the app shows.
+//
+// Validation when a server name is blank.
+func LspInvalidName() string { return In(i18n.Locale()).LspInvalidName() }
+
+// LspInvalidName says "Enter a name for the server."
+// in the language of msgs.
+//
+// Validation when a server name is blank.
+func (msgs Messages) LspInvalidName() string {
+	return Catalog.Format(msgs.locale, "lspInvalidName", nil)
+}
+
+// LspNameTaken says "A server already uses this name."
+// in the language the app shows.
+//
+// Validation when a server name is already reserved.
+func LspNameTaken() string { return In(i18n.Locale()).LspNameTaken() }
+
+// LspNameTaken says "A server already uses this name."
+// in the language of msgs.
+//
+// Validation when a server name is already reserved.
+func (msgs Messages) LspNameTaken() string {
+	return Catalog.Format(msgs.locale, "lspNameTaken", nil)
+}
+
+// LspCommandRequired says "Enter a command with no empty arguments."
+// in the language the app shows.
+//
+// Validation when the command or an argument is missing.
+func LspCommandRequired() string { return In(i18n.Locale()).LspCommandRequired() }
+
+// LspCommandRequired says "Enter a command with no empty arguments."
+// in the language of msgs.
+//
+// Validation when the command or an argument is missing.
+func (msgs Messages) LspCommandRequired() string {
+	return Catalog.Format(msgs.locale, "lspCommandRequired", nil)
+}
+
+// LspInvalidCommandLine says "Check the command's quotes and backslashes."
+// in the language the app shows.
+//
+// Validation when command line quoting cannot be parsed.
+func LspInvalidCommandLine() string { return In(i18n.Locale()).LspInvalidCommandLine() }
+
+// LspInvalidCommandLine says "Check the command's quotes and backslashes."
+// in the language of msgs.
+//
+// Validation when command line quoting cannot be parsed.
+func (msgs Messages) LspInvalidCommandLine() string {
+	return Catalog.Format(msgs.locale, "lspInvalidCommandLine", nil)
+}
+
+// LspFileTypesRequired says "Add a file type or use a built-in language ID."
+// in the language the app shows.
+//
+// Validation when no file can be associated with a custom server.
+func LspFileTypesRequired() string { return In(i18n.Locale()).LspFileTypesRequired() }
+
+// LspFileTypesRequired says "Add a file type or use a built-in language ID."
+// in the language of msgs.
+//
+// Validation when no file can be associated with a custom server.
+func (msgs Messages) LspFileTypesRequired() string {
+	return Catalog.Format(msgs.locale, "lspFileTypesRequired", nil)
+}
+
+// LspInvalidFileType says "Enter a filename or a single extension, such as Dockerfile or .lua."
+// in the language the app shows.
+//
+// Validation for an invalid filename or extension.
+func LspInvalidFileType() string { return In(i18n.Locale()).LspInvalidFileType() }
+
+// LspInvalidFileType says "Enter a filename or a single extension, such as Dockerfile or .lua."
+// in the language of msgs.
+//
+// Validation for an invalid filename or extension.
+func (msgs Messages) LspInvalidFileType() string {
+	return Catalog.Format(msgs.locale, "lspInvalidFileType", nil)
+}
+
+// LspInvalidEnv says "Enter environment variables one per line as KEY=VALUE."
+// in the language the app shows.
+//
+// Validation when environment variable lines are invalid.
+func LspInvalidEnv() string { return In(i18n.Locale()).LspInvalidEnv() }
+
+// LspInvalidEnv says "Enter environment variables one per line as KEY=VALUE."
+// in the language of msgs.
+//
+// Validation when environment variable lines are invalid.
+func (msgs Messages) LspInvalidEnv() string {
+	return Catalog.Format(msgs.locale, "lspInvalidEnv", nil)
+}
+
+// LspInvalidSettingsJson says "Enter a valid JSON object for Server Settings."
+// in the language the app shows.
+//
+// Validation for invalid JSON in the server settings field.
+func LspInvalidSettingsJson() string { return In(i18n.Locale()).LspInvalidSettingsJson() }
+
+// LspInvalidSettingsJson says "Enter a valid JSON object for Server Settings."
+// in the language of msgs.
+//
+// Validation for invalid JSON in the server settings field.
+func (msgs Messages) LspInvalidSettingsJson() string {
+	return Catalog.Format(msgs.locale, "lspInvalidSettingsJson", nil)
+}
+
+// LspInvalidInitJson says "Enter a valid JSON value other than null for Initialization Options."
+// in the language the app shows.
+//
+// Validation for invalid JSON in the initialization options field.
+func LspInvalidInitJson() string { return In(i18n.Locale()).LspInvalidInitJson() }
+
+// LspInvalidInitJson says "Enter a valid JSON value other than null for Initialization Options."
+// in the language of msgs.
+//
+// Validation for invalid JSON in the initialization options field.
+func (msgs Messages) LspInvalidInitJson() string {
+	return Catalog.Format(msgs.locale, "lspInvalidInitJson", nil)
+}
+
+// LspInvalidServer says "Review the language server configuration."
+// in the language the app shows.
+//
+// Validation for an unidentified error in a language server configuration.
+func LspInvalidServer() string { return In(i18n.Locale()).LspInvalidServer() }
+
+// LspInvalidServer says "Review the language server configuration."
+// in the language of msgs.
+//
+// Validation for an unidentified error in a language server configuration.
+func (msgs Messages) LspInvalidServer() string {
+	return Catalog.Format(msgs.locale, "lspInvalidServer", nil)
+}
+
 // LspMissingTitle says "{name} is not installed"
 // in the language the app shows.
 //
@@ -7610,14 +8292,14 @@ func (msgs Messages) LspMissingHint(name string) string {
 	return Catalog.Format(msgs.locale, "lspMissingHint", map[string]any{"name": name})
 }
 
-// LspMissingNoHint says "{name} was not found on your PATH. Install it or configure its command in lsp.servers."
+// LspMissingNoHint says "{name} was not found on your PATH. Install it or configure its command in Settings under Language Services."
 // in the language the app shows.
 //
 // Description in the missing language server dialog when no install command
 // is provided.
 func LspMissingNoHint(name string) string { return In(i18n.Locale()).LspMissingNoHint(name) }
 
-// LspMissingNoHint says "{name} was not found on your PATH. Install it or configure its command in lsp.servers."
+// LspMissingNoHint says "{name} was not found on your PATH. Install it or configure its command in Settings under Language Services."
 // in the language of msgs.
 //
 // Description in the missing language server dialog when no install command

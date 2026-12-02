@@ -110,7 +110,7 @@ func (w *Workbench) formView(c *ui.Context, p *theme.Palette) {
 	ui.DialogBase(c.Key(d.id), &d.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
 		theme.ShadowDialog.On(panel, p).Width(width).MaxWidthPercent(theme.SetupDialogMaxWidthPercent).
-			Column().Padding(theme.Space20).Gap(theme.Space10).AlignItems(ui.Stretch).
+			MaxHeightPercent(theme.DialogMaxHeightPercent).Column().Padding(theme.Space20).Gap(theme.Space10).AlignItems(ui.Stretch).
 			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).Label(d.title)
 		if d.modSubmit {
 			if key := w.shortcut("git.submitPush"); key.Single {

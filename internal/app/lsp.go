@@ -303,12 +303,8 @@ func (w *Workbench) startLSP() {
 	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || !w.set.LSPEnabled {
 		return
 	}
-	env := w.gitEnv.env
-	if len(env) == 0 {
-		env = w.processEnv()
-	}
 	specs := lsp.Specs(w.set.LSPServers)
-	mgr := lsp.NewManager(w.ws.Root(), env, specs)
+	mgr := lsp.NewManager(w.ws.Root(), w.lspEnvironment(), specs)
 	mgr.SetStartGuard(w.trustGuard())
 	mgr.SetWorkspaceFiles(w.ws)
 	w.lsp.gen++
@@ -336,6 +332,13 @@ func (w *Workbench) startLSP() {
 	})
 
 	w.loadLSPWorkspaceSettings()
+}
+
+func (w *Workbench) lspEnvironment() []string {
+	if len(w.gitEnv.env) != 0 {
+		return w.gitEnv.env
+	}
+	return w.processEnv()
 }
 
 // stopLSP tears down the active lsp.Manager in the background, cancels pending
@@ -678,7 +681,12 @@ func (w *Workbench) lspInstallDialogView(c *ui.Context, p *theme.Palette) {
 	title := locales.LspMissingTitle(st.Name)
 	ui.DialogBase(c.Key("lsp-missing-dialog"), &dlg.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(p.Shadow.Alpha(theme.ScrimAlpha))
-		theme.ShadowDialog.On(panel, p).Width(theme.DialogWidth).Padding(theme.Space20).Gap(theme.Space10).
+		width := theme.DialogWidth
+		if st.InstallHint != "" {
+			width = theme.SetupDialogWidth
+		}
+		theme.ShadowDialog.On(panel, p).Width(width).MaxWidthPercent(theme.SetupDialogMaxWidthPercent).
+			Padding(theme.Space20).Gap(theme.Space10).
 			Radius(theme.RadiusXL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).
 			Role(ui.RoleDialog).Label(title)
 		panel.Children(func() {
@@ -692,30 +700,43 @@ func (w *Workbench) lspInstallDialogView(c *ui.Context, p *theme.Palette) {
 			} else {
 				ui.Text(c, locales.LspMissingNoHint(st.Name)).FontSize(theme.FontUI).TextColor(p.Text2)
 			}
-			ui.Row(c).Gap(theme.Space8).Margin(theme.Space8, 0, 0, 0).Children(func() {
-				if st.InstallHint != "" {
-					textButton(c.Key("lsp-install-copy"), p, locales.ActionCopyCommand(), buttonPrimary).AutoFocus().
-						OnClick(func() {
-							c.WriteClipboard(st.InstallHint)
-							w.toast(locales.LspCommandCopied())
-						})
-					textButton(c.Key("lsp-install-term"), p, locales.GitRunInTerminal(), buttonNormal).
-						OnClick(func() {
-							w.lsp.installDialog = nil
-							w.runInTerminal(w.termDir(), st.InstallHint)
-						})
-					ui.Spacer(c)
-					textButton(c.Key("lsp-install-close"), p, locales.ActionClose(), buttonNormal).
-						OnClick(func() { w.lsp.installDialog = nil })
-					return
-				}
-				ui.Spacer(c)
-				textButton(c.Key("lsp-install-close"), p, locales.ActionClose(), buttonPrimary).AutoFocus().
-					OnClick(func() { w.lsp.installDialog = nil })
-			})
+			w.lspInstallActions(c, p, st)
 		})
 	})
 	if !dlg.open && w.lsp.installDialog == dlg {
 		w.lsp.installDialog = nil
 	}
+}
+
+func (w *Workbench) lspInstallActions(c *ui.Context, p *theme.Palette, st lsp.ServerStatus) {
+	ui.Row(c).Gap(theme.Space8).Margin(theme.Space8, 0, 0, 0).Children(func() {
+		configKind := buttonPrimary
+		if st.InstallHint != "" {
+			configKind = buttonNormal
+			services := c.Services()
+			textButton(c.Key("lsp-install-copy"), p, locales.ActionCopyCommand(), buttonPrimary).AutoFocus().
+				OnClick(func() {
+					services.WriteClipboard(st.InstallHint)
+					w.toast(locales.LspCommandCopied())
+				})
+			textButton(c.Key("lsp-install-term"), p, locales.GitRunInTerminal(), buttonNormal).
+				OnClick(func() {
+					w.lsp.installDialog = nil
+					w.runInTerminal(w.termDir(), st.InstallHint)
+				})
+		}
+		ui.Spacer(c)
+		config := textButton(c.Key("lsp-install-configure"), p, locales.LspConfigureCommand(), configKind).
+			OnClick(func() {
+				w.lsp.installDialog = nil
+				w.openSettingsPage()
+				w.page.cat, w.page.filter = catLSP, ""
+				w.openLSPServerForm(st.Name)
+			})
+		if st.InstallHint == "" {
+			config.AutoFocus()
+		}
+		textButton(c.Key("lsp-install-close"), p, locales.ActionClose(), buttonNormal).
+			OnClick(func() { w.lsp.installDialog = nil })
+	})
 }

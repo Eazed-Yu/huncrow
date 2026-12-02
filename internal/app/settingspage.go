@@ -378,8 +378,7 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 			if categoryOf(k.Key) != cat {
 				continue
 			}
-			if matches(k.Key, settingName(k.Key), settingHint(k.Key)) ||
-				k.Key == "workbench.locale" && matches(locales.LangPacksTitle()) {
+			if w.settingMatches(k.Key, matches) {
 				keys = append(keys, k)
 			}
 		}
@@ -427,10 +426,23 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 	}
 }
 
+func (w *Workbench) settingMatches(key string, matches func(...string) bool) bool {
+	if matches(key, settingName(key), settingHint(key)) {
+		return true
+	}
+	switch key {
+	case "workbench.locale":
+		return matches(locales.LangPacksTitle())
+	case "lsp.servers":
+		return lspServersMatch(w.set.LSPServers, matches)
+	}
+	return false
+}
+
 // settingItem is a setting: its name, key and description, and the
 // control changing it, which applies at once.
 func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
-	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme"
+	wide := strings.HasPrefix(k.Default, "[") || k.Key == "workbench.colorTheme" || k.Key == "lsp.servers"
 	ui.Column(c).Padding(theme.Space12, 0).Gap(theme.Space8).AlignItems(ui.Stretch).
 		BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
 		ui.Row(c).Gap(theme.Space16).Children(func() {
@@ -457,6 +469,9 @@ func (w *Workbench) settingItem(c *ui.Context, p *theme.Palette, k settings.KeyI
 func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.KeyInfo) {
 	s := &w.set
 	switch k.Key {
+	case "lsp.servers":
+		w.lspServersControl(c.Key("ctl"), p)
+		return
 	case "workbench.keymap", "git.updateMethod":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
 		return
