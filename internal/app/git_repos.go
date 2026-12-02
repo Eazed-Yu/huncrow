@@ -442,6 +442,7 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 			rs.target = matched
 		}
 	}
+	w.recomputeBranchSync()
 	if plan.keepActive {
 		g.activeRepo = plan.matchedActive
 		if g.repoState != nil && !g.repoState.closed {

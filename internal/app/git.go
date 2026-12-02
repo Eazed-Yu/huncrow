@@ -149,6 +149,13 @@ type gitState struct {
 	treeMarks map[string]gitMark
 	treeDirs  map[string]markKind
 
+	// Synchronized branch divergence state across participating repositories (main thread only).
+	branchSync branchSyncSummary
+	// Optional hook used by tests to observe submodule alignment updates.
+	submoduleUpdateHook func(*repoState, gitx.SubmoduleUpdateOptions)
+	// Submodule paths excluded from pointer alignment while participating in a batch.
+	batchSubmoduleExcludes map[*repoState][]string
+
 	// Concurrency limiter shared across all open repositories' auto-fetchers.
 	autoFetchSem chan struct{}
 
@@ -779,12 +786,17 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	rs.last, rs.hasLast = res.last, res.lastErr == nil
 	rs.indexStatusData()
 	g.rebuildTreeMarks()
+	w.recomputeBranchSync()
 	for rel := range rs.conflictUnavailable {
 		if !rs.byRel[rel].Conflict {
 			delete(rs.conflictUnavailable, rel)
 		}
 	}
 	w.loadGitStashFor(rs)
+	if rs.submodulesLoaded && !rs.submodulesHasAppliedHead && res.st.Head != "" {
+		rs.submodulesAppliedHead = res.st.Head
+		rs.submodulesHasAppliedHead = true
+	}
 	gitModSig := gitmodulesStatusSig(res.st.Files)
 	subSig := submoduleStatusSig(res.st.Files)
 	needSubmodules := rs.submodulesDirty

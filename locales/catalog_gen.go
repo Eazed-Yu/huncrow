@@ -26037,3 +26037,753 @@ func GitMultiFetchFailed(repos string) string { return In(i18n.Locale()).GitMult
 func (msgs Messages) GitMultiFetchFailed(repos string) string {
 	return Catalog.Format(msgs.locale, "gitMultiFetchFailed", map[string]any{"repos": repos})
 }
+
+// GitListSeparator says ", "
+// in the language the app shows.
+//
+// Separator used to join multiple repository names or paths in Git notices.
+func GitListSeparator() string { return In(i18n.Locale()).GitListSeparator() }
+
+// GitListSeparator says ", "
+// in the language of msgs.
+//
+// Separator used to join multiple repository names or paths in Git notices.
+func (msgs Messages) GitListSeparator() string {
+	return Catalog.Format(msgs.locale, "gitListSeparator", nil)
+}
+
+// GitBranchReposHeader says "Repositories"
+// in the language the app shows.
+//
+// Section heading for the list of open repositories in the multi-repository
+// branch picker.
+func GitBranchReposHeader() string { return In(i18n.Locale()).GitBranchReposHeader() }
+
+// GitBranchReposHeader says "Repositories"
+// in the language of msgs.
+//
+// Section heading for the list of open repositories in the multi-repository
+// branch picker.
+func (msgs Messages) GitBranchReposHeader() string {
+	return Catalog.Format(msgs.locale, "gitBranchReposHeader", nil)
+}
+
+// GitBranchAllRepos says "All Repositories ({count})"
+// in the language the app shows.
+//
+// Section heading for shared branches across synchronized repositories.
+func GitBranchAllRepos(count int) string { return In(i18n.Locale()).GitBranchAllRepos(count) }
+
+// GitBranchAllRepos says "All Repositories ({count})"
+// in the language of msgs.
+//
+// Section heading for shared branches across synchronized repositories.
+func (msgs Messages) GitBranchAllRepos(count int) string {
+	return Catalog.Format(msgs.locale, "gitBranchAllRepos", map[string]any{"count": count})
+}
+
+// GitBranchBackToAllRepos says "Back to All Repositories"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the back button returning from a single
+// repository to all repositories in the branch picker.
+func GitBranchBackToAllRepos() string { return In(i18n.Locale()).GitBranchBackToAllRepos() }
+
+// GitBranchBackToAllRepos says "Back to All Repositories"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the back button returning from a single
+// repository to all repositories in the branch picker.
+func (msgs Messages) GitBranchBackToAllRepos() string {
+	return Catalog.Format(msgs.locale, "gitBranchBackToAllRepos", nil)
+}
+
+// GitBranchSwitchRepoView says "Switch Repository"
+// in the language the app shows.
+//
+// Tooltip and accessible label for switching from a single repository
+// branch view to the repository list.
+func GitBranchSwitchRepoView() string { return In(i18n.Locale()).GitBranchSwitchRepoView() }
+
+// GitBranchSwitchRepoView says "Switch Repository"
+// in the language of msgs.
+//
+// Tooltip and accessible label for switching from a single repository
+// branch view to the repository list.
+func (msgs Messages) GitBranchSwitchRepoView() string {
+	return Catalog.Format(msgs.locale, "gitBranchSwitchRepoView", nil)
+}
+
+// GitBranchBackToRepo says "Back to {repo}"
+// in the language the app shows.
+//
+// Tooltip and accessible label for returning from the repository list to
+// the active repository in the branch picker.
+func GitBranchBackToRepo(repo string) string { return In(i18n.Locale()).GitBranchBackToRepo(repo) }
+
+// GitBranchBackToRepo says "Back to {repo}"
+// in the language of msgs.
+//
+// Tooltip and accessible label for returning from the repository list to
+// the active repository in the branch picker.
+func (msgs Messages) GitBranchBackToRepo(repo string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBackToRepo", map[string]any{"repo": repo})
+}
+
+// GitBranchDivergedItem says "{repo}: {branch}"
+// in the language the app shows.
+//
+// One repository name and current branch pair inside the branch divergence
+// tooltip.
+func GitBranchDivergedItem(repo string, branch string) string {
+	return In(i18n.Locale()).GitBranchDivergedItem(repo, branch)
+}
+
+// GitBranchDivergedItem says "{repo}: {branch}"
+// in the language of msgs.
+//
+// One repository name and current branch pair inside the branch divergence
+// tooltip.
+func (msgs Messages) GitBranchDivergedItem(repo string, branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchDivergedItem", map[string]any{"repo": repo, "branch": branch})
+}
+
+// GitBranchDivergedTooltip says "Repositories are on different branches: {branches}"
+// in the language the app shows.
+//
+// Tooltip shown when synchronized repositories are on different branches.
+func GitBranchDivergedTooltip(branches string) string {
+	return In(i18n.Locale()).GitBranchDivergedTooltip(branches)
+}
+
+// GitBranchDivergedTooltip says "Repositories are on different branches: {branches}"
+// in the language of msgs.
+//
+// Tooltip shown when synchronized repositories are on different branches.
+func (msgs Messages) GitBranchDivergedTooltip(branches string) string {
+	return Catalog.Format(msgs.locale, "gitBranchDivergedTooltip", map[string]any{"branches": branches})
+}
+
+// GitBranchDivergedLabel says "Branches differ across repositories"
+// in the language the app shows.
+//
+// Accessible description when synchronized repositories are on different
+// branches.
+func GitBranchDivergedLabel() string { return In(i18n.Locale()).GitBranchDivergedLabel() }
+
+// GitBranchDivergedLabel says "Branches differ across repositories"
+// in the language of msgs.
+//
+// Accessible description when synchronized repositories are on different
+// branches.
+func (msgs Messages) GitBranchDivergedLabel() string {
+	return Catalog.Format(msgs.locale, "gitBranchDivergedLabel", nil)
+}
+
+// GitBranchSyncRepoBusy says "Another Git write operation is in progress in {repos}."
+// in the language the app shows.
+//
+// Tooltip explaining why synchronized branch actions are disabled while a
+// repository is busy.
+func GitBranchSyncRepoBusy(repos string) string {
+	return In(i18n.Locale()).GitBranchSyncRepoBusy(repos)
+}
+
+// GitBranchSyncRepoBusy says "Another Git write operation is in progress in {repos}."
+// in the language of msgs.
+//
+// Tooltip explaining why synchronized branch actions are disabled while a
+// repository is busy.
+func (msgs Messages) GitBranchSyncRepoBusy(repos string) string {
+	return Catalog.Format(msgs.locale, "gitBranchSyncRepoBusy", map[string]any{"repos": repos})
+}
+
+// GitBranchSyncRepoOperation says "An unfinished Git operation is in progress in {repos}."
+// in the language the app shows.
+//
+// Tooltip explaining why synchronized branch actions are disabled while a
+// repository has an active merge, rebase, or similar operation.
+func GitBranchSyncRepoOperation(repos string) string {
+	return In(i18n.Locale()).GitBranchSyncRepoOperation(repos)
+}
+
+// GitBranchSyncRepoOperation says "An unfinished Git operation is in progress in {repos}."
+// in the language of msgs.
+//
+// Tooltip explaining why synchronized branch actions are disabled while a
+// repository has an active merge, rebase, or similar operation.
+func (msgs Messages) GitBranchSyncRepoOperation(repos string) string {
+	return Catalog.Format(msgs.locale, "gitBranchSyncRepoOperation", map[string]any{"repos": repos})
+}
+
+// GitBranchBatchCheckoutDone says "Switched to {branch} in {count} repositories"
+// in the language the app shows.
+//
+// Toast shown after switching to a branch across multiple repositories.
+func GitBranchBatchCheckoutDone(count int, branch string) string {
+	return In(i18n.Locale()).GitBranchBatchCheckoutDone(count, branch)
+}
+
+// GitBranchBatchCheckoutDone says "Switched to {branch} in {count} repositories"
+// in the language of msgs.
+//
+// Toast shown after switching to a branch across multiple repositories.
+func (msgs Messages) GitBranchBatchCheckoutDone(count int, branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchCheckoutDone", map[string]any{"count": count, "branch": branch})
+}
+
+// GitBranchBatchCreateCheckoutDone says "Created and switched to {branch} in {count} repositories"
+// in the language the app shows.
+//
+// Toast shown after creating and checking out a branch across multiple
+// repositories.
+func GitBranchBatchCreateCheckoutDone(count int, branch string) string {
+	return In(i18n.Locale()).GitBranchBatchCreateCheckoutDone(count, branch)
+}
+
+// GitBranchBatchCreateCheckoutDone says "Created and switched to {branch} in {count} repositories"
+// in the language of msgs.
+//
+// Toast shown after creating and checking out a branch across multiple
+// repositories.
+func (msgs Messages) GitBranchBatchCreateCheckoutDone(count int, branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchCreateCheckoutDone", map[string]any{"count": count, "branch": branch})
+}
+
+// GitBranchBatchCreateDone says "Created branch {branch} in {count} repositories"
+// in the language the app shows.
+//
+// Toast shown after creating a branch without switching across multiple
+// repositories.
+func GitBranchBatchCreateDone(count int, branch string) string {
+	return In(i18n.Locale()).GitBranchBatchCreateDone(count, branch)
+}
+
+// GitBranchBatchCreateDone says "Created branch {branch} in {count} repositories"
+// in the language of msgs.
+//
+// Toast shown after creating a branch without switching across multiple
+// repositories.
+func (msgs Messages) GitBranchBatchCreateDone(count int, branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchCreateDone", map[string]any{"count": count, "branch": branch})
+}
+
+// GitBranchBatchMergeDone says "Merged {branch} in {count} repositories"
+// in the language the app shows.
+//
+// Toast shown after merging a branch across multiple repositories.
+func GitBranchBatchMergeDone(count int, branch string) string {
+	return In(i18n.Locale()).GitBranchBatchMergeDone(count, branch)
+}
+
+// GitBranchBatchMergeDone says "Merged {branch} in {count} repositories"
+// in the language of msgs.
+//
+// Toast shown after merging a branch across multiple repositories.
+func (msgs Messages) GitBranchBatchMergeDone(count int, branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchMergeDone", map[string]any{"count": count, "branch": branch})
+}
+
+// GitBranchBatchMergeConflicts says "Conflicts need to be resolved in: {repos}"
+// in the language the app shows.
+//
+// Toast listing repositories that had merge conflicts during a
+// multi-repository merge.
+func GitBranchBatchMergeConflicts(repos string) string {
+	return In(i18n.Locale()).GitBranchBatchMergeConflicts(repos)
+}
+
+// GitBranchBatchMergeConflicts says "Conflicts need to be resolved in: {repos}"
+// in the language of msgs.
+//
+// Toast listing repositories that had merge conflicts during a
+// multi-repository merge.
+func (msgs Messages) GitBranchBatchMergeConflicts(repos string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchMergeConflicts", map[string]any{"repos": repos})
+}
+
+// GitBranchBatchMergeFailed says "Merge failed in: {repos}"
+// in the language the app shows.
+//
+// Toast listing repositories where merging failed during a multi-repository
+// merge.
+func GitBranchBatchMergeFailed(repos string) string {
+	return In(i18n.Locale()).GitBranchBatchMergeFailed(repos)
+}
+
+// GitBranchBatchMergeFailed says "Merge failed in: {repos}"
+// in the language of msgs.
+//
+// Toast listing repositories where merging failed during a multi-repository
+// merge.
+func (msgs Messages) GitBranchBatchMergeFailed(repos string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchMergeFailed", map[string]any{"repos": repos})
+}
+
+// GitBranchBatchCheckoutBlocked says "Cannot switch to {branch} in all repositories"
+// in the language the app shows.
+//
+// Dialog title when precheck blocks switching branches across all
+// repositories.
+func GitBranchBatchCheckoutBlocked(branch string) string {
+	return In(i18n.Locale()).GitBranchBatchCheckoutBlocked(branch)
+}
+
+// GitBranchBatchCheckoutBlocked says "Cannot switch to {branch} in all repositories"
+// in the language of msgs.
+//
+// Dialog title when precheck blocks switching branches across all
+// repositories.
+func (msgs Messages) GitBranchBatchCheckoutBlocked(branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchCheckoutBlocked", map[string]any{"branch": branch})
+}
+
+// GitBranchBatchCreateBlocked says "Cannot create branch {branch} in all repositories"
+// in the language the app shows.
+//
+// Dialog title when precheck blocks creating a branch across all
+// repositories.
+func GitBranchBatchCreateBlocked(branch string) string {
+	return In(i18n.Locale()).GitBranchBatchCreateBlocked(branch)
+}
+
+// GitBranchBatchCreateBlocked says "Cannot create branch {branch} in all repositories"
+// in the language of msgs.
+//
+// Dialog title when precheck blocks creating a branch across all
+// repositories.
+func (msgs Messages) GitBranchBatchCreateBlocked(branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchCreateBlocked", map[string]any{"branch": branch})
+}
+
+// GitBranchBatchMergeBlocked says "Cannot merge {branch} in all repositories"
+// in the language the app shows.
+//
+// Dialog title when precheck blocks merging a branch across all
+// repositories.
+func GitBranchBatchMergeBlocked(branch string) string {
+	return In(i18n.Locale()).GitBranchBatchMergeBlocked(branch)
+}
+
+// GitBranchBatchMergeBlocked says "Cannot merge {branch} in all repositories"
+// in the language of msgs.
+//
+// Dialog title when precheck blocks merging a branch across all
+// repositories.
+func (msgs Messages) GitBranchBatchMergeBlocked(branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchMergeBlocked", map[string]any{"branch": branch})
+}
+
+// GitBranchBatchPrecheckHint says "Resolve the issues below, or run the operation on the current repository only."
+// in the language the app shows.
+//
+// Explanation shown in the batch branch precheck dialog.
+func GitBranchBatchPrecheckHint() string { return In(i18n.Locale()).GitBranchBatchPrecheckHint() }
+
+// GitBranchBatchPrecheckHint says "Resolve the issues below, or run the operation on the current repository only."
+// in the language of msgs.
+//
+// Explanation shown in the batch branch precheck dialog.
+func (msgs Messages) GitBranchBatchPrecheckHint() string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchPrecheckHint", nil)
+}
+
+// GitBranchBatchRunCurrentOnly says "Run on Current Repository Only"
+// in the language the app shows.
+//
+// Primary action in the batch branch precheck dialog to fall back to the
+// current repository.
+func GitBranchBatchRunCurrentOnly() string { return In(i18n.Locale()).GitBranchBatchRunCurrentOnly() }
+
+// GitBranchBatchRunCurrentOnly says "Run on Current Repository Only"
+// in the language of msgs.
+//
+// Primary action in the batch branch precheck dialog to fall back to the
+// current repository.
+func (msgs Messages) GitBranchBatchRunCurrentOnly() string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchRunCurrentOnly", nil)
+}
+
+// GitBranchPrecheckDirty says "Uncommitted changes: {paths}"
+// in the language the app shows.
+//
+// Precheck reason listing a repository's uncommitted file paths.
+func GitBranchPrecheckDirty(paths string) string {
+	return In(i18n.Locale()).GitBranchPrecheckDirty(paths)
+}
+
+// GitBranchPrecheckDirty says "Uncommitted changes: {paths}"
+// in the language of msgs.
+//
+// Precheck reason listing a repository's uncommitted file paths.
+func (msgs Messages) GitBranchPrecheckDirty(paths string) string {
+	return Catalog.Format(msgs.locale, "gitBranchPrecheckDirty", map[string]any{"paths": paths})
+}
+
+// GitBranchPrecheckDirtyMore says "Uncommitted changes: {paths} (+{more} more)"
+// in the language the app shows.
+//
+// Precheck reason listing the first few uncommitted file paths plus how
+// many more exist.
+func GitBranchPrecheckDirtyMore(paths string, more int) string {
+	return In(i18n.Locale()).GitBranchPrecheckDirtyMore(paths, more)
+}
+
+// GitBranchPrecheckDirtyMore says "Uncommitted changes: {paths} (+{more} more)"
+// in the language of msgs.
+//
+// Precheck reason listing the first few uncommitted file paths plus how
+// many more exist.
+func (msgs Messages) GitBranchPrecheckDirtyMore(paths string, more int) string {
+	return Catalog.Format(msgs.locale, "gitBranchPrecheckDirtyMore", map[string]any{"paths": paths, "more": more})
+}
+
+// GitBranchPrecheckDirtyGeneric says "Has uncommitted changes"
+// in the language the app shows.
+//
+// Precheck reason when a repository has uncommitted changes without
+// specific paths.
+func GitBranchPrecheckDirtyGeneric() string { return In(i18n.Locale()).GitBranchPrecheckDirtyGeneric() }
+
+// GitBranchPrecheckDirtyGeneric says "Has uncommitted changes"
+// in the language of msgs.
+//
+// Precheck reason when a repository has uncommitted changes without
+// specific paths.
+func (msgs Messages) GitBranchPrecheckDirtyGeneric() string {
+	return Catalog.Format(msgs.locale, "gitBranchPrecheckDirtyGeneric", nil)
+}
+
+// GitBranchPrecheckOperation says "Another Git operation is already in progress"
+// in the language the app shows.
+//
+// Precheck reason when a repository is already in a merge, rebase, or other
+// Git operation.
+func GitBranchPrecheckOperation() string { return In(i18n.Locale()).GitBranchPrecheckOperation() }
+
+// GitBranchPrecheckOperation says "Another Git operation is already in progress"
+// in the language of msgs.
+//
+// Precheck reason when a repository is already in a merge, rebase, or other
+// Git operation.
+func (msgs Messages) GitBranchPrecheckOperation() string {
+	return Catalog.Format(msgs.locale, "gitBranchPrecheckOperation", nil)
+}
+
+// GitBranchPrecheckMissingBranch says "Branch or revision does not exist"
+// in the language the app shows.
+//
+// Precheck reason when a repository does not have the requested branch or
+// revision.
+func GitBranchPrecheckMissingBranch() string {
+	return In(i18n.Locale()).GitBranchPrecheckMissingBranch()
+}
+
+// GitBranchPrecheckMissingBranch says "Branch or revision does not exist"
+// in the language of msgs.
+//
+// Precheck reason when a repository does not have the requested branch or
+// revision.
+func (msgs Messages) GitBranchPrecheckMissingBranch() string {
+	return Catalog.Format(msgs.locale, "gitBranchPrecheckMissingBranch", nil)
+}
+
+// GitBranchPrecheckBranchExists says "Local branch already exists"
+// in the language the app shows.
+//
+// Precheck reason when a local branch with the requested name already
+// exists.
+func GitBranchPrecheckBranchExists() string { return In(i18n.Locale()).GitBranchPrecheckBranchExists() }
+
+// GitBranchPrecheckBranchExists says "Local branch already exists"
+// in the language of msgs.
+//
+// Precheck reason when a local branch with the requested name already
+// exists.
+func (msgs Messages) GitBranchPrecheckBranchExists() string {
+	return Catalog.Format(msgs.locale, "gitBranchPrecheckBranchExists", nil)
+}
+
+// GitBranchPrecheckError says "Precheck failed"
+// in the language the app shows.
+//
+// Fallback precheck reason when no specific error message is available.
+func GitBranchPrecheckError() string { return In(i18n.Locale()).GitBranchPrecheckError() }
+
+// GitBranchPrecheckError says "Precheck failed"
+// in the language of msgs.
+//
+// Fallback precheck reason when no specific error message is available.
+func (msgs Messages) GitBranchPrecheckError() string {
+	return Catalog.Format(msgs.locale, "gitBranchPrecheckError", nil)
+}
+
+// GitBranchBatchCheckoutRolledBack says "Switching to {branch} failed"
+// in the language the app shows.
+//
+// Dialog title when a multi-repository branch checkout fails and rolls
+// back.
+func GitBranchBatchCheckoutRolledBack(branch string) string {
+	return In(i18n.Locale()).GitBranchBatchCheckoutRolledBack(branch)
+}
+
+// GitBranchBatchCheckoutRolledBack says "Switching to {branch} failed"
+// in the language of msgs.
+//
+// Dialog title when a multi-repository branch checkout fails and rolls
+// back.
+func (msgs Messages) GitBranchBatchCheckoutRolledBack(branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchCheckoutRolledBack", map[string]any{"branch": branch})
+}
+
+// GitBranchBatchCreateRolledBack says "Creating branch {branch} failed"
+// in the language the app shows.
+//
+// Dialog title when a multi-repository branch creation fails and rolls
+// back.
+func GitBranchBatchCreateRolledBack(branch string) string {
+	return In(i18n.Locale()).GitBranchBatchCreateRolledBack(branch)
+}
+
+// GitBranchBatchCreateRolledBack says "Creating branch {branch} failed"
+// in the language of msgs.
+//
+// Dialog title when a multi-repository branch creation fails and rolls
+// back.
+func (msgs Messages) GitBranchBatchCreateRolledBack(branch string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchCreateRolledBack", map[string]any{"branch": branch})
+}
+
+// GitBranchBatchFailedDetail says "Failed: {err}"
+// in the language the app shows.
+//
+// Detail line for a repository whose batch branch operation failed.
+func GitBranchBatchFailedDetail(err string) string {
+	return In(i18n.Locale()).GitBranchBatchFailedDetail(err)
+}
+
+// GitBranchBatchFailedDetail says "Failed: {err}"
+// in the language of msgs.
+//
+// Detail line for a repository whose batch branch operation failed.
+func (msgs Messages) GitBranchBatchFailedDetail(err string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchFailedDetail", map[string]any{"err": err})
+}
+
+// GitBranchBatchRolledBackDetail says "Rolled back to original state"
+// in the language the app shows.
+//
+// Detail line for a repository that was rolled back after another
+// repository failed.
+func GitBranchBatchRolledBackDetail() string {
+	return In(i18n.Locale()).GitBranchBatchRolledBackDetail()
+}
+
+// GitBranchBatchRolledBackDetail says "Rolled back to original state"
+// in the language of msgs.
+//
+// Detail line for a repository that was rolled back after another
+// repository failed.
+func (msgs Messages) GitBranchBatchRolledBackDetail() string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchRolledBackDetail", nil)
+}
+
+// GitBranchBatchRollbackFailedDetail says "Rollback failed: {err}"
+// in the language the app shows.
+//
+// Highlighted detail line for a repository whose rollback failed.
+func GitBranchBatchRollbackFailedDetail(err string) string {
+	return In(i18n.Locale()).GitBranchBatchRollbackFailedDetail(err)
+}
+
+// GitBranchBatchRollbackFailedDetail says "Rollback failed: {err}"
+// in the language of msgs.
+//
+// Highlighted detail line for a repository whose rollback failed.
+func (msgs Messages) GitBranchBatchRollbackFailedDetail(err string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchRollbackFailedDetail", map[string]any{"err": err})
+}
+
+// GitBranchBatchSkippedDetail says "Skipped"
+// in the language the app shows.
+//
+// Detail line for a repository that was not modified because an earlier
+// repository failed.
+func GitBranchBatchSkippedDetail() string { return In(i18n.Locale()).GitBranchBatchSkippedDetail() }
+
+// GitBranchBatchSkippedDetail says "Skipped"
+// in the language of msgs.
+//
+// Detail line for a repository that was not modified because an earlier
+// repository failed.
+func (msgs Messages) GitBranchBatchSkippedDetail() string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchSkippedDetail", nil)
+}
+
+// GitBranchBatchFinalState says "Now on {state}"
+// in the language the app shows.
+//
+// Badge showing a repository's final branch or commit after a batch branch
+// operation.
+func GitBranchBatchFinalState(state string) string {
+	return In(i18n.Locale()).GitBranchBatchFinalState(state)
+}
+
+// GitBranchBatchFinalState says "Now on {state}"
+// in the language of msgs.
+//
+// Badge showing a repository's final branch or commit after a batch branch
+// operation.
+func (msgs Messages) GitBranchBatchFinalState(state string) string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchFinalState", map[string]any{"state": state})
+}
+
+// GitBranchBatchFinalUnknown says "Unknown"
+// in the language the app shows.
+//
+// Fallback label when a repository's final HEAD could not be determined.
+func GitBranchBatchFinalUnknown() string { return In(i18n.Locale()).GitBranchBatchFinalUnknown() }
+
+// GitBranchBatchFinalUnknown says "Unknown"
+// in the language of msgs.
+//
+// Fallback label when a repository's final HEAD could not be determined.
+func (msgs Messages) GitBranchBatchFinalUnknown() string {
+	return Catalog.Format(msgs.locale, "gitBranchBatchFinalUnknown", nil)
+}
+
+// GitSubmoduleUpdatedCount says "{count, plural, one {Updated # submodule.} other {Updated # submodules.}}"
+// in the language the app shows.
+//
+// Toast shown after automatically or explicitly updating a specific number
+// of moved submodules.
+func GitSubmoduleUpdatedCount(count int) string {
+	return In(i18n.Locale()).GitSubmoduleUpdatedCount(count)
+}
+
+// GitSubmoduleUpdatedCount says "{count, plural, one {Updated # submodule.} other {Updated # submodules.}}"
+// in the language of msgs.
+//
+// Toast shown after automatically or explicitly updating a specific number
+// of moved submodules.
+func (msgs Messages) GitSubmoduleUpdatedCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleUpdatedCount", map[string]any{"count": count})
+}
+
+// GitSubmodulePointerMoved says "{count, plural, one {Parent repository changed # recorded submodule commit.} other {Parent repository changed # recor…"
+// in the language the app shows.
+//
+// Toast prompting to update submodules when the parent repository's
+// recorded submodule commits changed.
+func GitSubmodulePointerMoved(count int) string {
+	return In(i18n.Locale()).GitSubmodulePointerMoved(count)
+}
+
+// GitSubmodulePointerMoved says "{count, plural, one {Parent repository changed # recorded submodule commit.} other {Parent repository changed # recor…"
+// in the language of msgs.
+//
+// Toast prompting to update submodules when the parent repository's
+// recorded submodule commits changed.
+func (msgs Messages) GitSubmodulePointerMoved(count int) string {
+	return Catalog.Format(msgs.locale, "gitSubmodulePointerMoved", map[string]any{"count": count})
+}
+
+// GitSubmoduleAlwaysUpdate says "Always Update"
+// in the language the app shows.
+//
+// Secondary button in the submodule hint bar to switch git.submoduleUpdate
+// to always and update immediately.
+func GitSubmoduleAlwaysUpdate() string { return In(i18n.Locale()).GitSubmoduleAlwaysUpdate() }
+
+// GitSubmoduleAlwaysUpdate says "Always Update"
+// in the language of msgs.
+//
+// Secondary button in the submodule hint bar to switch git.submoduleUpdate
+// to always and update immediately.
+func (msgs Messages) GitSubmoduleAlwaysUpdate() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleAlwaysUpdate", nil)
+}
+
+// GitSubmoduleAheadHint says "{count, plural, one {# submodule has new commits. Commit the parent repository to record the new pointer.} other {# s…"
+// in the language the app shows.
+//
+// Hint bar message when submodules are ahead of the parent repository's
+// recorded commits.
+func GitSubmoduleAheadHint(count int) string { return In(i18n.Locale()).GitSubmoduleAheadHint(count) }
+
+// GitSubmoduleAheadHint says "{count, plural, one {# submodule has new commits. Commit the parent repository to record the new pointer.} other {# s…"
+// in the language of msgs.
+//
+// Hint bar message when submodules are ahead of the parent repository's
+// recorded commits.
+func (msgs Messages) GitSubmoduleAheadHint(count int) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleAheadHint", map[string]any{"count": count})
+}
+
+// GitSubmoduleStagePointer says "Stage Submodule Pointer"
+// in the language the app shows.
+//
+// Action button on the ahead-submodule hint bar to stage submodule gitlink
+// pointers in the parent repository.
+func GitSubmoduleStagePointer() string { return In(i18n.Locale()).GitSubmoduleStagePointer() }
+
+// GitSubmoduleStagePointer says "Stage Submodule Pointer"
+// in the language of msgs.
+//
+// Action button on the ahead-submodule hint bar to stage submodule gitlink
+// pointers in the parent repository.
+func (msgs Messages) GitSubmoduleStagePointer() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleStagePointer", nil)
+}
+
+// GitSubmoduleDivergedHint says "{count, plural, one {# submodule has diverged from the recorded commit.} other {# submodules have diverged from the r…"
+// in the language the app shows.
+//
+// Hint bar message when submodules have diverged from the parent
+// repository's recorded commits.
+func GitSubmoduleDivergedHint(count int) string {
+	return In(i18n.Locale()).GitSubmoduleDivergedHint(count)
+}
+
+// GitSubmoduleDivergedHint says "{count, plural, one {# submodule has diverged from the recorded commit.} other {# submodules have diverged from the r…"
+// in the language of msgs.
+//
+// Hint bar message when submodules have diverged from the parent
+// repository's recorded commits.
+func (msgs Messages) GitSubmoduleDivergedHint(count int) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleDivergedHint", map[string]any{"count": count})
+}
+
+// GitSubmoduleDivergedConfirmTitle says "{count, plural, one {Update # diverged submodule?} other {Update # diverged submodules?}}"
+// in the language the app shows.
+//
+// Danger confirmation dialog title before updating diverged submodules.
+func GitSubmoduleDivergedConfirmTitle(count int) string {
+	return In(i18n.Locale()).GitSubmoduleDivergedConfirmTitle(count)
+}
+
+// GitSubmoduleDivergedConfirmTitle says "{count, plural, one {Update # diverged submodule?} other {Update # diverged submodules?}}"
+// in the language of msgs.
+//
+// Danger confirmation dialog title before updating diverged submodules.
+func (msgs Messages) GitSubmoduleDivergedConfirmTitle(count int) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleDivergedConfirmTitle", map[string]any{"count": count})
+}
+
+// GitSubmoduleDivergedConfirmBody says "The submodule will be checked out to the commit recorded by the parent repository. Local commits remain on their orig…"
+// in the language the app shows.
+//
+// Danger confirmation dialog body explaining what happens to local commits
+// when updating a diverged submodule.
+func GitSubmoduleDivergedConfirmBody() string {
+	return In(i18n.Locale()).GitSubmoduleDivergedConfirmBody()
+}
+
+// GitSubmoduleDivergedConfirmBody says "The submodule will be checked out to the commit recorded by the parent repository. Local commits remain on their orig…"
+// in the language of msgs.
+//
+// Danger confirmation dialog body explaining what happens to local commits
+// when updating a diverged submodule.
+func (msgs Messages) GitSubmoduleDivergedConfirmBody() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleDivergedConfirmBody", nil)
+}

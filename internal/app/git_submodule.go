@@ -3,12 +3,14 @@ package app
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -21,12 +23,24 @@ const (
 	actionGitSyncSubmodules   = "git.syncSubmodules"
 )
 
+type submoduleBannerAction int
+
+const (
+	submoduleBannerUpdate submoduleBannerAction = iota
+	submoduleBannerStage
+)
+
 type submoduleBanner struct {
-	show    bool
-	warning bool
-	message string
-	action  string
-	options gitx.SubmoduleUpdateOptions
+	id            string
+	show          bool
+	warning       bool
+	confirmDanger bool
+	kind          submoduleBannerAction
+	allowAlways   bool
+	message       string
+	action        string
+	paths         []string
+	options       gitx.SubmoduleUpdateOptions
 }
 
 func submoduleStateTags(s gitx.SubmoduleState) []string {
@@ -102,46 +116,218 @@ func submoduleBannerSpec(modules []gitx.Submodule) submoduleBanner {
 	}
 }
 
+func submoduleBannerSpecs(modules []gitx.Submodule, drifts map[string]gitmulti.Drift) []submoduleBanner {
+	var uninitPaths, divergedPaths, behindPaths, aheadPaths []string
+	for _, m := range modules {
+		switch m.Status {
+		case gitx.SubmoduleUninitialized:
+			uninitPaths = append(uninitPaths, m.Path)
+		case gitx.SubmoduleOutOfDate:
+			drift := gitmulti.DriftUnknown
+			if d, ok := drifts[m.Path]; ok {
+				drift = d
+			}
+			switch drift {
+			case gitmulti.DriftAhead:
+				aheadPaths = append(aheadPaths, m.Path)
+			case gitmulti.DriftDiverged:
+				divergedPaths = append(divergedPaths, m.Path)
+			case gitmulti.DriftBehind, gitmulti.DriftUnknown:
+				behindPaths = append(behindPaths, m.Path)
+			case gitmulti.DriftNone:
+			}
+		}
+	}
+	var banners []submoduleBanner
+	if len(uninitPaths) > 0 {
+		banners = append(banners, submoduleBanner{
+			id:          "uninit",
+			show:        true,
+			kind:        submoduleBannerUpdate,
+			allowAlways: true,
+			message:     locales.GitSubmoduleUninitializedHint(len(uninitPaths)),
+			action:      locales.GitSubmoduleInitAndUpdate(),
+			paths:       uninitPaths,
+			options:     gitx.SubmoduleUpdateOptions{Paths: uninitPaths, Init: true, Recursive: true},
+		})
+	}
+	if len(divergedPaths) > 0 {
+		banners = append(banners, submoduleBanner{
+			id:            "diverged",
+			show:          true,
+			warning:       true,
+			confirmDanger: true,
+			kind:          submoduleBannerUpdate,
+			message:       locales.GitSubmoduleDivergedHint(len(divergedPaths)),
+			action:        locales.GitSubmoduleUpdateAction(),
+			paths:         divergedPaths,
+			options:       gitx.SubmoduleUpdateOptions{Paths: divergedPaths, Recursive: true},
+		})
+	}
+	if len(behindPaths) > 0 {
+		banners = append(banners, submoduleBanner{
+			id:          "behind",
+			show:        true,
+			warning:     true,
+			kind:        submoduleBannerUpdate,
+			allowAlways: true,
+			message:     locales.GitSubmoduleOutOfDateHint(len(behindPaths)),
+			action:      locales.GitSubmoduleUpdateAction(),
+			paths:       behindPaths,
+			options:     gitx.SubmoduleUpdateOptions{Paths: behindPaths, Recursive: true},
+		})
+	}
+	if len(aheadPaths) > 0 {
+		banners = append(banners, submoduleBanner{
+			id:      "ahead",
+			show:    true,
+			kind:    submoduleBannerStage,
+			message: locales.GitSubmoduleAheadHint(len(aheadPaths)),
+			action:  locales.GitSubmoduleStagePointer(),
+			paths:   aheadPaths,
+		})
+	}
+	return banners
+}
+
 func (w *Workbench) gitSubmoduleHintBar(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	spec := submoduleBannerSpec(g.submodules)
-	if !spec.show {
+	rs := g.repoState
+	if rs == nil {
 		return
 	}
-	bg, icon, iconColor := p.InfoSoft, icons.Info, p.Info
-	if spec.warning {
-		bg, icon, iconColor = p.WarnSoft, icons.Warning, p.Warning
+	specs := submoduleBannerSpecs(rs.submodules, rs.submoduleDrifts)
+	if len(specs) == 0 {
+		return
 	}
-	disabled, disabledReason := g.submoduleActionDisabled()
-	ui.Column(c.Key("git-submodule-hint")).Shrink(0).Margin(0, theme.Space10, theme.Space6, theme.Space10).
-		Padding(theme.Space6, theme.Space8).Gap(theme.Space6).AlignItems(ui.Stretch).
-		Background(bg).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
-		Role(ui.RoleStatus).Children(func() {
-		ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(iconColor).Shrink(0)
-			ui.Text(c, spec.message).FontSize(theme.FontSmall).TextColor(p.Text).
-				Grow(1).MinWidth(0)
-		})
-		ui.Row(c).Gap(theme.Space6).Justify(ui.End).AlignItems(ui.Center).Children(func() {
-			kind := buttonSmallPrimary
-			if disabled {
-				kind = buttonSmallDisabled
-			}
-			// A disabled button does not receive tooltip hover in MyGo, so attach
-			// the reason tooltip to its non-disabled wrapper while keeping CursorDefault on the button.
-			wrap := ui.Row(c.Key("git-submodule-hint-btn-tip"))
-			if disabled && disabledReason != "" {
-				wrap.Tooltip(disabledReason)
-			}
-			wrap.Children(func() {
-				btn := setButtonDisabled(textButton(c.Key("git-submodule-hint-action"), p, spec.action, kind), disabled)
-				if disabledReason != "" {
-					btn.Description(disabledReason)
+	disabled, disabledReason := rs.submoduleActionDisabled()
+	promptMode := w.set.GitSubmoduleUpdate == "" || w.set.GitSubmoduleUpdate == "prompt"
+	for _, spec := range specs {
+		if !spec.show {
+			continue
+		}
+		item := spec
+		bg, icon, iconColor := p.InfoSoft, icons.Info, p.Info
+		if item.warning {
+			bg, icon, iconColor = p.WarnSoft, icons.Warning, p.Warning
+		}
+		ui.Column(c.Key("git-submodule-hint-"+item.id)).
+			Shrink(0).Margin(0, theme.Space10, theme.Space6, theme.Space10).
+			Padding(theme.Space6, theme.Space8).Gap(theme.Space6).AlignItems(ui.Stretch).
+			Background(bg).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
+			Role(ui.RoleStatus).Children(func() {
+			ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(iconColor).Shrink(0)
+				ui.Text(c, item.message).FontSize(theme.FontSmall).TextColor(p.Text).
+					Grow(1).MinWidth(0)
+			})
+			ui.Row(c).Gap(theme.Space6).Justify(ui.End).AlignItems(ui.Center).Children(func() {
+				if item.allowAlways && promptMode {
+					alwaysKind := buttonSmall
+					if disabled {
+						alwaysKind = buttonSmallDisabled
+					}
+					alwaysWrap := ui.Row(c.Key("git-submodule-hint-always-tip"))
+					if disabled && disabledReason != "" {
+						alwaysWrap.Tooltip(disabledReason)
+					}
+					alwaysWrap.Children(func() {
+						btn := setButtonDisabled(textButton(c.Key("git-submodule-hint-always"), p, locales.GitSubmoduleAlwaysUpdate(), alwaysKind), disabled)
+						if disabledReason != "" {
+							btn.Description(disabledReason)
+						}
+						btn.OnClick(func() { w.enableAlwaysUpdateSubmodules(rs, item.options) })
+					})
 				}
-				btn.OnClick(func() { w.runSubmoduleUpdate(spec.options) })
+				kind := buttonSmallPrimary
+				if disabled {
+					kind = buttonSmallDisabled
+				}
+				// A disabled button does not receive tooltip hover in MyGo, so attach
+				// the reason tooltip to its non-disabled wrapper while keeping CursorDefault on the button.
+				wrap := ui.Row(c.Key("git-submodule-hint-btn-tip"))
+				if disabled && disabledReason != "" {
+					wrap.Tooltip(disabledReason)
+				}
+				wrap.Children(func() {
+					btn := setButtonDisabled(textButton(c.Key("git-submodule-hint-action"), p, item.action, kind), disabled)
+					if disabledReason != "" {
+						btn.Description(disabledReason)
+					}
+					btn.OnClick(func() {
+						switch {
+						case item.kind == submoduleBannerStage:
+							w.stageSubmodulePointersFor(rs, item.paths)
+						case item.confirmDanger:
+							w.confirmDivergedSubmoduleUpdateFor(rs, item.options)
+						default:
+							w.runSubmoduleUpdateFor(rs, item.options)
+						}
+					})
+				})
 			})
 		})
-	})
+	}
+}
+
+func (w *Workbench) enableAlwaysUpdateSubmodules(rs *repoState, opts gitx.SubmoduleUpdateOptions) {
+	w.set.GitSubmoduleUpdate = "always"
+	w.commitSettings()
+	if w.git.submoduleUpdateHook != nil {
+		w.git.submoduleUpdateHook(rs, gitx.SubmoduleUpdateOptions{
+			Paths:     slices.Clone(opts.Paths),
+			Init:      opts.Init,
+			Recursive: opts.Recursive,
+		})
+		return
+	}
+	w.runSubmoduleUpdateFor(rs, opts)
+}
+
+func (w *Workbench) stageSubmodulePointersFor(rs *repoState, paths []string) {
+	if rs == nil || rs.repo == nil || len(paths) == 0 || rs.writeBlocked() {
+		return
+	}
+	items := make([]gitChangeItem, 0, len(paths))
+	for _, p := range paths {
+		f, ok := rs.byRel[p]
+		if !ok {
+			f = gitx.FileStatus{Path: p, Index: '.', Worktree: 'M', Submodule: true}
+		} else if f.Worktree == '.' && f.Index != '?' {
+			f.Worktree = 'M'
+		}
+		items = append(items, gitChangeItem{repo: rs, file: f})
+	}
+	rs.submodulesDirty = true
+	w.stageChangeItems(items, false)
+}
+
+func (w *Workbench) confirmDivergedSubmoduleUpdateFor(rs *repoState, opts gitx.SubmoduleUpdateOptions) {
+	if rs == nil || rs.repo == nil || rs.writeBlocked() {
+		return
+	}
+	gen := rs.gen
+	cloned := gitx.SubmoduleUpdateOptions{
+		Paths:     slices.Clone(opts.Paths),
+		Init:      opts.Init,
+		Recursive: opts.Recursive,
+	}
+	count := len(cloned.Paths)
+	if count == 0 {
+		count = 1
+	}
+	w.ask = &askRequest{
+		title:   locales.GitSubmoduleDivergedConfirmTitle(count),
+		body:    locales.GitSubmoduleDivergedConfirmBody(),
+		confirm: locales.GitSubmoduleUpdateAction(),
+		danger:  true,
+		open:    true,
+		do: func() {
+			if w.git.repoValid(rs, gen) {
+				w.runSubmoduleUpdateFor(rs, cloned)
+			}
+		},
+	}
 }
 
 func (w *Workbench) loadSubmodules() {
@@ -189,8 +375,215 @@ func (w *Workbench) applySubmodulesFor(rs *repoState, gen, sGen uint64, modules 
 		w.logf(outputGit, true, locales.OutputGitCommandFailed("submodule status", gitMessage(err)))
 		return
 	}
+	prevModules := rs.submodules
+	prevLoaded := rs.submodulesLoaded
+	prevHead := rs.submodulesAppliedHead
+	prevHasHead := rs.submodulesHasAppliedHead
+
 	rs.submodules = modules
 	rs.submodulesLoaded = true
+
+	curHead := rs.status.Head
+	if curHead != "" {
+		rs.submodulesAppliedHead = curHead
+		rs.submodulesHasAppliedHead = true
+	}
+
+	w.loadSubmoduleDriftsFor(rs)
+
+	// Initial read or unchanged parent HEAD does not trigger pointer alignment.
+	if !prevLoaded || !prevHasHead || curHead == "" || prevHead == curHead {
+		return
+	}
+	exclude := w.submoduleAlignExclude(rs)
+	moved := gitmulti.MovedSubmodules(prevModules, modules, exclude)
+	if len(moved) == 0 {
+		return
+	}
+	w.handleMovedSubmodulesFor(rs, moved)
+}
+
+func (w *Workbench) submoduleAlignExclude(rs *repoState) []string {
+	if rs == nil || len(w.git.batchSubmoduleExcludes) == 0 {
+		return nil
+	}
+	return w.git.batchSubmoduleExcludes[rs]
+}
+
+func (w *Workbench) handleMovedSubmodulesFor(rs *repoState, moved []string) {
+	if rs == nil || len(moved) == 0 {
+		return
+	}
+	paths := slices.Clone(moved)
+	switch w.set.GitSubmoduleUpdate {
+	case "never":
+		return
+	case "always":
+		w.scheduleSubmoduleAlignUpdate(rs, paths)
+	default: // "prompt"
+		gen := rs.gen
+		w.toastAction(locales.GitSubmodulePointerMoved(len(paths)), locales.GitSubmoduleUpdateAction(), func() {
+			if w.git.repoValid(rs, gen) {
+				w.scheduleSubmoduleAlignUpdate(rs, paths)
+			}
+		})
+	}
+}
+
+func (w *Workbench) scheduleSubmoduleAlignUpdate(rs *repoState, paths []string) {
+	opts := gitx.SubmoduleUpdateOptions{
+		Paths:     slices.Clone(paths),
+		Init:      true,
+		Recursive: true,
+	}
+	if w.git.submoduleUpdateHook != nil {
+		w.git.submoduleUpdateHook(rs, opts)
+		return
+	}
+	w.runSubmoduleUpdateForCount(rs, opts, len(paths))
+}
+
+func (w *Workbench) openSubmoduleRepoState(parent *repoState, relPath string) *repoState {
+	if parent == nil || relPath == "" {
+		return nil
+	}
+	var candidates []string
+	if abs := parent.absPath(relPath); abs != "" {
+		candidates = append(candidates, abs)
+	}
+	if parent.repo != nil {
+		if realAbs, err := parent.repo.Abs(relPath); err == nil && realAbs != "" {
+			candidates = append(candidates, realAbs)
+		}
+	}
+	for _, c := range candidates {
+		if sub := w.git.repos[repoStateKey(c)]; sub != nil && !sub.closed && sub.repo != nil {
+			return sub
+		}
+	}
+	for _, sub := range w.git.openRepoStates() {
+		if sub == nil || sub.closed || sub.repo == nil || sub == parent {
+			continue
+		}
+		subRoot := repoRootPath(sub)
+		for _, c := range candidates {
+			if fsutil.EqualPath(subRoot, c) {
+				return sub
+			}
+		}
+	}
+	return nil
+}
+
+func (w *Workbench) refreshParentSubmoduleDrifts(subRS *repoState) {
+	if subRS == nil || subRS.closed || subRS.repo == nil {
+		return
+	}
+	for _, parent := range w.git.openRepoStates() {
+		if parent == nil || parent == subRS || parent.closed || parent.repo == nil || !parent.submodulesLoaded {
+			continue
+		}
+		if slices.ContainsFunc(parent.submodules, func(m gitx.Submodule) bool {
+			return m.Status == gitx.SubmoduleOutOfDate
+		}) {
+			w.loadSubmoduleDriftsFor(parent)
+		}
+	}
+}
+
+func (w *Workbench) loadSubmoduleDriftsFor(rs *repoState) {
+	if rs == nil {
+		return
+	}
+	if rs.submoduleDriftCancel != nil {
+		rs.submoduleDriftCancel()
+		rs.submoduleDriftCancel = nil
+	}
+	rs.submoduleDriftGen++
+	dGen := rs.submoduleDriftGen
+	rGen := rs.gen
+
+	type driftJob struct {
+		path     string
+		subRepo  *gitx.Repo
+		recorded string
+		checked  string
+	}
+
+	var jobs []driftJob
+	nextDrifts := map[string]gitmulti.Drift{}
+	nextSigs := map[string]string{}
+	for _, m := range rs.submodules {
+		if m.Status != gitx.SubmoduleOutOfDate {
+			continue
+		}
+		sig := m.Recorded + "\x00" + m.Checked
+		nextSigs[m.Path] = sig
+		subRS := w.openSubmoduleRepoState(rs, m.Path)
+		if subRS == nil || subRS.repo == nil {
+			nextDrifts[m.Path] = gitmulti.DriftUnknown
+			continue
+		}
+		if rs.submoduleDriftSigs != nil && rs.submoduleDriftSigs[m.Path] == sig {
+			if cached, ok := rs.submoduleDrifts[m.Path]; ok {
+				nextDrifts[m.Path] = cached
+			}
+		}
+		jobs = append(jobs, driftJob{
+			path:     m.Path,
+			subRepo:  subRS.repo,
+			recorded: m.Recorded,
+			checked:  m.Checked,
+		})
+	}
+	if len(nextSigs) == 0 {
+		rs.submoduleDrifts = nil
+		rs.submoduleDriftSigs = nil
+		return
+	}
+	rs.submoduleDrifts = nextDrifts
+	rs.submoduleDriftSigs = nextSigs
+	if len(jobs) == 0 {
+		return
+	}
+	baseCtx := rs.ctx
+	if baseCtx == nil {
+		baseCtx = w.trust.ctx
+	}
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
+	driftCtx, cancel := context.WithCancel(baseCtx)
+	rs.submoduleDriftCancel = cancel
+	initial := maps.Clone(nextDrifts)
+	go func() {
+		defer cancel()
+		computed := maps.Clone(initial)
+		for _, job := range jobs {
+			if driftCtx.Err() != nil {
+				return
+			}
+			drift, err := gitmulti.SubmoduleDrift(driftCtx, job.subRepo, job.recorded, job.checked)
+			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					return
+				}
+				drift = gitmulti.DriftUnknown
+			}
+			computed[job.path] = drift
+		}
+		w.updateRepo(rs, rGen, func() {
+			w.applySubmoduleDriftsFor(rs, rGen, dGen, computed)
+		})
+	}()
+}
+
+func (w *Workbench) applySubmoduleDriftsFor(rs *repoState, gen, dGen uint64, drifts map[string]gitmulti.Drift) {
+	if rs == nil || gen != rs.gen || dGen != rs.submoduleDriftGen {
+		return
+	}
+	rs.submoduleDriftCancel = nil
+	rs.submoduleDrifts = drifts
 }
 
 func gitmodulesStatusSig(files []gitx.FileStatus) string {
@@ -334,6 +727,10 @@ func (w *Workbench) runSubmoduleUpdate(o gitx.SubmoduleUpdateOptions) {
 }
 
 func (w *Workbench) runSubmoduleUpdateFor(rs *repoState, o gitx.SubmoduleUpdateOptions) {
+	w.runSubmoduleUpdateForCount(rs, o, 0)
+}
+
+func (w *Workbench) runSubmoduleUpdateForCount(rs *repoState, o gitx.SubmoduleUpdateOptions, alignedCount int) {
 	if rs == nil || rs.repo == nil || rs.writeBlocked() {
 		return
 	}
@@ -349,15 +746,19 @@ func (w *Workbench) runSubmoduleUpdateFor(rs *repoState, o gitx.SubmoduleUpdateO
 	w.startGitRemoteFor(rs, remoteSubmoduleUpdate, command, false, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		return repo.SubmoduleUpdate(ctx, opts, progress)
 	}, func(err error) {
-		w.finishSubmoduleUpdateFor(rs, root, command, authLine, err)
+		w.finishSubmoduleUpdateForCount(rs, root, command, authLine, alignedCount, err)
 	})
 }
 
 func (w *Workbench) finishSubmoduleUpdate(root, command, authLine string, err error) {
-	w.finishSubmoduleUpdateFor(w.git.repoState, root, command, authLine, err)
+	w.finishSubmoduleUpdateForCount(w.git.repoState, root, command, authLine, 0, err)
 }
 
 func (w *Workbench) finishSubmoduleUpdateFor(rs *repoState, root, command, authLine string, err error) {
+	w.finishSubmoduleUpdateForCount(rs, root, command, authLine, 0, err)
+}
+
+func (w *Workbench) finishSubmoduleUpdateForCount(rs *repoState, root, command, authLine string, alignedCount int, err error) {
 	w.loadSubmodulesFor(rs)
 	w.scheduleDiscoverRepos()
 	if rs == nil {
@@ -365,7 +766,11 @@ func (w *Workbench) finishSubmoduleUpdateFor(rs *repoState, root, command, authL
 	}
 	switch {
 	case err == nil:
-		w.toast(locales.GitSubmoduleUpdated())
+		if alignedCount > 0 {
+			w.toast(locales.GitSubmoduleUpdatedCount(alignedCount))
+		} else {
+			w.toast(locales.GitSubmoduleUpdated())
+		}
 	case errors.Is(err, gitx.ErrAuthRequired):
 		w.logf(outputGit, true, locales.OutputGitCommandFailed(command, gitMessage(err)))
 		w.offerGitTerminal(root, authLine)

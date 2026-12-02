@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/workspace"
 	"github.com/Licoy/huncrow/locales"
@@ -66,15 +67,21 @@ type repoState struct {
 	headRead bool
 	head     string
 
-	submodules         []gitx.Submodule
-	submodulesGen      uint64
-	submodulesCancel   context.CancelFunc
-	submodulesLoaded   bool
-	submodulesDirty    bool
-	submodulesHead     string
-	submodulesHasHead  bool
-	submodulesGitMod   string
-	submodulesEntrySig string
+	submodules               []gitx.Submodule
+	submodulesGen            uint64
+	submodulesCancel         context.CancelFunc
+	submodulesLoaded         bool
+	submodulesDirty          bool
+	submodulesHead           string
+	submodulesHasHead        bool
+	submodulesAppliedHead    string
+	submodulesHasAppliedHead bool
+	submodulesGitMod         string
+	submodulesEntrySig       string
+	submoduleDrifts          map[string]gitmulti.Drift
+	submoduleDriftSigs       map[string]string
+	submoduleDriftGen        uint64
+	submoduleDriftCancel     context.CancelFunc
 
 	// pending are the files whose staging runs; busy tells that a
 	// commit, a discard, an undo or a checkout runs; remote is an
@@ -1088,6 +1095,10 @@ func (w *Workbench) openRepoState(target gitx.DiscoveredRepo, repo *gitx.Repo, r
 	}
 	g.invalidateRepoForCache()
 	g.rebuildTreeMarks()
+	w.recomputeBranchSync()
+	if target.Kind == gitx.RepoSubmodule && repo != nil {
+		w.refreshParentSubmoduleDrifts(rs)
+	}
 	return rs
 }
 
@@ -1136,8 +1147,17 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 	rs.submodulesDirty = false
 	rs.submodulesHead = ""
 	rs.submodulesHasHead = false
+	rs.submodulesAppliedHead = ""
+	rs.submodulesHasAppliedHead = false
 	rs.submodulesGitMod = ""
 	rs.submodulesEntrySig = ""
+	rs.submoduleDriftGen++
+	if rs.submoduleDriftCancel != nil {
+		rs.submoduleDriftCancel()
+		rs.submoduleDriftCancel = nil
+	}
+	rs.submoduleDrifts = nil
+	rs.submoduleDriftSigs = nil
 	rs.pending = map[string]bool{}
 	rs.busy, rs.remote = false, nil
 	rs.historyDirty.Store(false)
@@ -1147,6 +1167,7 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 	}
 	g.invalidateRepoForCache()
 	g.rebuildTreeMarks()
+	w.recomputeBranchSync()
 	if w.form != nil && w.form.repoBound && (w.form.repo == rs || (w.form.repo == nil && g.repoState == rs)) {
 		w.form = nil
 	}
@@ -1154,7 +1175,7 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 		g.conflictDialog = nil
 	}
 	w.removeClosedGitLogRepo(rs)
-	if w.branches.repo == rs {
+	if w.branches.repo == rs || w.branches.originRepo == rs || (w.branches.open && (w.branches.view == branchViewAll || w.branches.view == branchViewRepos)) {
 		w.branches = branchPicker{}
 	}
 	if w.gitGutter != nil && (w.gitGutter.repo == rs || (w.gitGutter.tab != nil && (w.gitGutter.tab.baseRepo == rs || (w.gitGutter.tab.baseRepo == nil && wasActive)))) {

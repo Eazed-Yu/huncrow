@@ -261,7 +261,7 @@ func (w *Workbench) handleAutoFetchResult(rs *repoState, state *gitAutoFetchStat
 			w.loadGitHistory(true)
 			w.invalidateGitLog()
 		}
-		if w.branches.open && w.branchRepo() == rs {
+		if w.branches.open && (w.branchRepo() == rs || w.branches.view == branchViewAll) {
 			w.loadBranches()
 		}
 		return
@@ -280,11 +280,18 @@ func (w *Workbench) statusGit(c *ui.Context, p *theme.Palette) {
 	if rs == nil || rs.repo == nil || !rs.loaded {
 		return
 	}
+	div := w.git.branchSync
 	name := nonempty(w.repoBranchEntryLabelFor(rs, branchDisplayLabel(rs.status)), locales.ViewGit())
 	button := statusButton(c.Key("status-git"), p, locales.ViewGit(), "", func() {
 		ui.Icon(c, icons.Branch).FontSize(theme.IconSmall)
 		ui.Text(c, name).SingleLine().MaxWidth(theme.MenuMinWidth)
+		if div.diverged {
+			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
+		}
 	}).OnClick(func() { w.showView(viewGit) })
+	if div.diverged {
+		button.Description(locales.GitBranchDivergedTooltip(div.tooltip))
+	}
 	tip := locales.ViewGit()
 	if rs.autoFetch != nil {
 		when, err := rs.autoFetch.last()
@@ -297,6 +304,14 @@ func (w *Workbench) statusGit(c *ui.Context, p *theme.Palette) {
 					tip += "\n" + locales.GitAutoFetchAuthHint()
 				}
 			}
+		}
+	}
+	if div.diverged {
+		divTip := locales.GitBranchDivergedTooltip(div.tooltip)
+		if tip != "" && tip != locales.ViewGit() {
+			tip = divTip + "\n" + tip
+		} else {
+			tip = divTip
 		}
 	}
 	gitOverlayTooltip(c.Key("status-git-tooltip"), p, button, tip)

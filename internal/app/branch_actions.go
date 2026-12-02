@@ -46,6 +46,36 @@ func branchMenuButton(c *ui.Context, p *theme.Palette, item menuEntry) ui.Elemen
 	return e
 }
 
+func branchMenuButtonRow(c *ui.Context, p *theme.Palette, item menuEntry, onClick func()) {
+	// A disabled button does not receive tooltip hover in MyGo, so attach
+	// its reason tooltip to a non-disabled wrapper row.
+	if item.Disabled && item.Note != "" {
+		ui.Row(c.Key("tip-wrap")).AlignItems(ui.Stretch).Tooltip(item.Note).Children(func() {
+			btn := branchMenuButton(c.Key("btn"), p, item).Grow(1)
+			btn.Description(item.Note)
+			btn.OnClick(onClick)
+		})
+		return
+	}
+	branchMenuButton(c, p, item).OnClick(onClick)
+}
+
+func (w *Workbench) branchAllActions(c *ui.Context, p *theme.Palette) {
+	blocked, reason := branchSyncBlockedReason(w.git.syncBranchRepos())
+	item := menuEntry{
+		Label:    locales.BranchNew(),
+		Icon:     icons.NewBranch,
+		Disabled: blocked,
+		Note:     reason,
+	}
+	ui.Column(c.Key("branch-all-operations")).Padding(theme.Space4).AlignItems(ui.Stretch).Children(func() {
+		branchMenuButtonRow(c.Key("git.newBranchAll"), p, item, func() {
+			w.branches.open = false
+			w.openBranchFormAll()
+		})
+	})
+}
+
 func (w *Workbench) branchActions(c *ui.Context, p *theme.Palette) {
 	rs := w.branchRepo()
 	disabled := rs == nil || rs.repo == nil || !rs.loaded || rs.writeBlocked()
@@ -136,12 +166,45 @@ func (w *Workbench) branchSubmenu(c *ui.Context, p *theme.Palette, panel ui.Elem
 		Children(func() {
 			for i, item := range items {
 				item.Checked = i == b.subSel
-				branchMenuButton(c.Key(i), p, item).OnClick(func() { run(item) })
+				entry := item
+				branchMenuButtonRow(c.Key(i), p, entry, func() { run(entry) })
 			}
 		})
 }
 
 func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
+	if it.common {
+		blocked, blockedReason := branchSyncBlockedReason(w.git.syncBranchRepos())
+		name := it.name()
+		checkout := menuEntry{
+			Icon:     icons.Check,
+			Label:    locales.GitCheckout(),
+			Disabled: blocked || it.branch.Current,
+			Note:     blockedReason,
+			Do:       func() { w.checkoutBranchAll(name) },
+		}
+		mergeRef := w.mergeRefForCommonBranch(it)
+		merge := menuEntry{
+			Icon:     icons.Branch,
+			Label:    locales.GitBranchMergeCurrent(),
+			Disabled: blocked || it.branch.Current,
+			Note:     blockedReason,
+			Do:       func() { w.mergeBranchAll(mergeRef) },
+		}
+		panelRS := w.git.repoState
+		compareRev := w.compareRefForRepo(panelRS, name)
+		compare := menuEntry{
+			Icon:     icons.Diff,
+			Label:    locales.GitBranchCompare(),
+			Disabled: panelRS == nil || panelRS.repo == nil || panelRS.status.Head == "",
+			Do: func() {
+				if panelRS != nil && panelRS.repo != nil {
+					w.openGitComparisonFor(panelRS, "HEAD", compareRev, branchLabel(panelRS.status), name)
+				}
+			},
+		}
+		return []menuEntry{checkout, merge, compare}
+	}
 	rs := w.branchRepo()
 	if rs == nil {
 		return nil
@@ -200,12 +263,23 @@ func (w *Workbench) branchSubmenuEntries(it branchItem) []menuEntry {
 }
 
 func (w *Workbench) chooseBranch(it branchItem) {
-	rs := w.branchRepo()
+	if it.header != "" {
+		return
+	}
 	if it.branch.Current {
 		w.branches.sub, w.branches.subSel = it, -1
 		return
 	}
-	if rs == nil || rs.repo == nil || rs.writeBlocked() || rs.integrationBlocked() || it.header != "" {
+	if it.common {
+		if blocked, _ := branchSyncBlockedReason(w.git.syncBranchRepos()); blocked {
+			return
+		}
+		w.branches.open = false
+		w.checkoutBranchAll(it.name())
+		return
+	}
+	rs := w.branchRepo()
+	if rs == nil || rs.repo == nil || rs.writeBlocked() || rs.integrationBlocked() {
 		return
 	}
 	w.branches.open = false

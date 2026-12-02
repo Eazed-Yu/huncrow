@@ -2,36 +2,59 @@ package app
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/gitmulti"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
 
+type branchPickerView int
+
+const (
+	// branchViewRepo shows one repository's branches (zero value preserves
+	// single-repository behavior and tests).
+	branchViewRepo branchPickerView = iota
+	// branchViewAll shows all open repositories at the top and shared branches
+	// for participating repositories below.
+	branchViewAll
+	// branchViewRepos shows the list of open repositories in non-sync mode.
+	branchViewRepos
+)
+
 type branchPicker struct {
 	open, loading   bool
+	view            branchPickerView
 	repo            *repoState
 	repoGen         uint64
+	originRepo      *repoState
+	originRepoGen   uint64
 	text, built     string
 	input           ui.Handle
 	sel, subSel     int
 	list            ui.ListState
+	repoScroll      ui.ScrollState
 	branches        []gitx.Branch
 	tags            []gitx.Tag
 	remotes         []gitx.Remote
 	hostingDefaults map[string]string
 	recent          []string
+	common          gitmulti.CommonBranches
+	commonRepos     []gitmulti.RepoBranches
 	collapsed       map[string]bool
 	sub             branchItem
 	err             string
 	gen             uint64
+	lastBatch       *branchBatchReport
 }
 
 type branchItem struct {
@@ -39,6 +62,7 @@ type branchItem struct {
 	branch                    gitx.Branch
 	tag                       gitx.Tag
 	hl                        []int
+	common                    bool
 }
 
 func (it branchItem) name() string {
@@ -97,17 +121,86 @@ func (w *Workbench) toggleBranchesFor(rs *repoState) {
 	w.repoPicker.open = false
 	b.open, b.text, b.built, b.sel, b.err = true, "", "", -1, ""
 	b.repo, b.repoGen = rs, 0
+	b.originRepo, b.originRepoGen = rs, 0
 	if rs != nil {
 		b.repoGen = rs.gen
+		b.originRepoGen = rs.gen
+	}
+	b.common = gitmulti.CommonBranches{}
+	b.commonRepos = nil
+	if w.isBranchSyncMode() {
+		b.view = branchViewAll
+	} else {
+		b.view = branchViewRepo
 	}
 	b.sub = branchItem{}
 	b.list.ScrollTo(0, ui.Start)
+	b.repoScroll.Y = 0
 	b.collapsed = map[string]bool{"tags": true}
 	w.loadBranches()
 }
 
+func (w *Workbench) enterBranchRepo(rs *repoState) {
+	if rs == nil || rs.closed {
+		return
+	}
+	b := &w.branches
+	b.view = branchViewRepo
+	b.repo, b.repoGen = rs, rs.gen
+	b.text, b.built, b.sel, b.err = "", "", -1, ""
+	b.sub = branchItem{}
+	b.branches, b.tags, b.remotes, b.recent, b.hostingDefaults = nil, nil, nil, nil, nil
+	b.list.ScrollTo(0, ui.Start)
+	if b.collapsed == nil {
+		b.collapsed = map[string]bool{"tags": true}
+	}
+	w.loadBranches()
+}
+
+func (w *Workbench) leaveBranchRepo() {
+	b := &w.branches
+	b.text, b.built, b.sel, b.err = "", "", -1, ""
+	b.sub = branchItem{}
+	b.list.ScrollTo(0, ui.Start)
+	if b.originRepo != nil && w.git.repoValid(b.originRepo, b.originRepoGen) {
+		b.repo, b.repoGen = b.originRepo, b.originRepoGen
+	} else if rs := w.statusRepo(); rs != nil {
+		b.repo, b.repoGen = rs, rs.gen
+	}
+	if w.isBranchSyncMode() {
+		b.view = branchViewAll
+		w.loadBranches()
+		return
+	}
+	if w.hasMultiRepoBranchPicker() {
+		b.view = branchViewRepos
+		b.loading = false
+		return
+	}
+	b.view = branchViewRepo
+	w.loadBranches()
+}
+
+func (w *Workbench) openBranchReposView() {
+	if !w.hasMultiRepoBranchPicker() {
+		return
+	}
+	b := &w.branches
+	b.view = branchViewRepos
+	b.sub = branchItem{}
+	b.repoScroll.Y = 0
+}
+
 func (w *Workbench) loadBranches() {
 	b, g := &w.branches, &w.git
+	if b.view == branchViewAll {
+		w.loadCommonBranches()
+		return
+	}
+	if b.view == branchViewRepos {
+		b.loading = false
+		return
+	}
 	rs := w.branchRepo()
 	b.gen++
 	b.loading = (rs == g.repoState && g.opening) || (rs != nil && rs.repo != nil)
@@ -119,7 +212,7 @@ func (w *Workbench) loadBranches() {
 		branches, tags, remotes, recent, err := readBranchPicker(ctx, repo)
 		defaults, defaultErrs := readHostingDefaults(ctx, repo, remotes, branches)
 		w.updateRepo(rs, gen, func() {
-			if seq != b.gen || !b.open || w.branchRepo() != rs {
+			if seq != b.gen || !b.open || b.view != branchViewRepo || w.branchRepo() != rs {
 				return
 			}
 			b.loading = false
@@ -134,6 +227,91 @@ func (w *Workbench) loadBranches() {
 			b.applyBranchPickerRows(branches, tags, remotes, recent, defaults)
 		})
 	}()
+}
+
+func (w *Workbench) loadCommonBranches() {
+	b := &w.branches
+	syncRepos := w.git.syncBranchRepos()
+	b.gen++
+	seq := b.gen
+	targets := make([]gitmulti.Target, 0, len(syncRepos))
+	meta := make([]branchBatchTarget, 0, len(syncRepos))
+	// Snapshot repo handles and generations on the main thread; the background
+	// goroutine must not read repoState fields.
+	for _, rs := range syncRepos {
+		if rs == nil || rs.repo == nil {
+			continue
+		}
+		name := rs.displayName()
+		targets = append(targets, gitmulti.Target{Repo: rs.repo, Name: name})
+		meta = append(meta, branchBatchTarget{rs: rs, gen: rs.gen, name: name})
+	}
+	b.loading = len(targets) > 0
+	b.err = ""
+	if len(targets) == 0 {
+		b.common = gitmulti.CommonBranches{}
+		b.commonRepos = nil
+		return
+	}
+	ctx := w.trust.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	go func() {
+		repos := gitmulti.ReadBranches(ctx, targets, branchSyncReadConcurrency)
+		common := gitmulti.Common(repos)
+		w.update(func() {
+			if seq != b.gen || !b.open || b.view != branchViewAll {
+				return
+			}
+			for _, m := range meta {
+				if !w.git.repoValid(m.rs, m.gen) {
+					return
+				}
+			}
+			b.loading = false
+			var firstErr error
+			okCount := 0
+			for _, r := range repos {
+				if r.Err == nil {
+					okCount++
+					continue
+				}
+				if errors.Is(r.Err, context.Canceled) {
+					continue
+				}
+				if firstErr == nil {
+					firstErr = r.Err
+				}
+				w.logf(outputGit, true, locales.OutputGitRepoCommandFailed(r.Target.Name, "branch", gitMessage(r.Err)))
+			}
+			if okCount == 0 && firstErr != nil {
+				b.err = gitMessage(firstErr)
+				b.common = gitmulti.CommonBranches{}
+				b.commonRepos = nil
+				return
+			}
+			b.err = ""
+			b.applyCommonBranches(repos, common)
+		})
+	}()
+}
+
+func (b *branchPicker) applyCommonBranches(repos []gitmulti.RepoBranches, common gitmulti.CommonBranches) {
+	old := b.commonBranchItems()
+	first, _ := b.list.Visible()
+	selected := ""
+	if b.sel >= 0 && b.sel < len(old) {
+		selected = old[b.sel].id
+	}
+	b.commonRepos, b.common = repos, common
+	next := b.commonBranchItems()
+	b.sel = slices.IndexFunc(next, func(it branchItem) bool { return it.id == selected })
+	if first >= 0 && first < len(old) {
+		if row := slices.IndexFunc(next, func(it branchItem) bool { return it.id == old[first].id }); row >= 0 && row != first {
+			b.list.ScrollTo(row, ui.Start)
+		}
+	}
 }
 
 func (b *branchPicker) applyBranchPickerRows(branches []gitx.Branch, tags []gitx.Tag, remotes []gitx.Remote, recent []string, defaults map[string]string) {
@@ -249,6 +427,55 @@ func (b *branchPicker) branchItems() []branchItem {
 	return items
 }
 
+func (b *branchPicker) activeBranchItems() []branchItem {
+	if b.view == branchViewAll {
+		return b.commonBranchItems()
+	}
+	return b.branchItems()
+}
+
+func (b *branchPicker) commonBranchItems() []branchItem {
+	query := strings.TrimSpace(b.text)
+	localSet := make(map[string]bool, len(b.common.Local))
+	for _, name := range b.common.Local {
+		localSet[name] = true
+	}
+	var locals, remotes []branchItem
+	for _, name := range b.common.Checkoutable {
+		br := gitx.Branch{
+			Name:    name,
+			Remote:  !localSet[name],
+			Current: !b.common.Diverged && b.common.Current != "" && name == b.common.Current,
+		}
+		it := branchItem{branch: br, common: true}
+		if br.Remote {
+			remotes = append(remotes, it)
+		} else {
+			locals = append(locals, it)
+		}
+	}
+	var items []branchItem
+	add := func(id, label string, children []branchItem) {
+		var matches []branchItem
+		for _, it := range children {
+			hl, _, ok := fuzzy(query, it.name())
+			if ok {
+				it.group, it.id, it.hl = id, id+":"+it.name(), hl
+				matches = append(matches, it)
+			}
+		}
+		if len(matches) > 0 {
+			items = append(items, branchItem{id: id, group: id, header: label, common: true})
+			if !b.collapsed[id] || query != "" {
+				items = append(items, matches...)
+			}
+		}
+	}
+	add("common-local", locales.BranchLocal(), locals)
+	add("common-remote", locales.BranchRemote(), remotes)
+	return items
+}
+
 func (b *branchPicker) move(items []branchItem, step int) {
 	n, at := len(items), b.sel
 	if at < 0 && step < 0 {
@@ -269,12 +496,15 @@ func (w *Workbench) branchPanel(c *ui.Context, p *theme.Palette, entry ui.Elemen
 	if !b.open {
 		return
 	}
-	items := b.branchItems()
-	if b.built != b.text {
-		b.built, b.sel = b.text, -1
-	}
-	if b.sel >= len(items) || b.sel < 0 || items[b.sel].header != "" {
-		b.sel = slices.IndexFunc(items, func(it branchItem) bool { return it.header == "" })
+	var items []branchItem
+	if b.view != branchViewRepos {
+		items = b.activeBranchItems()
+		if b.built != b.text {
+			b.built, b.sel = b.text, -1
+		}
+		if b.sel >= len(items) || b.sel < 0 || items[b.sel].header != "" {
+			b.sel = slices.IndexFunc(items, func(it branchItem) bool { return it.header == "" })
+		}
 	}
 	ui.Overlay(c, func() {
 		panel := ui.Column(c.Key("branch-popup")).AttachTo(entry, ui.AnchorBottomStart, ui.AnchorTopStart).
@@ -282,9 +512,25 @@ func (w *Workbench) branchPanel(c *ui.Context, p *theme.Palette, entry ui.Elemen
 			Radius(theme.RadiusXL).Clip().Role(ui.RoleDialog).Label(locales.TitleSwitchBranch())
 		theme.ShadowPopover.On(panel, p)
 		panel.Children(func() {
-			if b.sub.id != "" {
+			switch {
+			case b.sub.id != "":
 				w.branchSubmenu(c, p, panel)
-			} else {
+			case b.view == branchViewRepos:
+				w.branchReposOnlyView(c, p)
+			case b.view == branchViewAll:
+				w.branchInput(c, p, items)
+				ui.Box(c).Height(theme.Hairline).Background(p.Line)
+				w.branchReposSection(c, p, w.git.orderedOpenRepos(), false)
+				ui.Box(c).Height(theme.Hairline).Background(p.Line)
+				w.branchAllHeader(c, p, len(w.git.syncBranchRepos()))
+				w.branchAllActions(c, p)
+				ui.Box(c).Height(theme.Hairline).Background(p.Line)
+				w.branchList(c, p, items)
+			default:
+				if w.hasMultiRepoBranchPicker() {
+					w.branchRepoHeader(c, p)
+					ui.Box(c).Height(theme.Hairline).Background(p.Line)
+				}
 				w.branchInput(c, p, items)
 				w.branchActions(c, p)
 				ui.Box(c).Height(theme.Hairline).Background(p.Line)
@@ -300,6 +546,162 @@ func (w *Workbench) branchPanel(c *ui.Context, p *theme.Palette, entry ui.Elemen
 				b.sub = branchItem{}
 				b.input.Focus(c)
 			}
+		}
+	})
+}
+
+func (w *Workbench) branchRepoHeader(c *ui.Context, p *theme.Palette) {
+	rs := w.branchRepo()
+	if rs == nil {
+		return
+	}
+	name := rs.displayName()
+	br := ""
+	if rs.loaded || rs.status.Branch != "" || rs.status.Head != "" {
+		br = branchDisplayLabel(rs.status)
+	}
+	if w.isBranchSyncMode() {
+		ui.Row(c.Key("branch-repo-header")).Height(theme.OmniRowHeight+theme.Space4).Padding(0, theme.Space8).
+			Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+			IconButton{
+				Icon:  icons.ArrowLeft,
+				Label: locales.GitBranchBackToAllRepos(),
+				Size:  Compact,
+			}.Build(c.Key("branch-back-all")).OnClick(func() {
+				w.leaveBranchRepo()
+				w.branches.input.Focus(c)
+			})
+			ui.Icon(c, repoIcon(rs.target)).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
+			ui.Text(c, name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text).
+				SingleLine().MinWidth(0).Shrink(1)
+			ui.Spacer(c)
+			if br != "" {
+				ui.Text(c, br).FontSize(theme.FontCaption).TextColor(p.Text3).
+					SingleLine().MaxWidth(theme.GitRefMaxWidth).Shrink(0)
+			}
+		})
+		return
+	}
+	// Non-sync multi-repo mode: clickable repository header switches to the Repositories list.
+	ui.Row(c.Key("branch-repo-switch-bar")).Padding(theme.Space4).AlignItems(ui.Stretch).Children(func() {
+		btn := ui.ButtonBase(c.Key("branch-repo-switch")).FillWidth().Height(theme.MenuRowHeight).
+			Padding(0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).AlignItems(ui.Center).
+			Radius(theme.RadiusS).Cursor(ui.CursorPointer).
+			Label(locales.GitBranchSwitchRepoView()).Tooltip(locales.GitBranchSwitchRepoView())
+		if btn.Hovered() || btn.Pressed() {
+			btn.Background(p.Hover)
+		}
+		btn.Children(func() {
+			ui.Icon(c, repoIcon(rs.target)).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
+			ui.Text(c, name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text).
+				SingleLine().MinWidth(0).Shrink(1)
+			ui.Spacer(c)
+			if br != "" {
+				ui.Text(c, br).FontSize(theme.FontCaption).TextColor(p.Text3).
+					SingleLine().MaxWidth(theme.GitRefMaxWidth).Shrink(0)
+			}
+			ui.Icon(c, icons.ChevronRight).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		})
+		btn.OnClick(w.openBranchReposView)
+	})
+}
+
+func (w *Workbench) branchReposOnlyView(c *ui.Context, p *theme.Palette) {
+	rs := w.branchRepo()
+	backLabel := locales.GitBranchReposHeader()
+	if rs != nil {
+		backLabel = locales.GitBranchBackToRepo(rs.displayName())
+	}
+	ui.Row(c.Key("branch-repos-only-header")).Height(theme.OmniRowHeight+theme.Space4).Padding(0, theme.Space8).
+		Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+		if rs != nil {
+			IconButton{
+				Icon:  icons.ArrowLeft,
+				Label: backLabel,
+				Size:  Compact,
+			}.Build(c.Key("branch-back-repo")).OnClick(func() {
+				w.branches.view = branchViewRepo
+			})
+		}
+		ui.Text(c, locales.GitBranchReposHeader()).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).
+			TextColor(p.Text).SingleLine()
+	})
+	ui.Box(c).Height(theme.Hairline).Background(p.Line)
+	w.branchReposSection(c, p, w.git.orderedOpenRepos(), true)
+}
+
+func (w *Workbench) branchReposSection(c *ui.Context, p *theme.Palette, repos []*repoState, highlightCurrent bool) {
+	b := &w.branches
+	if !highlightCurrent {
+		ui.Row(c.Key("branch-repos-title")).Padding(theme.Space6, theme.Space10, theme.Space2, theme.Space10).
+			AlignItems(ui.Center).Children(func() {
+			ui.Text(c, locales.GitBranchReposHeader()).FontSize(theme.FontCaption).
+				FontWeight(theme.WeightSemibold).TextColor(p.Text2).SingleLine()
+		})
+	}
+	maxH := theme.DialogListMax
+	if highlightCurrent {
+		maxH = theme.BranchListMax
+	}
+	cur := w.branchRepo()
+	ui.Scroll(c.Key("branch-repos-scroll")).TrackScroll(&b.repoScroll).MaxHeight(maxH).
+		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
+		AlignItems(ui.Stretch).Children(func() {
+		for i, rs := range repos {
+			if rs == nil || rs.closed {
+				continue
+			}
+			repo := rs
+			name := repo.displayName()
+			br := ""
+			if repo.loaded || repo.status.Branch != "" || repo.status.Head != "" {
+				br = branchDisplayLabel(repo.status)
+			}
+			selected := highlightCurrent && repo == cur
+			rowKey := nonempty(repo.key(), strconv.Itoa(i))
+			row := ui.ButtonBase(c.Key("branch-repo-"+rowKey)).FillWidth().Height(theme.OmniRowHeight).
+				Padding(0, theme.Space8).Gap(theme.Space6).Justify(ui.Start).AlignItems(ui.Center).
+				Radius(theme.RadiusM).FontSize(theme.FontUI).TextColor(p.Text).
+				Cursor(ui.CursorPointer).Selected(selected).Label(name)
+			if selected {
+				row.Background(p.Select)
+			} else if row.Hovered() || row.Pressed() {
+				row.Background(p.Hover)
+			}
+			textColor, iconColor, branchColor := p.Text, p.Text3, p.Text3
+			if selected {
+				textColor, iconColor, branchColor = p.AccentText, p.AccentText, p.AccentText
+			}
+			row.Children(func() {
+				ui.Icon(c, repoIcon(repo.target)).FontSize(theme.IconSize).TextColor(iconColor).Shrink(0)
+				ui.Text(c, name).TextColor(textColor).SingleLine().MinWidth(0).Shrink(1)
+				ui.Spacer(c)
+				if br != "" {
+					ui.Text(c, br).FontSize(theme.FontCaption).TextColor(branchColor).
+						SingleLine().MaxWidth(theme.GitRefMaxWidth).Shrink(0)
+				}
+				ui.Icon(c, icons.ChevronRight).FontSize(theme.IconSmall).TextColor(iconColor).Shrink(0)
+			})
+			row.OnClick(func() {
+				w.enterBranchRepo(repo)
+				w.branches.input.Focus(c)
+			})
+		}
+	})
+}
+
+func (w *Workbench) branchAllHeader(c *ui.Context, p *theme.Palette, count int) {
+	div := w.git.branchSync
+	ui.Row(c.Key("branch-all-header")).Padding(theme.Space6, theme.Space10, theme.Space2, theme.Space10).
+		Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, locales.GitBranchAllRepos(count)).FontSize(theme.FontCaption).
+			FontWeight(theme.WeightSemibold).TextColor(p.Text2).SingleLine()
+		if div.diverged {
+			ui.Row(c.Key("branch-all-diverged")).AlignItems(ui.Center).
+				Tooltip(locales.GitBranchDivergedTooltip(div.tooltip)).
+				Label(locales.GitBranchDivergedLabel()).Children(func() {
+				ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning)
+			})
 		}
 	})
 }
@@ -334,15 +736,19 @@ func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchIt
 	if len(items) == 0 {
 		msg := locales.BranchNone()
 		switch {
-		case b.loading && ((rs != nil && rs.repo != nil) || (rs == w.git.repoState && w.git.opening)):
+		case b.view == branchViewAll && b.loading:
+			msg = locales.BranchLoading()
+		case b.view == branchViewAll && b.err != "":
+			msg = b.err
+		case b.view != branchViewAll && b.loading && ((rs != nil && rs.repo != nil) || (rs == w.git.repoState && w.git.opening)):
 			msg = locales.BranchLoading()
 		case b.err != "":
 			msg = b.err
-		case rs != nil && rs.readErr != "":
+		case b.view != branchViewAll && rs != nil && rs.readErr != "":
 			msg = rs.readErr
-		case rs == w.git.repoState && w.git.failMsg != "":
+		case b.view != branchViewAll && rs == w.git.repoState && w.git.failMsg != "":
 			msg = w.git.failMsg
-		case rs == nil || rs.repo == nil:
+		case b.view != branchViewAll && (rs == nil || rs.repo == nil):
 			msg = locales.GitNotRepoTitle()
 		}
 		ui.Text(c, msg).FontSize(theme.FontUI).TextColor(p.Text3).Padding(theme.Space10, theme.Space14)
@@ -397,20 +803,32 @@ func (w *Workbench) branchRow(row ui.ListRow, p *theme.Palette, it branchItem) {
 	if !when.IsZero() {
 		e.Tooltip(locales.GitBranchTip(subject, relTime(when, time.Now())))
 	}
-	rs := w.branchRepo()
-	integrationBlocked := rs != nil && rs.integrationBlocked()
-	writeBlocked := rs != nil && rs.writeBlocked()
-	if integrationBlocked && !it.branch.Current {
-		e.Tooltip(locales.GitOperationInProgress())
+	var blocked bool
+	var blockedReason string
+	if it.common {
+		blocked, blockedReason = branchSyncBlockedReason(w.git.syncBranchRepos())
+	} else {
+		rs := w.branchRepo()
+		integrationBlocked := rs != nil && rs.integrationBlocked()
+		writeBlocked := rs != nil && rs.writeBlocked()
+		blocked = integrationBlocked || writeBlocked
+		if integrationBlocked {
+			blockedReason = locales.GitOperationInProgress()
+		}
+	}
+	if blocked && !it.branch.Current && blockedReason != "" {
+		e.Tooltip(blockedReason)
 	}
 	e.Children(func() {
-		disabled := !it.branch.Current && (integrationBlocked || writeBlocked || it.tag.Name != "" && it.tag.Commit == "")
+		disabled := !it.branch.Current && (blocked || it.tag.Name != "" && it.tag.Commit == "")
 		r := ui.ButtonBase(c.Key("checkout")).Row().Grow(1).MinWidth(0).Justify(ui.Start).Gap(theme.Space8).
 			FontSize(theme.FontUI).TextColor(p.Text).Label(name)
 		setButtonDisabled(r, disabled).OnClick(func() { w.chooseBranch(it) })
 		r.Children(func() {
 			color := p.Text
-			if selected && !it.branch.Current {
+			if disabled && it.common {
+				color = p.Text3
+			} else if selected && !it.branch.Current {
 				color = p.AccentText
 			}
 			iconColor := color

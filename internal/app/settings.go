@@ -298,6 +298,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if s.GitAutoFetch != old.GitAutoFetch || s.GitAutoFetchPeriod != old.GitAutoFetchPeriod {
 		w.syncGitAutoFetch()
 	}
+	if s.GitSyncBranchOperations != old.GitSyncBranchOperations {
+		w.recomputeBranchSync()
+	}
 	if s.GitPath != old.GitPath {
 		w.detectGit()
 	} else if s.GitRepositoryScanMaxDepth != old.GitRepositoryScanMaxDepth ||

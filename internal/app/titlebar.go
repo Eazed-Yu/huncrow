@@ -46,6 +46,7 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		if rs := w.statusRepo(); rs != nil && rs.repo != nil && rs.loaded || w.branches.open {
 			ui.Text(c, locales.TitlePathSeparator()).TextColor(p.Text3).Margin(0, theme.Space1)
 			dirty := rs != nil && len(rs.status.Files) > 0
+			div := w.git.branchSync
 			branch := switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
 				name := ""
 				if rs != nil {
@@ -58,8 +59,18 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 				if dirty {
 					ui.Text(c, locales.TitleUncommittedMarker()).FontSize(theme.FontCaption).TextColor(p.Text3)
 				}
+				if div.diverged {
+					ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
+				}
 			})
-			if dirty {
+			switch {
+			case div.diverged && dirty:
+				branch.Tooltip(locales.GitBranchDivergedTooltip(div.tooltip))
+				branch.Description(locales.TitleUncommitted() + ". " + locales.GitBranchDivergedTooltip(div.tooltip))
+			case div.diverged:
+				branch.Tooltip(locales.GitBranchDivergedTooltip(div.tooltip))
+				branch.Description(locales.GitBranchDivergedTooltip(div.tooltip))
+			case dirty:
 				branch.Description(locales.TitleUncommitted())
 			}
 			branch.OnClick(func() { w.toggleBranchesFor(rs) })
