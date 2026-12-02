@@ -3825,6 +3825,14 @@
   "@settingEditorDiffOverviewHint": {
     "description": "Description of the editor.diffOverview setting."
   },
+  "settingEditorMouseWheelZoom": "Mouse Wheel Zoom",
+  "@settingEditorMouseWheelZoom": {
+    "description": "Name of the editor.mouseWheelZoom setting."
+  },
+  "settingEditorMouseWheelZoomHint": "Change the editor font size by scrolling with Ctrl held (⌘ on macOS).",
+  "@settingEditorMouseWheelZoomHint": {
+    "description": "Description of the editor.mouseWheelZoom setting."
+  },
   "filesFolderEmpty": "This folder is empty.",
   "@filesFolderEmpty": {
     "description": "Message for an open folder with no files."

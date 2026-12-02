@@ -11654,6 +11654,36 @@ func (msgs Messages) SettingEditorDiffOverviewHint() string {
 	return Catalog.Format(msgs.locale, "settingEditorDiffOverviewHint", nil)
 }
 
+// SettingEditorMouseWheelZoom says "Mouse Wheel Zoom"
+// in the language the app shows.
+//
+// Name of the editor.mouseWheelZoom setting.
+func SettingEditorMouseWheelZoom() string { return In(i18n.Locale()).SettingEditorMouseWheelZoom() }
+
+// SettingEditorMouseWheelZoom says "Mouse Wheel Zoom"
+// in the language of msgs.
+//
+// Name of the editor.mouseWheelZoom setting.
+func (msgs Messages) SettingEditorMouseWheelZoom() string {
+	return Catalog.Format(msgs.locale, "settingEditorMouseWheelZoom", nil)
+}
+
+// SettingEditorMouseWheelZoomHint says "Change the editor font size by scrolling with Ctrl held (⌘ on macOS)."
+// in the language the app shows.
+//
+// Description of the editor.mouseWheelZoom setting.
+func SettingEditorMouseWheelZoomHint() string {
+	return In(i18n.Locale()).SettingEditorMouseWheelZoomHint()
+}
+
+// SettingEditorMouseWheelZoomHint says "Change the editor font size by scrolling with Ctrl held (⌘ on macOS)."
+// in the language of msgs.
+//
+// Description of the editor.mouseWheelZoom setting.
+func (msgs Messages) SettingEditorMouseWheelZoomHint() string {
+	return Catalog.Format(msgs.locale, "settingEditorMouseWheelZoomHint", nil)
+}
+
 // FilesFolderEmpty says "This folder is empty."
 // in the language the app shows.
 //

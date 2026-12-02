@@ -366,6 +366,9 @@ func (w *Workbench) editorInputFor(t *docTab, ev ui.InputEvent) bool {
 		}
 		return false
 	}
+	if w.editorWheelZoom(ev) {
+		return true
+	}
 	if w.columnSelectionInput(t, ev) {
 		return true
 	}

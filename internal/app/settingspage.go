@@ -117,6 +117,7 @@ var settingTexts = map[string][2]func() string{
 	"editor.scrollPastEnd":          {locales.SettingEditorScrollPastEnd, locales.SettingEditorScrollPastEndHint},
 	"editor.minimap":                {locales.SettingEditorMinimap, locales.SettingEditorMinimapHint},
 	"editor.diffOverview":           {locales.SettingEditorDiffOverview, locales.SettingEditorDiffOverviewHint},
+	"editor.mouseWheelZoom":         {locales.SettingEditorMouseWheelZoom, locales.SettingEditorMouseWheelZoomHint},
 	"files.encoding":                {locales.SettingFilesEncoding, locales.SettingFilesEncodingHint},
 	"files.eol":                     {locales.SettingFilesEol, locales.SettingFilesEolHint},
 	"files.trimTrailingWhitespace":  {locales.SettingFilesTrimTrailingWhitespace, locales.SettingFilesTrimTrailingWhitespaceHint},
@@ -789,6 +790,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.EditorMinimap
 	case "editor.diffOverview":
 		return &s.EditorDiffOverview
+	case "editor.mouseWheelZoom":
+		return &s.EditorMouseWheelZoom
 	case "files.trimTrailingWhitespace":
 		return &s.FilesTrimTrailing
 	case "files.insertFinalNewline":

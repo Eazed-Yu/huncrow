@@ -17,7 +17,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`editor.detectIndentation=true`, `editor.wordWrap=false`,
 		`editor.lineNumbers=true`, `editor.selectionMode="line"`, `editor.wordWrapColumn=0`,
 		`editor.renderWhitespace="selection"`, `editor.cursorShape="bar"`, `editor.indentGuides=true`, `editor.scrollPastEnd=true`,
-		`editor.minimap=true`, `editor.diffOverview=true`, `files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
+		`editor.minimap=true`, `editor.diffOverview=true`, `editor.mouseWheelZoom=true`, `files.encoding="utf-8"`, `files.eol="auto"`, `files.trimTrailingWhitespace=false`,
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `git.autofetchPeriod=180`,
@@ -313,4 +313,19 @@ func writeSettings(t *testing.T, contents string) string {
 		t.Fatal(err)
 	}
 	return path
+}
+
+func TestStepFontSize(t *testing.T) {
+	for _, tt := range []struct {
+		size  float32
+		steps int
+		want  float32
+	}{
+		{13, 1, 14}, {13, -2, 11}, {13.5, 1, 14.5}, {13, 0, 13},
+		{9, -3, MinFontSize}, {39, 5, MaxFontSize}, {MinFontSize, -1, MinFontSize}, {MaxFontSize, 1, MaxFontSize},
+	} {
+		if got := StepFontSize(tt.size, tt.steps); got != tt.want {
+			t.Errorf("StepFontSize(%v, %d) = %v, want %v", tt.size, tt.steps, got, tt.want)
+		}
+	}
 }

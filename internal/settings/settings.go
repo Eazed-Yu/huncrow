@@ -52,6 +52,7 @@ type Settings struct {
 	EditorScrollPastEnd    bool
 	EditorMinimap          bool
 	EditorDiffOverview     bool
+	EditorMouseWheelZoom   bool
 	FilesEncoding          string
 	FilesEOL               string
 	FilesTrimTrailing      bool
@@ -100,6 +101,7 @@ func Defaults() Settings {
 		EditorScrollPastEnd:    true,
 		EditorMinimap:          true,
 		EditorDiffOverview:     true,
+		EditorMouseWheelZoom:   true,
 		FilesEncoding:          "utf-8",
 		FilesEOL:               "auto",
 		FilesAutoSave:          "off",
@@ -200,4 +202,16 @@ func defaultJSON(field settingField, defaults *Settings) []byte {
 		panic(err)
 	}
 	return data
+}
+
+// MinFontSize and MaxFontSize bound editor.fontSize and terminal.fontSize.
+const (
+	MinFontSize = 8
+	MaxFontSize = 40
+)
+
+// StepFontSize is size moved by steps points, kept within MinFontSize and
+// MaxFontSize.
+func StepFontSize(size float32, steps int) float32 {
+	return min(max(size+float32(steps), MinFontSize), MaxFontSize)
 }

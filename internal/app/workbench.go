@@ -202,6 +202,8 @@ type Workbench struct {
 	gen    uint64 // orders loads and saves
 	nav    navHistory
 	wrap   bool
+	// wheelZoom gathers Mod+wheel scrolling over editors into font sizes.
+	wheelZoom wheelZoom
 	// openWait is how long opening a file into view waits for its read
 	// on the UI thread, 0 to show the loading state at once.
 	openWait time.Duration

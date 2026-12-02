@@ -808,6 +808,8 @@
   "settingEditorMinimapHint": "在編輯器右側顯示程式碼縮圖，點擊或拖曳可捲動。",
   "settingEditorDiffOverview": "變更概覽",
   "settingEditorDiffOverviewHint": "在檔案比較右側顯示變更概覽，點擊或拖曳可捲動。",
+  "settingEditorMouseWheelZoom": "滾輪縮放",
+  "settingEditorMouseWheelZoomHint": "按住 Ctrl（macOS 為 ⌘）捲動滑鼠滾輪調整編輯器字型大小。",
   "filesFolderEmpty": "此資料夾目前是空的。",
   "searchInvalidRegex": "規則運算式無效，請修改運算式或關閉「使用規則運算式」。",
   "actionRetry": "重試",
