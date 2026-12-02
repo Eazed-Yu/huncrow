@@ -12,7 +12,7 @@
 
 ## 分层
 
-- UI 层：`main.go`、`internal/app`、`internal/theme`、`internal/icons`、`internal/fileicons`、`internal/fonts`、`locales`。
+- UI 层：`main.go`、`internal/app`、`internal/theme`、`internal/icons`、`internal/fileicons`、`internal/aibrands`、`internal/fonts`、`locales`。
 - 逻辑层：`internal/` 下除 UI 层以外的包。
 - 逻辑层禁止 import `github.com/egoist/mygo/ui`、`github.com/egoist/mygo/ui/...`、`github.com/egoist/mygo/plugins/terminal`。需要平台能力时，在逻辑层定义小接口，由 `main.go` 注入实现。
 - 逻辑层包之间的依赖必须单向、无环。
@@ -31,7 +31,8 @@
 
 - 操作图标：Lucide 1.84.0（`lucide-static@1.84.0`，ISC / MIT）。
 - 文件图标：Material Icon Theme 5.40.0。
-- 一律原样内嵌 SVG 并保留许可证文件；禁止手绘 SVG、图标字体和运行时下载。
+- AI 代理与模型品牌图标：LobeHub Icons（`@lobehub/icons-static-png@2.6.0`，MIT），放在 `internal/aibrands`，有 `-color` 版本时用 `-color`，按 NOTICE 缩放后原样内嵌、不着色。
+- 一律原样内嵌（操作与文件图标为 SVG，品牌图标为 PNG）并保留许可证文件；禁止手绘 SVG、图标字体和运行时下载。
 
 ## 组件
 
