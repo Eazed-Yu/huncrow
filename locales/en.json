@@ -1033,6 +1033,16 @@
       }
     }
   },
+  "omniFooterNewWindow": "{keys} to open in a new window",
+  "@omniFooterNewWindow": {
+    "description": "The omnibar's footer when picking a recent project: the keys opening the project in a new window.",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘↩"
+      }
+    }
+  },
   "omniFooterClose": "{keys} to close",
   "@omniFooterClose": {
     "description": "The omnibar's footer: the key closing it.",
@@ -5717,5 +5727,13 @@
   "gitSyncSubmodules": "Sync Submodules",
   "@gitSyncSubmodules": {"description": "Command label for synchronizing all Git submodule URLs."},
   "gitCloneRecurseSubmodules": "Also clone submodules",
-  "@gitCloneRecurseSubmodules": {"description": "Switch label in the Clone Repository dialog to clone submodules recursively."}
+  "@gitCloneRecurseSubmodules": {"description": "Switch label in the Clone Repository dialog to clone submodules recursively."},
+  "actionProjectOpenRecent": "Open Recent Project…",
+  "@actionProjectOpenRecent": {"description": "The command and File menu item opening the recent projects picker."},
+  "omniProjectPlaceholder": "Type a project name",
+  "@omniProjectPlaceholder": {"description": "The placeholder of the omnibar input when picking a recent project."},
+  "omniNoRecentProjects": "No recent projects",
+  "@omniNoRecentProjects": {"description": "The omnibar's row when there are no recent projects."},
+  "omniNoProjects": "No matching projects",
+  "@omniNoProjects": {"description": "The omnibar's row when no recent project matches."}
 }

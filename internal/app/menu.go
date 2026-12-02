@@ -218,6 +218,11 @@ func (w *Workbench) nativeFileMenuItems() []*mygo.MenuItem {
 			Label:   locales.MenuOpenRecent(),
 			Submenu: w.nativeRecentMenuItems(),
 		},
+		{
+			Label:       actionName(actionProjectOpenRecent),
+			Accelerator: w.nativeMenuAccel(actionProjectOpenRecent),
+			Click:       w.menuClick(func() { w.run(actionProjectOpenRecent) }),
+		},
 		mygo.Separator(),
 		{
 			Label:       locales.ActionFileSave(),
@@ -650,6 +655,11 @@ func (w *Workbench) appFileMenuEntries(allowRecentSubmenu bool) []menuEntry {
 		},
 		{Label: locales.GitClone(), Shortcut: w.shortcut("git.clone").Text, Do: func() { w.run("git.clone") }},
 		recentEntry,
+		{
+			Label:    actionName(actionProjectOpenRecent),
+			Shortcut: w.shortcut(actionProjectOpenRecent).Text,
+			Do:       func() { w.run(actionProjectOpenRecent) },
+		},
 		{Sep: true},
 		{
 			Label:    locales.ActionFileSave(),

@@ -169,6 +169,12 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		{PresetJetBrains, "linux", "editor.deleteLine", nil},
 		{PresetJetBrains, "darwin", "editor.indent", nil},
 		{PresetJetBrains, "linux", "editor.outdent", nil},
+		{PresetVSCode, "darwin", "project.openRecent", []string{"ctrl+r"}},
+		{PresetVSCode, "windows", "project.openRecent", []string{"ctrl+r"}},
+		{PresetVSCode, "linux", "project.openRecent", []string{"ctrl+r"}},
+		{PresetJetBrains, "darwin", "project.openRecent", []string{"ctrl+r"}},
+		{PresetJetBrains, "windows", "project.openRecent", nil},
+		{PresetJetBrains, "linux", "project.openRecent", nil},
 	} {
 		km := New(tc.goos, PresetDefaults(tc.preset, tc.goos), nil)
 		var want []Chord

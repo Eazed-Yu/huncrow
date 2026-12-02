@@ -93,6 +93,21 @@ func TestMenuStructureSectionsAndActions(t *testing.T) {
 	if e, ok := findMenuEntry(fileEntries, locales.MenuOpenRecent()); !ok || len(e.Sub) == 0 {
 		t.Fatalf("Open Recent should have submenu in inline mode: ok=%v subLen=%d", ok, len(e.Sub))
 	}
+	if e, ok := findMenuEntry(fileEntries, locales.ActionProjectOpenRecent()); !ok {
+		t.Fatal("File menu missing Open Recent Project…")
+	} else {
+		if want := w.shortcut(actionProjectOpenRecent).Text; e.Shortcut != want || want == "" {
+			t.Fatalf("Open Recent Project… shortcut = %q; want non-empty %q", e.Shortcut, want)
+		}
+		e.Do()
+		if !w.omni.open || w.omni.picker != pickProject {
+			t.Fatalf("Open Recent Project… Do: open=%v picker=%v; want true, pickProject", w.omni.open, w.omni.picker)
+		}
+		w.closeOmni()
+	}
+	if e, ok := findMenuEntry(w.appFileMenuEntries(false), locales.ActionProjectOpenRecent()); !ok || e.Do == nil {
+		t.Fatalf("File menu (hamburger mode) missing Open Recent Project…: ok=%v", ok)
+	}
 
 	// Go menu Back/Forward disabled state follows nav history.
 	goEntries := w.appGoMenuEntries()
@@ -265,6 +280,23 @@ func TestMenuDarwinNativeAppMenu(t *testing.T) {
 	fileItem := findNativeItem(goSub, locales.ActionOmnibarFiles())
 	if fileItem == nil || fileItem.Accelerator != "Cmd+P" {
 		t.Errorf("Go to File native accelerator = %q; want Cmd+P", fileItem.Accelerator)
+	}
+
+	// File menu has both Open Recent submenu and Open Recent Project… with Ctrl+R left off NSMenu.
+	fileSub := top[1].Submenu
+	if findNativeItem(fileSub, locales.MenuOpenRecent()) == nil {
+		t.Error("File menu missing Open Recent submenu")
+	}
+	recentProjItem := findNativeItem(fileSub, locales.ActionProjectOpenRecent())
+	if recentProjItem == nil {
+		t.Fatal("File menu missing Open Recent Project…")
+	}
+	if recentProjItem.Accelerator != "" {
+		t.Errorf("Open Recent Project… native accelerator = %q; want empty so terminal keeps Ctrl+R", recentProjItem.Accelerator)
+	}
+	recentProjItem.Click(recentProjItem, nil)
+	if !w.omni.open || w.omni.picker != pickProject {
+		t.Fatalf("clicking native Open Recent Project…: open=%v picker=%v; want true, pickProject", w.omni.open, w.omni.picker)
 	}
 }
 

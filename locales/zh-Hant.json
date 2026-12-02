@@ -224,6 +224,7 @@
   "omniFooterChoose": "{keys} 選擇",
   "omniFooterOpen": "{keys} 開啟",
   "omniFooterSide": "{keys} 在側邊開啟",
+  "omniFooterNewWindow": "{keys} 在新視窗中開啟",
   "omniFooterClose": "{keys} 關閉",
   "searchToggleReplace": "切換取代",
   "searchPlaceholder": "搜尋",
@@ -1547,5 +1548,9 @@
   "gitSubmoduleRepoUnavailable": "無法開啟此子模組儲存庫。",
   "gitUpdateSubmodules": "更新子模組",
   "gitSyncSubmodules": "同步子模組",
-  "gitCloneRecurseSubmodules": "同時複製子模組"
+  "gitCloneRecurseSubmodules": "同時複製子模組",
+  "actionProjectOpenRecent": "開啟最近的專案…",
+  "omniProjectPlaceholder": "輸入專案名稱",
+  "omniNoRecentProjects": "沒有最近的專案",
+  "omniNoProjects": "沒有符合的專案"
 }

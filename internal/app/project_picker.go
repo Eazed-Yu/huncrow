@@ -1,0 +1,100 @@
+package app
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// projectPickerItems builds omnibar rows for w.recentFolders matching query,
+// preferring matches in the project folder name over matches in its path.
+func (w *Workbench) projectPickerItems(query string) []omniItem {
+	if len(w.recentFolders) == 0 {
+		return []omniItem{{title: locales.OmniNoRecentProjects(), icon: icons.Info, disabled: true}}
+	}
+	query = strings.TrimSpace(query)
+	type scored struct {
+		it        omniItem
+		nameMatch bool
+		score     int
+	}
+	found := make([]scored, 0, len(w.recentFolders))
+	for i, entry := range w.recentFolders {
+		title := filepath.Base(entry.Path)
+		displayPath := tildePath(entry.Path, w.opts.HomeDir)
+		hl, score, ok := fuzzy(query, title)
+		nameMatch := ok
+		var dhl []int
+		if !ok {
+			if dp, ds, dok := fuzzy(query, displayPath); dok {
+				dhl, score, ok = dp, ds, true
+			}
+		}
+		if !ok {
+			continue
+		}
+		if query == "" {
+			score = -i
+		}
+		detail := displayPath
+		if entry.Missing {
+			missing := locales.RecentMissing()
+			if displayPath == "" {
+				detail = missing
+			} else {
+				prefix := missing + " · "
+				detail = prefix + displayPath
+				if len(dhl) > 0 {
+					shifted := make([]int, len(dhl))
+					for j, off := range dhl {
+						shifted[j] = off + len(prefix)
+					}
+					dhl = shifted
+				}
+			}
+		}
+		current := !entry.Missing && w.ws != nil && fsutil.EqualPath(w.ws.Root(), entry.Path)
+		e := entry
+		found = append(found, scored{
+			it: omniItem{
+				title:    title,
+				hl:       hl,
+				detail:   detail,
+				dhl:      dhl,
+				icon:     icons.Project,
+				on:       current,
+				disabled: e.Missing,
+				run: func(split bool) {
+					if split {
+						w.openRecentInNewWindow(e)
+						return
+					}
+					w.openRecentProject(e, false)
+				},
+			},
+			nameMatch: nameMatch,
+			score:     score,
+		})
+	}
+	if len(found) == 0 {
+		return []omniItem{{title: locales.OmniNoProjects(), icon: icons.Info, disabled: true}}
+	}
+	slices.SortStableFunc(found, func(a, b scored) int {
+		if a.nameMatch != b.nameMatch {
+			if a.nameMatch {
+				return -1
+			}
+			return 1
+		}
+		return b.score - a.score
+	})
+	items := make([]omniItem, len(found))
+	for i, f := range found {
+		items[i] = f.it
+	}
+	return items
+}

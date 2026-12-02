@@ -40,6 +40,7 @@ const (
 	pickNone omniPicker = iota
 	pickTheme
 	pickLocale
+	pickProject
 )
 
 // omniState is the omnibar: open over its entry, the text typed, and the
@@ -353,6 +354,8 @@ func (w *Workbench) pickerItems(query string) []omniItem {
 	switch w.omni.picker {
 	case pickTheme:
 		return w.themePickerOmniItems(query)
+	case pickProject:
+		return w.projectPickerItems(query)
 	case pickLocale:
 		for _, choice := range w.localeChoices() {
 			title := choice.label()
@@ -530,6 +533,8 @@ func (w *Workbench) omniInput(c *ui.Context, p *theme.Palette) {
 		placeholder = locales.CommandPickTheme()
 	case pickLocale:
 		placeholder = locales.CommandPickLocale()
+	case pickProject:
+		placeholder = locales.OmniProjectPlaceholder()
 	}
 	ui.Row(c).Height(theme.OmniInputHeight).Padding(0, theme.Space12).Gap(theme.Space8).Children(func() {
 		ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3)
@@ -691,7 +696,11 @@ func (w *Workbench) omniFooter(c *ui.Context, p *theme.Palette) {
 		KeepFocus().Children(func() {
 		ui.Text(c, locales.OmniFooterChoose(keys("up")+keys("down"))).SingleLine()
 		ui.Text(c, locales.OmniFooterOpen(keys("enter"))).SingleLine()
-		ui.Text(c, locales.OmniFooterSide(keys("mod+enter"))).SingleLine()
+		side := locales.OmniFooterSide(keys("mod+enter"))
+		if w.omni.picker == pickProject {
+			side = locales.OmniFooterNewWindow(keys("mod+enter"))
+		}
+		ui.Text(c, side).SingleLine()
 		ui.Spacer(c)
 		ui.Text(c, locales.OmniFooterClose(keys("escape"))).SingleLine()
 	})

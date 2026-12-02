@@ -47,6 +47,7 @@ var actionDefaults = [...]struct {
 	{"file.new", platformKeys{{"mod+n"}, {"ctrl+n"}}, platformKeys{{"mod+n"}, {"alt+insert"}}, "", false},
 	{"window.new", platformKeys{{"mod+shift+n"}, {"ctrl+shift+n"}}, platformKeys{}, "", false},
 	{"folder.open", platformKeys{{"mod+o"}, {"ctrl+k ctrl+o"}}, platformKeys{}, "", false},
+	{"project.openRecent", platformKeys{{"ctrl+r"}, {"ctrl+r"}}, platformKeys{{"ctrl+r"}}, "", false},
 	{"view.files", platformKeys{{"mod+shift+e"}, {"ctrl+shift+e"}}, platformKeys{{"mod+1"}, {"alt+1"}}, "", true},
 	{"view.search", platformKeys{{"mod+shift+f"}, {"ctrl+shift+f"}}, platformKeys{{"mod+shift+f"}, {"ctrl+shift+f"}}, "", true},
 	{"view.git", platformKeys{{"ctrl+shift+g"}, {"ctrl+shift+g"}}, platformKeys{{"mod+0"}, {"alt+0"}}, "", true},

@@ -3226,6 +3226,22 @@ func (msgs Messages) OmniFooterSide(keys string) string {
 	return Catalog.Format(msgs.locale, "omniFooterSide", map[string]any{"keys": keys})
 }
 
+// OmniFooterNewWindow says "{keys} to open in a new window"
+// in the language the app shows.
+//
+// The omnibar's footer when picking a recent project: the keys opening the
+// project in a new window.
+func OmniFooterNewWindow(keys string) string { return In(i18n.Locale()).OmniFooterNewWindow(keys) }
+
+// OmniFooterNewWindow says "{keys} to open in a new window"
+// in the language of msgs.
+//
+// The omnibar's footer when picking a recent project: the keys opening the
+// project in a new window.
+func (msgs Messages) OmniFooterNewWindow(keys string) string {
+	return Catalog.Format(msgs.locale, "omniFooterNewWindow", map[string]any{"keys": keys})
+}
+
 // OmniFooterClose says "{keys} to close"
 // in the language the app shows.
 //
@@ -22310,4 +22326,60 @@ func GitCloneRecurseSubmodules() string { return In(i18n.Locale()).GitCloneRecur
 // recursively.
 func (msgs Messages) GitCloneRecurseSubmodules() string {
 	return Catalog.Format(msgs.locale, "gitCloneRecurseSubmodules", nil)
+}
+
+// ActionProjectOpenRecent says "Open Recent Project…"
+// in the language the app shows.
+//
+// The command and File menu item opening the recent projects picker.
+func ActionProjectOpenRecent() string { return In(i18n.Locale()).ActionProjectOpenRecent() }
+
+// ActionProjectOpenRecent says "Open Recent Project…"
+// in the language of msgs.
+//
+// The command and File menu item opening the recent projects picker.
+func (msgs Messages) ActionProjectOpenRecent() string {
+	return Catalog.Format(msgs.locale, "actionProjectOpenRecent", nil)
+}
+
+// OmniProjectPlaceholder says "Type a project name"
+// in the language the app shows.
+//
+// The placeholder of the omnibar input when picking a recent project.
+func OmniProjectPlaceholder() string { return In(i18n.Locale()).OmniProjectPlaceholder() }
+
+// OmniProjectPlaceholder says "Type a project name"
+// in the language of msgs.
+//
+// The placeholder of the omnibar input when picking a recent project.
+func (msgs Messages) OmniProjectPlaceholder() string {
+	return Catalog.Format(msgs.locale, "omniProjectPlaceholder", nil)
+}
+
+// OmniNoRecentProjects says "No recent projects"
+// in the language the app shows.
+//
+// The omnibar's row when there are no recent projects.
+func OmniNoRecentProjects() string { return In(i18n.Locale()).OmniNoRecentProjects() }
+
+// OmniNoRecentProjects says "No recent projects"
+// in the language of msgs.
+//
+// The omnibar's row when there are no recent projects.
+func (msgs Messages) OmniNoRecentProjects() string {
+	return Catalog.Format(msgs.locale, "omniNoRecentProjects", nil)
+}
+
+// OmniNoProjects says "No matching projects"
+// in the language the app shows.
+//
+// The omnibar's row when no recent project matches.
+func OmniNoProjects() string { return In(i18n.Locale()).OmniNoProjects() }
+
+// OmniNoProjects says "No matching projects"
+// in the language of msgs.
+//
+// The omnibar's row when no recent project matches.
+func (msgs Messages) OmniNoProjects() string {
+	return Catalog.Format(msgs.locale, "omniNoProjects", nil)
 }

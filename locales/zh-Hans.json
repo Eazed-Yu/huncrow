@@ -224,6 +224,7 @@
   "omniFooterChoose": "{keys} 选择",
   "omniFooterOpen": "{keys} 打开",
   "omniFooterSide": "{keys} 在侧边打开",
+  "omniFooterNewWindow": "{keys} 在新窗口中打开",
   "omniFooterClose": "{keys} 关闭",
   "searchToggleReplace": "切换替换",
   "searchPlaceholder": "搜索",
@@ -1547,5 +1548,9 @@
   "gitSubmoduleRepoUnavailable": "无法打开该子模块仓库。",
   "gitUpdateSubmodules": "更新子模块",
   "gitSyncSubmodules": "同步子模块",
-  "gitCloneRecurseSubmodules": "同时克隆子模块"
+  "gitCloneRecurseSubmodules": "同时克隆子模块",
+  "actionProjectOpenRecent": "打开最近项目…",
+  "omniProjectPlaceholder": "输入项目名称",
+  "omniNoRecentProjects": "没有最近的项目",
+  "omniNoProjects": "没有匹配的项目"
 }

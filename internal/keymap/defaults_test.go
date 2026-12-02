@@ -24,6 +24,7 @@ func TestDefaults(t *testing.T) {
 		{"file.new", "mod+n", "ctrl+n", "", false},
 		{"window.new", "mod+shift+n", "ctrl+shift+n", "", false},
 		{"folder.open", "mod+o", "ctrl+k ctrl+o", "", false},
+		{"project.openRecent", "ctrl+r", "ctrl+r", "", false},
 		{"view.files", "mod+shift+e", "ctrl+shift+e", "", true},
 		{"view.search", "mod+shift+f", "ctrl+shift+f", "", true},
 		{"view.git", "ctrl+shift+g", "ctrl+shift+g", "", true},

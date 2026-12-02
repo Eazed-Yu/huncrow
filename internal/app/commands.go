@@ -13,6 +13,7 @@ const (
 	actionOnboarding            = "onboarding.show"
 	actionImportVSCode          = "import.vscode"
 	actionWindowNew             = "window.new"
+	actionProjectOpenRecent     = "project.openRecent"
 	actionToggleColumnSelection = "editor.toggleColumnSelection"
 )
 
@@ -20,24 +21,25 @@ const (
 // keymap does. Actions of features still to come say so.
 func (w *Workbench) commands() map[string]func() {
 	cmds := map[string]func(){
-		actionCheckUpdates: w.checkForUpdates,
-		actionOnboarding:   w.openOnboarding,
-		actionImportVSCode: w.openVSCodeImport,
-		"omnibar.files":    func() { w.openOmni("") },
-		"omnibar.commands": func() { w.openOmni(prefixCommands) },
-		"omnibar.symbols":  func() { w.openOmni(prefixSymbols) },
-		"omnibar.line":     func() { w.openOmni(prefixLine) },
-		"file.save":        w.saveActive,
-		actionSaveAs:       w.saveAsActive,
-		"file.saveAll":     w.saveAll,
-		"tab.close":        w.closeActive,
-		"file.new":         func() { w.startCreate(false) },
-		actionWindowNew:    w.newWindow,
-		"folder.open":      w.chooseFolder,
-		"view.files":       func() { w.showView(viewFiles) },
-		"view.search":      w.focusSearch,
-		"view.git":         func() { w.showView(viewGit) },
-		"panel.left":       func() { w.leftOpen = !w.leftOpen },
+		actionCheckUpdates:      w.checkForUpdates,
+		actionOnboarding:        w.openOnboarding,
+		actionImportVSCode:      w.openVSCodeImport,
+		"omnibar.files":         func() { w.openOmni("") },
+		"omnibar.commands":      func() { w.openOmni(prefixCommands) },
+		"omnibar.symbols":       func() { w.openOmni(prefixSymbols) },
+		"omnibar.line":          func() { w.openOmni(prefixLine) },
+		"file.save":             w.saveActive,
+		actionSaveAs:            w.saveAsActive,
+		"file.saveAll":          w.saveAll,
+		"tab.close":             w.closeActive,
+		"file.new":              func() { w.startCreate(false) },
+		actionWindowNew:         w.newWindow,
+		"folder.open":           w.chooseFolder,
+		actionProjectOpenRecent: func() { w.openPicker(pickProject) },
+		"view.files":            func() { w.showView(viewFiles) },
+		"view.search":           w.focusSearch,
+		"view.git":              func() { w.showView(viewGit) },
+		"panel.left":            func() { w.leftOpen = !w.leftOpen },
 		"panel.bottom": func() {
 			w.bottomOpen = !w.bottomOpen
 			if !w.bottomOpen {
