@@ -16,11 +16,12 @@ import (
 	"github.com/Licoy/huncrow/internal/workspace"
 )
 
-// CloneOptions selects the initial branch and optional shallow history.
+// CloneOptions selects the initial branch, shallow history, and submodule checkout.
 // CloneOptions values are safe to share.
 type CloneOptions struct {
-	Branch string
-	Depth  int
+	Branch            string
+	Depth             int
+	RecurseSubmodules bool
 }
 
 // Clone clones url into a missing or empty directory. Clones to the same path
@@ -132,6 +133,12 @@ func (g Git) stageClone(ctx context.Context, request cloneRequest, root *os.Root
 	if request.options.Depth > 0 {
 		// Git's local hardlink fast path ignores depth.
 		args = append(args, "--no-local", "--depth="+strconv.Itoa(request.options.Depth))
+	}
+	if request.options.RecurseSubmodules {
+		args = append(args, "--recurse-submodules")
+		if request.options.Depth > 0 {
+			args = append(args, "--shallow-submodules")
+		}
 	}
 	// With the destination relative to the subprocess working directory,
 	// Git's own cleanup cannot recreate a target that was renamed away.

@@ -32,7 +32,7 @@ func TestParsePorcelainStatus(t *testing.T) {
 		Branch: "feature/demo", Head: oid, Upstream: "origin/main", Ahead: 3, Behind: 12,
 		Files: []FileStatus{
 			{Path: " 文件\nwith tab\t ", Index: '.', Worktree: 'M'},
-			{Path: "module name", Index: 'M', Worktree: '.', Submodule: true},
+			{Path: "module name", Index: 'M', Worktree: '.', Submodule: true, SubmoduleState: SubmoduleState{CommitChanged: true}},
 			{Path: "new\tname", OrigPath: "old\nname", Index: 'R', Worktree: '.'},
 			{Path: "copied", OrigPath: "source", Index: 'C', Worktree: '.'},
 			{Path: "conflict", Index: 'U', Worktree: 'U', Conflict: true},
@@ -62,6 +62,49 @@ func TestParsePorcelainStatusMalformed(t *testing.T) {
 		if _, err := parseStatus([]byte(record)); err == nil {
 			t.Errorf("parseStatus(%q) succeeded", record)
 		}
+	}
+}
+
+func TestParseStatusSubmoduleState(t *testing.T) {
+	for _, test := range []struct {
+		field     string
+		submodule bool
+		state     SubmoduleState
+	}{
+		{"S..U", true, SubmoduleState{Untracked: true}},
+		{"SC..", true, SubmoduleState{CommitChanged: true}},
+		{"S.M.", true, SubmoduleState{Modified: true}},
+		{"SCMU", true, SubmoduleState{CommitChanged: true, Modified: true, Untracked: true}},
+		{"N...", false, SubmoduleState{}},
+	} {
+		t.Run(test.field, func(t *testing.T) {
+			got, err := parseFileStatus("1 .M " + test.field + " 160000 160000 160000 abc def module")
+			if err != nil || got.Submodule != test.submodule || got.SubmoduleState != test.state {
+				t.Fatalf("parseFileStatus = %+v, %v, want submodule=%v state=%+v", got, err, test.submodule, test.state)
+			}
+		})
+	}
+}
+
+func TestStatusSubmoduleState(t *testing.T) {
+	repo, remote := newSubmoduleTestRepo(t)
+	const path = "module name"
+	repoGit(t, repo, "submodule", "add", "--", remote, path)
+	repoGit(t, repo, "commit", "-m", "add submodule")
+	module, err := repo.git.Open(filepath.Join(repo.Root(), path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repoGit(t, module, "checkout", "--detach", "HEAD^")
+	putGitFile(t, module, "tracked.txt", "modified\n")
+	putGitFile(t, module, "untracked.txt", "untracked\n")
+	files := readGitStatus(t, repo).Files
+	want := FileStatus{
+		Path: path, Index: '.', Worktree: 'M', Submodule: true,
+		SubmoduleState: SubmoduleState{CommitChanged: true, Modified: true, Untracked: true},
+	}
+	if len(files) != 1 || files[0] != want {
+		t.Fatalf("status files = %+v, want [%+v]", files, want)
 	}
 }
 

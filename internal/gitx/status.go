@@ -29,7 +29,8 @@ type FileStatus struct {
 	Path, OrigPath      string
 	Index, Worktree     byte
 	Conflict, Submodule bool
-	ConflictKind        ConflictKind // Valid when Conflict is true.
+	ConflictKind        ConflictKind   // Valid when Conflict is true.
+	SubmoduleState      SubmoduleState // Valid when Submodule is true.
 }
 
 // Status is a working-tree snapshot. Treat Files as immutable while sharing it.
@@ -164,6 +165,14 @@ func parseFileStatus(entry string) (FileStatus, error) {
 	file := FileStatus{
 		Path: fields[fieldCount-1], Index: fields[1][0], Worktree: fields[1][1],
 		Conflict: entry[0] == 'u', Submodule: fields[2][0] == 'S',
+	}
+	if file.Submodule {
+		sub := fields[2]
+		file.SubmoduleState = SubmoduleState{
+			CommitChanged: sub[1] == 'C',
+			Modified:      sub[2] == 'M',
+			Untracked:     sub[3] == 'U',
+		}
 	}
 	if file.Conflict {
 		kind, ok := parseConflictKind(fields[1])

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -72,6 +73,55 @@ func TestCloneLocal(t *testing.T) {
 		t.Fatalf("clone into nonempty destination: %v", err)
 	}
 	assertNoCloneStages(t, target)
+}
+
+func TestCloneRecurseSubmodules(t *testing.T) {
+	repo, remote := newSubmoduleTestRepo(t)
+	const path = "module name"
+	repoGit(t, repo, "submodule", "add", "--", remote, path)
+	repoGit(t, repo, "commit", "-m", "add submodule")
+	wantHead := strings.TrimSpace(string(repoGit(t, repo, "rev-parse", "HEAD:"+path)))
+
+	git := repo.git
+	// Clone strips the test repository's GIT_CONFIG_COUNT override.
+	git.Env = slices.Concat(git.Env, []string{"GIT_ALLOW_PROTOCOL=file"})
+	for _, test := range []struct {
+		name    string
+		depth   int
+		shallow string
+	}{
+		{"full", 0, "false"},
+		{"shallow", 1, "true"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			target := filepath.Join(dir, "target")
+			if test.depth > 0 {
+				if err := os.Mkdir(target, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			options := CloneOptions{Depth: test.depth, RecurseSubmodules: true}
+			if err := git.Clone(t.Context(), repo.Root(), target, options, nil); err != nil {
+				t.Fatal(err)
+			}
+			module, err := git.Open(filepath.Join(target, path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.TrimSpace(string(repoGit(t, module, "rev-parse", "HEAD"))); got != wantHead {
+				t.Errorf("submodule HEAD = %q, want %q", got, wantHead)
+			}
+			if got := strings.TrimSpace(string(repoGit(t, module, "rev-parse", "--is-shallow-repository"))); got != test.shallow {
+				t.Errorf("submodule shallow = %q, want %q", got, test.shallow)
+			}
+			if content, err := os.ReadFile(filepath.Join(target, path, "tracked.txt")); err != nil || string(content) != "second\n" {
+				t.Errorf("submodule checkout = %q, %v", content, err)
+			}
+			assertNoCloneStages(t, dir)
+			assertNoCloneStages(t, target)
+		})
+	}
 }
 
 func TestParallelCloneToSameDestination(t *testing.T) {
