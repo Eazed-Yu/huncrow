@@ -13,8 +13,7 @@ import (
 )
 
 const (
-	windowsRegisteredApps = `Software\RegisteredApplications`
-	windowsFileExts       = `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.`
+	windowsFileExts = `Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.`
 )
 
 type windowsDefaultBackend struct {
@@ -35,7 +34,7 @@ func (b *windowsDefaultBackend) whenRegistered(ctx context.Context) (defaultBack
 	if b.cfg.Name == "" {
 		return nil, nil
 	}
-	_, err := b.read(windowsRegisteredApps, b.cfg.Name)
+	_, err := b.read(RegisteredApplicationsKey, b.cfg.RegisteredApplicationName())
 	if errors.Is(err, registry.ErrNotExist) {
 		return nil, nil
 	}
