@@ -12,12 +12,22 @@ import (
 	"github.com/Licoy/huncrow/internal/shellenv"
 )
 
+// Source tells where a spec's command comes from.
+type Source int
+
+const (
+	SourcePath      Source = iota // Default command looked up on PATH.
+	SourceUser                    // Command set in lsp.servers.
+	SourceInstalled               // Command installed by Huncrow.
+)
+
 // ServerSpec describes a language server and how to launch it. Callers must
 // synchronize changes to a spec shared across goroutines.
 type ServerSpec struct {
 	Name        string
 	Languages   []string
 	Command     []string
+	Source      Source
 	RootMarkers []string
 	InitOptions json.RawMessage
 	InstallHint string
@@ -41,7 +51,7 @@ var builtinSpecs = [...]ServerSpec{
 	{
 		Name: "typescript-language-server", Languages: []string{"typescript", "typescriptreact", "javascript", "javascriptreact"},
 		Command: []string{"typescript-language-server", "--stdio"}, RootMarkers: []string{"package.json", "tsconfig.json"},
-		InstallHint: "npm install -g typescript typescript-language-server", Builtin: true,
+		InstallHint: "npm install -g typescript@6 typescript-language-server", Builtin: true,
 		FileTypes: map[string]string{
 			".ts": "typescript", ".tsx": "typescriptreact", ".jsx": "javascriptreact",
 			".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
@@ -104,6 +114,21 @@ func Specs(user map[string]settings.LSPServer) []ServerSpec {
 	return specs
 }
 
+// UseInstalled copies specs and applies installed commands to specs that
+// still use the default command from PATH.
+func UseInstalled(specs []ServerSpec, installed map[string][]string) []ServerSpec {
+	result := slices.Clone(specs)
+	for i, spec := range result {
+		spec = spec.clone()
+		if command := installed[spec.Name]; spec.Source == SourcePath && len(command) != 0 {
+			spec.Command = slices.Clone(command)
+			spec.Source = SourceInstalled
+		}
+		result[i] = spec
+	}
+	return result
+}
+
 func builtinOverride(spec ServerSpec, user map[string]settings.LSPServer) (settings.LSPServer, bool) {
 	if entry, ok := user[spec.Name]; ok {
 		return entry, true
@@ -126,6 +151,7 @@ func applyServerSettings(spec ServerSpec, entry settings.LSPServer) ServerSpec {
 	spec = spec.clone()
 	if len(entry.Command) != 0 {
 		spec.Command = slices.Clone(entry.Command)
+		spec.Source = SourceUser
 	}
 	if len(entry.Languages) != 0 {
 		spec.Languages = slices.Clone(entry.Languages)

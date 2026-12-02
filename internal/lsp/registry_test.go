@@ -18,9 +18,12 @@ func TestBuiltinRegistry(t *testing.T) {
 	wantCommands := [][]string{{"gopls"}, {"typescript-language-server", "--stdio"}, {"pyright-langserver", "--stdio"}, {"rust-analyzer"}, {"clangd"}}
 	wantMarkers := [][]string{{"go.mod"}, {"package.json", "tsconfig.json"}, {"pyproject.toml", "setup.py"}, {"Cargo.toml"}, {"compile_commands.json", ".clangd"}}
 	for i, s := range specs {
-		if !slices.Equal(s.Command, wantCommands[i]) || !slices.Equal(s.RootMarkers, wantMarkers[i]) || s.InstallHint == "" || !s.Builtin || s.Overridden {
+		if !slices.Equal(s.Command, wantCommands[i]) || !slices.Equal(s.RootMarkers, wantMarkers[i]) || s.InstallHint == "" || !s.Builtin || s.Overridden || s.Source != SourcePath {
 			t.Errorf("incomplete specification for %q: %+v", s.Name, s)
 		}
+	}
+	if hint := specs[1].InstallHint; hint != "npm install -g typescript@6 typescript-language-server" {
+		t.Errorf("TypeScript install hint = %q", hint)
 	}
 	specs[0].Languages[0] = "modified"
 	specs[0].FileTypes[".go"] = "modified"
@@ -51,7 +54,7 @@ func TestSpecsOverridesAndCustomServers(t *testing.T) {
 		t.Fatalf("spec names = %v, want %v", names, want)
 	}
 	goServer := specs[0]
-	if !goServer.Builtin || !goServer.Overridden || !goServer.Disabled || !slices.Equal(goServer.Command, []string{"custom-go", "serve"}) ||
+	if !goServer.Builtin || !goServer.Overridden || !goServer.Disabled || goServer.Source != SourceUser || !slices.Equal(goServer.Command, []string{"custom-go", "serve"}) ||
 		!slices.Equal(goServer.Languages, []string{"custom-go", "go"}) || !slices.Equal(goServer.RootMarkers, []string{"workspace"}) ||
 		!maps.Equal(goServer.FileTypes, map[string]string{".go": "custom-go", ".gsh": "custom-go"}) ||
 		!slices.Equal(goServer.Env, []string{"A=first", "Z=last"}) ||
@@ -59,15 +62,15 @@ func TestSpecsOverridesAndCustomServers(t *testing.T) {
 		t.Errorf("unexpected gopls override: %+v", goServer)
 	}
 	tsServer := specs[1]
-	if !tsServer.Builtin || !tsServer.Overridden || !slices.Equal(tsServer.Command, []string{"custom-ts", "--stdio"}) ||
+	if !tsServer.Builtin || !tsServer.Overridden || tsServer.Source != SourceUser || !slices.Equal(tsServer.Command, []string{"custom-ts", "--stdio"}) ||
 		!slices.Equal(tsServer.RootMarkers, []string{"package.json", "tsconfig.json"}) ||
 		tsServer.FileTypes[".es"] != "typescript" || tsServer.FileTypes[".js"] != "javascript" {
 		t.Errorf("unexpected language ID override: %+v", tsServer)
 	}
-	if alpha := specs[5]; alpha.Builtin || alpha.Overridden || !slices.Equal(alpha.Languages, []string{"alpha"}) || alpha.FileTypes[".alpha"] != "alpha" {
+	if alpha := specs[5]; alpha.Builtin || alpha.Overridden || alpha.Source != SourceUser || !slices.Equal(alpha.Languages, []string{"alpha"}) || alpha.FileTypes[".alpha"] != "alpha" {
 		t.Errorf("unexpected custom server: %+v", alpha)
 	}
-	if zulu := specs[6]; zulu.Builtin || zulu.Overridden || len(zulu.Command) != 0 || zulu.FileTypes["ZuluFile"] != "custom-zulu" {
+	if zulu := specs[6]; zulu.Builtin || zulu.Overridden || zulu.Source != SourcePath || len(zulu.Command) != 0 || zulu.FileTypes["ZuluFile"] != "custom-zulu" {
 		t.Errorf("unexpected incomplete server: %+v", zulu)
 	}
 	entry := user["gopls"]
@@ -79,6 +82,35 @@ func TestSpecsOverridesAndCustomServers(t *testing.T) {
 		goServer.FileTypes[".gsh"] != "custom-go" || goServer.Env[0] != "A=first" ||
 		string(goServer.InitOptions) != `{"init":true}` || string(goServer.Settings) != `{"go":null}` {
 		t.Errorf("spec was changed by the caller's settings: %+v", goServer)
+	}
+}
+
+func TestUseInstalled(t *testing.T) {
+	specs := Specs(map[string]settings.LSPServer{
+		"gopls":         {Command: []string{"custom-go", "serve"}},
+		"rust-analyzer": {FileTypes: []string{".ron"}},
+	})
+	installed := map[string][]string{
+		"gopls":         {"/managed/gopls"},
+		"rust-analyzer": {"/managed/rust-analyzer", "--arg"},
+		"clangd":        {},
+	}
+	result := UseInstalled(specs, installed)
+	if got := result[0]; got.Source != SourceUser || !slices.Equal(got.Command, []string{"custom-go", "serve"}) {
+		t.Errorf("user command was overwritten: %+v", got)
+	}
+	if got := result[3]; got.Source != SourceInstalled || !slices.Equal(got.Command, installed["rust-analyzer"]) || got.FileTypes[".ron"] != "rust" {
+		t.Errorf("installed rust-analyzer was not applied: %+v", got)
+	}
+	if got := result[4]; got.Source != SourcePath || !slices.Equal(got.Command, []string{"clangd"}) {
+		t.Errorf("clangd PATH command was overwritten with an empty command: %+v", got)
+	}
+	installed["rust-analyzer"][0] = "changed"
+	result[0].Command[0] = "changed"
+	result[3].FileTypes[".ron"] = "changed"
+	if result[3].Command[0] != "/managed/rust-analyzer" || specs[0].Command[0] != "custom-go" ||
+		specs[3].Command[0] != "rust-analyzer" || specs[3].Source != SourcePath || specs[3].FileTypes[".ron"] != "rust" {
+		t.Fatal("result shares mutable storage with the inputs")
 	}
 }
 
