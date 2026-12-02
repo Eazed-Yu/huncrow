@@ -161,3 +161,18 @@ func backtickFence(content string, minimum int) string {
 	}
 	return strings.Repeat("`", length)
 }
+
+// ReadPreferring returns a read function for Blocks that takes a file's text
+// from open, typically a snapshot of the editor's open buffers, and reads the
+// file from disk otherwise.
+func ReadPreferring(open func(path string) (string, bool)) func(string) (string, error) {
+	return func(filePath string) (string, error) {
+		if open != nil {
+			if text, ok := open(filePath); ok {
+				return text, nil
+			}
+		}
+		data, err := os.ReadFile(filePath)
+		return string(data), err
+	}
+}

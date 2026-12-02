@@ -222,3 +222,30 @@ func TestRefLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestReadPreferringOpenBufferThenDisk(t *testing.T) {
+	dir := t.TempDir()
+	onDisk := filepath.Join(dir, "disk.txt")
+	if err := os.WriteFile(onDisk, []byte("disk"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	open := filepath.Join(dir, "open.txt")
+	read := ReadPreferring(func(p string) (string, bool) {
+		if p == open {
+			return "buffer", true
+		}
+		return "", false
+	})
+	if got, err := read(open); err != nil || got != "buffer" {
+		t.Fatalf("open buffer = %q, %v", got, err)
+	}
+	if got, err := read(onDisk); err != nil || got != "disk" {
+		t.Fatalf("disk = %q, %v", got, err)
+	}
+	if _, err := read(filepath.Join(dir, "missing")); err == nil {
+		t.Fatal("missing file read succeeded")
+	}
+	if got, err := ReadPreferring(nil)(onDisk); err != nil || got != "disk" {
+		t.Fatalf("nil open = %q, %v", got, err)
+	}
+}
