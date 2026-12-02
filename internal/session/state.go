@@ -64,6 +64,9 @@ type State struct {
 	// GitRepo is the Rel of the repository last chosen in the workspace;
 	// empty chooses the default.
 	GitRepo string `json:"gitRepo,omitempty"`
+	// GitRepoPinned keeps the Git view on GitRepo instead of following the
+	// repository of the file being edited.
+	GitRepoPinned bool `json:"gitRepoPinned,omitempty"`
 	// GitReposHintDismissed hides the notice that the workspace holds
 	// several repositories.
 	GitReposHintDismissed bool      `json:"gitReposHintDismissed,omitempty"`
