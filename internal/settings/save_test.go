@@ -315,6 +315,7 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		"editor.cursorShape":      func(s *Settings) { s.EditorCursorShape = "beam" },
 		"git.autofetchPeriod":     func(s *Settings) { s.GitAutoFetchPeriod = 59 },
 		"git.updateMethod":        func(s *Settings) { s.GitUpdateMethod = "ff-only" },
+		"git.submoduleUpdate":     func(s *Settings) { s.GitSubmoduleUpdate = "invalid" },
 		"git.hostingKind":         func(s *Settings) { s.GitHostingKind["git.example"] = "unknown" },
 		"terminal.env":            func(s *Settings) { s.TerminalEnv["BAD=NAME"] = "value" },
 		"lsp.servers": func(s *Settings) {

@@ -1622,6 +1622,34 @@
   "@settingGitUpdateFastForwardOnly": {
     "description": "The Git update method that allows only fast-forward updates."
   },
+  "settingGitSyncBranchOperations": "Sync Branch Operations",
+  "@settingGitSyncBranchOperations": {
+    "description": "The name of the Git setting for applying branch operations to all repositories."
+  },
+  "settingGitSyncBranchOperationsHint": "Switch, create, and merge branches across all repositories at once.",
+  "@settingGitSyncBranchOperationsHint": {
+    "description": "Explains which branch operations can apply to all repositories in the workspace."
+  },
+  "settingGitSubmoduleUpdate": "Update Submodules",
+  "@settingGitSubmoduleUpdate": {
+    "description": "The name of the Git setting for updating submodules after operations on the parent repository."
+  },
+  "settingGitSubmoduleUpdateHint": "Choose whether to check out the newly recorded submodule commit after switching branches, updating, or resetting the parent repository.",
+  "@settingGitSubmoduleUpdateHint": {
+    "description": "Explains when the submodule update preference applies and which commit is checked out."
+  },
+  "settingGitSubmoduleUpdatePrompt": "Ask",
+  "@settingGitSubmoduleUpdatePrompt": {
+    "description": "The submodule update option that asks before changing the checked-out commit."
+  },
+  "settingGitSubmoduleUpdateAlways": "Always Update",
+  "@settingGitSubmoduleUpdateAlways": {
+    "description": "The submodule update option that checks out the newly recorded commit automatically."
+  },
+  "settingGitSubmoduleUpdateNever": "Never Update",
+  "@settingGitSubmoduleUpdateNever": {
+    "description": "The submodule update option that leaves the checked-out commit as it is."
+  },
   "settingGitAutoStash": "Auto Stash",
   "@settingGitAutoStash": {
     "description": "The name of the Git auto stash setting."

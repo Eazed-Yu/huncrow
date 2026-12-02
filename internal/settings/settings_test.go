@@ -22,7 +22,8 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `git.autofetchPeriod=180`,
 		`git.repositoryScanMaxDepth=1`, `git.detectSubmodules=true`, `git.ignoredRepositories=[]`,
-		`git.updateMethod="merge"`, `git.autoStash=true`, `git.confirmForcePush=true`, `git.signoff=false`,
+		`git.updateMethod="merge"`, `git.syncBranchOperations=true`, `git.submoduleUpdate="prompt"`,
+		`git.autoStash=true`, `git.confirmForcePush=true`, `git.signoff=false`,
 		`git.commitSign=false`, `git.blameInline=true`, `git.hostingKind={}`, `terminal.shell=""`,
 		`terminal.fontSize=13`, `terminal.env={}`, `lsp.servers={}`, `lsp.enabled=true`,
 		`ai.enabled=true`, `ai.defaultAgent=""`, `ai.agents={}`,
@@ -39,6 +40,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		"files.eol":               {"auto", "lf", "crlf"},
 		"files.autoSave":          {"off", "afterDelay", "onFocusChange"},
 		"git.updateMethod":        {"merge", "rebase", "ffOnly"},
+		"git.submoduleUpdate":     {"prompt", "always", "never"},
 		"update.checkInterval":    {"1h", "6h", "12h", "24h", "168h"},
 		"ai.panelSide":            {"right", "left"},
 	}

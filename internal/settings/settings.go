@@ -91,6 +91,8 @@ type Settings struct {
 	GitRepositoryScanMaxDepth int
 	GitDetectSubmodules       bool
 	GitIgnoredRepositories    []string
+	GitSyncBranchOperations   bool
+	GitSubmoduleUpdate        string
 
 	AIPanelSide string
 }
@@ -141,6 +143,8 @@ func Defaults() Settings {
 		GitRepositoryScanMaxDepth: 1,
 		GitDetectSubmodules:       true,
 		GitIgnoredRepositories:    []string{},
+		GitSyncBranchOperations:   true,
+		GitSubmoduleUpdate:        "prompt",
 
 		AIPanelSide: "right",
 	}

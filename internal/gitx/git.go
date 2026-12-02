@@ -260,6 +260,11 @@ func commandFailure(ctx context.Context, err error, stderr string, isPush bool) 
 }
 
 func gitErrorKind(stderr string, isPush bool) error {
+	if isPush {
+		if err := submodulePushError(stderr); err != nil {
+			return err
+		}
+	}
 	message := strings.ToLower(stderr)
 	switch {
 	case strings.Contains(message, "fatal: not a git repository"),

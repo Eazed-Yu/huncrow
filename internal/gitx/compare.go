@@ -3,8 +3,39 @@ package gitx
 import (
 	"context"
 	"errors"
+	"fmt"
+	"os/exec"
 	"strconv"
+	"strings"
 )
+
+// IsAncestor reports whether ancestor is reachable from rev. It is safe to
+// call concurrently and returns ErrUnknownRev when either commit is missing.
+func (r *Repo) IsAncestor(ctx context.Context, ancestor, rev string) (bool, error) {
+	for _, value := range []string{ancestor, rev} {
+		if err := validateRefArgument(value); err != nil {
+			return false, fmt.Errorf("%w: %w", ErrUnknownRev, err)
+		}
+	}
+	// An ancestry check should not fetch missing commits in a partial clone.
+	o := commandOptions{env: []string{"GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1"}}
+	_, err := r.runWith(ctx, o, "merge-base", "--is-ancestor", "--", ancestor, rev)
+	if err == nil {
+		return true, nil
+	}
+	if hasExitCode(err, 1) {
+		return false, nil
+	}
+	var exit *exec.ExitError
+	if ctx.Err() == nil && errors.As(err, &exit) {
+		stderr := string(exit.Stderr)
+		if strings.Contains(stderr, "fatal: Not a valid object name ") ||
+			strings.Contains(stderr, "fatal: Not a valid commit name ") {
+			return false, fmt.Errorf("%w: %w", ErrUnknownRev, err)
+		}
+	}
+	return false, err
+}
 
 // BranchComparison describes commits unique to each ref and changes since
 // their merge base. Treat the slices as immutable when sharing the result.

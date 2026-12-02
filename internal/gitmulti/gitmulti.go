@@ -22,7 +22,9 @@ type Target struct {
 }
 
 // Result is one target's outcome. Err is nil on success. Skipped means the
-// operation did not start because the context ended, and Err is ctx.Err().
+// operation did not start. Run skips when the context ends and sets Err to
+// ctx.Err(). Branch batches and pushes may also skip after a failed precheck
+// or earlier operation.
 // A Result can be shared by value. Treat its error as read-only when shared.
 type Result struct {
 	Target  Target

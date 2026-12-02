@@ -139,6 +139,8 @@ var settingTexts = map[string][2]func() string{
 	"git.detectSubmodules":          {locales.SettingGitDetectSubmodules, locales.SettingGitDetectSubmodulesHint},
 	"git.ignoredRepositories":       {locales.SettingGitIgnoredRepositories, locales.SettingGitIgnoredRepositoriesHint},
 	"git.updateMethod":              {locales.SettingGitUpdateMethod, locales.SettingGitUpdateMethodHint},
+	"git.syncBranchOperations":      {locales.SettingGitSyncBranchOperations, locales.SettingGitSyncBranchOperationsHint},
+	"git.submoduleUpdate":           {locales.SettingGitSubmoduleUpdate, locales.SettingGitSubmoduleUpdateHint},
 	"git.autoStash":                 {locales.SettingGitAutoStash, locales.SettingGitAutoStashHint},
 	"git.confirmForcePush":          {locales.SettingGitConfirmForcePush, locales.SettingGitConfirmForcePushHint},
 	"git.signoff":                   {locales.SettingGitSignoff, locales.SettingGitSignoffHint},
@@ -217,6 +219,12 @@ func enumLabel(key, value string) string {
 		return locales.SettingGitUpdateRebase()
 	case "git.updateMethod=ffOnly":
 		return locales.SettingGitUpdateFastForwardOnly()
+	case "git.submoduleUpdate=prompt":
+		return locales.SettingGitSubmoduleUpdatePrompt()
+	case "git.submoduleUpdate=always":
+		return locales.SettingGitSubmoduleUpdateAlways()
+	case "git.submoduleUpdate=never":
+		return locales.SettingGitSubmoduleUpdateNever()
 	case "update.checkInterval=1h":
 		return locales.SettingUpdateEveryHour()
 	case "update.checkInterval=6h":
@@ -542,7 +550,7 @@ func (w *Workbench) settingControl(c *ui.Context, p *theme.Palette, k settings.K
 	case "ai.agents":
 		w.aiAgentsControl(c.Key("ctl"), p)
 		return
-	case "workbench.keymap", "git.updateMethod", "ai.panelSide":
+	case "workbench.keymap", "git.updateMethod", "git.submoduleUpdate", "ai.panelSide":
 		enumSelect(c.Key("ctl"), p, k, stringSetting(s, k.Key), false)
 		return
 	case "workbench.theme":
@@ -872,6 +880,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.GitAutoStash
 	case "git.detectSubmodules":
 		return &s.GitDetectSubmodules
+	case "git.syncBranchOperations":
+		return &s.GitSyncBranchOperations
 	case "git.confirmForcePush":
 		return &s.GitConfirmForcePush
 	case "git.signoff":
@@ -912,6 +922,8 @@ func stringSetting(s *settings.Settings, key string) *string {
 		return &s.GitPath
 	case "git.updateMethod":
 		return &s.GitUpdateMethod
+	case "git.submoduleUpdate":
+		return &s.GitSubmoduleUpdate
 	case "terminal.shell":
 		return &s.TerminalShell
 	case "update.checkInterval":

@@ -70,6 +70,8 @@ var fields = [...]settingField{
 	field("git.detectSubmodules", func(s *Settings) *bool { return &s.GitDetectSubmodules }, nil),
 	field("git.ignoredRepositories", func(s *Settings) *[]string { return &s.GitIgnoredRepositories }, nil),
 	enumField("git.updateMethod", func(s *Settings) *string { return &s.GitUpdateMethod }, "merge", "rebase", "ffOnly"),
+	field("git.syncBranchOperations", func(s *Settings) *bool { return &s.GitSyncBranchOperations }, nil),
+	enumField("git.submoduleUpdate", func(s *Settings) *string { return &s.GitSubmoduleUpdate }, "prompt", "always", "never"),
 	field("git.autoStash", func(s *Settings) *bool { return &s.GitAutoStash }, nil),
 	field("git.confirmForcePush", func(s *Settings) *bool { return &s.GitConfirmForcePush }, nil),
 	field("git.signoff", func(s *Settings) *bool { return &s.GitSignoff }, nil),

@@ -28,6 +28,17 @@ func TestLoadGitRepositoryScanMaxDepthBounds(t *testing.T) {
 	}
 }
 
+func TestLoadGitSubmoduleUpdateModes(t *testing.T) {
+	for _, mode := range []string{"prompt", "always", "never"} {
+		t.Run(mode, func(t *testing.T) {
+			path := writeSettings(t, fmt.Sprintf(`{"git.submoduleUpdate": %q}`, mode))
+			want := Defaults()
+			want.GitSubmoduleUpdate = mode
+			assertLoadedSettings(t, path, want, nil)
+		})
+	}
+}
+
 func TestLoadInvalidGitSettings(t *testing.T) {
 	for _, tc := range []struct {
 		key, valid string
@@ -38,6 +49,8 @@ func TestLoadInvalidGitSettings(t *testing.T) {
 		{"git.detectSubmodules", `false`, []string{`"false"`, `null`}},
 		{"git.ignoredRepositories", `["repo"]`, []string{`{}`, `null`, `["repo", null]`, `["repo", 1]`}},
 		{"git.updateMethod", `"rebase"`, []string{`"ff-only"`, `true`, `null`}},
+		{"git.syncBranchOperations", `false`, []string{`"false"`, `null`}},
+		{"git.submoduleUpdate", `"never"`, []string{`"invalid"`, `true`, `null`}},
 		{"git.autoStash", `false`, []string{`"false"`}},
 		{"git.confirmForcePush", `false`, []string{`"false"`}},
 		{"git.signoff", `true`, []string{`"true"`}},
@@ -77,6 +90,8 @@ func TestSaveGitSettingsRoundTrip(t *testing.T) {
 	current.GitDetectSubmodules = false
 	current.GitIgnoredRepositories = []string{"nested/repo", "/path/repo", "nested/repo"}
 	current.GitUpdateMethod = "ffOnly"
+	current.GitSyncBranchOperations = false
+	current.GitSubmoduleUpdate = "always"
 	current.GitAutoStash = false
 	current.GitConfirmForcePush = false
 	current.GitSignoff = true
@@ -106,6 +121,8 @@ func TestSaveGitSettingsRoundTrip(t *testing.T) {
   "git.detectSubmodules": false,
   "git.ignoredRepositories": ["nested/repo","/path/repo","nested/repo"],
   "git.updateMethod": "ffOnly",
+  "git.syncBranchOperations": false,
+  "git.submoduleUpdate": "always",
   "git.autoStash": false,
   "git.confirmForcePush": false,
   "git.signoff": true,

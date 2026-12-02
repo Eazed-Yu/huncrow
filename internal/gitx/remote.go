@@ -17,13 +17,14 @@ import (
 // Source, push uses the current branch and accepts legacy Branch refspecs.
 // RemoteOptions values are safe to copy and share.
 type RemoteOptions struct {
-	Remote, Branch string
-	Source         string // Local branch or revision to push.
-	Force, Tags    bool
-	Prune          bool // Prune deleted refs on fetch.
-	AllRemotes     bool // Fetch every configured remote.
-	TagsMode       TagsMode
-	SetUpstream    bool // Set the pushed branch's upstream even if one exists.
+	Remote, Branch  string
+	Source          string // Local branch or revision to push.
+	Force, Tags     bool
+	Prune           bool // Prune deleted refs on fetch.
+	AllRemotes      bool // Fetch every configured remote.
+	TagsMode        TagsMode
+	SetUpstream     bool // Set the pushed branch's upstream even if one exists.
+	CheckSubmodules bool // Require referenced submodule commits to be available on a remote.
 }
 
 // Fetch retrieves objects and updates remote-tracking refs. Progress runs

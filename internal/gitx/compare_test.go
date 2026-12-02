@@ -2,9 +2,44 @@ package gitx
 
 import (
 	"cmp"
+	"context"
+	"errors"
+	"os/exec"
 	"slices"
+	"strings"
 	"testing"
 )
+
+func TestIsAncestor(t *testing.T) {
+	repo := newTestRepo(t)
+	first := commitEmptyBranchTest(t, repo, "first")
+	second := commitEmptyBranchTest(t, repo, "second")
+	for _, tt := range []struct {
+		first, second string
+		want          bool
+		wantErr       error
+	}{
+		{first, "HEAD", true, nil},
+		{second, first, false, nil},
+		{second, "HEAD", true, nil},
+		{"missing-branch", second, false, ErrUnknownRev},
+		{first, strings.Repeat("1", len(first)), false, ErrUnknownRev},
+	} {
+		got, err := repo.IsAncestor(t.Context(), tt.first, tt.second)
+		if got != tt.want || !errors.Is(err, tt.wantErr) {
+			t.Errorf("IsAncestor(%q, %q) = %v, %v, want %v, %v", tt.first, tt.second, got, err, tt.want, tt.wantErr)
+		}
+		var exit *exec.ExitError
+		if tt.wantErr != nil && !errors.As(err, &exit) {
+			t.Errorf("IsAncestor(%q, %q) lost the Git error: %v", tt.first, tt.second, err)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if got, err := repo.IsAncestor(ctx, first, second); got || !errors.Is(err, context.Canceled) {
+		t.Errorf("IsAncestor after cancellation = %v, %v, want false, context.Canceled", got, err)
+	}
+}
 
 func TestCompareRefs(t *testing.T) {
 	repo := newTestRepo(t)

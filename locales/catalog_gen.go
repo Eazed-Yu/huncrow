@@ -4960,6 +4960,126 @@ func (msgs Messages) SettingGitUpdateFastForwardOnly() string {
 	return Catalog.Format(msgs.locale, "settingGitUpdateFastForwardOnly", nil)
 }
 
+// SettingGitSyncBranchOperations says "Sync Branch Operations"
+// in the language the app shows.
+//
+// The name of the Git setting for applying branch operations to all
+// repositories.
+func SettingGitSyncBranchOperations() string {
+	return In(i18n.Locale()).SettingGitSyncBranchOperations()
+}
+
+// SettingGitSyncBranchOperations says "Sync Branch Operations"
+// in the language of msgs.
+//
+// The name of the Git setting for applying branch operations to all
+// repositories.
+func (msgs Messages) SettingGitSyncBranchOperations() string {
+	return Catalog.Format(msgs.locale, "settingGitSyncBranchOperations", nil)
+}
+
+// SettingGitSyncBranchOperationsHint says "Switch, create, and merge branches across all repositories at once."
+// in the language the app shows.
+//
+// Explains which branch operations can apply to all repositories in the
+// workspace.
+func SettingGitSyncBranchOperationsHint() string {
+	return In(i18n.Locale()).SettingGitSyncBranchOperationsHint()
+}
+
+// SettingGitSyncBranchOperationsHint says "Switch, create, and merge branches across all repositories at once."
+// in the language of msgs.
+//
+// Explains which branch operations can apply to all repositories in the
+// workspace.
+func (msgs Messages) SettingGitSyncBranchOperationsHint() string {
+	return Catalog.Format(msgs.locale, "settingGitSyncBranchOperationsHint", nil)
+}
+
+// SettingGitSubmoduleUpdate says "Update Submodules"
+// in the language the app shows.
+//
+// The name of the Git setting for updating submodules after operations on
+// the parent repository.
+func SettingGitSubmoduleUpdate() string { return In(i18n.Locale()).SettingGitSubmoduleUpdate() }
+
+// SettingGitSubmoduleUpdate says "Update Submodules"
+// in the language of msgs.
+//
+// The name of the Git setting for updating submodules after operations on
+// the parent repository.
+func (msgs Messages) SettingGitSubmoduleUpdate() string {
+	return Catalog.Format(msgs.locale, "settingGitSubmoduleUpdate", nil)
+}
+
+// SettingGitSubmoduleUpdateHint says "Choose whether to check out the newly recorded submodule commit after switching branches, updating, or resetting the …"
+// in the language the app shows.
+//
+// Explains when the submodule update preference applies and which commit is
+// checked out.
+func SettingGitSubmoduleUpdateHint() string { return In(i18n.Locale()).SettingGitSubmoduleUpdateHint() }
+
+// SettingGitSubmoduleUpdateHint says "Choose whether to check out the newly recorded submodule commit after switching branches, updating, or resetting the …"
+// in the language of msgs.
+//
+// Explains when the submodule update preference applies and which commit is
+// checked out.
+func (msgs Messages) SettingGitSubmoduleUpdateHint() string {
+	return Catalog.Format(msgs.locale, "settingGitSubmoduleUpdateHint", nil)
+}
+
+// SettingGitSubmoduleUpdatePrompt says "Ask"
+// in the language the app shows.
+//
+// The submodule update option that asks before changing the checked-out
+// commit.
+func SettingGitSubmoduleUpdatePrompt() string {
+	return In(i18n.Locale()).SettingGitSubmoduleUpdatePrompt()
+}
+
+// SettingGitSubmoduleUpdatePrompt says "Ask"
+// in the language of msgs.
+//
+// The submodule update option that asks before changing the checked-out
+// commit.
+func (msgs Messages) SettingGitSubmoduleUpdatePrompt() string {
+	return Catalog.Format(msgs.locale, "settingGitSubmoduleUpdatePrompt", nil)
+}
+
+// SettingGitSubmoduleUpdateAlways says "Always Update"
+// in the language the app shows.
+//
+// The submodule update option that checks out the newly recorded commit
+// automatically.
+func SettingGitSubmoduleUpdateAlways() string {
+	return In(i18n.Locale()).SettingGitSubmoduleUpdateAlways()
+}
+
+// SettingGitSubmoduleUpdateAlways says "Always Update"
+// in the language of msgs.
+//
+// The submodule update option that checks out the newly recorded commit
+// automatically.
+func (msgs Messages) SettingGitSubmoduleUpdateAlways() string {
+	return Catalog.Format(msgs.locale, "settingGitSubmoduleUpdateAlways", nil)
+}
+
+// SettingGitSubmoduleUpdateNever says "Never Update"
+// in the language the app shows.
+//
+// The submodule update option that leaves the checked-out commit as it is.
+func SettingGitSubmoduleUpdateNever() string {
+	return In(i18n.Locale()).SettingGitSubmoduleUpdateNever()
+}
+
+// SettingGitSubmoduleUpdateNever says "Never Update"
+// in the language of msgs.
+//
+// The submodule update option that leaves the checked-out commit as it is.
+func (msgs Messages) SettingGitSubmoduleUpdateNever() string {
+	return Catalog.Format(msgs.locale, "settingGitSubmoduleUpdateNever", nil)
+}
+
 // SettingGitAutoStash says "Auto Stash"
 // in the language the app shows.
 //

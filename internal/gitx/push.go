@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -15,6 +16,39 @@ const (
 	TagsFollow
 	TagsAll
 )
+
+// ErrSubmoduleNotPushed reports that required submodule commits are missing
+// from their remotes.
+var ErrSubmoduleNotPushed = errors.New("gitx: required submodule commits have not been pushed")
+
+// SubmoduleNotPushedError lists paths whose required commits still need to be
+// pushed. Treat Paths as immutable when sharing the error.
+type SubmoduleNotPushedError struct {
+	Paths []string
+}
+
+func (e *SubmoduleNotPushedError) Error() string        { return ErrSubmoduleNotPushed.Error() }
+func (e *SubmoduleNotPushedError) Is(target error) bool { return target == ErrSubmoduleNotPushed }
+
+var submodulePushHeading = regexp.MustCompile(`(?m)^The following submodule paths contain changes that can[ \t\r\n]+not be found on any remote:?(?:\r?\n|$)`)
+
+func submodulePushError(stderr string) *SubmoduleNotPushedError {
+	heading := submodulePushHeading.FindStringIndex(stderr)
+	if heading == nil {
+		return nil
+	}
+	newline := "\n"
+	if strings.HasSuffix(stderr[:heading[1]], "\r\n") {
+		newline = "\r\n"
+	}
+	// Git prints verbatim paths with two leading spaces, then a blank line.
+	block, _, _ := strings.Cut(stderr[heading[1]:], newline+newline)
+	err := &SubmoduleNotPushedError{}
+	if paths, found := strings.CutPrefix(strings.TrimSuffix(block, newline), "  "); found && paths != "" {
+		err.Paths = strings.Split(paths, newline+"  ")
+	}
+	return err
+}
 
 func (r *Repo) runPushLocal(ctx context.Context, args ...string) ([]byte, error) {
 	// Missing objects in a partial clone must not cause a lazy fetch.
@@ -157,6 +191,9 @@ func (r *Repo) pushArgs(ctx context.Context, o RemoteOptions) ([]string, error) 
 	args := []string{"push"}
 	if o.Force {
 		args = append(args, "--force-with-lease")
+	}
+	if o.CheckSubmodules {
+		args = append(args, "--recurse-submodules=check")
 	}
 	if o.Tags {
 		o.TagsMode = TagsAll

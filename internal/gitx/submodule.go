@@ -44,6 +44,37 @@ type Submodule struct {
 
 const submoduleReadOnly = "GIT_OPTIONAL_LOCKS=0"
 
+// SubmoduleCommitAt returns the gitlink commit at a repository-relative slash
+// path in rev. It returns fs.ErrNotExist for missing paths and other entry
+// types, and is safe to call concurrently.
+func (r *Repo) SubmoduleCommitAt(ctx context.Context, rev, path string) (string, error) {
+	if err := validateRefArgument(rev); err != nil {
+		return "", err
+	}
+	if !validSubmodulePath(path) {
+		return "", outsideRepo(path)
+	}
+	o := commandOptions{env: submodulePathspecEnv}
+	out, err := r.runWith(ctx, o, "--literal-pathspecs", "ls-tree", "-z", "--full-tree", rev, "--", path)
+	if err != nil {
+		return "", err
+	}
+	for entry := range strings.SplitSeq(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+		meta, name, found := strings.Cut(entry, "\t")
+		if !found || name != path {
+			continue
+		}
+		fields := strings.Fields(meta)
+		if len(fields) != 3 || !validObjectID(fields[2]) {
+			return "", fmt.Errorf("gitx: invalid tree entry %q", entry)
+		}
+		if fields[0] == "160000" && fields[1] == "commit" {
+			return fields[2], nil
+		}
+	}
+	return "", fmt.Errorf("gitx: submodule %q: %w", path, fs.ErrNotExist)
+}
+
 // Submodules lists the repository's direct submodules in path order. A
 // repository without .gitmodules returns nil, nil.
 func (r *Repo) Submodules(ctx context.Context) ([]Submodule, error) {
