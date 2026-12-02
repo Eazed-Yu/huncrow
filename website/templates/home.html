@@ -418,8 +418,43 @@
   </div>
 </section>
 
+<!-- Screenshots -->
+<section class="section alt tour" id="tour" aria-labelledby="tour-title">
+  <div class="wrap">
+    <header class="sec-head reveal">
+      <h2 id="tour-title">{{ t.tour.title }}</h2>
+      <p>{{ t.tour.lead }}</p>
+    </header>
+    <div class="seg seg-lg tour-tabs reveal" role="tablist" aria-label="{{ t.tour.tabs }}">
+      {% for s in t.tour["items"] %}
+      <button type="button" role="tab" id="tab-{{ s.key }}" aria-controls="shot-{{ s.key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ 0 if loop.first else -1 }}">{{ s.label }}<i class="tab-progress" aria-hidden="true"></i></button>
+      {% endfor %}
+    </div>
+    <div class="tour-stage reveal">
+      <button type="button" class="tour-nav tour-prev" data-tour-prev aria-label="{{ t.tour.prev }}" title="{{ t.tour.prev }}">{{ icon('arrow-left') }}</button>
+      <button type="button" class="tour-nav tour-next" data-tour-next aria-label="{{ t.tour.next }}" title="{{ t.tour.next }}">{{ icon('arrow-right') }}</button>
+      {% for s in t.tour["items"] %}
+      {% set shot = shots[s.key] %}
+      <div class="shot{% if loop.first %} on{% endif %}" role="tabpanel" id="shot-{{ s.key }}" aria-labelledby="tab-{{ s.key }}"><figure>
+        <div class="shot-frame loading">
+          <img data-zoom title="{{ t.tour.zoom }}" src="{{ file(shot.src) }}" srcset="{% for f, w in shot.srcset %}{{ file(f) }} {{ w }}w{{ ', ' if not loop.last }}{% endfor %}" sizes="(min-width: 1240px) 1160px, calc(100vw - 32px)" width="{{ shot.width }}" height="{{ shot.height }}" alt="{{ s.alt }}" loading="lazy" decoding="async">
+          <span class="shot-zoom-badge" aria-hidden="true">{{ icon('maximize-2') }}<span>{{ t.tour.zoom }}</span></span>
+        </div>
+        <figcaption>{{ s.caption }}</figcaption>
+      </figure></div>
+      {% endfor %}
+    </div>
+    <dialog class="lightbox" data-lightbox aria-label="{{ t.tour.zoom }}">
+      <button type="button" class="icon-btn lb-nav lb-prev" data-lb-prev aria-label="{{ t.tour.prev }}" title="{{ t.tour.prev }}">{{ icon('arrow-left') }}</button>
+      <img alt="" decoding="async">
+      <button type="button" class="icon-btn lb-nav lb-next" data-lb-next aria-label="{{ t.tour.next }}" title="{{ t.tour.next }}">{{ icon('arrow-right') }}</button>
+      <form method="dialog"><button class="icon-btn lightbox-close" aria-label="{{ t.tour.close }}" title="{{ t.tour.close }}">{{ icon('x') }}</button></form>
+    </dialog>
+  </div>
+</section>
+
 <!-- Interactive Built-in Themes Gallery -->
-<section class="section alt" id="themes" aria-labelledby="themes-title">
+<section class="section" id="themes" aria-labelledby="themes-title">
   <div class="wrap">
     <header class="sec-head reveal">
       <span class="kicker">{{ icon('palette') }}<span>{{ t.themes.kicker }}</span></span>
@@ -465,7 +500,7 @@
 </section>
 
 <!-- At a Glance -->
-<section class="section" id="glance" aria-labelledby="glance-title">
+<section class="section alt" id="glance" aria-labelledby="glance-title">
   <div class="wrap narrow">
     <header class="sec-head reveal"><h2 id="glance-title">{{ t.glance.title }}</h2></header>
     <dl class="spec card reveal">
@@ -477,7 +512,7 @@
 </section>
 
 <!-- Download -->
-<section class="section alt" id="download" aria-labelledby="download-title">
+<section class="section" id="download" aria-labelledby="download-title">
   <div class="wrap">
     <header class="sec-head reveal">
       <h2 id="download-title">{{ t.download.title }}</h2>
@@ -493,7 +528,7 @@
 </section>
 
 <!-- FAQ -->
-<section class="section" id="faq" aria-labelledby="faq-title">
+<section class="section alt" id="faq" aria-labelledby="faq-title">
   <div class="wrap narrow">
     <header class="sec-head reveal"><h2 id="faq-title">{{ t.faq.title }}</h2></header>
     <div class="faq">

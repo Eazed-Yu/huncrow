@@ -53,13 +53,14 @@ class Lang:
     hreflang: tuple[str, ...]
     og_locale: str
     font: str  # Source Han Sans region
+    shots: str  # suffix of the docs/<name><shots>.webp screenshots in this language
 
 
 # Matches Huncrow's built-in locales/ catalogs: en, zh-Hans, zh-Hant.
 LANGS = [
-    Lang("en", "", ("en",), "en_US", "CN"),
-    Lang("zh-Hans", "zh-hans", ("zh-Hans", "zh-CN", "zh-SG"), "zh_CN", "CN"),
-    Lang("zh-Hant", "zh-hant", ("zh-Hant", "zh-TW", "zh-HK"), "zh_TW", "TW"),
+    Lang("en", "", ("en",), "en_US", "CN", ""),
+    Lang("zh-Hans", "zh-hans", ("zh-Hans", "zh-CN", "zh-SG"), "zh_CN", "CN", "-zh"),
+    Lang("zh-Hant", "zh-hant", ("zh-Hant", "zh-TW", "zh-HK"), "zh_TW", "TW", "-zh"),
 ]
 DEFAULT = LANGS[0]
 
@@ -104,6 +105,14 @@ INSTALLERS = (
     "linux_deb_arm64", "linux_rpm_arm64", "linux_tar_arm64",
 )
 OPTIONAL = {"win_setup_arm64", "win_portable_arm64", "linux_deb_arm64", "linux_rpm_arm64", "linux_tar_arm64", "linux_rpm"}
+# Screenshots from docs/, keyed as tour.items[].key, and the widths made.
+SHOTS = {
+    "editor": "editor",
+    "git": "source-control",
+    "settings": "settings",
+    "diff": "diff-viewer",
+}
+SHOT_WIDTHS = (960, 1600, 2400)
 PLATFORM_ICONS = {"macos": "apple", "windows": "windows", "linux": "linux"}
 
 # Built-in color themes from internal/colortheme/builtins.go & builtins_palettes.go
@@ -421,6 +430,27 @@ def build_icons(out: Path) -> None:
     )
 
 
+def build_screenshots(out: Path) -> dict:
+    """Resized WebP copies of the screenshots, keyed by language suffix, then tour key."""
+    shots = {}
+    (out / "img").mkdir(parents=True, exist_ok=True)
+    for suffix in sorted({l.shots for l in LANGS}):
+        shots[suffix] = {}
+        for key, name in SHOTS.items():
+            src = Image.open(REPO / "docs" / f"{name}{suffix}.webp")
+            w, h = src.size
+            widths = [x for x in SHOT_WIDTHS if x < w] + [w]
+            srcset = []
+            for width in widths:
+                file = f"img/{name}{suffix}-{width}.webp"
+                img = src if width == w else src.resize((width, round(h * width / w)), Image.LANCZOS)
+                img.save(out / file, "WEBP", quality=82, method=4)
+                srcset.append((file, width))
+            shots[suffix][key] = {"srcset": srcset, "width": w, "height": h,
+                                  "src": srcset[min(1, len(srcset) - 1)][0]}
+    return shots
+
+
 # ---------------------------------------------------------------- site
 
 
@@ -484,6 +514,7 @@ class Site:
             shutil.rmtree(self.out)
         self.out.mkdir(parents=True)
         build_icons(self.out)
+        self.shots = build_screenshots(self.out)
         self.css = self.file(
             fingerprint(self.out, "assets/site.css", self.env.get_template("site.css").render().encode())
         )
@@ -581,7 +612,7 @@ class Site:
             "lang_url": lambda l, p=page: self.path(p, l),
             "og_image": self.og[(lang.code, "home" if page.key == "home" else "download")],
             "og_locales": [l.og_locale for l in LANGS if l != lang],
-            "css": self.css, "js": self.js, "verify": self.verify,
+            "css": self.css, "js": self.js, "shots": self.shots[lang.shots], "verify": self.verify,
             "markdown": self.file(f"{lang.prefix + '/' if lang.prefix else ''}index.md") if page.key == "home" else None,
             "jsonld": Markup(script_json(self.jsonld(lang, page, title, desc))),
             "site_data": self.site_data(lang, page),
@@ -632,6 +663,7 @@ class Site:
             "isAccessibleForFree": True,
             "license": LICENSE_URL,
             "image": self.abs(self.file("icon-512.png")),
+            "screenshot": [self.abs(self.file(s["srcset"][-1][0])) for s in self.shots[lang.shots].values()],
             "featureList": [f"{f['title']}: {f['text']}" for f in t["features"]["items"]],
             "inLanguage": [l.code for l in LANGS],
             "author": {"@id": f"{AUTHOR}#person"},

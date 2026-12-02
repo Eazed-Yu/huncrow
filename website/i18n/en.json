@@ -238,6 +238,26 @@
       }
     ]
   },
+  "tour": {
+    "title": "See it at work",
+    "lead": "Screenshots of Huncrow in its light and dark themes.",
+    "tabs": "Screenshots",
+    "items": [
+      { "key": "editor", "label": "Editor",
+        "caption": "Files, tabs and breadcrumbs around the editor, in the light theme.",
+        "alt": "Huncrow in the light theme with the file explorer on the left and a Python file open in the editor" },
+      { "key": "git", "label": "Source control",
+        "caption": "Stage changes, commit and follow the commit graph without leaving the editor.",
+        "alt": "Huncrow Git panel with changed files and the commit graph beside the editor, in the dark theme" },
+      { "key": "settings", "label": "Settings",
+        "caption": "Pick the language, light or dark appearance and one of the built-in color themes.",
+        "alt": "Huncrow appearance settings with language, theme mode and color theme cards" },
+      { "key": "diff", "label": "Diff",
+        "caption": "Review working-tree changes side by side, with unchanged lines folded away.",
+        "alt": "Huncrow side-by-side diff of a Go file with added and removed lines highlighted" }
+    ],
+    "zoom": "Enlarge screenshot", "close": "Close", "prev": "Previous screenshot", "next": "Next screenshot"
+  },
   "themes": {
     "kicker": "Built-in Aesthetics",
     "title": "17 native themes — click to paint the live workbench",
