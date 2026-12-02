@@ -127,7 +127,7 @@ func (w *Workbench) runSettingsWrite(fn func(path string) error) {
 }
 
 func (w *Workbench) saveAIAgent(id string, agent settings.AIAgent) {
-	if isAIAgentPresetID(id) && aiEmptyAgentEntry(agent) {
+	if isAIAgentPresetID(id) && aiEmptyAgentEntry(agent) && len(agent.Options) == 0 {
 		w.removeAIAgent(id)
 		return
 	}
@@ -143,6 +143,36 @@ func (w *Workbench) saveAIAgent(id string, agent settings.AIAgent) {
 	w.enqueueSettingsWrite(func(path string) error {
 		return settings.SaveAIAgent(path, id, copied)
 	})
+}
+
+// saveAIAgentOption saves an ACP session config choice as the default for
+// the agent's new chats.
+func (w *Workbench) saveAIAgentOption(id, optionID, value string) {
+	entry, exists := w.set.AIAgents[id]
+	if optionID == "" || value == "" || !exists && !isAIAgentPresetID(id) || entry.Options[optionID] == value {
+		return
+	}
+	entry = entry.Clone()
+	if entry.Options == nil {
+		entry.Options = make(map[string]string)
+	}
+	entry.Options[optionID] = value
+	old := w.applied
+	if w.set.AIAgents == nil {
+		w.set.AIAgents = make(map[string]settings.AIAgent)
+	}
+	w.set.AIAgents[id] = entry
+	w.applied = cloneSettings(w.set)
+	w.settingsChanged(old, w.set)
+	copied := entry.Clone()
+	w.enqueueSettingsWrite(func(path string) error {
+		return settings.SaveAIAgent(path, id, copied)
+	})
+}
+
+// resetAIAgent restores a preset's launch settings, keeping its chat option defaults.
+func (w *Workbench) resetAIAgent(id string) {
+	w.saveAIAgent(id, settings.AIAgent{Options: w.set.AIAgents[id].Clone().Options})
 }
 
 func (w *Workbench) removeAIAgent(id string) {
@@ -313,7 +343,7 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	if s.UpdateAutoCheck != old.UpdateAutoCheck && w.opts.Updates != nil {
 		w.opts.Updates.SetAutomaticChecks(s.UpdateAutoCheck)
 	}
-	if s.AIEnabled != old.AIEnabled || !reflect.DeepEqual(s.AIAgents, old.AIAgents) {
+	if s.AIEnabled != old.AIEnabled || !aiAgentLaunchesEqual(s.AIAgents, old.AIAgents) {
 		if !s.AIEnabled {
 			w.closeActiveAIChat()
 		}

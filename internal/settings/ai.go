@@ -32,12 +32,16 @@ type AIAgent struct {
 	Command  []string          `json:"command,omitempty"`
 	Env      map[string]string `json:"env,omitempty"`
 	Disabled bool              `json:"disabled,omitempty"`
+	// Options holds the agent's ACP session config choices (option ID to
+	// value), applied to its new chats.
+	Options map[string]string `json:"options,omitempty"`
 }
 
 // Clone returns a copy sharing no slices or maps.
 func (a AIAgent) Clone() AIAgent {
 	a.Command = slices.Clone(a.Command)
 	a.Env = maps.Clone(a.Env)
+	a.Options = maps.Clone(a.Options)
 	return a
 }
 
@@ -57,6 +61,11 @@ func (a AIAgent) Validate(id string) (field string, err error) {
 	}
 	if err := validateTerminalEnv(a.Env, nil); err != nil {
 		return "env", err
+	}
+	for id, value := range a.Options {
+		if id == "" || value == "" {
+			return "options", errors.New("expected non-empty option IDs and values")
+		}
 	}
 	return "", nil
 }

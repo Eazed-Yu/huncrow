@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Licoy/huncrow/internal/acp"
 	"github.com/Licoy/huncrow/internal/agents"
 	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
 )
@@ -718,13 +720,15 @@ func TestAIOptimisticOptionUpdateAndRollback(t *testing.T) {
 		},
 	}
 
+	w.set.AIAgents["agy"] = settings.AIAgent{Command: []string{"agy"}}
+	w.applied = cloneSettings(w.set)
 	chat := newAIChatSession(agents.Agent{ID: "agy", Name: "Antigravity"})
 	chat.info = agents.ChatInfo{ID: "chat-1", AgentID: "agy", SessionID: "s1"}
 	chat.status = aiChatReady
 	chat.transcript.SetOptions(initialOpts)
 	w.ai.chat = chat
 
-	// 1. Success path: optimistic update applies immediately, remembered as default, then confirmed.
+	// 1. Success path: optimistic update applies immediately, then is confirmed and saved as the agent default.
 	w.ai.setOptionFn = func(_ context.Context, _ agents.ChatID, optID, val string) ([]acp.ConfigOption, error) {
 		updated, _, _ := setAIOptionCurrent(initialOpts, optID, val)
 		return updated, nil
@@ -734,18 +738,21 @@ func TestAIOptimisticOptionUpdateAndRollback(t *testing.T) {
 	if got := aiOptionCurrentValue(chat.transcript.Options[0]); got != "m2" {
 		t.Fatalf("optimistic model value = %q, want m2 immediately", got)
 	}
-	if defs := w.ai.agentOptionDefaultsFor("agy"); defs["model"] != "m2" {
-		t.Fatalf("remembered defaults = %+v, want model=m2", defs)
+	if defs := w.set.AIAgents["agy"].Options; defs["model"] != "" {
+		t.Fatalf("default saved before confirmation: %+v", defs)
 	}
 	pumpUpdate()
 	if got := aiOptionCurrentValue(chat.transcript.Options[0]); got != "m2" {
 		t.Fatalf("confirmed model value = %q, want m2", got)
 	}
+	if defs := w.set.AIAgents["agy"].Options; defs["model"] != "m2" {
+		t.Fatalf("saved defaults = %+v, want model=m2", defs)
+	}
 	if len(w.toasts) != 0 {
 		t.Fatalf("unexpected toasts on success: %+v", w.toasts)
 	}
 
-	// 2. Failure path: optimistic update rolls back to previous value, restores default, and shows toast.
+	// 2. Failure path: optimistic update rolls back to previous value, saves nothing, and shows toast.
 	w.ai.setOptionFn = func(_ context.Context, _ agents.ChatID, _, _ string) ([]acp.ConfigOption, error) {
 		return nil, errors.New("rejected by agent")
 	}
@@ -757,8 +764,8 @@ func TestAIOptimisticOptionUpdateAndRollback(t *testing.T) {
 	if got := aiOptionCurrentValue(chat.transcript.Options[1]); got != "low" {
 		t.Fatalf("rolled back thought value = %q, want low", got)
 	}
-	if defs := w.ai.agentOptionDefaultsFor("agy"); defs["thought"] != "" {
-		t.Fatalf("failed option should roll back remembered default, got %+v", defs)
+	if defs := w.set.AIAgents["agy"].Options; defs["thought"] != "" {
+		t.Fatalf("failed option should not be saved as default, got %+v", defs)
 	}
 	if len(w.toasts) == 0 || w.toasts[len(w.toasts)-1].Title != locales.AiSetOptionFailed("rejected by agent") {
 		t.Fatalf("expected failure toast, got %+v", w.toasts)
@@ -779,6 +786,44 @@ func TestAIOptimisticOptionUpdateAndRollback(t *testing.T) {
 	}
 	if got := aiOptionCurrentValue(chat.transcript.Options[0]); got != "m1" {
 		t.Fatalf("model after ignored stale error = %q, want m1", got)
+	}
+}
+
+func TestAIAgentOptionDefaultsInSettings(t *testing.T) {
+	w := New(Options{SkipOnboarding: true})
+	t.Cleanup(w.shutdown)
+	detectGen := w.aiAgents.gen
+
+	// A preset without an entry gets one holding only its option defaults,
+	// which is not a launch override and starts no detection.
+	w.saveAIAgentOption(settings.AIAgentCodex, "model", "m2")
+	if got := w.set.AIAgents[settings.AIAgentCodex]; got.Options["model"] != "m2" || !aiEmptyAgentEntry(got) {
+		t.Fatalf("codex entry = %+v", got)
+	}
+	if !reflect.DeepEqual(w.set, w.applied) || w.aiAgents.gen != detectGen {
+		t.Fatalf("option default changed applied settings or started detection (gen %d -> %d)", detectGen, w.aiAgents.gen)
+	}
+	// Unknown custom agents have no entry to save into.
+	w.saveAIAgentOption("not-configured", "model", "m2")
+	if _, ok := w.set.AIAgents["not-configured"]; ok {
+		t.Fatal("saved options for an unconfigured custom agent")
+	}
+
+	// Editing launch settings keeps option defaults; reset keeps them too.
+	w.saveAIAgent(settings.AIAgentCodex, settings.AIAgent{Disabled: true, Options: w.set.AIAgents[settings.AIAgentCodex].Clone().Options})
+	w.resetAIAgent(settings.AIAgentCodex)
+	if got := w.set.AIAgents[settings.AIAgentCodex]; got.Disabled || got.Options["model"] != "m2" {
+		t.Fatalf("reset codex entry = %+v, want options kept", got)
+	}
+
+	a := map[string]settings.AIAgent{"codex": {Options: map[string]string{"model": "m1"}}, "my": {Command: []string{"x"}}}
+	b := map[string]settings.AIAgent{"my": {Command: []string{"x"}, Options: map[string]string{"mode": "auto"}}}
+	if !aiAgentLaunchesEqual(a, b) {
+		t.Fatal("option-only differences should not count as launch changes")
+	}
+	b["codex"] = settings.AIAgent{Disabled: true}
+	if aiAgentLaunchesEqual(a, b) {
+		t.Fatal("disabling a preset is a launch change")
 	}
 }
 
@@ -825,7 +870,7 @@ func TestAIAgentOptionDefaultsDecisionOnNewSession(t *testing.T) {
 		updated, _, _ := setAIOptionCurrent(sessionOpts, optID, val)
 		return updated, nil
 	}
-	w.ai.rememberAgentOption("agy", "model", "m2")
+	w.set.AIAgents["agy"] = settings.AIAgent{Command: []string{"agy"}, Options: map[string]string{"model": "m2"}}
 
 	// Resumed session: applyDefaults=false -> SetOption is NOT called.
 	gen1 := w.ai.nextGen()

@@ -21,14 +21,17 @@ func TestLoadAIAgentSettings(t *testing.T) {
   "ai.defaultAgent": "my.agent_1",
   "ai.agents": {
     "claude-code": { "disabled": false },
-    "codex": { "env": {"CODEX_HOME": "/tmp/codex",}, },
+    "codex": { "env": {"CODEX_HOME": "/tmp/codex",}, "options": {"model": "gpt-6", "mode": "auto",}, },
     "my.agent_1": { "name": "My Agent", "command": ["example", "--acp", "",], "disabled": true },
   },
 }`)
 	defaults.AIEnabled = false
 	defaults.AIDefaultAgent = "my.agent_1"
 	defaults.AIAgents[AIAgentClaudeCode] = AIAgent{}
-	defaults.AIAgents[AIAgentCodex] = AIAgent{Env: map[string]string{"CODEX_HOME": "/tmp/codex"}}
+	defaults.AIAgents[AIAgentCodex] = AIAgent{
+		Env:     map[string]string{"CODEX_HOME": "/tmp/codex"},
+		Options: map[string]string{"model": "gpt-6", "mode": "auto"},
+	}
 	defaults.AIAgents["my.agent_1"] = AIAgent{Name: "My Agent", Command: []string{"example", "--acp", ""}, Disabled: true}
 	assertLoadedSettings(t, path, defaults, nil)
 }
@@ -59,6 +62,9 @@ func TestLoadInvalidAIAgentSettings(t *testing.T) {
 		{aiAgentsKey, `{"codex":{"command":["codex","\u0000"]}}`, "arguments without NUL"},
 		{aiAgentsKey, `{"codex":{"env":{"":"value"}}}`, "variable names"},
 		{aiAgentsKey, `{"codex":{"env":{"BAD=NAME":"value"}}}`, "variable names"},
+		{aiAgentsKey, `{"codex":{"options":{"":"m1"}}}`, ".options"},
+		{aiAgentsKey, `{"codex":{"options":{"model":""}}}`, ".options"},
+		{aiAgentsKey, `{"codex":{"options":{"model":null}}}`, "null is not supported"},
 	} {
 		t.Run(test.key+"/"+test.value, func(t *testing.T) {
 			path := writeSettings(t, "{\n  \""+test.key+"\": "+test.value+"\n}")
@@ -73,13 +79,17 @@ func TestLoadInvalidAIAgentSettings(t *testing.T) {
 
 func TestCloneAIAgentSettings(t *testing.T) {
 	set := Defaults()
-	set.AIAgents["custom"] = AIAgent{Command: []string{"original"}, Env: map[string]string{"MODE": "original"}}
+	set.AIAgents["custom"] = AIAgent{
+		Command: []string{"original"}, Env: map[string]string{"MODE": "original"},
+		Options: map[string]string{"model": "original"},
+	}
 	clone := set.Clone()
 	clone.AIAgents["custom"].Command[0] = "changed"
 	clone.AIAgents["custom"].Env["MODE"] = "changed"
+	clone.AIAgents["custom"].Options["model"] = "changed"
 	delete(clone.AIAgents, "custom")
 	agent := set.AIAgents["custom"]
-	if agent.Command[0] != "original" || agent.Env["MODE"] != "original" || len(Defaults().AIAgents) != 0 {
+	if agent.Command[0] != "original" || agent.Env["MODE"] != "original" || agent.Options["model"] != "original" || len(Defaults().AIAgents) != 0 {
 		t.Fatalf("clone or defaults shared AI agent data: %+v", agent)
 	}
 }
@@ -101,7 +111,10 @@ func TestSaveAIAgentPreservesJSONC(t *testing.T) {
 	path := writeSettings(t, source)
 	want := Defaults()
 	want.AIAgents[AIAgentClaudeCode] = AIAgent{}
-	want.AIAgents["custom"] = AIAgent{Command: []string{"new", "--acp"}, Env: map[string]string{"MODE": "fast"}}
+	want.AIAgents["custom"] = AIAgent{
+		Command: []string{"new", "--acp"}, Env: map[string]string{"MODE": "fast"},
+		Options: map[string]string{"model": "m2", "thought": "high"},
+	}
 	want.AIDefaultAgent = "custom"
 	if err := SaveAIAgent(path, "custom", want.AIAgents["custom"]); err != nil {
 		t.Fatal(err)

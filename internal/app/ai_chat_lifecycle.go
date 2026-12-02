@@ -271,7 +271,7 @@ func (w *Workbench) aiFinishOpen(gen uint64, svc *agents.Service, agent agents.A
 		}
 		if chat != nil && chat.applyDefaults && chat.transcript != nil {
 			chat.applyDefaults = false
-			if updates := aiOptionsToApplyOnOpen(chat.transcript.Options, w.ai.agentOptionDefaultsFor(agent.ID)); len(updates) > 0 {
+			if updates := aiOptionsToApplyOnOpen(chat.transcript.Options, w.set.AIAgents[agent.ID].Options); len(updates) > 0 {
 				w.aiApplyDefaultOptions(gen, svc, chat, updates)
 			}
 		}
@@ -558,9 +558,9 @@ func (w *Workbench) aiCancel() {
 	}()
 }
 
-// aiSetOption optimistically updates the selected option in the UI, remembers
-// it as the window-session default for this agent's new chats, sends SetOption
-// in the background, and rolls back with a toast on failure.
+// aiSetOption optimistically updates the selected option in the UI, sends
+// SetOption in the background, saves the confirmed value in settings.json as
+// the default for this agent's new chats, and rolls back with a toast on failure.
 func (w *Workbench) aiSetOption(optionID, value string) {
 	chat := w.ai.chat
 	if chat == nil || chat.info.ID == "" || (w.ai.service == nil && w.ai.setOptionFn == nil) {
@@ -574,7 +574,6 @@ func (w *Workbench) aiSetOption(optionID, value string) {
 		return
 	}
 	agentID := chat.agent.ID
-	prevDef, hadPrevDef := w.ai.rememberAgentOption(agentID, optionID, value)
 
 	gen := w.ai.gen
 	chatID := chat.info.ID
@@ -587,15 +586,14 @@ func (w *Workbench) aiSetOption(optionID, value string) {
 				return
 			}
 			if err != nil {
-				if chat.finishOptionError(optionID, seq, value, prev) {
-					w.ai.restoreAgentOption(agentID, optionID, value, prevDef, hadPrevDef)
-					if !errors.Is(err, context.Canceled) {
-						w.toast(locales.AiSetOptionFailed(err.Error()))
-					}
+				if chat.finishOptionError(optionID, seq, value, prev) && !errors.Is(err, context.Canceled) {
+					w.toast(locales.AiSetOptionFailed(err.Error()))
 				}
 				return
 			}
-			chat.finishOptionSuccess(optionID, seq, opts)
+			if chat.finishOptionSuccess(optionID, seq, opts) {
+				w.saveAIAgentOption(agentID, optionID, value)
+			}
 		})
 	}()
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"math"
 	"path/filepath"
 	"slices"
@@ -295,10 +294,6 @@ type aiChatState struct {
 	gen             uint64
 	selectedAgentID string
 
-	// agentOptionDefaults remembers per-agent option choices (agentID -> optionID -> value)
-	// in window memory for automatically applying to new sessions of that agent.
-	agentOptionDefaults map[string]map[string]string
-
 	// pending buffers updates and permissions that arrive before Open/Resume
 	// delivers ChatInfo to the UI thread.
 	pending map[agents.ChatID]*agents.Transcript
@@ -343,45 +338,6 @@ type aiChatState struct {
 
 	// setOptionFn overrides Service.SetOption in unit tests.
 	setOptionFn func(ctx context.Context, id agents.ChatID, optionID, value string) ([]acp.ConfigOption, error)
-}
-
-func (s *aiChatState) rememberAgentOption(agentID, optionID, value string) (prev string, hadPrev bool) {
-	if agentID == "" || optionID == "" {
-		return "", false
-	}
-	if s.agentOptionDefaults == nil {
-		s.agentOptionDefaults = make(map[string]map[string]string)
-	}
-	perAgent := s.agentOptionDefaults[agentID]
-	if perAgent == nil {
-		perAgent = make(map[string]string)
-		s.agentOptionDefaults[agentID] = perAgent
-	}
-	prev, hadPrev = perAgent[optionID]
-	perAgent[optionID] = value
-	return prev, hadPrev
-}
-
-func (s *aiChatState) restoreAgentOption(agentID, optionID, failedValue, prev string, hadPrev bool) {
-	if agentID == "" || optionID == "" || s.agentOptionDefaults == nil {
-		return
-	}
-	perAgent := s.agentOptionDefaults[agentID]
-	if perAgent == nil || perAgent[optionID] != failedValue {
-		return
-	}
-	if hadPrev {
-		perAgent[optionID] = prev
-	} else {
-		delete(perAgent, optionID)
-	}
-}
-
-func (s *aiChatState) agentOptionDefaultsFor(agentID string) map[string]string {
-	if agentID == "" || s.agentOptionDefaults == nil {
-		return nil
-	}
-	return maps.Clone(s.agentOptionDefaults[agentID])
 }
 
 func (s *aiChatState) nextGen() uint64 {

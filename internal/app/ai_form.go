@@ -54,6 +54,7 @@ func (w *Workbench) openAIAgentForm(oldID string) {
 			return
 		}
 		w.dismissForm(d)
+		v.agent.Options = w.set.AIAgents[oldID].Clone().Options
 		prevGen := w.aiAgents.gen
 		w.saveAIAgent(v.id, v.agent)
 		if w.aiAgents.gen == prevGen {

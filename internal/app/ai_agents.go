@@ -5,6 +5,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -130,8 +131,26 @@ func aiAgentPreset(id string) *agents.Preset {
 	return nil
 }
 
+// aiEmptyAgentEntry reports whether a overrides nothing about how the agent
+// is listed or launched; its chat option defaults do not count.
 func aiEmptyAgentEntry(a settings.AIAgent) bool {
 	return !a.Disabled && strings.TrimSpace(a.Name) == "" && len(a.Command) == 0 && len(a.Env) == 0
+}
+
+// aiAgentLaunchesEqual reports whether a and b configure the same agents,
+// ignoring chat option defaults, which need no new detection.
+func aiAgentLaunchesEqual(a, b map[string]settings.AIAgent) bool {
+	strip := func(m map[string]settings.AIAgent) map[string]settings.AIAgent {
+		out := make(map[string]settings.AIAgent, len(m))
+		for id, agent := range m {
+			agent.Options = nil
+			if !aiEmptyAgentEntry(agent) || !isAIAgentPresetID(id) {
+				out[id] = agent
+			}
+		}
+		return out
+	}
+	return reflect.DeepEqual(strip(a), strip(b))
 }
 
 func aiLaunchKey(cmd agents.LaunchCommand) string {
@@ -559,6 +578,7 @@ func (w *Workbench) aiAgentsControl(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) aiAgentRow(c *ui.Context, p *theme.Palette, agent agents.Agent) {
 	key := "ai-agent-" + agent.ID
 	cfg, overridden := w.set.AIAgents[agent.ID]
+	overridden = overridden && !aiEmptyAgentEntry(cfg)
 	var (
 		adapterInfo lspInstallServer
 		job         lspInstallJob
@@ -937,7 +957,7 @@ func (w *Workbench) aiAgentMenuEntries(agent agents.Agent, overridden, adapterIn
 				Icon:     icons.Discard,
 				Label:    locales.LspServerReset(),
 				Disabled: item.disabled,
-				Do:       func() { w.removeAIAgent(id) },
+				Do:       func() { w.resetAIAgent(id) },
 			})
 		case aiMenuSep:
 			entries = append(entries, menuEntry{Sep: true})
