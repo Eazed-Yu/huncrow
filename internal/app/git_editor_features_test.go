@@ -201,7 +201,7 @@ func TestGitEditorHistoryAndComparisonRepository(t *testing.T) {
 		t.Fatalf("branch choices = %+v, %v", branches, err)
 	}
 
-	w := &Workbench{keys: keymap.New("darwin", keymap.Defaults("darwin"), nil)}
+	w := &Workbench{keys: keymap.New("darwin", keymap.Defaults("darwin"), nil), git: newTestGitState()}
 	w.git.repo, w.git.wsRoot, w.git.real, w.git.sub, w.git.loaded = repo, root, root, ".", true
 	status, err := repo.Status(t.Context())
 	if err != nil {

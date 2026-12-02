@@ -51,9 +51,10 @@ func (w *Workbench) compareGitFile(target gitFileTarget, revision, label string)
 }
 
 func (w *Workbench) openWorktreeComparison(file string, source gitCompareSource) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.withGitTextTab(file, func(t *docTab) {
-		if gen != w.git.gen || w.git.repo == nil {
+		if !w.git.repoIsCurrent(rs, gen) || rs.repo == nil {
 			return
 		}
 		t.preview = false

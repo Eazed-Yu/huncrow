@@ -27,18 +27,18 @@ const (
 )
 
 func (w *Workbench) resolveGitConflicts(paths []string, mode conflictResolution, force bool) {
-	g := &w.git
-	if len(paths) == 0 || g.writeBlocked() {
+	rs := w.git.repoState
+	if len(paths) == 0 || rs.writeBlocked() {
 		return
 	}
 	for _, rel := range paths {
-		if !g.byRel[rel].Conflict {
+		if !rs.byRel[rel].Conflict {
 			return
 		}
 	}
-	gen, head, op := g.gen, g.status.Head, g.status.Operation
+	gen, head, op := rs.gen, rs.status.Head, rs.status.Operation
 	run := func() {
-		if gen != g.gen || head != g.status.Head || op != g.status.Operation || g.writeBlocked() {
+		if !w.git.repoIsCurrent(rs, gen) || head != rs.status.Head || op != rs.status.Operation || rs.writeBlocked() {
 			return
 		}
 		w.writeConflictResolution(paths, mode, force)
@@ -56,9 +56,9 @@ func (w *Workbench) resolveGitConflicts(paths []string, mode conflictResolution,
 }
 
 func (w *Workbench) writeConflictResolution(paths []string, mode conflictResolution, force bool) {
-	g := &w.git
-	gen, before, fallback := g.gen, g.conflicts, w.fallbackEncoding()
-	head, op := g.status.Head, g.status.Operation
+	rs := w.git.repoState
+	gen, before, fallback := rs.gen, rs.conflicts, w.fallbackEncoding()
+	head, op := rs.status.Head, rs.status.Operation
 	var mergeTabs []*docTab
 	for _, t := range w.tabs {
 		if t.merge != nil && t.merge.gen == gen && slices.Contains(paths, t.merge.rel) {
@@ -66,7 +66,7 @@ func (w *Workbench) writeConflictResolution(paths []string, mode conflictResolut
 			mergeTabs = append(mergeTabs, t)
 		}
 	}
-	w.startGitMutation("resolve", false, func(ctx context.Context, r *gitx.Repo) error {
+	w.startGitMutationFor(rs, "resolve", false, func(ctx context.Context, r *gitx.Repo) error {
 		switch mode {
 		case resolveConflictOurs:
 			return r.ResolveOurs(ctx, paths...)
@@ -84,10 +84,14 @@ func (w *Workbench) writeConflictResolution(paths []string, mode conflictResolut
 		for _, t := range mergeTabs {
 			t.merge.saving = false
 		}
+		defer w.continueClose()
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		switch {
 		case errors.Is(err, gitx.ErrMarkers) && !force:
 			w.askForceConflict(func() {
-				if gen == g.gen && head == g.status.Head && op == g.status.Operation {
+				if w.git.repoIsCurrent(rs, gen) && head == rs.status.Head && op == rs.status.Operation {
 					w.resolveGitConflicts(paths, mode, true)
 				}
 			})
@@ -95,13 +99,12 @@ func (w *Workbench) writeConflictResolution(paths []string, mode conflictResolut
 			w.gitFailed(err, "resolve")
 		default:
 			for _, t := range mergeTabs {
-				if !g.byRel[t.merge.rel].Conflict && (mode != markConflictResolved || !t.dirty()) {
+				if !rs.byRel[t.merge.rel].Conflict && (mode != markConflictResolved || !t.dirty()) {
 					w.dropTabs([]int{t.id})
 				}
 			}
 			w.gitResolutionDone(before)
 		}
-		w.continueClose()
 	})
 }
 
@@ -133,12 +136,12 @@ func (w *Workbench) askForceConflict(run func()) {
 }
 
 func (w *Workbench) gitResolutionDone(before int) {
-	g := &w.git
-	if before > 0 && g.conflicts == 0 {
-		if g.integrationBlocked() {
-			gen, head, op := g.gen, g.status.Head, g.status.Operation
-			w.toastAction(locales.GitConflictsResolved(), locales.GitOpContinueNamed(operationName(g.status.Operation.Kind)), func() {
-				if gen == g.gen && head == g.status.Head && op == g.status.Operation && g.conflicts == 0 {
+	rs := w.git.repoState
+	if before > 0 && rs.conflicts == 0 {
+		if rs.integrationBlocked() {
+			gen, head, op := rs.gen, rs.status.Head, rs.status.Operation
+			w.toastAction(locales.GitConflictsResolved(), locales.GitOpContinueNamed(operationName(rs.status.Operation.Kind)), func() {
+				if w.git.repoIsCurrent(rs, gen) && head == rs.status.Head && op == rs.status.Operation && rs.conflicts == 0 {
 					w.continueGitOperation()
 				}
 			})

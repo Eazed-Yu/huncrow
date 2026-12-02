@@ -124,21 +124,25 @@ func (w *Workbench) openRevisionForm() {
 }
 
 func (w *Workbench) confirmRevision(rev, label string) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.ask = &askRequest{title: locales.GitDetachedConfirm(label), confirm: locales.GitCheckout(), open: true, do: func() {
-		if gen != w.git.gen {
+		if !w.git.repoIsCurrent(rs, gen) {
 			return
 		}
-		w.startGitMutation("switch --detach", true, func(ctx context.Context, repo *gitx.Repo) error {
+		w.startGitMutationFor(rs, "switch --detach", true, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.CheckoutRevision(ctx, rev)
 		}, func(err error) {
-			w.gitIntegrationDone(err, "switch --detach", locales.BranchSwitched(label))
+			if w.git.isActiveRepoState(rs) {
+				w.gitIntegrationDone(err, "switch --detach", locales.BranchSwitched(label))
+			}
 		})
 	}}
 }
 
 func (w *Workbench) checkoutBranch(target gitx.CheckoutTarget, base string, create bool) {
-	w.startGitMutation("checkout", true, func(ctx context.Context, repo *gitx.Repo) error {
+	rs := w.git.repoState
+	w.startGitMutationFor(rs, "checkout", true, func(ctx context.Context, repo *gitx.Repo) error {
 		switch {
 		case create:
 			return repo.CreateBranch(ctx, target.Branch, base, true)
@@ -148,6 +152,9 @@ func (w *Workbench) checkoutBranch(target gitx.CheckoutTarget, base string, crea
 			return repo.Checkout(ctx, target.Branch)
 		}
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		var files *gitx.LocalChangesError
 		if errors.As(err, &files) {
 			if w.set.GitAutoStash {
@@ -182,8 +189,9 @@ func (w *Workbench) confirmSmartCheckout(target gitx.CheckoutTarget, base string
 }
 
 func (w *Workbench) smartCheckout(target gitx.CheckoutTarget, base string, create bool) {
+	rs := w.git.repoState
 	created := false
-	w.startGitMutation("smart checkout", true, func(ctx context.Context, repo *gitx.Repo) error {
+	w.startGitMutationFor(rs, "smart checkout", true, func(ctx context.Context, repo *gitx.Repo) error {
 		if create {
 			if err := repo.CreateBranch(ctx, target.Branch, base, false); err != nil {
 				return err
@@ -192,11 +200,14 @@ func (w *Workbench) smartCheckout(target gitx.CheckoutTarget, base string, creat
 		}
 		return repo.SmartCheckout(ctx, target)
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if errors.Is(err, gitx.ErrStashConflict) {
-			gen := w.git.gen
+			gen := rs.gen
 			w.gitConflictToast(locales.GitConflictNotice())
 			w.toastAction(locales.GitBranchSmartStash(), locales.GitViewStash(), func() {
-				if gen == w.git.gen {
+				if w.git.repoIsCurrent(rs, gen) {
 					w.focusGitStash()
 				}
 			})

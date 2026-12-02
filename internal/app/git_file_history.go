@@ -120,8 +120,8 @@ func (w *Workbench) gitFileHistoryDetail(c *ui.Context, p *theme.Palette, detail
 // loadHistoryDiff retrieves the text diff for a historical path. The optional
 // HEAD source range locates the affected hunk in the selection history view.
 func (w *Workbench) loadHistoryDiff(hash, path, headText string, start, end int, valid func(*historyDiff) bool) *historyDiff {
-	g := &w.git
-	repo, ctx, gen := g.repo, g.ctx, g.gen
+	rs := w.git.repoState
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	fallback := w.fallbackEncoding()
 	d := &historyDiff{hash: hash, path: path, line: -1}
 	go func() {
@@ -133,8 +133,8 @@ func (w *Workbench) loadHistoryDiff(hash, path, headText string, start, end int,
 				line = historyHunkLine(old, next, at, last)
 			}
 		}
-		w.update(func() {
-			if g.gen != gen || !valid(d) {
+		w.updateCurrentRepo(rs, gen, func() {
+			if !valid(d) {
 				return
 			}
 			d.err, d.binary, d.line = err, binary, line
@@ -258,9 +258,10 @@ func (w *Workbench) gitFileHistoryMenu(cm gitx.LogCommit) []menuEntry {
 }
 
 func (w *Workbench) getGitRevision(local, hash, path string) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.withGitTextTab(local, func(t *docTab) {
-		if gen != w.git.gen || w.git.repo == nil {
+		if !w.git.repoIsCurrent(rs, gen) || rs.repo == nil {
 			return
 		}
 		if !t.canSaveOriginal() || w.savingTab(t) != nil || t.conflict {
@@ -268,12 +269,12 @@ func (w *Workbench) getGitRevision(local, hash, path string) {
 			return
 		}
 		buffer, version := t.st.Buffer, t.st.Buffer.Version()
-		repo, ctx, fallback := w.git.repo, w.git.ctx, w.fallbackEncoding()
+		repo, ctx, fallback := rs.repo, rs.ctx, w.fallbackEncoding()
 		go func() {
 			text, ok, err := showHistoryText(ctx, repo, hash, path, fallback)
-			w.update(func() {
+			w.updateCurrentRepo(rs, gen, func() {
 				switch {
-				case gen != w.git.gen || !w.hasTab(t) || t.path != local:
+				case !w.hasTab(t) || t.path != local:
 					return
 				case t.st == nil || t.st.Buffer != buffer || buffer.Version() != version || !t.canSaveOriginal() || w.savingTab(t) != nil || t.conflict:
 					w.toast(locales.GitHistoryCannotReplace())

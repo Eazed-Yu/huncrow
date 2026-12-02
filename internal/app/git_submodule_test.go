@@ -119,7 +119,7 @@ func TestGitSubmoduleBannerSpec(t *testing.T) {
 	})
 
 	t.Run("disabled reason while updating or writing", func(t *testing.T) {
-		var g gitState
+		g := newTestGitState()
 		if disabled, reason := g.submoduleActionDisabled(); disabled || reason != "" {
 			t.Fatalf("idle = (%v, %q); want (false, \"\")", disabled, reason)
 		}
@@ -189,10 +189,12 @@ func TestGitSubmoduleStaleResultDiscarded(t *testing.T) {
 func TestGitSubmoduleRefreshTriggers(t *testing.T) {
 	ws := filepath.FromSlash("/w/repo")
 	g := &gitState{
-		wsRoot: ws,
-		real:   ws,
-		sub:    ".",
-		repo:   &gitx.Repo{},
+		repoState: &repoState{
+			wsRoot: ws,
+			real:   ws,
+			sub:    ".",
+			repo:   &gitx.Repo{},
+		},
 	}
 	if !changesAffectGitmodules(g, []workspace.Change{{Path: filepath.Join(ws, ".gitmodules"), Op: workspace.Modified}}) {
 		t.Fatal("modifying .gitmodules should mark submodules dirty")
@@ -269,6 +271,7 @@ func TestGitSubmoduleChangesOpenMenuAndCommands(t *testing.T) {
 	}
 
 	// Open file command (openGitChangeFiles) also switches to the submodule repo.
+	w.git.wsRoot, w.git.real, w.git.sub = ws, ws, "."
 	w.git.savedRepo = "."
 	w.git.activeRepo = parent
 	w.openGitChangeFiles([]gitx.FileStatus{subFile})
@@ -277,6 +280,7 @@ func TestGitSubmoduleChangesOpenMenuAndCommands(t *testing.T) {
 	}
 
 	// Uninitialized submodule prompts to initialize first and stays on parent.
+	w.git.wsRoot, w.git.real, w.git.sub = ws, ws, "."
 	w.git.savedRepo = "."
 	w.git.activeRepo = parent
 	w.toasts = nil

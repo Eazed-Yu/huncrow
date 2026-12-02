@@ -18,6 +18,7 @@ type formDialog struct {
 	id, title, primary string
 	wide, danger       bool
 	repoBound          bool
+	repo               *repoState
 	focusPrimary       bool
 	modSubmit          bool
 	noEnterSubmit      bool
@@ -238,12 +239,16 @@ func requiredField(value *string) formRule {
 // are current. A newer read invalidates the old form generation.
 func gitFormRead[T any](w *Workbench, d *formDialog, read func(*gitx.Repo, context.Context) (T, error), apply func(T, error)) {
 	d.generation++
-	seq, gen := d.generation, w.git.gen
-	ctx, repo := w.git.ctx, w.git.repo
+	rs := d.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	seq, gen := d.generation, rs.gen
+	ctx, repo := rs.ctx, rs.repo
 	go func() {
 		result, err := read(repo, ctx)
 		w.update(func() {
-			if w.gitFormCurrent(d, seq, gen) {
+			if w.gitFormCurrentFor(d, rs, seq, gen) {
 				apply(result, err)
 			}
 		})
@@ -251,19 +256,32 @@ func gitFormRead[T any](w *Workbench, d *formDialog, read func(*gitx.Repo, conte
 }
 
 func (w *Workbench) gitFormCurrent(d *formDialog, seq, gen uint64) bool {
-	return w.form == d && d.open && d.generation == seq && w.git.gen == gen
+	return w.gitFormCurrentFor(d, w.git.repoState, seq, gen)
+}
+
+func (w *Workbench) gitFormCurrentFor(d *formDialog, rs *repoState, seq, gen uint64) bool {
+	return w.form == d && d.open && d.generation == seq && w.git.repoIsCurrent(rs, gen)
 }
 
 func (w *Workbench) showGitForm(d *formDialog) {
+	rs := w.git.repoState
 	d.repoBound = true
-	d.available = func() bool { return w.git.repo != nil && !w.git.writeBlocked() }
+	d.repo = rs
+	d.available = func() bool { return w.git.isActiveRepoState(rs) && rs.repo != nil && !rs.writeBlocked() }
 	w.showForm(d)
 }
 
 func (w *Workbench) submitGitForm(d *formDialog, command string, integration bool, op gitMutation, done func()) {
 	d.err = ""
-	d.running = w.startGitMutation(command, integration, op, func(err error) {
+	rs := d.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	d.running = w.startGitMutationFor(rs, command, integration, op, func(err error) {
 		d.running = false
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if err != nil {
 			d.err = gitMessage(err)
 			w.gitFailed(err, command)

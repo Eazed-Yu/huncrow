@@ -87,9 +87,10 @@ func (w *Workbench) openSelectionHistory(t *docTab) {
 		w.toast(unavailableGitText(target))
 		return
 	}
+	rs := w.git.repoState
 	start, end, _ := editorLineRange(t.st)
 	snapshot := t.st.Buffer.Snapshot()
-	head := w.git.status.Head
+	head := rs.status.Head
 	headPath := w.blameIdentity(t).headPath()
 	s := w.tabFor(gitSelectionHistoryPath)
 	if s == nil {
@@ -101,18 +102,18 @@ func (w *Workbench) openSelectionHistory(t *docTab) {
 	d := s.selectionHistory
 	d.run++
 	d.loading, d.err, d.diff = true, nil, nil
-	d.repoGen, d.file, d.head = w.git.gen, target.rel, head
+	d.repoGen, d.file, d.head = rs.gen, target.rel, head
 	d.selectedStart, d.selectedEnd = start, end
 	w.activate(s.id, true)
-	repo, ctx, run, gen := w.git.repo, w.git.ctx, d.run, w.git.gen
+	repo, ctx, run, gen := rs.repo, rs.ctx, d.run, rs.gen
 	fallback := w.fallbackEncoding()
 	go func() {
 		base, commits, first, last, err := readSelectionHistory(ctx, repo, head, headPath, snapshot.String(), start, end, fallback)
-		w.update(func() {
-			if !w.hasTab(s) || w.git.gen != gen || d.run != run {
+		w.updateCurrentRepo(rs, gen, func() {
+			if !w.hasTab(s) || d.run != run {
 				return
 			}
-			if w.git.status.Head != head {
+			if rs.status.Head != head {
 				err = fmt.Errorf("%s", locales.GitSelectionHistoryHeadChanged())
 			}
 			d.loading, d.err = false, err

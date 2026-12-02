@@ -71,12 +71,19 @@ func (w *Workbench) openTagPush(tag string) {
 }
 
 func (w *Workbench) pushGitTag(tag, remote string) {
-	root := w.git.repo.Root()
+	rs := w.git.repoState
+	if rs.repo == nil {
+		return
+	}
+	root := rs.repo.Root()
 	ref := "refs/tags/" + tag
 	line := shellLine([]string{"git", "push", "--no-follow-tags", "--", remote, ref + ":" + ref}, w.goos)
-	w.startGitRemote(remotePush, "push tag", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
+	w.startGitRemoteFor(rs, remotePush, "push tag", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		return repo.PushTag(ctx, remote, tag, progress)
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if errors.Is(err, gitx.ErrAuthRequired) {
 			w.offerGitTerminal(root, line)
 			return
@@ -86,14 +93,19 @@ func (w *Workbench) pushGitTag(tag, remote string) {
 }
 
 func (w *Workbench) askDeleteTag(tag string) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.ask = &askRequest{title: locales.GitTagDeleteAsk(tag), confirm: locales.ActionDelete(), danger: true, open: true, do: func() {
-		if gen != w.git.gen {
+		if !w.git.repoIsCurrent(rs, gen) {
 			return
 		}
-		w.startGitMutation("tag -d", false, func(ctx context.Context, repo *gitx.Repo) error {
+		w.startGitMutationFor(rs, "tag -d", false, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.DeleteTag(ctx, tag)
-		}, func(err error) { w.gitIntegrationDone(err, "tag -d", locales.GitTagDeleted(tag)) })
+		}, func(err error) {
+			if w.git.isActiveRepoState(rs) {
+				w.gitIntegrationDone(err, "tag -d", locales.GitTagDeleted(tag))
+			}
+		})
 	}}
 }
 
@@ -102,9 +114,10 @@ func (w *Workbench) askDeleteBranch(it branchItem) {
 	if it.branch.Remote {
 		title, body = locales.GitBranchRemoteDeleteAsk(it.name()), locales.GitBranchRemoteDeleteBody()
 	}
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	confirm := func() {
-		if gen != w.git.gen || w.git.repo == nil {
+		if !w.git.repoIsCurrent(rs, gen) || rs.repo == nil {
 			return
 		}
 		if it.branch.Remote {
@@ -117,9 +130,10 @@ func (w *Workbench) askDeleteBranch(it branchItem) {
 }
 
 func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	var commit string
-	w.startGitMutation("branch delete", false, func(ctx context.Context, repo *gitx.Repo) error {
+	w.startGitMutationFor(rs, "branch delete", false, func(ctx context.Context, repo *gitx.Repo) error {
 		branches, err := repo.Branches(ctx)
 		if err != nil {
 			return err
@@ -130,11 +144,14 @@ func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
 		}
 		return repo.DeleteBranch(ctx, branch.Name, force)
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		switch {
 		case errors.Is(err, gitx.ErrNotMerged) && !force:
 			w.ask = &askRequest{title: locales.GitBranchNotMerged(branch.Name), confirm: locales.ActionDelete(), danger: true,
 				open: true, do: func() {
-					if gen == w.git.gen {
+					if w.git.repoIsCurrent(rs, gen) {
 						w.deleteLocalBranch(branch, true)
 					}
 				}}
@@ -144,7 +161,7 @@ func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
 			w.toast(locales.GitBranchDeleted(branch.Name))
 		default:
 			w.toastAction(locales.GitBranchDeleted(branch.Name), locales.GitBranchRestore(), func() {
-				if gen == w.git.gen {
+				if w.git.repoIsCurrent(rs, gen) {
 					w.restoreGitBranch(branch.Name, commit)
 				}
 			})
@@ -153,19 +170,31 @@ func (w *Workbench) deleteLocalBranch(branch gitx.Branch, force bool) {
 }
 
 func (w *Workbench) restoreGitBranch(name, commit string) {
-	w.startGitMutation("branch restore", false, func(ctx context.Context, repo *gitx.Repo) error {
+	rs := w.git.repoState
+	w.startGitMutationFor(rs, "branch restore", false, func(ctx context.Context, repo *gitx.Repo) error {
 		return repo.CreateBranch(ctx, name, commit, false)
-	}, func(err error) { w.gitIntegrationDone(err, "branch restore", locales.GitBranchRestored(name)) })
+	}, func(err error) {
+		if w.git.isActiveRepoState(rs) {
+			w.gitIntegrationDone(err, "branch restore", locales.GitBranchRestored(name))
+		}
+	})
 }
 
 func (w *Workbench) deleteRemoteBranch(it branchItem) {
-	root := w.git.repo.Root()
+	rs := w.git.repoState
+	if rs.repo == nil {
+		return
+	}
+	root := rs.repo.Root()
 	name := strings.TrimPrefix(it.branch.Name, it.remote+"/")
 	ref := "refs/heads/" + name
 	line := shellLine([]string{"git", "push", "--no-follow-tags", "--delete", "--", it.remote, ref}, w.goos)
-	w.startGitRemote(remotePush, "push --delete", false, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
+	w.startGitRemoteFor(rs, remotePush, "push --delete", false, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		return repo.DeleteRemoteBranch(ctx, it.remote, name, progress)
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if errors.Is(err, gitx.ErrAuthRequired) {
 			w.offerGitTerminal(root, line)
 			return

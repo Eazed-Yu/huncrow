@@ -38,9 +38,10 @@ func gitCommitHashes(commits []gitx.LogCommit, oldestFirst bool) []string {
 func (w *Workbench) gitCommitMenu(commits []gitx.LogCommit) []menuEntry {
 	w.loadEditorGitHosting()
 	check := w.requestGitCommitCheck(commits)
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	return []menuEntry{{Dynamic: func() []menuEntry {
-		if gen != w.git.gen {
+		if !w.git.repoIsCurrent(rs, gen) {
 			return nil
 		}
 		return w.gitCommitEntries(commits, check)
@@ -49,22 +50,23 @@ func (w *Workbench) gitCommitMenu(commits []gitx.LogCommit) []menuEntry {
 
 func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCheck {
 	g, s := &w.git, &w.git.log
-	if len(commits) == 0 || g.repo == nil {
+	rs := g.repoState
+	if len(commits) == 0 || rs.repo == nil {
 		return nil
 	}
 	hashes := gitCommitHashes(commits, false)
-	key := g.status.Head + ":" + strings.Join(hashes, ":")
+	key := rs.status.Head + ":" + strings.Join(hashes, ":")
 	if s.menuKey == key {
 		return s.menuCheck
 	}
 	c := &gitCommitCheck{}
 	s.menuKey, s.menuCheck, s.menuAction = key, c, ""
-	repo, ctx, gen, head := g.repo, g.ctx, g.gen, g.status.Head
+	repo, ctx, gen, head := rs.repo, rs.ctx, rs.gen, rs.status.Head
 	go func() {
 		result := readGitCommitCheck(ctx, repo, hashes)
 		result.headHash = head
-		w.update(func() {
-			if g.gen != gen || key != s.menuKey || s.menuCheck != c {
+		w.updateCurrentRepo(rs, gen, func() {
+			if key != s.menuKey || s.menuCheck != c {
 				return
 			}
 			*c = result
@@ -241,7 +243,8 @@ func (w *Workbench) copyGitLogHashes(commits []gitx.LogCommit) {
 }
 
 func (w *Workbench) copyGitLogMessages(commits []gitx.LogCommit) {
-	repo, ctx, gen := w.git.repo, w.git.ctx, w.git.gen
+	rs := w.git.repoState
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	if repo == nil {
 		return
 	}
@@ -250,19 +253,15 @@ func (w *Workbench) copyGitLogMessages(commits []gitx.LogCommit) {
 		for _, cm := range commits {
 			d, err := repo.CommitDetails(ctx, cm.Hash)
 			if err != nil {
-				w.update(func() {
-					if gen == w.git.gen {
-						w.gitFailed(err, "show")
-					}
+				w.updateCurrentRepo(rs, gen, func() {
+					w.gitFailed(err, "show")
 				})
 				return
 			}
 			messages = append(messages, gitCommitMessage(d))
 		}
-		w.update(func() {
-			if gen == w.git.gen {
-				w.services.WriteClipboard(strings.Join(messages, "\n\n"))
-			}
+		w.updateCurrentRepo(rs, gen, func() {
+			w.services.WriteClipboard(strings.Join(messages, "\n\n"))
 		})
 	}()
 }
@@ -275,25 +274,37 @@ func gitCommitMessage(d gitx.CommitDetail) string {
 }
 
 func (w *Workbench) replayGitLogCommits(commits []gitx.LogCommit, cherry bool) {
+	rs := w.git.repoState
 	command := "revert"
 	if cherry {
 		command = "cherry-pick"
 	}
 	hashes := gitCommitHashes(commits, cherry)
-	w.startGitLogMutation(command, func(ctx context.Context, repo *gitx.Repo) error {
+	w.startGitLogMutationFor(rs, command, func(ctx context.Context, repo *gitx.Repo) error {
 		if cherry {
 			return repo.CherryPick(ctx, hashes...)
 		}
 		return repo.Revert(ctx, hashes...)
-	}, func(err error) { w.gitIntegrationDone(err, command, locales.GitLogRewriteDone()) })
+	}, func(err error) {
+		if w.git.isActiveRepoState(rs) {
+			w.gitIntegrationDone(err, command, locales.GitLogRewriteDone())
+		}
+	})
 }
 
 func (w *Workbench) startGitLogMutation(command string, run gitMutation, done func(error)) bool {
-	if w.git.conflicts > 0 {
+	return w.startGitLogMutationFor(w.git.repoState, command, run, done)
+}
+
+func (w *Workbench) startGitLogMutationFor(rs *repoState, command string, run gitMutation, done func(error)) bool {
+	if rs == nil {
+		return false
+	}
+	if rs.conflicts > 0 {
 		w.toast(locales.GitConflictNotice())
 		return false
 	}
-	return w.startGitMutation(command, true, run, done)
+	return w.startGitMutationFor(rs, command, true, run, done)
 }
 
 func (w *Workbench) gitLogToolbar(c *ui.Context, p *theme.Palette) {

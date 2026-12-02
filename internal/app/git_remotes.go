@@ -85,9 +85,13 @@ func (w *Workbench) editGitRemote(old gitx.Remote) {
 }
 
 func (w *Workbench) applyRemoteForm(d *formDialog, old *gitx.Remote, next gitx.Remote) {
+	rs := d.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	before := *old
 	renamed := false
-	d.running = w.startGitMutation("remote configure", false, func(ctx context.Context, repo *gitx.Repo) error {
+	d.running = w.startGitMutationFor(rs, "remote configure", false, func(ctx context.Context, repo *gitx.Repo) error {
 		if before.Name == "" {
 			return repo.AddRemote(ctx, next.Name, next.FetchURL)
 		}
@@ -108,13 +112,17 @@ func (w *Workbench) applyRemoteForm(d *formDialog, old *gitx.Remote, next gitx.R
 				old.Name = next.Name
 				err = errors.Join(errors.New(locales.GitRemoteRenamedURLFailed(next.Name)), err)
 			}
-			d.err = gitMessage(err)
-			w.gitFailed(err, "remote configure")
+			if w.git.isActiveRepoState(rs) {
+				d.err = gitMessage(err)
+				w.gitFailed(err, "remote configure")
+			}
 			return
 		}
-		w.invalidateEditorGitHosting()
-		w.toast(locales.GitRemoteSaved(next.Name))
-		w.openRemotesForm()
+		w.invalidateEditorGitHostingFor(rs)
+		if w.git.isActiveRepoState(rs) {
+			w.toast(locales.GitRemoteSaved(next.Name))
+			w.openRemotesForm()
+		}
 	})
 }
 

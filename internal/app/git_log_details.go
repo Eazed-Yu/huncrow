@@ -16,19 +16,20 @@ import (
 
 func (w *Workbench) loadGitLogDetail(hash string) {
 	g, s := &w.git, &w.git.log
-	if g.repo == nil || s.detailHash == hash {
+	rs := g.repoState
+	if rs.repo == nil || s.detailHash == hash {
 		return
 	}
 	s.detailGeneration++
-	seq, gen, repo, ctx := s.detailGeneration, g.gen, g.repo, g.ctx
+	seq, gen, repo, ctx := s.detailGeneration, rs.gen, rs.repo, rs.ctx
 	s.detailHash, s.detailError, s.detail = hash, "", gitx.CommitDetail{}
 	s.files.Clear()
 	s.fileCollapsed = nil
 	s.fileList.ScrollTo(0, ui.Start)
 	go func() {
 		d, err := repo.CommitDetails(ctx, hash)
-		w.update(func() {
-			if g.gen != gen || s.detailGeneration != seq {
+		w.updateCurrentRepo(rs, gen, func() {
+			if s.detailGeneration != seq {
 				return
 			}
 			if err != nil {
@@ -97,6 +98,7 @@ func gitLogShort(hash string) string { return hash[:min(len(hash), 7)] }
 
 func (w *Workbench) jumpGitLogParent(hash string) {
 	s, g := &w.git.log, &w.git
+	rs := g.repoState
 	for _, cm := range s.commits {
 		if cm.Hash == hash {
 			w.selectGitLogCommit(cm)
@@ -104,14 +106,14 @@ func (w *Workbench) jumpGitLogParent(hash string) {
 		}
 	}
 	s.detailGeneration++
-	seq, gen, repo, ctx := s.detailGeneration, g.gen, g.repo, g.ctx
+	seq, gen, repo, ctx := s.detailGeneration, rs.gen, rs.repo, rs.ctx
 	if repo == nil {
 		return
 	}
 	go func() {
 		res, err := repo.Log(ctx, gitx.LogOptions{Text: hash, Limit: 1})
-		w.update(func() {
-			if gen != g.gen || seq != s.detailGeneration {
+		w.updateCurrentRepo(rs, gen, func() {
+			if seq != s.detailGeneration {
 				return
 			}
 			if err != nil {
@@ -234,17 +236,14 @@ func (w *Workbench) openFirstGitLogFile() {
 }
 
 func (w *Workbench) openGitLogLocalFiles(hash string, paths []string) {
-	g := &w.git
-	repo, ctx, gen := g.repo, g.ctx, g.gen
+	rs := w.git.repoState
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	if repo == nil {
 		return
 	}
 	go func() {
 		files, err := repo.DiffFiles(ctx, hash, "")
-		w.update(func() {
-			if g.gen != gen {
-				return
-			}
+		w.updateCurrentRepo(rs, gen, func() {
 			if err != nil {
 				w.gitFailed(err, "diff")
 				return

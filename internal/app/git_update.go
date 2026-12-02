@@ -94,18 +94,18 @@ type updateOutcome struct {
 }
 
 func (w *Workbench) runGitUpdate(o gitx.UpdateOptions, then func(bool)) {
-	g := &w.git
-	if g.repo == nil || g.writeBlocked() || g.integrationBlocked() {
+	rs := w.git.repoState
+	if rs.repo == nil || rs.writeBlocked() || rs.integrationBlocked() {
 		finishUpdate(then, false)
 		return
 	}
-	if g.status.Upstream == "" {
+	if rs.status.Upstream == "" {
 		w.updateNoUpstream(o, then)
 		return
 	}
 	var out updateOutcome
-	root, shell, upstream := g.repo.Root(), w.goos, g.status.Upstream
-	w.startGitRemote(remoteUpdate, "update", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
+	root, shell, upstream := rs.repo.Root(), w.goos, rs.status.Upstream
+	w.startGitRemoteFor(rs, remoteUpdate, "update", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		var err error
 		out.result, err = repo.Update(ctx, o, progress)
 		if errors.Is(err, gitx.ErrAuthRequired) {
@@ -121,6 +121,10 @@ func (w *Workbench) runGitUpdate(o gitx.UpdateOptions, then func(bool)) {
 		}
 		return err
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			finishUpdate(then, false)
+			return
+		}
 		if errors.Is(err, gitx.ErrAuthRequired) {
 			w.offerGitTerminal(root, out.authLine)
 			finishUpdate(then, false)
@@ -189,14 +193,15 @@ func (w *Workbench) finishGitUpdate(o gitx.UpdateOptions, out updateOutcome, err
 }
 
 func (w *Workbench) updateNoUpstream(o gitx.UpdateOptions, then func(bool)) {
-	st, gen := w.git.status, w.git.gen
+	rs := w.git.repoState
+	st, gen := rs.status, rs.gen
 	if st.Detached || st.Branch == "" {
 		w.toast(locales.GitUpdateNoUpstream())
 		finishUpdate(then, false)
 		return
 	}
 	w.toastAction(locales.GitUpdateNoUpstream(), locales.GitBranchUpstream(), func() {
-		if gen != w.git.gen || w.git.status.Branch != st.Branch {
+		if !w.git.repoIsCurrent(rs, gen) || rs.status.Branch != st.Branch {
 			return
 		}
 		w.openUpstreamForm(st.Branch, "", func() { w.runGitUpdate(o, then) })
@@ -258,9 +263,10 @@ func (w *Workbench) toastGitUpdate(out updateOutcome) {
 		w.gitFailed(out.countErr, "compare")
 		message = locales.GitUpdateAction()
 	}
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.toastAction(message, locales.GitUpdateView(), func() {
-		if gen == w.git.gen {
+		if w.git.repoIsCurrent(rs, gen) {
 			w.openGitComparison(result.Before, result.After, result.Before[:min(7, len(result.Before))], result.After[:min(7, len(result.After))])
 		}
 	})

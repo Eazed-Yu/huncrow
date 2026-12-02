@@ -52,17 +52,18 @@ type gitTracking struct {
 }
 
 func (w *Workbench) blameIdentity(t *docTab) blameIdentity {
+	rs := w.git.repoState
 	if rev := t.revision; rev != nil {
-		if rev.repoGen == w.git.gen && w.git.repo != nil {
+		if rev.repoGen == rs.gen && rs.repo != nil {
 			return blameIdentity{repoGen: rev.repoGen, rel: rev.rel, rev: rev.hash}
 		}
 		return blameIdentity{}
 	}
 	rel, ok := w.git.relPath(t.path)
-	if !ok || rel == "." || !w.git.loaded {
+	if !ok || rel == "." || !rs.loaded {
 		return blameIdentity{}
 	}
-	return blameIdentity{repoGen: w.git.gen, rel: rel, head: w.git.status.Head, status: w.git.byRel[rel]}
+	return blameIdentity{repoGen: rs.gen, rel: rel, head: rs.status.Head, status: rs.byRel[rel]}
 }
 
 func (id blameIdentity) headPath() string {
@@ -87,10 +88,11 @@ func (w *Workbench) checkEditorTracking(t *docTab, id blameIdentity) {
 		return
 	}
 	t.gitTracking.known, t.gitTracking.pending = false, true
-	repo, ctx := w.git.repo, w.git.ctx
+	rs := w.git.repoState
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	go func() {
 		tracked, committed, err := readGitTracking(ctx, repo, id)
-		w.update(func() {
+		w.updateCurrentRepo(rs, gen, func() {
 			if !w.hasTab(t) || id != w.blameIdentity(t) || t.gitTracking.identity != id {
 				return
 			}
@@ -250,16 +252,17 @@ func readEditorBlame(ctx context.Context, repo *gitx.Repo, key blameKey, snapsho
 }
 
 func (w *Workbench) loadEditorBlame(t *docTab, key blameKey, committed bool) {
+	rs := w.git.repoState
 	b := &t.blame
 	b.gen++
-	ctx, cancel := context.WithCancel(w.git.ctx)
+	ctx, cancel := context.WithCancel(rs.ctx)
 	b.cancel, b.pending = cancel, true
-	seq, repo := b.gen, w.git.repo
+	gen, seq, repo := rs.gen, b.gen, rs.repo
 	snapshot := key.buffer.Snapshot()
 	go func() {
 		defer cancel()
 		data, err := readEditorBlame(ctx, repo, key, snapshot, committed)
-		w.update(func() {
+		w.updateCurrentRepo(rs, gen, func() {
 			if !w.hasTab(t) || b.gen != seq || t.st == nil || t.st.Buffer != key.buffer ||
 				key.version != key.buffer.Version() || key.blameIdentity != w.blameIdentity(t) {
 				return

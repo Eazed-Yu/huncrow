@@ -143,7 +143,7 @@ func (w *Workbench) chooseHostingLink(links []hostingLink, copyLink bool) {
 }
 
 func (w *Workbench) hostingRemoteDialog(links []hostingLink, title, primary string, use func(string)) {
-	d := &formDialog{id: "git-hosting-remotes", title: title, primary: primary, repoBound: true}
+	d := &formDialog{id: "git-hosting-remotes", title: title, primary: primary, repoBound: true, repo: w.git.repoState}
 	var list ui.ListState
 	keyboardRows(&list)
 	list.Choose(0)
@@ -253,11 +253,11 @@ func (w *Workbench) hostingBranchEntries(entries []menuEntry, branch string) []m
 }
 
 func (w *Workbench) createGitPullRequest() {
-	g := &w.git
-	if g.repo == nil || g.status.Detached || g.status.Branch == "" {
+	rs := w.git.repoState
+	if rs.repo == nil || rs.status.Detached || rs.status.Branch == "" {
 		return
 	}
-	gen, repo, ctx, branch := g.gen, g.repo, g.ctx, g.status.Branch
+	gen, repo, ctx, branch := rs.gen, rs.repo, rs.ctx, rs.status.Branch
 	go func() {
 		remotes, err := repo.Remotes(ctx)
 		var defaults map[string]string
@@ -269,8 +269,8 @@ func (w *Workbench) createGitPullRequest() {
 				defaults, defaultErrs = readHostingDefaults(ctx, repo, remotes, branches)
 			}
 		}
-		w.update(func() {
-			if g.gen != gen || g.status.Branch != branch || g.status.Detached {
+		w.updateCurrentRepo(rs, gen, func() {
+			if rs.status.Branch != branch || rs.status.Detached {
 				return
 			}
 			if err != nil {

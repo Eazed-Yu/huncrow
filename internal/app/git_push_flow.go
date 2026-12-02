@@ -55,18 +55,22 @@ func canUpdateForPush(st gitx.Status, o gitx.RemoteOptions) bool {
 }
 
 func (w *Workbench) runGitPush(o gitx.RemoteOptions, canRetry bool) {
-	if w.git.repo == nil {
+	rs := w.git.repoState
+	if rs.repo == nil {
 		return
 	}
-	root, shell := w.git.repo.Root(), w.goos
+	root, shell := rs.repo.Root(), w.goos
 	line := ""
-	w.startGitRemote(remotePush, "push", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
+	w.startGitRemoteFor(rs, remotePush, "push", true, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		err := repo.Push(ctx, o, progress)
 		if errors.Is(err, gitx.ErrAuthRequired) {
 			line = shellLine(repo.CommandLine("push", o), shell)
 		}
 		return err
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		switch {
 		case errors.Is(err, gitx.ErrAuthRequired):
 			w.offerGitTerminal(root, line)
@@ -123,9 +127,10 @@ func (w *Workbench) pushUpdateFirst(s *gitPushForm) {
 	if !canUpdateForPush(w.git.status, s.options()) || w.git.writeBlocked() || w.git.integrationBlocked() {
 		return
 	}
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.openUpdateForm(func(_ bool) {
-		if gen == w.git.gen {
+		if w.git.repoIsCurrent(rs, gen) {
 			w.showGitForm(s.form)
 			w.refreshPushPreview(s)
 		}

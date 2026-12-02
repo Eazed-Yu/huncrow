@@ -119,10 +119,17 @@ func (w *Workbench) askRemoveWorktree(d *formDialog, path string, force bool) {
 }
 
 func (w *Workbench) removeGitWorktree(d *formDialog, path string, force bool) {
-	d.running = w.startGitMutation("worktree remove", false, func(ctx context.Context, repo *gitx.Repo) error {
+	rs := d.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	d.running = w.startGitMutationFor(rs, "worktree remove", false, func(ctx context.Context, repo *gitx.Repo) error {
 		return repo.RemoveWorktree(ctx, path, force)
 	}, func(err error) {
 		d.running = false
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if err == nil {
 			w.toast(locales.GitWorktreeDeleted())
 			w.openWorktreesForm()

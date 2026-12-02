@@ -12,31 +12,28 @@ import (
 
 type gitMutation func(context.Context, *gitx.Repo) error
 
-func (g *gitState) writeBlocked() bool {
-	return g.busy || g.remote != nil || len(g.pending) != 0
-}
-
-func (g *gitState) integrationBlocked() bool {
-	return g.status.Operation.Kind != gitx.OpNone
-}
-
 func (w *Workbench) startGitMutation(command string, integrate bool, run gitMutation, done func(error)) bool {
-	g := &w.git
-	if g.repo == nil || g.writeBlocked() {
+	return w.startGitMutationFor(w.git.repoState, command, integrate, run, done)
+}
+
+func (w *Workbench) startGitMutationFor(rs *repoState, command string, integrate bool, run gitMutation, done func(error)) bool {
+	if rs == nil || rs.repo == nil || rs.writeBlocked() {
 		return false
 	}
-	if integrate && g.integrationBlocked() {
-		w.toast(locales.GitOperationInProgress())
+	if integrate && rs.integrationBlocked() {
+		if w.git.isActiveRepoState(rs) {
+			w.toast(locales.GitOperationInProgress())
+		}
 		return false
 	}
-	g.busy = true
+	rs.busy = true
+	gen := rs.gen
 	w.logf(outputGit, false, locales.OutputGitCommand(command))
-	w.gitWriteStatus(run, func(err error, status statusResult) {
-		g.busy = false
-		g.historyDirty.Store(true)
-		gen := g.gen
-		w.applyStatus(status)
-		if gen == g.gen {
+	w.gitWriteStatusFor(rs, run, func(err error, status statusResult) {
+		rs.busy = false
+		rs.historyDirty.Store(true)
+		w.applyStatus(rs, status)
+		if rs.gen == gen && done != nil {
 			done(err)
 		}
 	})
@@ -46,35 +43,44 @@ func (w *Workbench) startGitMutation(command string, integrate bool, run gitMuta
 type gitRemoteMutation func(context.Context, *gitx.Repo, func(string)) error
 
 func (w *Workbench) startGitRemote(kind remoteKind, command string, integrate bool, run gitRemoteMutation, done func(error)) bool {
-	if w.git.repo == nil {
+	return w.startGitRemoteFor(w.git.repoState, kind, command, integrate, run, done)
+}
+
+func (w *Workbench) startGitRemoteFor(rs *repoState, kind remoteKind, command string, integrate bool, run gitRemoteMutation, done func(error)) bool {
+	if rs == nil || rs.repo == nil {
 		return false
 	}
-	ctx, cancel := context.WithCancel(w.git.ctx)
+	ctx, cancel := context.WithCancel(rs.ctx)
 	op := &remoteOp{kind: kind, cancel: cancel}
+	gen := rs.gen
 	var last time.Time
 	progress := func(line string) {
 		if time.Since(last) < progressInterval {
 			return
 		}
 		last = time.Now()
-		w.update(func() {
-			if w.git.remote == op {
+		w.updateRepo(rs, gen, func() {
+			if rs.remote == op {
 				op.progress = line
 			}
 		})
 	}
-	if !w.startGitMutation(command, integrate, func(_ context.Context, repo *gitx.Repo) error {
+	if !w.startGitMutationFor(rs, command, integrate, func(_ context.Context, repo *gitx.Repo) error {
 		return run(ctx, repo, progress)
 	}, func(err error) {
-		w.git.remote = nil
+		rs.remote = nil
 		cancel()
-		done(err)
+		if done != nil {
+			done(err)
+		}
 	}) {
 		cancel()
 		return false
 	}
-	w.git.remote = op
-	w.showView(viewGit)
+	rs.remote = op
+	if w.git.isActiveRepoState(rs) {
+		w.showView(viewGit)
+	}
 	return true
 }
 
@@ -90,22 +96,24 @@ func (w *Workbench) gitIntegrationDone(err error, op, success string) {
 }
 
 func (w *Workbench) gitConflictToast(message string) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.toastAction(message, locales.GitViewConflicts(), func() {
-		if gen == w.git.gen {
+		if w.git.repoIsCurrent(rs, gen) {
 			w.openGitConflicts(nil)
 		}
 	})
 }
 
 func (w *Workbench) offerGitTerminal(dir, line string) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	if strings.TrimSpace(line) == "" {
 		w.toast(locales.GitAuthRequired())
 		return
 	}
 	w.toastAction(locales.GitAuthRequired(), locales.GitRunInTerminal(), func() {
-		if gen == w.git.gen {
+		if w.git.repoIsCurrent(rs, gen) {
 			w.runInTerminal(dir, line)
 		}
 	})

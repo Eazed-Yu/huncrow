@@ -98,22 +98,23 @@ func (w *Workbench) refreshConflictDialog(d *gitConflictDialog) {
 
 func (w *Workbench) readConflictDialogLabels(d *gitConflictDialog) {
 	g := &w.git
+	rs := g.repoState
 	rel := d.selection.cursor
-	if rel == "" || rel == d.loadingPath || !g.byRel[rel].Conflict {
+	if rel == "" || rel == d.loadingPath || !rs.byRel[rel].Conflict {
 		return
 	}
 	d.loadingPath = rel
 	d.error = ""
 	d.read++
-	repo, ctx, gen, read, fallback := g.repo, g.ctx, g.gen, d.read, w.fallbackEncoding()
+	repo, ctx, gen, read, fallback := rs.repo, rs.ctx, rs.gen, d.read, w.fallbackEncoding()
 	go func() {
 		v, err := repo.ConflictVersions(ctx, rel)
 		reason := ""
 		if err == nil && !mergeTextAvailable(rel, v, fallback) {
 			reason = locales.GitConflictNotText()
 		}
-		w.update(func() {
-			if g.gen != gen || g.conflictDialog != d || d.read != read || d.loadingPath != rel {
+		w.updateCurrentRepo(rs, gen, func() {
+			if g.conflictDialog != d || d.read != read || d.loadingPath != rel {
 				return
 			}
 			if err != nil {
@@ -121,10 +122,10 @@ func (w *Workbench) readConflictDialogLabels(d *gitConflictDialog) {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("ls-files", gitMessage(err)))
 				return
 			}
-			if g.conflictUnavailable == nil {
-				g.conflictUnavailable = make(map[string]string)
+			if rs.conflictUnavailable == nil {
+				rs.conflictUnavailable = make(map[string]string)
 			}
-			g.conflictUnavailable[rel] = reason
+			rs.conflictUnavailable[rel] = reason
 			d.labels = [2]string{v.OursLabel, v.TheirsLabel}
 		})
 	}()

@@ -43,7 +43,8 @@ func (w *Workbench) gitLogFilterChanged() {
 
 func (w *Workbench) loadGitLog(reset, newFilter bool) {
 	g, s := &w.git, &w.git.log
-	if g.repo == nil || g.ctx == nil || (!reset && (s.loading || !s.more || s.err != "" || !s.debounce.IsZero())) {
+	rs := g.repoState
+	if rs.repo == nil || rs.ctx == nil || (!reset && (s.loading || !s.more || s.err != "" || !s.debounce.IsZero())) {
 		return
 	}
 	if reset {
@@ -59,9 +60,9 @@ func (w *Workbench) loadGitLog(reset, newFilter bool) {
 	if s.cancel != nil {
 		s.cancel()
 	}
-	ctx, cancel := context.WithCancel(g.ctx)
+	ctx, cancel := context.WithCancel(rs.ctx)
 	s.cancel = cancel
-	repo, gen, seq := g.repo, g.gen, s.generation
+	repo, gen, seq := rs.repo, rs.gen, s.generation
 	opts.Limit = gitHistoryPageSize
 	var selected []string
 	if !reset {
@@ -78,8 +79,8 @@ func (w *Workbench) loadGitLog(reset, newFilter bool) {
 	s.err = ""
 	go func() {
 		res, err := readGitLogPage(ctx, repo.Log, opts, selected)
-		w.update(func() {
-			if !s.accepts(gen, w.git.gen, seq) {
+		w.updateCurrentRepo(rs, gen, func() {
+			if !s.accepts(gen, rs.gen, seq) {
 				return
 			}
 			s.loading, s.loaded = false, true
@@ -99,7 +100,7 @@ func (w *Workbench) loadGitLog(reset, newFilter bool) {
 					w.selectGitLogCommit(*s.exact)
 				}
 			}
-			w.loadGitLogPushed(ctx, seq, gen)
+			w.loadGitLogPushed(rs, ctx, seq, gen)
 		})
 	}()
 }
@@ -192,8 +193,11 @@ func (s *gitLogState) scrollTarget(rows []gitx.LogCommit, first, last int) int {
 	return target
 }
 
-func (w *Workbench) loadGitLogPushed(ctx context.Context, seq, gen uint64) {
-	s, repo := &w.git.log, w.git.repo
+func (w *Workbench) loadGitLogPushed(rs *repoState, ctx context.Context, seq, gen uint64) {
+	if rs == nil || rs.repo == nil {
+		return
+	}
+	s, repo := &w.git.log, rs.repo
 	var hashes []string
 	for _, cm := range s.commits {
 		if _, known := s.pushed[cm.Hash]; !known {
@@ -205,8 +209,8 @@ func (w *Workbench) loadGitLogPushed(ctx context.Context, seq, gen uint64) {
 	}
 	go func() {
 		pushed, err := repo.Pushed(ctx, hashes...)
-		w.update(func() {
-			if !s.accepts(gen, w.git.gen, seq) {
+		w.updateCurrentRepo(rs, gen, func() {
+			if !s.accepts(gen, rs.gen, seq) {
 				return
 			}
 			if err != nil {
@@ -227,7 +231,8 @@ func (w *Workbench) loadGitLogPushed(ctx context.Context, seq, gen uint64) {
 
 func (w *Workbench) loadGitLogMetadata() {
 	g, s := &w.git, &w.git.log
-	repo, ctx, gen := g.repo, g.ctx, g.gen
+	rs := g.repoState
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	if repo == nil {
 		return
 	}
@@ -235,8 +240,8 @@ func (w *Workbench) loadGitLogMetadata() {
 	seq := s.metadataGeneration
 	go func() {
 		m, errs := readGitLogMetadata(ctx, repo)
-		w.update(func() {
-			if gen != g.gen || seq != s.metadataGeneration {
+		w.updateCurrentRepo(rs, gen, func() {
+			if seq != s.metadataGeneration {
 				return
 			}
 			s.metadata = m

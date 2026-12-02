@@ -246,30 +246,34 @@ func (w *Workbench) revertDiffSelection(t *docTab, selection gitx.LineSelection)
 
 func (w *Workbench) applyGitLines(req gitLineRequest, current func() bool, reload func()) {
 	g := &w.git
-	rel, ok := g.relPath(req.file)
-	if !ok || g.repo == nil || g.busy || g.pending[rel] {
+	rs := g.repoState
+	rel, ok := rs.relPath(g.discovery.Repos, req.file)
+	if !ok || rs.repo == nil || rs.busy || rs.pending[rel] {
 		return
 	}
-	g.busy = true
-	gen := g.gen
+	rs.busy = true
+	gen := rs.gen
 	start := func(saved bool) {
-		if gen != g.gen {
+		if !g.repoValid(rs, gen) {
 			return
 		}
-		if !saved || !current() {
-			g.busy = false
-			if !saved {
+		if !saved || !g.isActiveRepoState(rs) || !current() {
+			rs.busy = false
+			if !saved && g.isActiveRepoState(rs) {
 				w.toast(locales.GitSaveBeforeLinesFailed())
 			}
 			return
 		}
 		var undo gitx.Undo
-		w.gitWrite(func(ctx context.Context, repo *gitx.Repo) error {
+		w.gitWriteFor(rs, func(ctx context.Context, repo *gitx.Repo) error {
 			var err error
 			undo, err = runGitLineRequest(ctx, repo, rel, req)
 			return err
 		}, func(err error) {
-			g.busy = false
+			rs.busy = false
+			if !g.isActiveRepoState(rs) {
+				return
+			}
 			if current() {
 				reload()
 			}
@@ -289,12 +293,13 @@ func (w *Workbench) applyGitLines(req gitLineRequest, current func() bool, reloa
 
 func (w *Workbench) finishGitLines(req gitLineRequest, undo gitx.Undo, err error) {
 	g := &w.git
-	gen := g.gen
+	rs := g.repoState
+	gen := rs.gen
 	switch {
 	case err == nil && !undo.Empty():
 		w.toastAction(locales.GitLinesRolledBack(), locales.ActionUndo(), func() {
-			if gen == g.gen {
-				w.restore(undo)
+			if g.repoIsCurrent(rs, gen) {
+				w.restoreFor(rs, undo)
 			}
 		})
 	case err != nil && !undo.Empty():
@@ -305,16 +310,16 @@ func (w *Workbench) finishGitLines(req gitLineRequest, undo gitx.Undo, err error
 	case errors.Is(err, gitx.ErrNotLineBased):
 		if req.action == unstageLines {
 			w.toastAction(locales.GitLinesUnsupported(), locales.GitUnstageWholeFile(), func() {
-				if gen == g.gen {
-					rel, ok := g.relPath(req.file)
-					if f, exists := g.byRel[rel]; ok && exists {
+				if g.repoIsCurrent(rs, gen) {
+					rel, ok := rs.relPath(g.discovery.Repos, req.file)
+					if f, exists := rs.byRel[rel]; ok && exists {
 						w.stageChanges([]gitx.FileStatus{f}, true)
 					}
 				}
 			})
 		} else {
 			w.toastAction(locales.GitLinesUnsupported(), locales.GitStageWholeFile(), func() {
-				if gen == g.gen {
+				if g.repoIsCurrent(rs, gen) {
 					w.stageDiffFile(req.file)
 				}
 			})

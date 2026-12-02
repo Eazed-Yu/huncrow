@@ -97,8 +97,9 @@ func gitLogResetKeepMessage(err *gitx.LocalChangesError) string {
 
 func (w *Workbench) confirmGitLogRewrite(expectedHead string, affected func(context.Context, *gitx.Repo) ([]string, error), run func()) {
 	g := &w.git
-	repo, ctx, gen, head := g.repo, g.ctx, g.gen, g.status.Head
-	if repo == nil || g.writeBlocked() || g.integrationBlocked() || g.conflicts > 0 {
+	rs := g.repoState
+	repo, ctx, gen, head := rs.repo, rs.ctx, rs.gen, rs.status.Head
+	if repo == nil || rs.writeBlocked() || rs.integrationBlocked() || rs.conflicts > 0 {
 		return
 	}
 	if head != expectedHead {
@@ -120,8 +121,8 @@ func (w *Workbench) confirmGitLogRewrite(expectedHead string, affected func(cont
 		if err == nil && len(hashes) > 0 {
 			pushed, err = repo.Pushed(ctx, hashes...)
 		}
-		w.update(func() {
-			if g.gen != gen || g.log.rewriteGeneration != seq {
+		w.updateCurrentRepo(rs, gen, func() {
+			if g.log.rewriteGeneration != seq {
 				return
 			}
 			if err != nil {
@@ -129,10 +130,10 @@ func (w *Workbench) confirmGitLogRewrite(expectedHead string, affected func(cont
 				return
 			}
 			apply := func() {
-				if g.gen != gen {
+				if !g.repoIsCurrent(rs, gen) {
 					return
 				}
-				if g.status.Head != head {
+				if rs.status.Head != head {
 					w.toast(locales.GitLogHeadChanged())
 					return
 				}
@@ -326,16 +327,18 @@ func gitLogSquashSteps(plan []gitx.RebaseStep, target string, commits []string, 
 }
 
 func (w *Workbench) offerGitLogResetUndo(undo gitx.Undo, message string) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.toastAction(message, locales.ActionUndo(), func() {
-		if w.git.gen == gen {
-			w.restore(undo)
+		if w.git.repoIsCurrent(rs, gen) {
+			w.restoreFor(rs, undo)
 		}
 	})
 }
 
 func (w *Workbench) startGitLogRewrite(command, head string, run gitMutation, done func(error)) bool {
-	return w.startGitLogMutation(command, func(ctx context.Context, repo *gitx.Repo) error {
+	rs := w.git.repoState
+	return w.startGitLogMutationFor(rs, command, func(ctx context.Context, repo *gitx.Repo) error {
 		actual, err := repo.ResolveRev(ctx, "HEAD")
 		if err != nil {
 			return err
@@ -344,5 +347,9 @@ func (w *Workbench) startGitLogRewrite(command, head string, run gitMutation, do
 			return errors.New(locales.GitLogHeadChanged())
 		}
 		return run(ctx, repo)
-	}, done)
+	}, func(err error) {
+		if w.git.isActiveRepoState(rs) && done != nil {
+			done(err)
+		}
+	})
 }

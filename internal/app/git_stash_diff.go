@@ -36,28 +36,36 @@ func (w *Workbench) stashDiffView(c *ui.Context, p *theme.Palette, st *editor.Di
 }
 
 func (w *Workbench) askDropStash(item gitx.Stash) {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.ask = &askRequest{title: locales.GitStashDropAsk(stashTitle(item)), confirm: locales.ActionDelete(),
 		danger: true, open: true, do: func() {
-			if gen != w.git.gen {
+			if !w.git.repoIsCurrent(rs, gen) {
 				return
 			}
-			w.startGitMutation("stash drop", false, func(ctx context.Context, repo *gitx.Repo) error {
+			w.startGitMutationFor(rs, "stash drop", false, func(ctx context.Context, repo *gitx.Repo) error {
 				index, err := stashIndex(ctx, repo, item.Hash)
 				if err != nil {
 					return err
 				}
 				return repo.StashDrop(ctx, index)
-			}, func(err error) { w.gitIntegrationDone(err, "stash drop", locales.GitStashDropped()) })
+			}, func(err error) {
+				if w.git.isActiveRepoState(rs) {
+					w.gitIntegrationDone(err, "stash drop", locales.GitStashDropped())
+				}
+			})
 		}}
 }
 
 func (w *Workbench) askClearStash() {
-	gen := w.git.gen
+	rs := w.git.repoState
+	gen := rs.gen
 	w.ask = &askRequest{title: locales.GitStashClearAsk(), confirm: locales.GitStashClearSubmit(), danger: true, open: true, do: func() {
-		if gen == w.git.gen {
-			w.startGitMutation("stash clear", false, func(ctx context.Context, repo *gitx.Repo) error { return repo.StashClear(ctx) }, func(err error) {
-				w.gitIntegrationDone(err, "stash clear", locales.GitStashCleared())
+		if w.git.repoIsCurrent(rs, gen) {
+			w.startGitMutationFor(rs, "stash clear", false, func(ctx context.Context, repo *gitx.Repo) error { return repo.StashClear(ctx) }, func(err error) {
+				if w.git.isActiveRepoState(rs) {
+					w.gitIntegrationDone(err, "stash clear", locales.GitStashCleared())
+				}
 			})
 		}
 	}}

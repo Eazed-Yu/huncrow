@@ -54,7 +54,7 @@ func TestCheckOf(t *testing.T) {
 
 func TestIndexStatusGroupsAndMarks(t *testing.T) {
 	root := filepath.FromSlash("/w/repo")
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	g := &w.git
 	g.wsRoot, g.real, g.sub = root, root, "."
 	g.status.Files = []gitx.FileStatus{
@@ -121,7 +121,7 @@ func TestRepoPaths(t *testing.T) {
 	if err != nil || sub != "sub" {
 		t.Fatalf("Rel of the folder = %q, %v; want sub", sub, err)
 	}
-	g := &gitState{wsRoot: ws, real: repo.Root(), sub: sub, repo: repo}
+	g := newTestGitState(&repoState{wsRoot: ws, real: repo.Root(), sub: sub, repo: repo})
 	if got, want := g.absPath("sub/a/b.go"), filepath.Join(ws, "a", "b.go"); got != want {
 		t.Errorf("absPath in the folder = %q; want %q", got, want)
 	}

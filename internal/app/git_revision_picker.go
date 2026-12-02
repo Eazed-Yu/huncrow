@@ -57,10 +57,13 @@ func (w *Workbench) openGitRevisionPicker(target gitFileTarget, branchesOnly boo
 	if branchesOnly {
 		title = locales.GitCompareBranchTitle()
 	}
+	rs := w.git.repoState
 	d := &formDialog{id: "compare-revision-picker", title: title, primary: locales.GitCompareConfirm(),
-		wide: true, repoBound: true, noEnterSubmit: true}
+		wide: true, repoBound: true, repo: rs, noEnterSubmit: true}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) { picker.view(c, p, d) }
-	d.available = func() bool { return picker.revision() != "" && !picker.loading && w.git.repo != nil }
+	d.available = func() bool {
+		return picker.revision() != "" && !picker.loading && w.git.isActiveRepoState(rs) && rs.repo != nil
+	}
 	d.submit = func() { w.submitRevisionCompare(d, picker, target) }
 	w.showForm(d)
 	if w.form != d {

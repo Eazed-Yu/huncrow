@@ -35,17 +35,20 @@ func (req commitRequest) execute(ctx context.Context, repo *gitx.Repo) (commitOu
 
 func (w *Workbench) runCommit(req commitRequest) {
 	g := &w.git
-	if g.repo == nil || g.conflicts > 0 || g.status.Head != req.head {
+	rs := g.repoState
+	if rs.repo == nil || rs.conflicts > 0 || rs.status.Head != req.head {
 		w.toast(locales.GitCommitHeadChanged())
 		return
 	}
 	var outcome commitOutcome
-	if w.startGitMutation("commit", true, func(ctx context.Context, repo *gitx.Repo) error {
+	if w.startGitMutationFor(rs, "commit", true, func(ctx context.Context, repo *gitx.Repo) error {
 		var err error
 		outcome, err = req.execute(ctx, repo)
 		return err
 	}, func(err error) {
-		w.finishCommit(req, outcome, err)
+		if w.git.isActiveRepoState(rs) {
+			w.finishCommit(req, outcome, err)
+		}
 	}) {
 		g.commitAttemptStarted()
 	}

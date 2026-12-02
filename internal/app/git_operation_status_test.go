@@ -117,7 +117,7 @@ func TestGitOperationContinuationInRealRepository(t *testing.T) {
 	if got := classifyOperationOutcome(stoppedAgain); got != operationConflictedAgain {
 		t.Fatalf("sequencer stopped outcome = %v", got)
 	}
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	prior := gitx.Operation{Kind: gitx.OpCherryPick, Subject: "same subject", Message: "previous message"}
 	w.git.status.Operation = prior
 	w.git.status.Operation.Message = "next message\n\n# Conflicts:\n#\tfile.txt\n"
@@ -148,7 +148,7 @@ func TestGitConflictDialogSelectionAndCommitGuard(t *testing.T) {
 			t.Errorf("conflict kind %d merge availability = %q", kind, reason)
 		}
 	}
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.git.repo, w.git.conflicts = &gitx.Repo{}, 1
 	w.commit(commitPlain)
 	if w.git.busy || len(w.toasts) != 1 || w.toasts[0].Title != locales.GitCommitConflicted() {
@@ -191,7 +191,7 @@ func TestGitRebaseBranchLabels(t *testing.T) {
 	if got := branchDisplayLabel(st); got != locales.GitRebaseBranch("feature/work") {
 		t.Errorf("detached rebase label = %q", got)
 	}
-	g := gitState{status: st, rebaseOnto: "main"}
+	g := newTestGitState(&repoState{status: st, rebaseOnto: "main"})
 	title, _ := g.operationStatus()
 	if title != locales.GitOpRebasing("feature/work", "main") || g.status.Operation.Onto != "1234567" {
 		t.Fatalf("operation title = %q, status target = %q", title, g.status.Operation.Onto)

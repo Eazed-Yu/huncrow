@@ -182,7 +182,7 @@ func (w *Workbench) discoverRepos() {
 		return
 	}
 	if err := w.gitEnv.err; err != nil {
-		w.closeRepo()
+		w.closeAllRepos()
 		g.discovery = gitx.Discovery{}
 		g.discovering = false
 		g.failure, g.failMsg = failureOf(err), gitMessage(err)
@@ -285,6 +285,9 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 	}
 	if matched, ok := keepCurrentRepo(disc.Repos, g.activeRepo, g.hasActiveRepo && (g.repo != nil || g.opening)); ok {
 		g.activeRepo = matched
+		if g.repoState != nil && !g.repoState.closed {
+			g.repoState.target = matched
+		}
 		for _, t := range w.tabs {
 			if t.st != nil && t.st.DiffBase != nil {
 				if _, inRepo := g.relPath(t.path); !inRepo {
@@ -293,14 +296,18 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 				}
 			}
 		}
-		if g.repo != nil && g.ctx != nil && discoverySubmodulesChanged(prev, disc) {
-			w.loadSubmodules()
+		if discoverySubmodulesChanged(prev, disc) {
+			for _, rs := range g.openRepoStates() {
+				if rs.repo != nil && rs.ctx != nil {
+					w.loadSubmodulesFor(rs)
+				}
+			}
 		}
 		return
 	}
 	chosen, ok := selectDiscoveredRepo(disc.Repos, g.savedRepo)
 	if !ok {
-		w.closeRepo()
+		w.closeAllRepos()
 		g.failure, g.failMsg = gitNotRepo, ""
 		return
 	}

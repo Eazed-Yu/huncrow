@@ -19,8 +19,8 @@ type gitRevisionFile struct {
 }
 
 func (w *Workbench) openGitRevisionFile(hash, rel string, annotate bool, line int) {
-	g := &w.git
-	if g.repo == nil || hash == "" || rel == "" {
+	rs := w.git.repoState
+	if rs.repo == nil || hash == "" || rel == "" {
 		return
 	}
 	path := "\x00git-revision\x00" + hash + "\x00" + rel
@@ -32,18 +32,18 @@ func (w *Workbench) openGitRevisionFile(hash, rel string, annotate bool, line in
 		w.activate(t.id, true)
 		return
 	}
-	r := &gitRevisionFile{hash: hash, rel: rel, repoGen: g.gen}
+	r := &gitRevisionFile{hash: hash, rel: rel, repoGen: rs.gen}
 	t := &docTab{id: w.nextID, group: w.activeGroup, path: path, kind: kindRevision, revision: r}
 	t.blame.open = annotate
 	w.nextID++
 	w.tabs = append(w.tabs, t)
 	w.activate(t.id, true)
-	repo, ctx, fallback := g.repo, g.ctx, w.fallbackEncoding()
+	repo, ctx, fallback := rs.repo, rs.ctx, w.fallbackEncoding()
 	go func() {
 		blob, err := repo.Show(ctx, hash, rel)
 		text, isText := blobText(rel, blob, fallback)
-		w.update(func() {
-			if !w.hasTab(t) || t.revision != r || r.repoGen != g.gen {
+		w.updateCurrentRepo(rs, r.repoGen, func() {
+			if !w.hasTab(t) || t.revision != r {
 				return
 			}
 			t.err = err
@@ -87,18 +87,15 @@ func (w *Workbench) gitRevisionView(c *ui.Context, p *theme.Palette, t *docTab) 
 }
 
 func (w *Workbench) showBlameCommitDiff(line gitx.BlameLine) {
-	g := &w.git
-	repo, ctx, gen := g.repo, g.ctx, g.gen
+	rs := w.git.repoState
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	if repo == nil {
 		return
 	}
 	go func() {
 		detail, err := repo.CommitDetails(ctx, line.Commit)
 		file, found := historyCommitFile(detail.Files, line.OrigPath)
-		w.update(func() {
-			if g.gen != gen {
-				return
-			}
+		w.updateCurrentRepo(rs, gen, func() {
 			if err != nil {
 				w.gitFailed(err, "show")
 			} else if found {

@@ -78,6 +78,7 @@ type Options struct {
 // thread; goroutines change it through Window.Update.
 type Workbench struct {
 	win          *mygo.Window
+	updateFn     func(func())
 	goos         string
 	opts         Options
 	host         windowHost
@@ -317,6 +318,7 @@ func New(o Options) *Workbench {
 		openWait:       openLoadWait,
 	}
 	w.ctx, w.stop = context.WithCancel(context.Background())
+	w.git.init()
 	w.lsp.words = completion.NewWords()
 	w.lsp.wordIdx = newWordIndexer(w.lsp.words)
 	if dir := w.stateDir(); dir != "" {
@@ -496,6 +498,10 @@ func (w *Workbench) toastAction(msg, label string, action func()) {
 // update runs fn on the main thread and builds the window again, as
 // results of background work come back.
 func (w *Workbench) update(fn func()) {
+	if w.updateFn != nil {
+		w.updateFn(fn)
+		return
+	}
 	if w.win == nil {
 		return
 	}

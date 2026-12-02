@@ -270,7 +270,7 @@ func (w *Workbench) closeWorkspace() {
 	w.stopIndex()
 	w.dropResults()
 	w.stopRepoDiscovery()
-	w.closeRepo()
+	w.closeAllRepos()
 	w.git.failure, w.git.failMsg = gitOK, ""
 	if w.wsStop != nil {
 		w.wsStop()

@@ -215,16 +215,26 @@ func (w *Workbench) chooseBranch(it branchItem) {
 }
 
 func (w *Workbench) mergeGitRef(ref string, options gitx.MergeOptions) {
-	w.startGitMutation("merge", true, func(ctx context.Context, repo *gitx.Repo) error {
+	rs := w.git.repoState
+	w.startGitMutationFor(rs, "merge", true, func(ctx context.Context, repo *gitx.Repo) error {
 		return repo.Merge(ctx, ref, options)
-	}, func(err error) { w.gitIntegrationDone(err, "merge", locales.GitMergeDone()) })
+	}, func(err error) {
+		if w.git.isActiveRepoState(rs) {
+			w.gitIntegrationDone(err, "merge", locales.GitMergeDone())
+		}
+	})
 }
 
 func (w *Workbench) rebaseGitRef(branch, onto string) {
-	w.startGitMutation("rebase", true, func(ctx context.Context, repo *gitx.Repo) error {
+	rs := w.git.repoState
+	w.startGitMutationFor(rs, "rebase", true, func(ctx context.Context, repo *gitx.Repo) error {
 		if branch == "" {
 			return repo.Rebase(ctx, onto)
 		}
 		return repo.RebaseBranch(ctx, branch, onto)
-	}, func(err error) { w.gitIntegrationDone(err, "rebase", locales.GitRebaseDone()) })
+	}, func(err error) {
+		if w.git.isActiveRepoState(rs) {
+			w.gitIntegrationDone(err, "rebase", locales.GitRebaseDone())
+		}
+	})
 }

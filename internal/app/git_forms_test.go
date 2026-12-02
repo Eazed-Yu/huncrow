@@ -12,7 +12,7 @@ import (
 )
 
 func TestGitFormValidationKeysAndReadGeneration(t *testing.T) {
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	var value string
 	submits, cancels, stopped := 0, 0, 0
 	d := &formDialog{
@@ -156,7 +156,7 @@ func TestGitStashRefreshAndConflictAction(t *testing.T) {
 	if got := stashChangePaths([]gitx.FileStatus{{Path: "new", OrigPath: "old"}, {Path: "old"}}); !slices.Equal(got, []string{"new", "old"}) {
 		t.Fatalf("selected stash paths = %v", got)
 	}
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.git.repo, w.git.conflicts = &gitx.Repo{}, 1
 	w.git.conflictFiles = []gitx.FileStatus{{Path: "dir/merge.txt", Conflict: true}}
 	w.gitConflictToast(locales.GitStashConflict())
@@ -171,7 +171,7 @@ func TestGitStashRefreshAndConflictAction(t *testing.T) {
 }
 
 func TestGitGraphStashSegment(t *testing.T) {
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.git.graphCollapsed = true
 	w.git.stash.apply([]gitx.Stash{{Hash: "a", Message: "Stash A"}, {Hash: "b", Message: "Stash B"}})
 	tt := ui.NewTester(func(c *ui.Context) { w.gitGraphPane(c, theme.Of(c), 0, true) }, 300, 380)
@@ -193,7 +193,7 @@ func TestGitGraphStashSegment(t *testing.T) {
 }
 
 func TestGitBranchPickerSubmenuKeys(t *testing.T) {
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.branches = branchPicker{
 		open:      true,
 		branches:  []gitx.Branch{{Name: "topic"}},
@@ -225,7 +225,7 @@ func TestGitBranchPickerSubmenuKeys(t *testing.T) {
 }
 
 func TestGitCurrentBranchOpensActions(t *testing.T) {
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.branches = branchPicker{open: true, branches: []gitx.Branch{{Name: "topic", Current: true}}, sel: -1}
 	tt := ui.NewTester(func(c *ui.Context) {
 		anchor := ui.ButtonBase(c.Key("anchor")).Size(100, 28)

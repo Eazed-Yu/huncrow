@@ -82,7 +82,8 @@ func readMergeText(rel string, v gitx.ConflictVersions, fallback document.Encodi
 
 func (w *Workbench) openMergeConflict(rel string) {
 	g := &w.git
-	f, repo := g.byRel[rel], g.repo
+	rs := g.repoState
+	f, repo := rs.byRel[rel], rs.repo
 	if repo == nil || !f.Conflict || g.mergeLoading == rel {
 		return
 	}
@@ -92,7 +93,7 @@ func (w *Workbench) openMergeConflict(rel string) {
 		return
 	}
 	for _, t := range w.tabs {
-		if t.merge != nil && t.merge.rel == rel && t.merge.gen == g.gen {
+		if t.merge != nil && t.merge.rel == rel && t.merge.gen == rs.gen {
 			w.activate(t.id, true)
 			g.conflictDialog = nil
 			return
@@ -100,7 +101,7 @@ func (w *Workbench) openMergeConflict(rel string) {
 	}
 	g.mergeRead++
 	g.mergeLoading = rel
-	ctx, gen, seq, file, fallback := g.ctx, g.gen, g.mergeRead, g.absPath(rel), w.fallbackEncoding()
+	ctx, gen, seq, file, fallback := rs.ctx, rs.gen, g.mergeRead, rs.absPath(rel), w.fallbackEncoding()
 	dialog := g.conflictDialog
 	go func() {
 		v, err := repo.ConflictVersions(ctx, rel)
@@ -112,12 +113,12 @@ func (w *Workbench) openMergeConflict(rel string) {
 				model = newMergeModel(input.chunks[mergeResult], input.chunks[mergeOurs], input.chunks[mergeTheirs], input.ending)
 			}
 		}
-		w.update(func() {
-			if g.gen != gen || g.mergeRead != seq {
+		w.updateCurrentRepo(rs, gen, func() {
+			if g.mergeRead != seq {
 				return
 			}
 			g.mergeLoading = ""
-			if !g.byRel[rel].Conflict || dialog != nil && g.conflictDialog != dialog {
+			if !rs.byRel[rel].Conflict || dialog != nil && g.conflictDialog != dialog {
 				return
 			}
 			if err != nil {
@@ -125,10 +126,10 @@ func (w *Workbench) openMergeConflict(rel string) {
 				return
 			}
 			if model == nil {
-				if g.conflictUnavailable == nil {
-					g.conflictUnavailable = make(map[string]string)
+				if rs.conflictUnavailable == nil {
+					rs.conflictUnavailable = make(map[string]string)
 				}
-				g.conflictUnavailable[rel] = locales.GitConflictNotText()
+				rs.conflictUnavailable[rel] = locales.GitConflictNotText()
 				w.openGitConflicts([]string{rel})
 				w.toast(locales.GitConflictNotText())
 				return
@@ -193,12 +194,13 @@ func (w *Workbench) writeMergeResult(t *docTab, choice conflictResolution, force
 	if !w.hasTab(t) || !w.canResolveMerge(t) {
 		return
 	}
-	m, before := t.merge, w.git.conflicts
+	rs := w.git.repoState
+	m, before := t.merge, rs.conflicts
 	rel, versions := m.rel, m.versions
 	snapshot := m.buffer().Snapshot()
 	encoding, ending := m.encoding, m.ending
 	m.saving = true
-	w.startGitMutation("resolve", false, func(ctx context.Context, r *gitx.Repo) error {
+	w.startGitMutationFor(rs, "resolve", false, func(ctx context.Context, r *gitx.Repo) error {
 		current, err := r.ConflictVersions(ctx, rel)
 		if err != nil {
 			return err
@@ -216,6 +218,10 @@ func (w *Workbench) writeMergeResult(t *docTab, choice conflictResolution, force
 		}
 	}, func(err error) {
 		m.saving = false
+		defer w.continueClose()
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		switch {
 		case errors.Is(err, gitx.ErrMarkers):
 			w.askForceConflict(func() { w.writeMergeResult(t, choice, true) })
@@ -230,7 +236,6 @@ func (w *Workbench) writeMergeResult(t *docTab, choice conflictResolution, force
 			}
 			w.gitResolutionDone(before)
 		}
-		w.continueClose()
 	})
 }
 

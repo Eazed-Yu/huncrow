@@ -66,18 +66,18 @@ func gitFileTrackingReason(loaded bool, id blameIdentity, tracking gitTracking) 
 // when opening its menu and let the live menu update when the Git read returns.
 func (w *Workbench) liveTreeRowMenu(file string) []menuEntry {
 	target := w.gitFileTarget(file, w.isDir(file), w.tabFor(file))
-	g := &w.git
+	rs := w.git.repoState
 	if !target.directory && target.reason == "" {
-		id := blameIdentity{repoGen: g.gen, rel: target.rel, head: g.status.Head, status: g.byRel[target.rel]}
-		if id.status.Path == "" && g.treeTracking.identity != id &&
+		id := blameIdentity{repoGen: rs.gen, rel: target.rel, head: rs.status.Head, status: rs.byRel[target.rel]}
+		if id.status.Path == "" && rs.treeTracking.identity != id &&
 			(target.tab == nil || target.tab.gitTracking.identity != id || !target.tab.gitTracking.known) {
-			g.treeTracking = gitTracking{identity: id, pending: true}
-			repo, ctx := g.repo, g.ctx
+			rs.treeTracking = gitTracking{identity: id, pending: true}
+			repo, ctx := rs.repo, rs.ctx
 			go func() {
 				tracked, committed, err := readGitTracking(ctx, repo, id)
-				w.update(func() {
-					if g.gen == id.repoGen && g.treeTracking.identity == id {
-						g.treeTracking = gitTracking{identity: id, known: true, tracked: tracked, committed: committed, err: err}
+				w.updateRepo(rs, id.repoGen, func() {
+					if rs.treeTracking.identity == id {
+						rs.treeTracking = gitTracking{identity: id, known: true, tracked: tracked, committed: committed, err: err}
 					}
 				})
 			}()
@@ -227,25 +227,34 @@ type editorGitHosting struct {
 }
 
 func (w *Workbench) invalidateEditorGitHosting() {
-	g := &w.git
-	g.fileHosting = editorGitHosting{generation: g.fileHosting.generation + 1, remotes: g.fileHosting.remotes}
-	w.loadEditorGitHosting()
+	w.invalidateEditorGitHostingFor(w.git.repoState)
+}
+
+func (w *Workbench) invalidateEditorGitHostingFor(rs *repoState) {
+	if rs == nil {
+		return
+	}
+	rs.fileHosting = editorGitHosting{generation: rs.fileHosting.generation + 1, remotes: rs.fileHosting.remotes}
+	w.loadEditorGitHostingFor(rs)
 }
 
 func (w *Workbench) loadEditorGitHosting() {
-	g := &w.git
-	if g.repo == nil || g.fileHosting.ready || g.fileHosting.pending {
+	w.loadEditorGitHostingFor(w.git.repoState)
+}
+
+func (w *Workbench) loadEditorGitHostingFor(rs *repoState) {
+	if rs == nil || rs.repo == nil || rs.fileHosting.ready || rs.fileHosting.pending {
 		return
 	}
-	g.fileHosting.pending = true
-	repo, ctx, gen, seq := g.repo, g.ctx, g.gen, g.fileHosting.generation
+	rs.fileHosting.pending = true
+	repo, ctx, gen, seq := rs.repo, rs.ctx, rs.gen, rs.fileHosting.generation
 	go func() {
 		remotes, err := repo.Remotes(ctx)
-		w.update(func() {
-			if g.gen != gen || g.fileHosting.generation != seq {
+		w.updateRepo(rs, gen, func() {
+			if rs.fileHosting.generation != seq {
 				return
 			}
-			g.fileHosting = editorGitHosting{generation: seq, ready: true, remotes: remotes}
+			rs.fileHosting = editorGitHosting{generation: seq, ready: true, remotes: remotes}
 			if err != nil && !errors.Is(err, context.Canceled) {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("remote", gitMessage(err)))
 			}

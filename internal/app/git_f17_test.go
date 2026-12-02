@@ -67,7 +67,7 @@ func TestGitBranchPickerGroupsSearchAndMovement(t *testing.T) {
 }
 
 func TestGitBranchMenuOperationAvailability(t *testing.T) {
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.git.status = gitx.Status{Branch: "main", Head: "commit"}
 	local := branchItem{branch: gitx.Branch{Name: "topic"}}
 	remote := branchItem{branch: gitx.Branch{Name: "origin/topic", Remote: true}, remote: "origin"}
@@ -162,7 +162,7 @@ func TestGitPushOptionsValidationAndRetry(t *testing.T) {
 
 func TestGitPushForceConfirmationDoesNotStartPush(t *testing.T) {
 	// A force push should only stage a confirmation in this step.
-	w := &Workbench{set: settings.Defaults()}
+	w := &Workbench{set: settings.Defaults(), git: newTestGitState()}
 	s := gitPushForm{form: &formDialog{}, remote: "origin", target: "main", source: "refs/heads/main",
 		force: true, tags: "all", previewOK: true}
 	s.previewFor = s.options()

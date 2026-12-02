@@ -64,14 +64,6 @@ func rebaseOntoLabel(onto string, branches []gitx.Branch) string {
 	return nonempty(best.Name, onto)
 }
 
-func (g *gitState) operationStatus() (title, subject string) {
-	status := g.status
-	if status.Operation.Kind == gitx.OpRebase && g.rebaseOnto != "" {
-		status.Operation.Onto = g.rebaseOnto
-	}
-	return operationStatus(status)
-}
-
 func nonempty(value, alternative string) string {
 	if value == "" {
 		return alternative
@@ -127,40 +119,51 @@ func operationCanSkip(kind gitx.OperationKind) bool {
 
 func (w *Workbench) continueGitOperation() {
 	g := &w.git
-	if !g.integrationBlocked() {
+	rs := g.repoState
+	if !rs.integrationBlocked() {
 		return
 	}
-	op := g.status.Operation
+	op := rs.status.Operation
 	msg := operationMessage(op, g.opMsg)
-	w.startGitMutation("continue", false, func(ctx context.Context, r *gitx.Repo) error {
+	w.startGitMutationFor(rs, "continue", false, func(ctx context.Context, r *gitx.Repo) error {
 		return r.Continue(ctx, msg)
-	}, func(err error) { w.finishGitOperation(op, "continue", err) })
+	}, func(err error) {
+		if w.git.isActiveRepoState(rs) {
+			w.finishGitOperation(op, "continue", err)
+		}
+	})
 }
 
 func (w *Workbench) skipGitOperation() {
-	op := w.git.status.Operation
+	rs := w.git.repoState
+	op := rs.status.Operation
 	if operationCanSkip(op.Kind) {
-		w.startGitMutation("skip", false, func(ctx context.Context, r *gitx.Repo) error { return r.Skip(ctx) }, func(err error) {
-			w.finishGitOperation(op, "skip", err)
+		w.startGitMutationFor(rs, "skip", false, func(ctx context.Context, r *gitx.Repo) error { return r.Skip(ctx) }, func(err error) {
+			if w.git.isActiveRepoState(rs) {
+				w.finishGitOperation(op, "skip", err)
+			}
 		})
 	}
 }
 
 func (w *Workbench) askAbortGitOperation() {
 	g := &w.git
-	op, gen := g.status.Operation, g.gen
-	if !g.integrationBlocked() || g.writeBlocked() {
+	rs := g.repoState
+	op, gen := rs.status.Operation, rs.gen
+	if !rs.integrationBlocked() || rs.writeBlocked() {
 		return
 	}
 	w.ask = &askRequest{
 		open: true, title: locales.GitOpAbortTitle(operationName(op.Kind)),
 		body: locales.GitOpAbortHint(), confirm: locales.GitOpAbort(), danger: true,
 		do: func() {
-			if gen != g.gen || op != g.status.Operation {
+			if !g.repoIsCurrent(rs, gen) || op != rs.status.Operation {
 				return
 			}
-			w.startGitMutation("abort", false, func(ctx context.Context, r *gitx.Repo) error { return r.Abort(ctx) }, func(err error) {
-				w.finishGitOperation(op, "abort", err)
+			w.startGitMutationFor(rs, "abort", false, func(ctx context.Context, r *gitx.Repo) error { return r.Abort(ctx) }, func(err error) {
+				if w.git.isActiveRepoState(rs) {
+					w.finishGitOperation(op, "abort", err)
+				}
 			})
 		},
 	}

@@ -251,8 +251,9 @@ func (w *Workbench) loadDiff(t *docTab) {
 			diskFile = ft.documentFile()
 		}
 	}
-	repo, repoGen := w.git.repo, w.git.gen
-	rel, inRepo := w.git.relPath(d.file)
+	rs := w.git.repoState
+	repo, repoGen := rs.repo, rs.gen
+	rel, inRepo := rs.relPath(w.git.discovery.Repos, d.file)
 	inWorkspace := w.ws != nil && inside(d.file, w.ws.Root())
 	mode, file, originRepoGen := d.mode, d.file, d.repoGen
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
@@ -261,14 +262,14 @@ func (w *Workbench) loadDiff(t *docTab) {
 		d.err = locales.FileReadMissing()
 		return
 	}
-	ctx := w.git.ctx
+	ctx := rs.ctx
 	if ctx == nil {
 		ctx = context.Background()
 	}
 	fallback := w.fallbackEncoding()
-	fileStatusSnapshot := w.git.byRel[rel]
+	fileStatusSnapshot := rs.byRel[rel]
 	compareSource := gitCompareSource{revision: parentHash, path: commitRel, findRename: d.findRename}
-	if parentHash == "HEAD" && w.git.status.Head == "" {
+	if parentHash == "HEAD" && rs.status.Head == "" {
 		compareSource.findRename = false
 	}
 	origRel := fileStatusSnapshot.OrigPath
@@ -386,7 +387,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 			}
 		}
 		w.update(func() {
-			if !w.hasTab(t) || t.diff != d || d.gen != gen || (mode == diffCompareFile || mode == diffRevisionWorking) && repoGen != w.git.gen {
+			if !w.hasTab(t) || t.diff != d || d.gen != gen || (mode == diffCompareFile || mode == diffRevisionWorking) && !w.git.repoIsCurrent(rs, repoGen) {
 				return
 			}
 			if d.mode == diffWorking || d.mode == diffDisk || d.mode == diffRevisionWorking {
@@ -614,17 +615,18 @@ func (w *Workbench) loadBase(t *docTab) {
 	w.gen++
 	gen := w.gen
 	t.baseGen = gen
-	repo, ctx := w.git.repo, w.git.ctx
-	rel, ok := w.git.relPath(t.path)
+	rs := w.git.repoState
+	repo, ctx, repoGen := rs.repo, rs.ctx, rs.gen
+	rel, ok := rs.relPath(w.git.discovery.Repos, t.path)
 	if repo == nil || !ok {
 		w.setBase(t, nil)
 		return
 	}
-	path, head, fallback := t.path, w.git.status.Head, w.fallbackEncoding()
+	path, head, fallback := t.path, rs.status.Head, w.fallbackEncoding()
 	go func() {
 		b, err := repo.Show(ctx, "HEAD", rel)
 		text, isText := blobText(path, b, fallback)
-		w.update(func() {
+		w.updateCurrentRepo(rs, repoGen, func() {
 			if !w.hasTab(t) || t.baseGen != gen || t.st == nil {
 				return
 			}

@@ -161,7 +161,7 @@ func TestGitLinkedSelectedRollbackAlignment(t *testing.T) {
 }
 
 func TestGitDiffPreviewReplacesUntilPinned(t *testing.T) {
-	w := &Workbench{nextID: 1}
+	w := &Workbench{nextID: 1, git: newTestGitState()}
 	w.openDiff(diffWorking, "one.txt", -1)
 	preview := w.activeTab()
 	w.openDiff(diffStaged, "two.txt", -1)

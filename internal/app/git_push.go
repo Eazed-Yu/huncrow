@@ -293,9 +293,10 @@ func (w *Workbench) pushPreviewFiles(c *ui.Context, p *theme.Palette, s *gitPush
 				OnClick(func() {
 					w.form = nil
 					w.openCommitDiff(s.detail, file)
-					gen := w.git.gen
+					rs := w.git.repoState
+					gen := rs.gen
 					w.toastAction(locales.GitPushFileOpened(), locales.GitPushBack(), func() {
-						if w.git.gen == gen && w.form == nil {
+						if w.git.repoIsCurrent(rs, gen) && w.form == nil {
 							w.showGitForm(s.form)
 							w.refreshPushPreview(s)
 						}

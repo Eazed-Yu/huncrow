@@ -40,17 +40,20 @@ func (s *gitStashViewState) apply(items []gitx.Stash) {
 }
 
 func (w *Workbench) loadGitStash() {
-	g := &w.git
-	if g.repo == nil {
+	w.loadGitStashFor(w.git.repoState)
+}
+
+func (w *Workbench) loadGitStashFor(rs *repoState) {
+	if rs == nil || rs.repo == nil || rs.ctx == nil {
 		return
 	}
-	s := &g.stash
+	s := &rs.stash
 	s.readGen++
-	repo, ctx, gen, seq := g.repo, g.ctx, g.gen, s.readGen
+	repo, ctx, gen, seq := rs.repo, rs.ctx, rs.gen, s.readGen
 	go func() {
 		items, err := repo.Stashes(ctx)
-		w.update(func() {
-			if g.gen != gen || s.readGen != seq {
+		w.updateRepo(rs, gen, func() {
+			if s.readGen != seq {
 				return
 			}
 			if err != nil && !errors.Is(err, context.Canceled) {
@@ -92,7 +95,8 @@ func (w *Workbench) focusGitStash() {
 }
 
 func (w *Workbench) toggleStashFiles(item gitx.Stash) {
-	g, s := &w.git, &w.git.stash
+	rs := w.git.repoState
+	s := &rs.stash
 	s.detailGen++
 	s.files, s.err, s.loading = nil, "", false
 	if s.expansion == item.Hash {
@@ -100,15 +104,15 @@ func (w *Workbench) toggleStashFiles(item gitx.Stash) {
 		return
 	}
 	s.expansion, s.loading = item.Hash, true
-	repo, ctx, gen, seq := g.repo, g.ctx, g.gen, s.detailGen
+	repo, ctx, gen, seq := rs.repo, rs.ctx, rs.gen, s.detailGen
 	go func() {
 		var files []gitx.CommitFile
 		index, err := stashIndex(ctx, repo, item.Hash)
 		if err == nil {
 			files, err = repo.StashFiles(ctx, index)
 		}
-		w.update(func() {
-			if gen != g.gen || seq != s.detailGen {
+		w.updateRepo(rs, gen, func() {
+			if seq != s.detailGen {
 				return
 			}
 			s.files, s.loading = files, false
@@ -236,13 +240,17 @@ func (w *Workbench) stashMenu(item gitx.Stash) []menuEntry {
 }
 
 func (w *Workbench) applyGitStash(hash string, pop, restore bool) {
-	w.startGitMutation("stash apply", true, func(ctx context.Context, repo *gitx.Repo) error {
+	rs := w.git.repoState
+	w.startGitMutationFor(rs, "stash apply", true, func(ctx context.Context, repo *gitx.Repo) error {
 		index, err := stashIndex(ctx, repo, hash)
 		if err != nil {
 			return err
 		}
 		return repo.StashApply(ctx, index, pop, restore)
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if errors.Is(err, gitx.ErrStashConflict) {
 			w.gitConflictToast(locales.GitStashConflict())
 			return
@@ -265,7 +273,11 @@ func (w *Workbench) branchFromStash(hash string) {
 	}
 	d.submit = func() {
 		name := n.checked
-		d.running = w.startGitMutation("stash branch", true, func(ctx context.Context, repo *gitx.Repo) error {
+		rs := d.repo
+		if rs == nil {
+			rs = w.git.repoState
+		}
+		d.running = w.startGitMutationFor(rs, "stash branch", true, func(ctx context.Context, repo *gitx.Repo) error {
 			index, err := stashIndex(ctx, repo, hash)
 			if err != nil {
 				return err
@@ -273,6 +285,9 @@ func (w *Workbench) branchFromStash(hash string) {
 			return repo.StashBranch(ctx, index, name)
 		}, func(err error) {
 			d.running = false
+			if !w.git.isActiveRepoState(rs) {
+				return
+			}
 			if w.form == d {
 				w.form = nil
 			}

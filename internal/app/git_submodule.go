@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -103,16 +102,6 @@ func submoduleBannerSpec(modules []gitx.Submodule) submoduleBanner {
 	}
 }
 
-func (g *gitState) submoduleActionDisabled() (bool, string) {
-	if g.remote != nil && g.remote.kind == remoteSubmoduleUpdate {
-		return true, locales.GitSubmoduleUpdating()
-	}
-	if g.writeBlocked() {
-		return true, locales.GitSubmoduleWriteInProgress()
-	}
-	return false, ""
-}
-
 func (w *Workbench) gitSubmoduleHintBar(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	spec := submoduleBannerSpec(g.submodules)
@@ -156,34 +145,43 @@ func (w *Workbench) gitSubmoduleHintBar(c *ui.Context, p *theme.Palette) {
 }
 
 func (w *Workbench) loadSubmodules() {
-	g := &w.git
-	if g.submodulesCancel != nil {
-		g.submodulesCancel()
-		g.submodulesCancel = nil
+	w.loadSubmodulesFor(w.git.repoState)
+}
+
+func (w *Workbench) loadSubmodulesFor(rs *repoState) {
+	if rs == nil {
+		return
 	}
-	repo, gen, ctx := g.repo, g.gen, g.ctx
+	if rs.submodulesCancel != nil {
+		rs.submodulesCancel()
+		rs.submodulesCancel = nil
+	}
+	repo, gen, ctx := rs.repo, rs.gen, rs.ctx
 	if repo == nil || ctx == nil {
 		return
 	}
-	g.submodulesGen++
-	sGen := g.submodulesGen
+	rs.submodulesGen++
+	sGen := rs.submodulesGen
 	subCtx, cancel := context.WithCancel(ctx)
-	g.submodulesCancel = cancel
+	rs.submodulesCancel = cancel
 	go func() {
 		defer cancel()
 		modules, err := repo.Submodules(subCtx)
-		w.update(func() {
-			w.applySubmodules(gen, sGen, modules, err)
+		w.updateRepo(rs, gen, func() {
+			w.applySubmodulesFor(rs, gen, sGen, modules, err)
 		})
 	}()
 }
 
 func (w *Workbench) applySubmodules(gen, sGen uint64, modules []gitx.Submodule, err error) {
-	g := &w.git
-	if gen != g.gen || sGen != g.submodulesGen {
+	w.applySubmodulesFor(w.git.repoState, gen, sGen, modules, err)
+}
+
+func (w *Workbench) applySubmodulesFor(rs *repoState, gen, sGen uint64, modules []gitx.Submodule, err error) {
+	if rs == nil || gen != rs.gen || sGen != rs.submodulesGen {
 		return
 	}
-	g.submodulesCancel = nil
+	rs.submodulesCancel = nil
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return
@@ -191,8 +189,8 @@ func (w *Workbench) applySubmodules(gen, sGen uint64, modules []gitx.Submodule, 
 		w.logf(outputGit, true, locales.OutputGitCommandFailed("submodule status", gitMessage(err)))
 		return
 	}
-	g.submodules = modules
-	g.submodulesLoaded = true
+	rs.submodules = modules
+	rs.submodulesLoaded = true
 }
 
 func gitmodulesStatusSig(files []gitx.FileStatus) string {
@@ -227,25 +225,7 @@ func submoduleStatusSig(files []gitx.FileStatus) string {
 }
 
 func changesAffectGitmodules(g *gitState, changes []workspace.Change) bool {
-	if g.repo == nil {
-		return false
-	}
-	gitDir := g.absPath(".git")
-	if rel, err := filepath.Rel(g.real, g.repo.GitDir()); err == nil && filepath.IsLocal(rel) {
-		gitDir = g.absPath(filepath.ToSlash(rel))
-	}
-	wsBase, _ := g.pathAnchor()
-	for _, ch := range changes {
-		if ch.Op == workspace.Degraded {
-			continue
-		}
-		for _, p := range []string{ch.Path, ch.OldPath} {
-			if p != "" && filepath.Base(p) == ".gitmodules" && g.pathChangeAffectsRepo(p, wsBase, gitDir) {
-				return true
-			}
-		}
-	}
-	return false
+	return g.repoState.changesAffectGitmodules(g.discovery.Repos, changes)
 }
 
 func discoverySubmodulesChanged(prev, next gitx.Discovery) bool {
@@ -336,8 +316,8 @@ func submoduleSyncCommandName(paths []string, recursive bool, shell string) stri
 }
 
 func (w *Workbench) runSubmoduleUpdate(o gitx.SubmoduleUpdateOptions) {
-	g := &w.git
-	if g.repo == nil || g.writeBlocked() {
+	rs := w.git.repoState
+	if rs.repo == nil || rs.writeBlocked() {
 		return
 	}
 	opts := gitx.SubmoduleUpdateOptions{
@@ -345,20 +325,27 @@ func (w *Workbench) runSubmoduleUpdate(o gitx.SubmoduleUpdateOptions) {
 		Init:      o.Init,
 		Recursive: o.Recursive,
 	}
-	root, shell := g.repo.Root(), w.goos
-	argv := g.repo.SubmoduleUpdateCommandLine(opts)
+	root, shell := rs.repo.Root(), w.goos
+	argv := rs.repo.SubmoduleUpdateCommandLine(opts)
 	command := submoduleCommandName(argv, shell)
 	authLine := shellLine(argv, shell)
-	w.startGitRemote(remoteSubmoduleUpdate, command, false, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
+	w.startGitRemoteFor(rs, remoteSubmoduleUpdate, command, false, func(ctx context.Context, repo *gitx.Repo, progress func(string)) error {
 		return repo.SubmoduleUpdate(ctx, opts, progress)
 	}, func(err error) {
-		w.finishSubmoduleUpdate(root, command, authLine, err)
+		w.finishSubmoduleUpdateFor(rs, root, command, authLine, err)
 	})
 }
 
 func (w *Workbench) finishSubmoduleUpdate(root, command, authLine string, err error) {
-	w.loadSubmodules()
+	w.finishSubmoduleUpdateFor(w.git.repoState, root, command, authLine, err)
+}
+
+func (w *Workbench) finishSubmoduleUpdateFor(rs *repoState, root, command, authLine string, err error) {
+	w.loadSubmodulesFor(rs)
 	w.scheduleDiscoverRepos()
+	if !w.git.isActiveRepoState(rs) {
+		return
+	}
 	switch {
 	case err == nil:
 		w.toast(locales.GitSubmoduleUpdated())
@@ -371,16 +358,19 @@ func (w *Workbench) finishSubmoduleUpdate(root, command, authLine string, err er
 }
 
 func (w *Workbench) runSubmoduleSync(paths []string, recursive bool) {
-	g := &w.git
-	if g.repo == nil || g.writeBlocked() {
+	rs := w.git.repoState
+	if rs.repo == nil || rs.writeBlocked() {
 		return
 	}
 	cloned := slices.Clone(paths)
 	command := submoduleSyncCommandName(cloned, recursive, w.goos)
-	w.startGitMutation(command, false, func(ctx context.Context, repo *gitx.Repo) error {
+	w.startGitMutationFor(rs, command, false, func(ctx context.Context, repo *gitx.Repo) error {
 		return repo.SubmoduleSync(ctx, cloned, recursive)
 	}, func(err error) {
-		w.loadSubmodules()
+		w.loadSubmodulesFor(rs)
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if err != nil {
 			w.gitFailed(err, command)
 			return

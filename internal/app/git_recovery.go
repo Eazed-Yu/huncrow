@@ -18,7 +18,9 @@ import (
 
 type gitRecoveryState struct {
 	ws      *workspace.Workspace
+	rs      *repoState
 	repo    *gitx.Repo
+	repoGen uint64
 	ctx     context.Context
 	open    bool
 	loading bool
@@ -38,9 +40,10 @@ func (w *Workbench) canShowGitRecovery() bool {
 }
 
 func (w *Workbench) gitRecoveryAction() func() {
-	ws, repo := w.ws, w.git.repo
+	ws, rs := w.ws, w.git.repoState
+	gen := rs.gen
 	return func() {
-		if w.ws == ws && w.git.repo == repo {
+		if w.ws == ws && w.git.repoIsCurrent(rs, gen) {
 			w.openGitRecovery()
 		}
 	}
@@ -50,16 +53,26 @@ func (w *Workbench) openGitRecovery() {
 	if !w.canShowGitRecovery() {
 		return
 	}
-	d := &gitRecoveryState{ws: w.ws, repo: w.git.repo, ctx: w.wsCtx, open: true}
+	rs := w.git.repoState
+	d := &gitRecoveryState{ws: w.ws, rs: rs, repo: rs.repo, repoGen: rs.gen, ctx: w.wsCtx, open: true}
 	if d.repo != nil {
-		d.ctx = w.git.ctx
+		d.ctx = rs.ctx
 	}
 	w.recoveryDialog = d
 	w.loadGitRecovery(d)
 }
 
 func (w *Workbench) currentGitRecovery(d *gitRecoveryState) bool {
-	return w.recoveryDialog == d && w.ws == d.ws && (d.repo == nil || w.git.repo == d.repo)
+	if w.recoveryDialog != d || w.ws != d.ws {
+		return false
+	}
+	if d.repo == nil {
+		return true
+	}
+	if d.rs != nil {
+		return w.git.repoIsCurrent(d.rs, d.repoGen) && d.rs.repo == d.repo
+	}
+	return w.git.repo == d.repo
 }
 
 func (w *Workbench) loadGitRecovery(d *gitRecoveryState) {

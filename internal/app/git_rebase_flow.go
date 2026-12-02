@@ -14,7 +14,8 @@ import (
 
 func (w *Workbench) openGitRebaseEditor(cm gitx.LogCommit, check *gitCommitCheck) {
 	g := &w.git
-	repo, gen, head := g.repo, g.gen, check.headHash
+	rs := g.repoState
+	repo, gen, head := rs.repo, rs.gen, check.headHash
 	if repo == nil {
 		return
 	}
@@ -38,7 +39,7 @@ func (w *Workbench) openGitRebaseEditor(cm gitx.LogCommit, check *gitCommitCheck
 		return repo.RebasePlan(ctx, base)
 	},
 		func(plan []gitx.RebaseStep, err error) {
-			if gen != g.gen || w.form != d {
+			if !g.repoIsCurrent(rs, gen) || w.form != d {
 				return
 			}
 			if err != nil {
@@ -69,12 +70,19 @@ func (w *Workbench) editGitRebaseMessage(e *gitRebaseEditor, i int) {
 	restore := func() { w.showGitForm(e.dialog) }
 	if !squash && message == "" {
 		info := e.details[step.Hash]
-		repo, ctx := w.git.repo, w.git.ctx
+		rs := e.dialog.repo
+		if rs == nil {
+			rs = w.git.repoState
+		}
+		repo, ctx, gen := rs.repo, rs.ctx, rs.gen
+		if repo == nil {
+			return
+		}
 		e.dialog.generation++
 		seq := e.dialog.generation
 		go func() {
 			d, err := repo.CommitDetails(ctx, info.Hash)
-			w.update(func() {
+			w.updateCurrentRepo(rs, gen, func() {
 				if w.form != e.dialog || e.dialog.generation != seq {
 					return
 				}
@@ -123,9 +131,10 @@ func (w *Workbench) runGitRebaseEditor(e *gitRebaseEditor) {
 }
 
 func (w *Workbench) startGitRebaseEditor(e *gitRebaseEditor, stash bool) {
+	rs := w.git.repoState
 	steps := slices.Clone(e.steps)
 	stashed := false
-	if !w.startGitLogMutation("rebase", func(ctx context.Context, repo *gitx.Repo) error {
+	if !w.startGitLogMutationFor(rs, "rebase", func(ctx context.Context, repo *gitx.Repo) error {
 		head, err := repo.ResolveRev(ctx, "HEAD")
 		if err != nil {
 			return err
@@ -148,13 +157,16 @@ func (w *Workbench) startGitRebaseEditor(e *gitRebaseEditor, stash bool) {
 		}
 		return repo.InteractiveRebase(ctx, e.base, steps)
 	}, func(err error) {
+		if !w.git.isActiveRepoState(rs) {
+			return
+		}
 		if stashed {
 			w.git.log.rebaseStashed = true
 		}
 		if errors.Is(err, gitx.ErrRebaseStopped) {
-			label := strings.TrimSpace(w.git.status.Operation.Subject)
+			label := strings.TrimSpace(rs.status.Operation.Subject)
 			if label == "" {
-				label = gitLogShort(w.git.status.Head)
+				label = gitLogShort(rs.status.Head)
 			}
 			w.toast(locales.GitLogRebaseStopped(label))
 		} else {

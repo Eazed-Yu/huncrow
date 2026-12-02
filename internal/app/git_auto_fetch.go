@@ -92,17 +92,25 @@ func gitAutoFetchInterval(repoOpen, trusted bool, s settings.Settings) time.Dura
 }
 
 func (w *Workbench) syncGitAutoFetch() {
-	g := &w.git
-	interval := gitAutoFetchInterval(g.repo != nil, w.trust.ctx != nil && w.trust.ctx.Err() == nil, w.set)
-	if interval == 0 {
-		g.autoFetch.stop()
-		g.autoFetch = nil
+	for _, rs := range w.git.openRepoStates() {
+		w.syncGitAutoFetchFor(rs)
+	}
+}
+
+func (w *Workbench) syncGitAutoFetchFor(rs *repoState) {
+	if rs == nil {
 		return
 	}
-	if g.autoFetch == nil {
-		g.autoFetch = &gitAutoFetchState{}
+	interval := gitAutoFetchInterval(rs.repo != nil, w.trust.ctx != nil && w.trust.ctx.Err() == nil, w.set)
+	if interval == 0 {
+		rs.autoFetch.stop()
+		rs.autoFetch = nil
+		return
 	}
-	gen, repo, state := g.gen, g.repo, g.autoFetch
+	if rs.autoFetch == nil {
+		rs.autoFetch = &gitAutoFetchState{}
+	}
+	gen, repo, state := rs.gen, rs.repo, rs.autoFetch
 	if state.fetcher == nil || state.interval != interval {
 		state.generation++
 	}
@@ -110,18 +118,27 @@ func (w *Workbench) syncGitAutoFetch() {
 	state.reconfigure(interval, w.set.GitAutoFetch, func(ctx context.Context) error {
 		err := repo.Fetch(ctx, gitx.RemoteOptions{AllRemotes: true}, nil)
 		if ctx.Err() == nil {
-			w.update(func() {
-				if g.gen != gen || g.autoFetch != state || state.generation != fetchGen {
+			w.updateRepo(rs, gen, func() {
+				if rs.autoFetch != state || state.generation != fetchGen {
 					return
 				}
 				if err == nil {
-					w.refreshGit()
-					if w.branches.open {
-						w.loadBranches()
+					if rs.sched != nil {
+						rs.historyDirty.Store(true)
+						rs.sched.GitDirChanged()
 					}
-				} else if g.sched != nil {
+					w.loadSubmodulesFor(rs)
+					if w.git.isActiveRepoState(rs) {
+						w.scheduleDiscoverRepos()
+						w.loadGitHistory(true)
+						w.invalidateGitLog()
+						if w.branches.open {
+							w.loadBranches()
+						}
+					}
+				} else if rs.sched != nil {
 					// The scheduler redraws after AutoFetcher records the failure.
-					g.sched.Focused()
+					rs.sched.Focused()
 				}
 			})
 		}

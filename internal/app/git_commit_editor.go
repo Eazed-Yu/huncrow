@@ -18,6 +18,7 @@ import (
 const commitHistoryLimit = 50
 
 type commitEditorState struct {
+	repo                    *repoState
 	loaded, loading, edited bool
 	configSeq               uint64
 	identity                gitx.Identity
@@ -112,17 +113,19 @@ func readCommitEditor(ctx context.Context, repo *gitx.Repo) commitEditorConfig {
 
 func (w *Workbench) loadCommitEditor() {
 	g := &w.git
+	rs := g.repoState
 	editor := &g.commitEditor
-	if g.repo == nil || editor.loaded || editor.loading {
+	if rs.repo == nil || editor.loaded || editor.loading {
 		return
 	}
+	editor.repo = rs
 	editor.loading = true
 	editor.configSeq++
-	gen, seq, ctx, repo := g.gen, editor.configSeq, g.ctx, g.repo
+	gen, seq, ctx, repo := rs.gen, editor.configSeq, rs.ctx, rs.repo
 	go func() {
 		result := readCommitEditor(ctx, repo)
-		w.update(func() {
-			if gen != g.gen || seq != editor.configSeq {
+		w.updateCurrentRepo(rs, gen, func() {
+			if seq != editor.configSeq {
 				return
 			}
 			editor.loading, editor.loaded = false, true
@@ -174,16 +177,17 @@ func (w *Workbench) setCommitAmend(enabled bool) {
 
 func (w *Workbench) fillAmendMessage() {
 	g, editor := &w.git, &w.git.commitEditor
-	if !g.commitOptions.Amend || !g.hasLast || g.repo == nil || editor.amendReading || editor.amendTried || strings.TrimSpace(g.msg) != "" {
+	rs := g.repoState
+	if !g.commitOptions.Amend || !rs.hasLast || rs.repo == nil || editor.amendReading || editor.amendTried || strings.TrimSpace(g.msg) != "" {
 		return
 	}
 	editor.amendReading, editor.amendTried = true, true
-	gen, seq, repo, ctx := g.gen, editor.amendSeq, g.repo, g.ctx
-	head, draft := g.last.Hash, g.msg
+	gen, seq, repo, ctx := rs.gen, editor.amendSeq, rs.repo, rs.ctx
+	head, draft := rs.last.Hash, g.msg
 	go func() {
 		detail, err := repo.CommitDetails(ctx, head)
-		w.update(func() {
-			if gen != g.gen || seq != editor.amendSeq {
+		w.updateCurrentRepo(rs, gen, func() {
+			if seq != editor.amendSeq {
 				return
 			}
 			editor.amendReading = false
@@ -191,7 +195,7 @@ func (w *Workbench) fillAmendMessage() {
 				w.gitFailed(err, "show")
 				return
 			}
-			if g.last.Hash != head {
+			if rs.last.Hash != head {
 				editor.amendTried = false
 				w.fillAmendMessage()
 			} else if g.msg == draft {

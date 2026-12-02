@@ -66,11 +66,12 @@ func (w *Workbench) refreshGitComparison() {
 }
 
 func (w *Workbench) loadGitComparison(t *docTab, d *gitComparison) {
+	rs := w.git.repoState
 	d.loading = true
 	d.generation++
 	seq, previous := d.generation, d.result
 	a, b, folder := d.leftRef, d.rightRef, d.folder
-	repo, ctx, gen := w.git.repo, w.git.ctx, w.git.gen
+	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	go func() {
 		result := readGitComparison(ctx, repo, a, b, previous)
 		if folder != "" && folder != "." {
@@ -78,14 +79,14 @@ func (w *Workbench) loadGitComparison(t *docTab, d *gitComparison) {
 				return !historyPathWithin(file.Path, folder) && !historyPathWithin(file.OrigPath, folder)
 			})
 		}
-		w.update(func() {
-			if gen != w.git.gen || !w.hasTab(t) || t.diff == nil || t.diff.comparison != d || seq != d.generation {
+		w.updateCurrentRepo(rs, gen, func() {
+			if !w.hasTab(t) || t.diff == nil || t.diff.comparison != d || seq != d.generation {
 				return
 			}
 			restoreComparisonFiles(d, result.files)
 			d.loading, d.result = false, result
-			if a == "HEAD" && result.left != "" && w.git.status.Head == result.left {
-				d.left = branchLabel(w.git.status)
+			if a == "HEAD" && result.left != "" && rs.status.Head == result.left {
+				d.left = branchLabel(rs.status)
 			}
 		})
 	}()

@@ -58,12 +58,16 @@ func (w *Workbench) listGitLogPaths(d *formDialog, f *gitLogPathPicker, dir stri
 	if ws == nil {
 		return
 	}
+	rs := d.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	f.seq++
-	seq, gen := f.seq, w.git.gen
+	seq, gen := f.seq, rs.gen
 	go func() {
 		entries, err := ws.List(dir)
-		w.update(func() {
-			if w.form != d || w.ws != ws || gen != w.git.gen || seq != f.seq {
+		w.updateCurrentRepo(rs, gen, func() {
+			if w.form != d || w.ws != ws || seq != f.seq {
 				return
 			}
 			if err != nil {

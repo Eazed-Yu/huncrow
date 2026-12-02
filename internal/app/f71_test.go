@@ -191,7 +191,7 @@ func TestComputeGitSplitLayout(t *testing.T) {
 }
 
 func TestGitIndexStatusPopulatesSectionSlices(t *testing.T) {
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	g := &w.git
 	g.wsRoot, g.real, g.sub = "/tmp/repo", "/tmp/repo", "."
 	g.status.Files = []gitx.FileStatus{

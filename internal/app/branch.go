@@ -87,17 +87,18 @@ func (w *Workbench) toggleBranches() {
 
 func (w *Workbench) loadBranches() {
 	b, g := &w.branches, &w.git
+	rs := g.repoState
 	b.gen++
-	b.loading = g.opening || g.repo != nil
-	if g.repo == nil {
+	b.loading = g.opening || rs.repo != nil
+	if rs.repo == nil {
 		return
 	}
-	seq, gen, repo, ctx := b.gen, g.gen, g.repo, g.ctx
+	seq, gen, repo, ctx := b.gen, rs.gen, rs.repo, rs.ctx
 	go func() {
 		branches, tags, remotes, recent, err := readBranchPicker(ctx, repo)
 		defaults, defaultErrs := readHostingDefaults(ctx, repo, remotes, branches)
-		w.update(func() {
-			if seq != b.gen || gen != g.gen || !b.open {
+		w.updateCurrentRepo(rs, gen, func() {
+			if seq != b.gen || !b.open {
 				return
 			}
 			b.loading = false

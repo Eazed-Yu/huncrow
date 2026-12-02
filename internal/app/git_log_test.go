@@ -141,7 +141,7 @@ func TestGitLogRefreshScrollAnchor(t *testing.T) {
 
 func TestGitLogScrollRequests(t *testing.T) {
 	a, b, c := gitx.LogCommit{Hash: "a"}, gitx.LogCommit{Hash: "b"}, gitx.LogCommit{Hash: "c"}
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	s := &w.git.log
 	s.applyPage(gitx.LogResult{Commits: []gitx.LogCommit{a, b}}, false, false)
 	if s.scrollMode != gitLogScrollNone {
@@ -173,7 +173,7 @@ func TestGitLogCommitActionAvailabilityAndOrder(t *testing.T) {
 		older.Hash: {Parents: []string{"root"}},
 		other.Hash: {Parents: []string{"root"}},
 	}, onHead: map[string]int{head.Hash: 0, older.Hash: 1}, head: []gitx.LogCommit{head, older}}
-	w := Workbench{keys: keymap.New("darwin", keymap.Defaults("darwin"), nil)}
+	w := Workbench{keys: keymap.New("darwin", keymap.Defaults("darwin"), nil), git: newTestGitState()}
 	w.git.status.Head = head.Hash
 	w.git.hasLast = true
 	for _, tc := range []struct {
@@ -224,7 +224,7 @@ func TestGitLogResetModesKeepPathsAndUndo(t *testing.T) {
 		gitLogResetModes[2].mode != gitx.ResetHard || gitLogResetModes[3].mode != gitx.ResetKeep {
 		t.Fatal("reset dialog modes do not match the Reset contract")
 	}
-	w := Workbench{}
+	w := Workbench{git: newTestGitState()}
 	w.gitLogResetDone(gitx.ResetKeep, gitx.Undo{}, &gitx.LocalChangesError{Files: []string{"one.txt", "two.txt"}})
 	if w.ask == nil || !strings.Contains(w.ask.body, "one.txt\ntwo.txt") {
 		t.Fatalf("Keep did not display every path: %+v", w.ask)

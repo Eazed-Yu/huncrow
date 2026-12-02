@@ -124,7 +124,7 @@ func TestGitRepoPathRoundTrip(t *testing.T) {
 		if err != nil || sub != "packages/sub" {
 			t.Fatalf("repo.Rel(ws) = %q, %v; want packages/sub", sub, err)
 		}
-		g := &gitState{wsRoot: ws, real: repo.Root(), sub: sub, repoRel: ".", repo: repo}
+		g := newTestGitState(&repoState{wsRoot: ws, real: repo.Root(), sub: sub, repoRel: ".", repo: repo})
 
 		inWS := g.absPath("packages/sub/src/a.go")
 		wantInWS := filepath.Join(ws, "src", "a.go")
@@ -157,7 +157,7 @@ func TestGitRepoPathRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		g := &gitState{wsRoot: ws, real: repo.Root(), sub: ".", repoRel: "apps/web", repo: repo}
+		g := newTestGitState(&repoState{wsRoot: ws, real: repo.Root(), sub: ".", repoRel: "apps/web", repo: repo})
 
 		abs := g.absPath("src/index.ts")
 		wantAbs := filepath.Join(ws, "apps", "web", "src", "index.ts")
@@ -200,11 +200,13 @@ func TestGitRepoPathRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		g := &gitState{
-			wsRoot:  ws,
-			real:    enclosingRepo.Root(),
-			sub:     ".",
-			repoRel: ".",
-			repo:    enclosingRepo,
+			repoState: &repoState{
+				wsRoot:  ws,
+				real:    enclosingRepo.Root(),
+				sub:     ".",
+				repoRel: ".",
+				repo:    enclosingRepo,
+			},
 			discovery: gitx.Discovery{Repos: []gitx.DiscoveredRepo{
 				{Kind: gitx.RepoEnclosing, Root: enclosingRepo.Root(), Rel: ".", Initialized: true},
 				{Kind: gitx.RepoNested, Root: nestedRepo.Root(), Rel: "apps/web", Parent: enclosingRepo.Root(), Initialized: true},
@@ -228,7 +230,7 @@ func TestGitRepoPathRoundTrip(t *testing.T) {
 
 func TestGitRepoDirMarksBubbleToWorkspaceRoot(t *testing.T) {
 	ws := filepath.FromSlash("/w/workspace")
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	g := &w.git
 	g.wsRoot = ws
 	g.real = filepath.Join(ws, "apps", "web")
@@ -296,7 +298,7 @@ func TestGitRepoWorkspaceChangedFiltering(t *testing.T) {
 
 	t.Run("enclosing active ignores nested and submodule changes", func(t *testing.T) {
 		g := &gitState{
-			wsRoot: ws, real: ws, sub: ".", repoRel: ".",
+			repoState: &repoState{wsRoot: ws, real: ws, sub: ".", repoRel: "."},
 			discovery: disc, activeRepo: enclosing, hasActiveRepo: true,
 		}
 		for _, tc := range []struct {
@@ -320,7 +322,7 @@ func TestGitRepoWorkspaceChangedFiltering(t *testing.T) {
 
 	t.Run("nested repo active only refreshes on own changes", func(t *testing.T) {
 		g := &gitState{
-			wsRoot: ws, real: nested.Root, sub: ".", repoRel: "apps/web",
+			repoState: &repoState{wsRoot: ws, real: nested.Root, sub: ".", repoRel: "apps/web"},
 			discovery: disc, activeRepo: nested, hasActiveRepo: true,
 		}
 		for _, tc := range []struct {
@@ -386,7 +388,7 @@ func TestGitRepoRediscoveryKeepsCurrent(t *testing.T) {
 		Identity:    gitx.WorkspaceIdentity{Workspace: gitx.DirectoryIdentity{Path: filepath.FromSlash("/ws/b"), File: [2]uint64{1, 3}}},
 	}
 
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.git.gen = 7
 	w.git.repo = &gitx.Repo{}
 	w.git.activeRepo = nestedA
@@ -531,7 +533,7 @@ func TestGitRepoSwitchBehaviorAndOrdering(t *testing.T) {
 	})
 
 	t.Run("uninitialized submodule switches to parent with toast", func(t *testing.T) {
-		w := &Workbench{}
+		w := &Workbench{git: newTestGitState()}
 		w.git.discovery = gitx.Discovery{Repos: []gitx.DiscoveredRepo{enclosing, nested, rootSub}}
 		w.git.activeRepo = nested
 		w.git.hasActiveRepo = true
@@ -547,7 +549,7 @@ func TestGitRepoSwitchBehaviorAndOrdering(t *testing.T) {
 	})
 
 	t.Run("needs-consent repo prompts with normal confirm button before switching", func(t *testing.T) {
-		w := &Workbench{}
+		w := &Workbench{git: newTestGitState()}
 		w.trust.ctx = context.Background()
 		w.git.discovery = gitx.Discovery{Repos: []gitx.DiscoveredRepo{enclosing, consent}}
 		w.git.activeRepo = enclosing

@@ -14,7 +14,7 @@ import (
 )
 
 func TestGitCommitRequestOptions(t *testing.T) {
-	g := gitState{}
+	g := newTestGitState()
 	now := time.Unix(200, 0)
 	original := now.Add(-time.Minute)
 	g.last.When = original
@@ -51,7 +51,7 @@ func TestGitCommitRequestOptions(t *testing.T) {
 }
 
 func TestGitCommitTemplateAndAmendDraft(t *testing.T) {
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	g := &w.git
 	g.commitEditor.template = "Template\n"
 	g.fillCommitTemplate()
@@ -106,7 +106,7 @@ func TestGitCommitMessagePicker(t *testing.T) {
 
 func TestGitCommitMissingIdentityOpensForm(t *testing.T) {
 	repo, _, _, _ := gitEditorFeatureFixture(t)
-	w := &Workbench{}
+	w := &Workbench{git: newTestGitState()}
 	w.git.repo, w.git.ctx = repo, t.Context()
 	w.git.msg = "draft"
 	w.finishCommit(commitRequest{message: "draft"}, commitOutcome{}, fmt.Errorf("commit: %w", gitx.ErrNoIdentity))

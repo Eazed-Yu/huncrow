@@ -108,14 +108,14 @@ func stashChangePaths(files []gitx.FileStatus) []string {
 }
 
 func (w *Workbench) stageChanges(files []gitx.FileStatus, unstage bool) {
-	g := &w.git
-	if g.busy || g.repo == nil {
+	rs := w.git.repoState
+	if rs.busy || rs.repo == nil {
 		return
 	}
 	var paths []string
 	for _, f := range files {
 		cap := gitCapabilities([]gitx.FileStatus{f})
-		if g.pending[f.Path] || (unstage && !cap.unstage) || (!unstage && !cap.stage) {
+		if rs.pending[f.Path] || (unstage && !cap.unstage) || (!unstage && !cap.stage) {
 			continue
 		}
 		paths = append(paths, f.Path)
@@ -126,19 +126,21 @@ func (w *Workbench) stageChanges(files []gitx.FileStatus, unstage bool) {
 	if len(paths) == 0 {
 		return
 	}
-	g.busy = true
+	rs.busy = true
 	op := "stage"
 	if unstage {
 		op = "unstage"
 	}
-	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
+	w.gitWriteFor(rs, func(ctx context.Context, r *gitx.Repo) error {
 		if unstage {
 			return r.Unstage(ctx, paths...)
 		}
 		return r.Stage(ctx, paths...)
 	}, func(err error) {
-		g.busy = false
-		w.gitFailed(err, op)
+		rs.busy = false
+		if w.git.isActiveRepoState(rs) {
+			w.gitFailed(err, op)
+		}
 	})
 }
 
@@ -244,17 +246,19 @@ func gitIgnorePatterns(files []gitx.FileStatus, extension bool) []string {
 }
 
 func (w *Workbench) ignoreGitChanges(files []gitx.FileStatus, extension bool) {
-	g := &w.git
+	rs := w.git.repoState
 	patterns := gitIgnorePatterns(files, extension)
-	if g.busy || g.repo == nil || len(patterns) == 0 {
+	if rs.busy || rs.repo == nil || len(patterns) == 0 {
 		return
 	}
-	g.busy = true
-	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
+	rs.busy = true
+	w.gitWriteFor(rs, func(ctx context.Context, r *gitx.Repo) error {
 		return r.Ignore(ctx, patterns...)
 	}, func(err error) {
-		g.busy = false
-		w.gitFailed(err, "ignore")
+		rs.busy = false
+		if w.git.isActiveRepoState(rs) {
+			w.gitFailed(err, "ignore")
+		}
 	})
 }
 
@@ -293,24 +297,25 @@ type gitLineCount struct{ added, deleted int }
 
 func (w *Workbench) loadGitLineCounts() {
 	g := &w.git
+	rs := g.repoState
 	if g.changesCancel != nil {
 		g.changesCancel()
 	}
 	g.changesCountSeq++
 	seq := g.changesCountSeq
 	var paths []string
-	for _, f := range g.trackedFiles {
+	for _, f := range rs.trackedFiles {
 		if checkOf(f) == ui.CheckMixed {
 			paths = append(paths, f.Path)
 		}
 	}
-	if len(paths) == 0 || g.repo == nil || g.ctx == nil {
+	if len(paths) == 0 || rs.repo == nil || rs.ctx == nil {
 		g.changesCounts = nil
 		return
 	}
-	ctx, cancel := context.WithCancel(g.ctx)
+	ctx, cancel := context.WithCancel(rs.ctx)
 	g.changesCancel = cancel
-	repo, gen, enc := g.repo, g.gen, w.fallbackEncoding()
+	repo, gen, enc := rs.repo, rs.gen, w.fallbackEncoding()
 	go func() {
 		defer cancel()
 		counts := map[string]gitLineCount{}
@@ -338,8 +343,8 @@ func (w *Workbench) loadGitLineCounts() {
 			}
 			counts[path] = count
 		}
-		w.update(func() {
-			if gen == g.gen && seq == g.changesCountSeq {
+		w.updateCurrentRepo(rs, gen, func() {
+			if seq == g.changesCountSeq {
 				g.changesCounts = counts
 				for _, err := range failures {
 					w.logf(outputGit, true, locales.OutputGitCommandFailed("diff", gitMessage(err)))
