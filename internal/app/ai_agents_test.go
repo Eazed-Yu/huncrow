@@ -657,7 +657,12 @@ func TestSaveAIAgentCleanPresetRemoval(t *testing.T) {
 	if _, exists := w.set.AIAgents[settings.AIAgentCodex]; exists {
 		t.Fatalf("empty preset override remained in state: %+v", w.set.AIAgents)
 	}
-	// Verify pending file write uses RemoveAIAgent without error by running synchronously on a temp file.
+	// Check the save/remove round trip on a separate file: the window's own
+	// queued writes to path may still be running.
+	path = SettingsPath(t.TempDir())
+	if err := os.WriteFile(path, []byte("// keep comment\n{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := settings.SaveAIAgent(path, settings.AIAgentCodex, settings.AIAgent{Disabled: true}); err != nil {
 		t.Fatal(err)
 	}
