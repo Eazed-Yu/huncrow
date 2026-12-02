@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
@@ -13,17 +14,21 @@ const (
 	remoteBranchPrefix = "refs/remotes/"
 )
 
-// Branch describes a local or remote-tracking branch.
+// Branch describes a local or remote-tracking branch. It is safe to copy and
+// share between goroutines.
 type Branch struct {
 	Name, Upstream  string
 	Current, Remote bool
 	Ahead, Behind   int
 	Commit          string
+	Gone            bool
+	Subject         string
+	When            time.Time
 }
 
 // Branches lists branches with the most recently committed branches first.
 func (r *Repo) Branches(ctx context.Context) ([]Branch, error) {
-	const format = "--format=%(refname)%00%(upstream)%00%(HEAD)%00%(upstream:track,nobracket)%00%(objectname)"
+	const format = "--format=%(refname)%00%(upstream)%00%(HEAD)%00%(upstream:track,nobracket)%00%(objectname)%00%(subject)%00%(committerdate:iso8601-strict)"
 	out, err := r.run(ctx, "for-each-ref", "--sort=-committerdate", format, "--", "refs/heads", "refs/remotes")
 	if err != nil || len(out) == 0 {
 		return nil, err
@@ -43,7 +48,7 @@ func (r *Repo) Branches(ctx context.Context) ([]Branch, error) {
 
 func parseBranchRecord(line string) (Branch, error) {
 	fields := strings.Split(line, "\x00")
-	if len(fields) != 5 || (fields[2] != "*" && fields[2] != " ") || !validObjectID(fields[4]) {
+	if len(fields) != 7 || (fields[2] != "*" && fields[2] != " ") || !validObjectID(fields[4]) {
 		return Branch{}, fmt.Errorf("gitx: invalid branch record %q", line)
 	}
 	name, remote := strings.CutPrefix(fields[0], remoteBranchPrefix)
@@ -61,6 +66,10 @@ func parseBranchRecord(line string) (Branch, error) {
 	if err != nil {
 		return Branch{}, err
 	}
+	when, err := time.Parse(time.RFC3339, fields[6])
+	if err != nil {
+		return Branch{}, fmt.Errorf("gitx: parse branch commit date: %w", err)
+	}
 	upstream, local := strings.CutPrefix(fields[1], localBranchPrefix)
 	if !local {
 		upstream = strings.TrimPrefix(upstream, remoteBranchPrefix)
@@ -68,6 +77,7 @@ func parseBranchRecord(line string) (Branch, error) {
 	return Branch{
 		Name: name, Upstream: upstream, Current: fields[2] == "*", Remote: remote,
 		Ahead: ahead, Behind: behind, Commit: fields[4],
+		Gone: fields[3] == "gone", Subject: fields[5], When: when,
 	}, nil
 }
 
@@ -96,6 +106,9 @@ func parseTrackingCounts(value string) (ahead, behind int, err error) {
 // Checkout switches to an exact local branch, or creates a local tracking
 // branch from an exact remote-tracking ref.
 func (r *Repo) Checkout(ctx context.Context, name string) error {
+	if err := validateRefArgument(name); err != nil {
+		return err
+	}
 	return r.write(ctx, func() error {
 		localName := strings.TrimPrefix(name, localBranchPrefix)
 		exists, err := r.branchExists(ctx, localBranchPrefix+localName)
@@ -103,8 +116,7 @@ func (r *Repo) Checkout(ctx context.Context, name string) error {
 			return err
 		}
 		if exists {
-			_, err = r.run(ctx, "switch", "--no-guess", "--", localName)
-			return err
+			return r.switchLocal(ctx, localName)
 		}
 
 		remoteRef := remoteBranchPrefix + strings.TrimPrefix(name, remoteBranchPrefix)
@@ -116,7 +128,7 @@ func (r *Repo) Checkout(ctx context.Context, name string) error {
 			return fmt.Errorf("gitx: branch %q: %w", name, fs.ErrNotExist)
 		}
 		_, err = r.run(ctx, "switch", "--track", "--", remoteRef)
-		return err
+		return localChangesError(err)
 	})
 }
 
@@ -131,15 +143,24 @@ func (r *Repo) branchExists(ctx context.Context, ref string) (bool, error) {
 // CreateBranch creates a branch from the given start point, or HEAD when it
 // is empty, and optionally checks out the new branch.
 func (r *Repo) CreateBranch(ctx context.Context, name, from string, checkout bool) error {
+	if err := validateBranchArgument(name); err != nil {
+		return err
+	}
 	args := []string{"branch", "--", name}
 	if checkout {
 		args = []string{"switch", "-c", name, "--"}
 	}
 	if from != "" {
+		if err := validateRefArgument(from); err != nil {
+			return err
+		}
 		args = append(args, from)
 	}
 	return r.write(ctx, func() error {
 		_, err := r.run(ctx, args...)
+		if checkout {
+			return localChangesError(err)
+		}
 		return err
 	})
 }

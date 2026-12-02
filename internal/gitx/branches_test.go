@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestBranchesAndCheckout(t *testing.T) {
@@ -41,11 +42,21 @@ func TestBranchesAndCheckout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	main := Branch{Name: "main", Current: true, Upstream: "origin/feature", Ahead: 1, Behind: 1, Commit: local}
-	base := Branch{Name: "base", Commit: first}
-	remoteFeature := Branch{Name: "origin/feature", Remote: true, Commit: remote}
-	if len(branches) != 4 || branches[0] != main || branches[3] != base ||
-		(branches[1] != remoteFeature && branches[2] != remoteFeature) {
+	main := Branch{Name: "main", Current: true, Upstream: "origin/feature", Ahead: 1, Behind: 1, Commit: local,
+		Subject: "local main", When: time.Date(2024, 4, 3, 0, 0, 0, 0, time.UTC)}
+	base := Branch{Name: "base", Commit: first,
+		Subject: "first", When: time.Date(2024, 4, 1, 0, 0, 0, 0, time.UTC)}
+	remoteFeature := Branch{Name: "origin/feature", Remote: true, Commit: remote,
+		Subject: "remote feature", When: time.Date(2024, 4, 2, 0, 0, 0, 0, time.UTC)}
+	equal := func(got, want Branch) bool {
+		if !got.When.Equal(want.When) {
+			return false
+		}
+		got.When = want.When
+		return got == want
+	}
+	if len(branches) != 4 || !equal(branches[0], main) || !equal(branches[3], base) ||
+		(!equal(branches[1], remoteFeature) && !equal(branches[2], remoteFeature)) {
 		t.Fatalf("Branches = %+v", branches)
 	}
 
@@ -73,13 +84,15 @@ func TestBranchesAndCheckout(t *testing.T) {
 
 func TestParseBranchRecordRejectsInvalidFields(t *testing.T) {
 	hash := strings.Repeat("a", 40)
+	const when = "2024-04-01T00:00:00Z"
 	for _, fields := range [][]string{
 		{"refs/heads/main"},
-		{"refs/other/main", "", "*", "", hash},
-		{"refs/heads/main", "", "?", "", hash},
-		{"refs/heads/main", "", "*", "ahead 1, ahead 2", hash},
-		{"refs/heads/main", "", "*", "behind 0", hash},
-		{"refs/heads/main", "", "*", "", "no-hash"},
+		{"refs/other/main", "", "*", "", hash, "subject", when},
+		{"refs/heads/main", "", "?", "", hash, "subject", when},
+		{"refs/heads/main", "", "*", "ahead 1, ahead 2", hash, "subject", when},
+		{"refs/heads/main", "", "*", "behind 0", hash, "subject", when},
+		{"refs/heads/main", "", "*", "", "no-hash", "subject", when},
+		{"refs/heads/main", "", "*", "", hash, "subject", "invalid date"},
 	} {
 		if _, err := parseBranchRecord(strings.Join(fields, "\x00")); err == nil {
 			t.Fatalf("invalid branch record was accepted: %v", fields)
