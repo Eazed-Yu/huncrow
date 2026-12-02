@@ -147,6 +147,7 @@ type Workbench struct {
 	aiOpen   bool
 	aiWidth  float32
 	aiAgents aiAgentsState
+	ai       aiChatState
 
 	bottomOpen   bool
 	bottomMax    bool

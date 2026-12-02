@@ -266,6 +266,7 @@ func (w *Workbench) closeWorkspace() {
 	}
 	w.stopWorkspaceTrust()
 	w.stopLSP()
+	w.resetAIChatOnWorkspaceChange()
 	w.resetStructureOnWorkspaceChange()
 	w.stopIndex()
 	w.dropResults()

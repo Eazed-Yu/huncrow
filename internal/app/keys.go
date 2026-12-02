@@ -160,6 +160,7 @@ type keyIndex struct {
 	commit     []keyPress
 	gitChanges []keyPress
 	merge      []keyPress
+	aiInput    []keyPress
 }
 
 // treeFocus is the When condition of the file tree's bindings,
@@ -169,6 +170,7 @@ const (
 	commitFocus     = "gitCommitFocus"
 	gitChangesFocus = "gitChangesFocus"
 	mergeFocus      = "mergeFocus"
+	aiInputFocus    = "aiInputFocus"
 )
 
 func indexKeys(k *keymap.Keymap, goos string) keyIndex {
@@ -178,6 +180,7 @@ func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 	seenCommit := map[keymap.Key]bool{}
 	seenChanges := map[keymap.Key]bool{}
 	seenMerge := map[keymap.Key]bool{}
+	seenAIInput := map[keymap.Key]bool{}
 	for _, b := range k.Bindings() {
 		chord, err := keymap.Parse(b.Keys, goos)
 		if err != nil || len(chord) == 0 {
@@ -216,6 +219,12 @@ func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 			if len(chord) == 1 && !seenCommit[chord[0]] {
 				seenCommit[chord[0]] = true
 				idx.commit = append(idx.commit, keyPress{m, key, chord[0]})
+			}
+			continue
+		case aiInputFocus:
+			if len(chord) == 1 && !seenAIInput[chord[0]] {
+				seenAIInput[chord[0]] = true
+				idx.aiInput = append(idx.aiInput, keyPress{m, key, chord[0]})
 			}
 			continue
 		default:
@@ -451,4 +460,51 @@ func (w *Workbench) pressGitChanges(k keymap.Key) {
 	if action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{gitChangesFocus: true}); action != "" {
 		w.run(action)
 	}
+}
+
+func (w *Workbench) pressAIInput(k keymap.Key) {
+	action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{aiInputFocus: true})
+	if action == "" {
+		return
+	}
+	if action == "ai.cancel" {
+		if w.ai.chat != nil && (w.ai.chat.status == aiChatRunning || w.ai.chat.status == aiChatConnecting) {
+			w.run(action)
+		}
+		return
+	}
+	w.run(action)
+}
+
+// aiInputTextKey handles keys inside the AI chat textarea before TextAreaBase
+// edits with them, resolving against the keymap's aiInputFocus bindings.
+func (w *Workbench) aiInputTextKey(key ui.TextKey) bool {
+	k, ok := chordKey(key.Mods, key.Key)
+	if !ok {
+		return false
+	}
+	action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{aiInputFocus: true})
+	switch action {
+	case "ai.send":
+		text := key.Text()
+		w.ai.draft = text
+		if w.aiSend(text) {
+			key.SetText("")
+		}
+		return true
+	case "ai.newline":
+		// Let TextAreaBase insert the newline natively for Enter/Shift+Enter.
+		if key.Key == ui.KeyEnter {
+			return false
+		}
+		w.ai.insertNewline = true
+		return true
+	case "ai.cancel":
+		if w.ai.chat != nil && (w.ai.chat.status == aiChatRunning || w.ai.chat.status == aiChatConnecting) {
+			w.aiCancel()
+			return true
+		}
+		return false
+	}
+	return false
 }

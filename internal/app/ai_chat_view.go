@@ -1,0 +1,415 @@
+package app
+
+import (
+	"math"
+	"strconv"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// aiCanStartNewChat reports whether the "New Chat" action is currently enabled.
+func (w *Workbench) aiCanStartNewChat() bool {
+	if !w.aiCanConnect() {
+		return false
+	}
+	return len(aiReadyAgents(w.aiChatAgents())) > 0
+}
+
+// aiActiveAgentName returns the display name of the active or preferred agent.
+func (w *Workbench) aiActiveAgentName() string {
+	if w.ai.chat != nil && w.ai.chat.agent.Name != "" {
+		return w.ai.chat.agent.Name
+	}
+	if a, ok := aiPickAgent(w.aiChatAgents(), w.ai.selectedAgentID, w.set.AIDefaultAgent); ok && a.Name != "" {
+		return a.Name
+	}
+	return locales.ViewAI()
+}
+
+// aiAgentDropdown renders the header agent selector trigger and popup menu.
+func (w *Workbench) aiAgentDropdown(c *ui.Context, p *theme.Palette) {
+	label := w.aiActiveAgentName()
+	trigger := ui.ButtonBase(c.Key("ai-agent-trigger")).Height(theme.SwitcherHeight).
+		Padding(0, theme.Space6, 0, theme.Space8).Gap(theme.Space4).Radius(theme.RadiusS).
+		MaxWidth(theme.AIAgentTriggerMaxWidth).MinWidth(0).Shrink(1).Justify(ui.Start).
+		Cursor(ui.CursorPointer).Role(ui.RolePopUpButton).Label(locales.AiSelectAgent()).Tooltip(label)
+	if trigger.Hovered() || trigger.Pressed() || (!w.menu.ctx && w.menu.id == "ai-agent-menu") {
+		trigger.Background(p.Hover)
+	}
+	trigger.Children(func() {
+		ui.Text(c, label).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
+			TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
+		ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+	})
+	w.popupMenu(c, p, trigger, popupMenuOptions{
+		ID:        "ai-agent-menu",
+		At:        ui.AnchorBottomStart,
+		Self:      ui.AnchorTopStart,
+		MarginTop: theme.Space4,
+		MaxHeight: theme.AIOptionMenuMaxHeight,
+	}, w.aiChatAgentMenuEntries)
+}
+
+func (w *Workbench) aiChatAgentMenuEntries() []menuEntry {
+	ready := aiReadyAgents(w.aiChatAgents())
+	currentID := ""
+	if w.ai.chat != nil {
+		currentID = w.ai.chat.agent.ID
+	} else if a, ok := aiPickAgent(ready, w.ai.selectedAgentID, w.set.AIDefaultAgent); ok {
+		currentID = a.ID
+	}
+	entries := make([]menuEntry, 0, len(ready)+2)
+	if len(ready) == 0 {
+		entries = append(entries, menuEntry{
+			Label:    locales.AiNoReadyAgents(),
+			Disabled: true,
+		})
+	} else {
+		for _, a := range ready {
+			id := a.ID
+			isCurrent := id == currentID
+			entries = append(entries, menuEntry{
+				Key:      "ai-agent-" + id,
+				Label:    a.Name,
+				Checked:  isCurrent,
+				Selected: isCurrent,
+				Do:       func() { w.aiSelectAgent(id) },
+			})
+		}
+	}
+	entries = append(entries,
+		menuEntry{Sep: true},
+		menuEntry{
+			Icon:  icons.Settings,
+			Label: locales.AiManageAgents(),
+			Do:    w.openAISettings,
+		},
+	)
+	return entries
+}
+
+// aiChatBody renders the main body of the AI panel beneath its header.
+func (w *Workbench) aiChatBody(c *ui.Context, p *theme.Palette) {
+	if !w.set.AIEnabled {
+		w.aiDisabledState(c, p)
+		return
+	}
+	if w.ws == nil {
+		w.aiNoticeState(c, p, icons.FolderOpen, locales.AiNoFolderTitle(), locales.AiNoFolderHint(), func() {
+			textButton(c.Key("ai-open-folder"), p, locales.ActionOpenFolder(), buttonPrimary).
+				OnClick(w.chooseFolder)
+		})
+		return
+	}
+	if w.trust.ctx == nil {
+		w.aiNoticeState(c, p, icons.ShieldAlert, locales.AiUntrustedTitle(), locales.AiUntrustedHint(), func() {
+			textButton(c.Key("ai-manage-trust"), p, locales.AiManageTrust(), buttonPrimary).
+				OnClick(w.manageWorkspaceTrust)
+		})
+		return
+	}
+
+	allAgents := w.aiChatAgents()
+	if w.aiChatAgentsLoading() {
+		ui.Column(c).Grow(1).MinHeight(0).Center().Gap(theme.Space8).Padding(theme.Space24).Children(func() {
+			ui.Spinner(c).Size(theme.EmptyIconSize, theme.EmptyIconSize).TextColor(p.AccentText).
+				Label(locales.AiDetectingAgents())
+			ui.Text(c, locales.AiDetectingAgents()).FontSize(theme.FontSmall).TextColor(p.Text2)
+		})
+		return
+	}
+
+	ready := aiReadyAgents(allAgents)
+	if len(ready) == 0 && w.ai.chat == nil {
+		w.aiNoticeState(c, p, icons.AI, locales.AiNoAgentTitle(), locales.AiNoAgentHint(), func() {
+			textButton(c.Key("ai-no-agent-settings"), p, locales.ActionOpenAISettings(), buttonPrimary).
+				OnClick(w.openAISettings)
+		})
+		return
+	}
+
+	// Auto-connect on first display of the chat body when no conversation exists.
+	if w.ai.chat == nil {
+		w.aiMaybeAutoConnect()
+	}
+	chat := w.ai.chat
+	if chat == nil {
+		w.aiNoticeState(c, p, icons.AI, locales.AiNoAgentTitle(), locales.AiNoAgentHint(), func() {
+			textButton(c.Key("ai-fallback-settings"), p, locales.ActionOpenAISettings(), buttonNormal).
+				OnClick(w.openAISettings)
+		})
+		return
+	}
+
+	// Auth required view replaces the chat transcript until login succeeds.
+	if chat.status == aiChatAuthRequired && chat.authErr != nil {
+		w.aiAuthCard(c, p, chat)
+		return
+	}
+
+	// Plan section above the conversation stream when the agent reports a plan.
+	if chat.transcript != nil && len(chat.transcript.Plan) > 0 {
+		w.aiPlanSection(c, p, chat)
+	}
+
+	// Scrollable conversation list occupying remaining height.
+	w.aiMessagesArea(c, p, chat)
+
+	// Status bar for connecting / error / disconnected states.
+	w.aiStatusBanner(c, p, chat)
+
+	// Composer (references strip, multiline input, bottom options bar).
+	w.aiComposer(c, p, chat)
+}
+
+func (w *Workbench) aiNoticeState(c *ui.Context, p *theme.Palette, icon *ui.SVG, title, hint string, actions func()) {
+	ui.Column(c).Grow(1).MinHeight(0).Center().Gap(theme.Space6).Padding(theme.Space24).Children(func() {
+		ui.Icon(c, icon).FontSize(theme.EmptyIconSize).TextColor(p.Text3).Margin(0, 0, theme.Space4, 0)
+		ui.Text(c, title).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text2).TextAlign(ui.Center)
+		ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center).MaxWidth(theme.AICardMaxWidth)
+		if actions != nil {
+			ui.Row(c).Gap(theme.Space8).Margin(theme.Space8, 0, 0, 0).Children(actions)
+		}
+	})
+}
+
+// aiAuthCard displays agent-offered sign-in methods when Open returns AuthRequiredError.
+func (w *Workbench) aiAuthCard(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	authErr := chat.authErr
+	ui.Scroll(c.Key("ai-auth-scroll")).Grow(1).MinHeight(0).Padding(0, theme.ScrollbarGutter, 0, 0).Children(func() {
+		ui.Column(c).WidthPercent(100).AlignItems(ui.Center).Padding(theme.Space20, theme.Space14).Children(func() {
+			ui.Column(c).WidthPercent(100).MaxWidth(theme.AICardMaxWidth).Padding(theme.Space14).Gap(theme.Space10).
+				Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).Children(func() {
+				ui.Row(c).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, icons.KindKeyword).FontSize(theme.IconSize).TextColor(p.AccentText).Shrink(0)
+					ui.Text(c, locales.AiAuthRequiredTitle(chat.agent.Name)).
+						FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text).MinWidth(0).Shrink(1)
+				})
+				ui.Text(c, locales.AiAuthRequiredHint()).FontSize(theme.FontSmall).TextColor(p.Text2)
+
+				for i, method := range authErr.Methods {
+					m := method
+					ui.Column(c.Key("ai-auth-method-"+strconv.Itoa(i))).Gap(theme.Space4).
+						Padding(theme.Space8).Radius(theme.RadiusM).Background(p.Base).
+						Border(theme.Hairline, p.Line).AlignItems(ui.Stretch).Children(func() {
+						if m.Name != "" {
+							ui.Text(c, m.Name).FontSize(theme.FontUI).FontWeight(theme.WeightSemibold).TextColor(p.Text)
+						}
+						if m.Description != "" {
+							ui.Text(c, m.Description).FontSize(theme.FontCaption).TextColor(p.Text2)
+						}
+						ui.Row(c).Gap(theme.Space6).Margin(theme.Space4, 0, 0, 0).Children(func() {
+							if m.Type == "terminal" {
+								_, canRun := agents.TerminalLogin(chat.agent, m)
+								btn := textButton(c.Key("ai-auth-term-"+strconv.Itoa(i)), p, locales.AiAuthInTerminal(), buttonPrimary)
+								setButtonDisabled(btn, !canRun || chat.authBusy).OnClick(func() {
+									w.aiLaunchTerminalLogin(m)
+								})
+							} else {
+								label := locales.AiAuthSignIn()
+								if m.Name != "" {
+									label = m.Name
+								}
+								if chat.authBusy {
+									label = locales.AiAuthAuthenticating()
+								}
+								btn := textButton(c.Key("ai-auth-agent-"+strconv.Itoa(i)), p, label, buttonPrimary)
+								setButtonDisabled(btn, chat.authBusy).OnClick(func() {
+									w.aiAuthenticate(m.ID)
+								})
+							}
+						})
+					})
+				}
+
+				if chat.authNotice != "" {
+					ui.Text(c, chat.authNotice).FontSize(theme.FontCaption).TextColor(p.Text2)
+				}
+				if chat.authErrMsg != "" {
+					ui.Box(c).Padding(theme.Space6, theme.Space8).Radius(theme.RadiusS).Background(p.ErrSoft).Children(func() {
+						ui.Text(c, chat.authErrMsg).FontSize(theme.FontCaption).TextColor(p.Deleted)
+					})
+				}
+
+				ui.Row(c).Gap(theme.Space8).Justify(ui.End).Children(func() {
+					if chat.authBusy {
+						ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.AccentText).
+							Label(locales.AiAuthAuthenticating())
+					}
+					retryBtn := textButton(c.Key("ai-auth-retry"), p, locales.ActionRetry(), buttonNormal)
+					setButtonDisabled(retryBtn, chat.authBusy).OnClick(w.aiRetryCurrent)
+				})
+			})
+		})
+	})
+}
+
+// aiPlanSection renders the collapsible plan summary above the message stream.
+func (w *Workbench) aiPlanSection(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	plan := chat.transcript.Plan
+	done := 0
+	for _, item := range plan {
+		if item.Status == "completed" {
+			done++
+		}
+	}
+	title := locales.AiPlanProgress(done, len(plan))
+
+	ui.Column(c.Key("ai-plan")).Shrink(0).AlignItems(ui.Stretch).
+		Background(p.Chrome).BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+		head := ui.ButtonBase(c.Key("ai-plan-toggle")).Height(theme.GitGroupHeight).
+			Padding(0, theme.Space10).Gap(theme.Space6).Justify(ui.Start).
+			Cursor(ui.CursorPointer).Role(ui.RoleHeading).Label(title).Expanded(chat.planExpanded)
+		if head.Hovered() || head.Pressed() {
+			head.Background(p.Hover)
+		}
+		head.Children(func() {
+			chev := icons.ChevronRight
+			if chat.planExpanded {
+				chev = icons.ChevronDown
+			}
+			ui.Icon(c, chev).FontSize(theme.TreeChevron).TextColor(p.Text3).Shrink(0)
+			ui.Icon(c, icons.List).FontSize(theme.IconSmall).TextColor(p.Text2).Shrink(0)
+			ui.Text(c, title).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
+				TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
+		})
+		head.OnClick(func() { chat.planExpanded = !chat.planExpanded })
+
+		if !chat.planExpanded {
+			return
+		}
+		ui.Scroll(c.Key("ai-plan-scroll")).MaxHeight(theme.AIPlanListMaxHeight).
+			Padding(0, theme.ScrollbarGutter, theme.Space6, theme.Space10).Children(func() {
+			ui.Column(c).WidthPercent(100).Gap(theme.Space3).AlignItems(ui.Stretch).Children(func() {
+				for i, item := range plan {
+					ui.Row(c.Key("ai-plan-item-" + strconv.Itoa(i))).Gap(theme.Space6).AlignItems(ui.Start).Children(func() {
+						ui.Row(c).Padding(theme.Space2, 0, 0, 0).Shrink(0).Children(func() {
+							switch item.Status {
+							case "completed":
+								ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.Added)
+							case "in_progress":
+								ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.AccentText).
+									Label(locales.AiToolRunning())
+							default:
+								ui.Icon(c, icons.Circle).FontSize(theme.IconSmall).TextColor(p.Text3)
+							}
+						})
+						textColor := p.Text
+						if item.Status == "completed" {
+							textColor = p.Text3
+						}
+						ui.Text(c, item.Content).FontSize(theme.FontSmall).TextColor(textColor).MinWidth(0).Shrink(1)
+					})
+				}
+			})
+		})
+	})
+}
+
+// aiMessagesArea renders the scrollable transcript list, empty chat placeholder,
+// auto-scroll tracking, and floating "Scroll to Bottom" button.
+func (w *Workbench) aiMessagesArea(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	tr := chat.transcript
+	hasEntries := tr != nil && len(tr.Entries) > 0
+
+	// Track user upward scrolling vs. automatic follow-to-bottom.
+	if hasEntries && chat.updateAutoScroll(tr.Rev, tr.Running) {
+		chat.scroll.Y = math.MaxFloat32
+	}
+
+	ui.Box(c.Key("ai-messages-wrap")).Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
+		if !hasEntries {
+			w.aiEmptyChat(c, p, chat)
+			return
+		}
+		ui.Scroll(c.Key("ai-messages-scroll")).TrackScroll(&chat.scroll).
+			Fill().Padding(0, theme.Space2, 0, 0).Children(func() {
+			ui.Column(c).WidthPercent(100).Padding(theme.Space12, theme.Space12, theme.Space12, theme.Space10).Gap(theme.Space10).
+				AlignItems(ui.Stretch).Children(func() {
+				lastIdx := len(tr.Entries) - 1
+				for i := range tr.Entries {
+					w.aiTranscriptEntry(c, p, chat, i, &tr.Entries[i], i == lastIdx && tr.Running)
+				}
+			})
+		})
+
+		showJumpBottom := !chat.autoScroll && chat.scroll.MaxY > 0 && chat.scroll.Y < chat.scroll.MaxY-theme.AIScrollBottomMargin
+		if showJumpBottom {
+			btn := IconButton{
+				Icon:   icons.ArrowDown,
+				Label:  locales.AiScrollToBottom(),
+				Framed: true,
+			}.Build(c.Key("ai-scroll-bottom")).Absolute().
+				Right(theme.AIScrollBottomOffset + theme.ScrollbarGutter).
+				Bottom(theme.AIScrollBottomOffset)
+			theme.ShadowPill.On(btn, p)
+			btn.OnClick(func() {
+				chat.autoScroll = true
+				chat.wantScrollBottom = true
+				chat.scroll.Y = math.MaxFloat32
+			})
+		}
+	})
+}
+
+func (w *Workbench) aiEmptyChat(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	name := chat.agent.Name
+	if name == "" {
+		name = locales.ViewAI()
+	}
+	hint := locales.AiEmptyChatHintPlain(name)
+	if nl := w.shortcut("ai.newline"); !nl.IsZero() {
+		hint = locales.AiEmptyChatHint(name, nl.Text)
+	}
+	ui.Column(c).Fill().Center().Gap(theme.Space6).Padding(theme.Space24).Children(func() {
+		ui.Icon(c, icons.AI).FontSize(theme.EmptyIconSize).TextColor(p.Text3).Margin(0, 0, theme.Space4, 0)
+		ui.Text(c, name).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).TextColor(p.Text2).TextAlign(ui.Center)
+		ui.Text(c, hint).FontSize(theme.FontSmall).TextColor(p.Text3).TextAlign(ui.Center).MaxWidth(theme.AICardMaxWidth)
+	})
+}
+
+// aiStatusBanner renders connecting / error / disconnected banners above the composer.
+func (w *Workbench) aiStatusBanner(c *ui.Context, p *theme.Palette, chat *aiChatSession) {
+	switch chat.status {
+	case aiChatConnecting:
+		msg := locales.AiConnecting(chat.agent.Name)
+		ui.Row(c.Key("ai-status-connecting")).Shrink(0).Padding(theme.Space6, theme.Space10).Gap(theme.Space8).
+			AlignItems(ui.Center).Background(p.Chrome).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
+			Role(ui.RoleStatus).Children(func() {
+			ui.Spinner(c).Size(theme.AISpinnerSize, theme.AISpinnerSize).TextColor(p.AccentText).Label(msg)
+			ui.Text(c, msg).FontSize(theme.FontSmall).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
+		})
+	case aiChatError:
+		ui.Row(c.Key("ai-status-error")).Shrink(0).Padding(theme.Space6, theme.Space10).Gap(theme.Space8).
+			AlignItems(ui.Center).Background(p.ErrSoft).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
+			Role(ui.RoleAlert).Children(func() {
+			ui.Icon(c, icons.Error).FontSize(theme.IconSmall).TextColor(p.Deleted).Shrink(0)
+			ui.Text(c, chat.errMsg).FontSize(theme.FontSmall).TextColor(p.Deleted).
+				SingleLine().MinWidth(0).Grow(1).Tooltip(chat.errMsg)
+			textButton(c.Key("ai-error-retry"), p, locales.ActionRetry(), buttonSmall).
+				OnClick(w.aiRetryCurrent)
+		})
+	case aiChatDisconnected:
+		btnLabel := locales.AiNewChat()
+		if chat.info.Agent.AgentCapabilities.LoadSession && chat.info.SessionID != "" {
+			btnLabel = locales.AiReconnect()
+		}
+		ui.Row(c.Key("ai-status-disconnected")).Shrink(0).Padding(theme.Space6, theme.Space10).Gap(theme.Space8).
+			AlignItems(ui.Center).Background(p.WarnSoft).BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).
+			Role(ui.RoleStatus).Children(func() {
+			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0)
+			txt := ui.Text(c, locales.AiDisconnected()).FontSize(theme.FontSmall).TextColor(p.Text).
+				SingleLine().MinWidth(0).Grow(1)
+			if chat.errMsg != "" {
+				txt.Tooltip(chat.errMsg)
+			}
+			textButton(c.Key("ai-reconnect"), p, btnLabel, buttonSmall).
+				OnClick(w.aiReconnect)
+		})
+	}
+}

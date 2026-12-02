@@ -275,6 +275,7 @@ func (w *Workbench) shutdown() {
 		}
 	}
 	w.closeAllSessions()
+	w.shutdownAI()
 	w.closeDrafts()
 	w.closeStandaloneDrafts()
 	w.closeWorkspace()

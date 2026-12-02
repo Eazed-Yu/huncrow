@@ -75,31 +75,32 @@ func (w *Workbench) aiPanel(c *ui.Context, p *theme.Palette, width float32) {
 	w.ensureAIAgentsDetected()
 	ui.Column(c.Key("ai-panel")).Width(width).Shrink(0).MinHeight(0).AlignItems(ui.Stretch).
 		Background(p.Base).Role(ui.RoleComplementary).Label(locales.ViewAI()).Children(func() {
-		ui.Row(c).Height(theme.DockHeadHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space10).Gap(theme.Space4).
-			Children(func() {
-				ui.Text(c, locales.ViewAI()).FontSize(theme.FontBody).FontWeight(theme.WeightSemibold).
-					TextColor(p.Text).Padding(0, 0, 0, theme.Space4).SingleLine()
-				ui.Spacer(c)
-				ui.Row(c).Children(func() {
-					moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("ai-more"))
-					w.popupMenu(c, p, moreBtn, popupMenuOptions{
-						ID:        "ai-more",
-						At:        ui.AnchorBottomEnd,
-						Self:      ui.AnchorTopEnd,
-						MarginTop: theme.Space4,
-					}, w.aiMenuEntries)
-					IconButton{
-						Icon:  icons.Close,
-						Label: locales.ActionCloseAI(),
-						Keys:  w.shortcut("view.ai"),
-					}.Build(c.Key("ai-close")).OnClick(func() { w.aiOpen = false })
-				})
+		ui.Row(c).Height(theme.DockHeadHeight).Shrink(0).Padding(0, theme.Space8, 0, theme.Space8).Gap(theme.Space4).
+			BorderWidth(0, 0, theme.Hairline, 0).BorderColor(p.Line).Children(func() {
+			w.aiAgentDropdown(c, p)
+			ui.Spacer(c)
+			ui.Row(c).Shrink(0).Children(func() {
+				IconButton{
+					Icon:     icons.NewChat,
+					Label:    locales.AiNewChat(),
+					Keys:     w.shortcut("ai.newChat"),
+					Disabled: !w.aiCanStartNewChat(),
+				}.Build(c.Key("ai-new-chat")).OnClick(w.aiNewChat)
+				moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("ai-more"))
+				w.popupMenu(c, p, moreBtn, popupMenuOptions{
+					ID:        "ai-more",
+					At:        ui.AnchorBottomEnd,
+					Self:      ui.AnchorTopEnd,
+					MarginTop: theme.Space4,
+				}, w.aiMenuEntries)
+				IconButton{
+					Icon:  icons.Close,
+					Label: locales.ActionCloseAI(),
+					Keys:  w.shortcut("view.ai"),
+				}.Build(c.Key("ai-close")).OnClick(func() { w.aiOpen = false })
 			})
-		if !w.set.AIEnabled {
-			w.aiDisabledState(c, p)
-			return
-		}
-		emptyState(c, p, icons.AI, locales.ViewAI(), locales.AiPanelEmptyHint())
+		})
+		w.aiChatBody(c, p)
 	})
 }
 
@@ -122,6 +123,14 @@ func (w *Workbench) aiMenuEntries() []menuEntry {
 		moveIcon = icons.ArrowRight
 	}
 	return []menuEntry{
+		{
+			Icon:     icons.NewChat,
+			Label:    locales.AiNewChat(),
+			Shortcut: w.shortcut("ai.newChat").Text,
+			Disabled: !w.aiCanStartNewChat(),
+			Do:       w.aiNewChat,
+		},
+		{Sep: true},
 		{
 			Icon:  moveIcon,
 			Label: moveLabel,

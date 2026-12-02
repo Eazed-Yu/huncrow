@@ -1,0 +1,736 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/url"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/acp"
+	"github.com/Licoy/huncrow/internal/agents"
+	"github.com/Licoy/huncrow/locales"
+)
+
+// aiService lazily initializes the window's agents.Service.
+func (w *Workbench) aiService() *agents.Service {
+	if w.ai.service == nil {
+		w.ai.service = agents.NewService(agents.ServiceOptions{
+			Client: acp.ClientInfo{
+				Name:    "huncrow",
+				Title:   locales.AppName(),
+				Version: w.opts.AppVersion,
+			},
+			Host: &aiChatHost{w: w},
+		})
+	}
+	return w.ai.service
+}
+
+// shutdownAI releases all AI agent processes and unblocks any pending Host
+// callbacks. Called from Workbench.shutdown().
+func (w *Workbench) shutdownAI() {
+	w.ai.nextGen()
+	w.closeAIHost()
+	if w.ai.opCancel != nil {
+		w.ai.opCancel()
+		w.ai.opCtx, w.ai.opCancel = nil, nil
+	}
+	w.ai.chat = nil
+	clear(w.ai.pending)
+	if svc := w.ai.service; svc != nil {
+		w.ai.service = nil
+		svc.Shutdown()
+	}
+}
+
+// resetAIChatOnWorkspaceChange closes any active conversation when the
+// workspace changes, closes, or loses trust.
+func (w *Workbench) resetAIChatOnWorkspaceChange() {
+	w.closeActiveAIChat()
+	w.ai.refs = nil
+}
+
+// closeActiveAIChat cancels and closes the current conversation (if any) and
+// advances the generation so late results are discarded.
+func (w *Workbench) closeActiveAIChat() {
+	w.ai.nextGen()
+	w.ai.resetOpContext(w.ctx)
+	clear(w.ai.pending)
+	old := w.ai.chat
+	w.ai.chat = nil
+	if old == nil || old.info.ID == "" || w.ai.service == nil {
+		return
+	}
+	svc := w.ai.service
+	chatID := old.info.ID
+	running := old.status == aiChatRunning || (old.transcript != nil && old.transcript.Running)
+	go func() {
+		if running {
+			_ = svc.Cancel(chatID)
+		}
+		svc.CloseChat(chatID)
+	}()
+}
+
+// aiWorkspace returns the ACP workspace for the currently open folder.
+func (w *Workbench) aiWorkspace() (agents.Workspace, bool) {
+	if w.ws == nil || w.ws.Root() == "" {
+		return agents.Workspace{}, false
+	}
+	return agents.Workspace{Root: w.ws.Root()}, true
+}
+
+// aiCanConnect reports whether the workbench preconditions for talking to an
+// agent are met (AI enabled, folder open, workspace trusted).
+func (w *Workbench) aiCanConnect() bool {
+	return w.set.AIEnabled && w.ws != nil && w.trust.ctx != nil && !w.shutDown
+}
+
+// aiOnAgentsResolved starts the initial conversation if the panel is already
+// open and waiting for agent detection to finish.
+func (w *Workbench) aiOnAgentsResolved() {
+	if w.aiOpen && w.ai.chat == nil {
+		w.aiMaybeAutoConnect()
+	}
+}
+
+// aiMaybeAutoConnect opens a new chat with the preferred ready agent when the
+// AI panel is visible and no chat has been started yet.
+func (w *Workbench) aiMaybeAutoConnect() {
+	if !w.aiCanConnect() || w.ai.chat != nil {
+		return
+	}
+	if !w.aiAgents.loaded {
+		w.ensureAIAgentsDetected()
+		return
+	}
+	list := w.aiChatAgents()
+	agent, ok := aiPickAgent(list, w.ai.selectedAgentID, w.set.AIDefaultAgent)
+	if !ok {
+		return
+	}
+	w.aiStartChat(agent)
+}
+
+// aiNewChat starts a fresh conversation with the currently preferred ready agent.
+func (w *Workbench) aiNewChat() {
+	w.aiOpen = true
+	if !w.aiCanConnect() {
+		return
+	}
+	list := w.aiChatAgents()
+	agent, ok := aiPickAgent(list, w.ai.selectedAgentID, w.set.AIDefaultAgent)
+	if !ok {
+		w.closeActiveAIChat()
+		return
+	}
+	w.aiStartChat(agent)
+	w.ai.focusInput = true
+}
+
+// aiSelectAgent switches to the chosen ready agent and starts a fresh chat.
+func (w *Workbench) aiSelectAgent(agentID string) {
+	w.ai.selectedAgentID = agentID
+	if !w.aiCanConnect() {
+		return
+	}
+	agent, ok := aiFindAgent(w.aiChatAgents(), agentID)
+	if !ok || agent.Status != agents.Ready {
+		return
+	}
+	w.aiStartChat(agent)
+	w.ai.focusInput = true
+}
+
+// aiStartChat closes any existing conversation and calls Service.Open for agent.
+func (w *Workbench) aiStartChat(agent agents.Agent) {
+	ws, ok := w.aiWorkspace()
+	if !ok || !w.aiCanConnect() {
+		return
+	}
+	w.closeActiveAIChat()
+	gen := w.ai.gen
+	ctx := w.ai.ensureOpContext(w.ctx)
+	svc := w.aiService()
+	w.ai.chat = newAIChatSession(agent)
+	go func() {
+		info, err := svc.Open(ctx, agent, ws)
+		w.updateLive(func() {
+			w.aiFinishOpen(gen, svc, agent, info, err)
+		})
+	}()
+}
+
+// aiReconnect resumes the disconnected conversation when loadSession is
+// supported, or opens a fresh conversation otherwise.
+func (w *Workbench) aiReconnect() {
+	chat := w.ai.chat
+	if chat == nil || !w.aiCanConnect() {
+		w.aiNewChat()
+		return
+	}
+	if !chat.info.Agent.AgentCapabilities.LoadSession || chat.info.SessionID == "" {
+		w.aiStartChat(chat.agent)
+		return
+	}
+	ws, ok := w.aiWorkspace()
+	if !ok {
+		return
+	}
+	agent := chat.agent
+	sessionID := chat.info.SessionID
+	w.closeActiveAIChat()
+	gen := w.ai.gen
+	ctx := w.ai.ensureOpContext(w.ctx)
+	svc := w.aiService()
+	w.ai.chat = newAIChatSession(agent)
+	go func() {
+		info, err := svc.Resume(ctx, agent, ws, sessionID)
+		w.updateLive(func() {
+			w.aiFinishOpen(gen, svc, agent, info, err)
+		})
+	}()
+}
+
+func (w *Workbench) aiFinishOpen(gen uint64, svc *agents.Service, agent agents.Agent, info agents.ChatInfo, err error) {
+	stale := w.ai.applyOpenResult(gen, info, err)
+	if stale {
+		if err == nil && info.ID != "" {
+			go svc.CloseChat(info.ID)
+		}
+		return
+	}
+	if err == nil {
+		return
+	}
+	chat := w.ai.chat
+	var authErr *agents.AuthRequiredError
+	if errors.As(err, &authErr) && authErr != nil {
+		chat.status = aiChatAuthRequired
+		chat.authErr = authErr
+		chat.errMsg = ""
+		return
+	}
+	chat.status = aiChatError
+	chat.errMsg = err.Error()
+}
+
+// aiRetryCurrent retries connecting the current chat's agent (used after auth
+// or connection errors).
+func (w *Workbench) aiRetryCurrent() {
+	if chat := w.ai.chat; chat != nil {
+		if chat.status == aiChatAuthRequired && w.ai.service != nil {
+			// A sign-in done in the terminal is only seen by a fresh process.
+			w.ai.service.ResetAgent(chat.agent.ID)
+		}
+		w.aiStartChat(chat.agent)
+		return
+	}
+	w.aiNewChat()
+}
+
+// aiAuthenticate invokes an agent-managed sign-in method and retries Open on success.
+func (w *Workbench) aiAuthenticate(methodID string) {
+	chat := w.ai.chat
+	if chat == nil || chat.authBusy || !w.aiCanConnect() {
+		return
+	}
+	ws, ok := w.aiWorkspace()
+	if !ok {
+		return
+	}
+	chat.authBusy = true
+	chat.authErrMsg = ""
+	gen := w.ai.gen
+	agent := chat.agent
+	ctx := w.ai.ensureOpContext(w.ctx)
+	svc := w.aiService()
+	go func() {
+		err := svc.Authenticate(ctx, agent, ws, methodID)
+		w.updateLive(func() {
+			if gen != w.ai.gen || w.ai.chat != chat {
+				return
+			}
+			chat.authBusy = false
+			if err != nil {
+				chat.authErrMsg = locales.AiAuthFailed(err.Error())
+				return
+			}
+			w.aiStartChat(agent)
+		})
+	}()
+}
+
+// aiLaunchTerminalLogin launches a terminal authentication method in a new
+// integrated terminal session.
+func (w *Workbench) aiLaunchTerminalLogin(method acp.AuthMethod) {
+	chat := w.ai.chat
+	if chat == nil {
+		return
+	}
+	launch, ok := agents.TerminalLogin(chat.agent, method)
+	if !ok {
+		return
+	}
+	dir := w.termDir()
+	cmd := append([]string{launch.Command}, launch.Args...)
+	title := chat.agent.Name
+	if method.Name != "" {
+		title = method.Name
+	}
+	w.newTerminalCommand(dir, title, cmd, launch.Env)
+	chat.authNotice = locales.AiAuthTerminalStarted()
+}
+
+// aiFocusInput opens the AI panel and focuses the chat message input.
+func (w *Workbench) aiFocusInput() {
+	w.aiOpen = true
+	w.ai.focusInput = true
+}
+
+// aiSend sends the current draft text and attached references to the active
+// conversation. Returns true if a send was started (so callers clear draft).
+func (w *Workbench) aiSend(text string) bool {
+	chat := w.ai.chat
+	if chat == nil || chat.status != aiChatReady || chat.info.ID == "" {
+		return false
+	}
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" && len(w.ai.refs) == 0 {
+		return false
+	}
+	refs := slices.Clone(w.ai.refs)
+	// Snapshot open buffers for referenced files on the main thread before
+	// leaving for the background goroutine that invokes agents.Blocks.
+	snapshots := make(map[string]string, len(refs))
+	for _, ref := range refs {
+		if ref.Kind == agents.RefFile && ref.Path != "" {
+			if t := w.aiFindOpenTextTab(ref.Path); t != nil {
+				snapshots[ref.Path] = t.st.Buffer.String()
+			}
+		}
+	}
+	w.ai.draft = ""
+	w.ai.refs = nil
+	if chat.firstPrompt == "" {
+		chat.firstPrompt = aiFirstPromptSummary(trimmed, refs, w.aiRootPath())
+	}
+	chat.status = aiChatRunning
+	chat.transcript.Begin()
+	chat.autoScroll = true
+	chat.wantScrollBottom = true
+
+	gen := w.ai.gen
+	chatID := chat.info.ID
+	caps := chat.info.Agent.AgentCapabilities.PromptCapabilities
+	ctx := w.ai.ensureOpContext(w.ctx)
+	svc := w.aiService()
+
+	if len(refs) == 0 {
+		blocks := []acp.ContentBlock{acp.TextBlock(text)}
+		chat.transcript.AddUser(blocks)
+		go w.aiRunPrompt(ctx, gen, svc, chat, chatID, blocks)
+		return true
+	}
+
+	closedCh, _ := w.aiHostChannel()
+	go func() {
+		refBlocks, _ := agents.Blocks(refs, caps, agents.ReadPreferring(func(path string) (string, bool) {
+			content, ok := snapshots[path]
+			return content, ok
+		}))
+		blocks := make([]acp.ContentBlock, 0, len(refBlocks)+1)
+		if trimmed != "" {
+			blocks = append(blocks, acp.TextBlock(text))
+		}
+		blocks = append(blocks, refBlocks...)
+
+		// Record the user message on the UI thread before Prompt starts so it
+		// always precedes streamed agent chunks in Transcript.Entries.
+		added := make(chan bool, 1)
+		w.update(func() {
+			if w.shutDown || gen != w.ai.gen || w.ai.chat != chat {
+				added <- false
+				return
+			}
+			chat.transcript.AddUser(blocks)
+			chat.wantScrollBottom = true
+			added <- true
+		})
+		select {
+		case ok := <-added:
+			if !ok {
+				return
+			}
+		case <-closedCh:
+			return
+		case <-ctx.Done():
+			return
+		}
+		w.aiRunPrompt(ctx, gen, svc, chat, chatID, blocks)
+	}()
+	return true
+}
+
+func (w *Workbench) aiRunPrompt(ctx context.Context, gen uint64, svc *agents.Service, chat *aiChatSession, chatID agents.ChatID, blocks []acp.ContentBlock) {
+	stop, err := svc.Prompt(ctx, chatID, blocks)
+	w.updateLive(func() {
+		if gen != w.ai.gen || w.ai.chat != chat {
+			return
+		}
+		chat.transcript.End(stop, err)
+		clear(chat.permResponding)
+		clear(chat.permFocused)
+		clear(chat.permHandles)
+		if errors.Is(err, agents.ErrChatDisconnected) {
+			chat.status = aiChatDisconnected
+			chat.errMsg = err.Error()
+			return
+		}
+		chat.status = aiChatReady
+		if err != nil {
+			if !errors.Is(err, context.Canceled) && stop != acp.StopCancelled {
+				w.toast(locales.AiPromptFailed(err.Error()))
+			}
+			return
+		}
+		chat.sentCount++
+		w.aiRecordChatHistory(chat)
+	})
+}
+
+func (w *Workbench) aiSendFromCommand() {
+	w.aiSend(w.ai.draft)
+}
+
+func (w *Workbench) aiInsertNewlineCommand() {
+	w.ai.insertNewline = true
+}
+
+// aiCancel cancels the currently running prompt turn.
+func (w *Workbench) aiCancel() {
+	chat := w.ai.chat
+	if chat == nil {
+		return
+	}
+	if chat.status == aiChatConnecting {
+		w.closeActiveAIChat()
+		return
+	}
+	if chat.status != aiChatRunning || chat.info.ID == "" || w.ai.service == nil {
+		return
+	}
+	svc := w.ai.service
+	chatID := chat.info.ID
+	go func() {
+		_ = svc.Cancel(chatID)
+	}()
+}
+
+// aiSetOption sends a session option update in the background (allowed while
+// running) and replaces Transcript.Options on success.
+func (w *Workbench) aiSetOption(optionID, value string) {
+	chat := w.ai.chat
+	if chat == nil || chat.info.ID == "" || w.ai.service == nil {
+		return
+	}
+	if chat.status != aiChatReady && chat.status != aiChatRunning {
+		return
+	}
+	gen := w.ai.gen
+	chatID := chat.info.ID
+	ctx := w.ai.ensureOpContext(w.ctx)
+	svc := w.aiService()
+	go func() {
+		opts, err := svc.SetOption(ctx, chatID, optionID, value)
+		w.updateLive(func() {
+			if gen != w.ai.gen || w.ai.chat != chat {
+				return
+			}
+			if err != nil {
+				if !errors.Is(err, context.Canceled) {
+					w.toast(locales.AiSetOptionFailed(err.Error()))
+				}
+				return
+			}
+			chat.transcript.SetOptions(opts)
+		})
+	}()
+}
+
+// aiRespondPermission resolves a pending permission request.
+func (w *Workbench) aiRespondPermission(id agents.PermissionID, optionID string) {
+	chat := w.ai.chat
+	if chat == nil || w.ai.service == nil || chat.permResponding[id] {
+		return
+	}
+	if chat.permResponding == nil {
+		chat.permResponding = make(map[agents.PermissionID]bool)
+	}
+	chat.permResponding[id] = true
+	w.ai.service.RespondPermission(id, acp.PermissionOutcome{OptionID: optionID})
+}
+
+// handleAIEvent runs on the UI thread for every agents.Event delivered by Host.
+func (w *Workbench) handleAIEvent(ev agents.Event) {
+	switch e := ev.(type) {
+	case agents.EventUpdate:
+		matched, titleChanged := w.ai.bufferEventUpdate(e.Chat, e.Update)
+		if matched && w.ai.chat != nil {
+			if w.ai.chat.autoScroll {
+				w.ai.chat.wantScrollBottom = true
+			}
+			if titleChanged && w.ai.chat.sentCount > 0 {
+				w.aiRecordChatHistory(w.ai.chat)
+			}
+		}
+	case agents.EventPermission:
+		matched := w.ai.bufferEventPermission(e)
+		if matched && w.ai.chat != nil && w.ai.chat.autoScroll {
+			w.ai.chat.wantScrollBottom = true
+		}
+	case agents.EventPermissionDone:
+		w.ai.clearEventPermission(e.ID)
+	case agents.EventFileWritten:
+		// Open buffers are already updated in place via ApplyToOpenDocument;
+		// disk writes will be observed by the workspace watcher.
+	case agents.EventAgentExited:
+		chat := w.ai.chat
+		if chat == nil || chat.agent.ID != e.AgentID {
+			return
+		}
+		if chat.status == aiChatReady || chat.status == aiChatRunning {
+			if chat.transcript != nil && chat.transcript.Running {
+				chat.transcript.End("", e.Err)
+			}
+			clear(chat.permResponding)
+			clear(chat.permFocused)
+			clear(chat.permHandles)
+			chat.status = aiChatDisconnected
+			if e.Err != nil {
+				chat.errMsg = e.Err.Error()
+			}
+		}
+	}
+}
+
+// aiRecordChatHistory persists the conversation summary into <UserData>/ai/chats.json.
+func (w *Workbench) aiRecordChatHistory(chat *aiChatSession) {
+	if w.opts.UserData == "" || chat == nil || chat.info.SessionID == "" || chat.info.AgentID == "" {
+		return
+	}
+	root := w.aiRootPath()
+	if root == "" {
+		return
+	}
+	title := strings.TrimSpace(chat.transcript.Title)
+	if title == "" {
+		title = chat.firstPrompt
+	}
+	rec := agents.ChatRecord{
+		AgentID:   chat.info.AgentID,
+		SessionID: chat.info.SessionID,
+		Title:     title,
+		Root:      root,
+		UpdatedAt: time.Now(),
+	}
+	indexPath := filepath.Join(w.opts.UserData, "ai", "chats.json")
+	go func() {
+		w.ai.chatIndexMu.Lock()
+		idx := w.ai.chatIndex
+		if idx == nil && !w.ai.chatIndexTried {
+			w.ai.chatIndexTried = true
+			opened, err := agents.OpenChatIndex(indexPath)
+			if err != nil {
+				slog.Warn("open AI chat index", "path", indexPath, "error", err)
+				w.updateLive(func() {
+					w.logf(outputApp, true, locales.AiChatIndexOpenFailed(err.Error()))
+				})
+			}
+			w.ai.chatIndex = opened
+			idx = opened
+		}
+		w.ai.chatIndexMu.Unlock()
+		if idx == nil {
+			return
+		}
+		if err := idx.Upsert(rec); err != nil {
+			slog.Warn("upsert AI chat index", "error", err)
+			w.updateLive(func() {
+				w.logf(outputApp, true, locales.AiChatIndexSaveFailed(err.Error()))
+			})
+		}
+	}()
+}
+
+// aiAddCurrentFileRef adds the active editor's selection (if non-empty) or file
+// as a reference to the AI composer.
+func (w *Workbench) aiAddCurrentFileRef() {
+	ref, ok := w.aiCurrentEditorRef()
+	if !ok {
+		return
+	}
+	w.aiAddRefs(ref)
+}
+
+// aiCurrentEditorRef builds a RefSelection (when the active editor has a
+// non-empty selection) or RefFile for the active text editor tab.
+func (w *Workbench) aiCurrentEditorRef() (agents.Ref, bool) {
+	t := w.activeTab()
+	if t == nil || t.kind != kindText || t.path == "" || t.st == nil || t.st.Buffer == nil {
+		return agents.Ref{}, false
+	}
+	buf := t.st.Buffer
+	var parts []string
+	minLine := buf.LineCount()
+	maxLine := 0
+	hasSel := false
+	for _, sel := range t.st.Selections() {
+		if sel.Anchor == sel.Head {
+			continue
+		}
+		startOff, endOff := min(sel.Anchor, sel.Head), max(sel.Anchor, sel.Head)
+		lo, hi := buf.Pos(startOff), buf.Pos(endOff)
+		endLine := hi.Line + 1
+		if hi.Col == 0 && hi.Line > lo.Line {
+			endLine--
+		}
+		minLine = min(minLine, lo.Line+1)
+		maxLine = max(maxLine, endLine)
+		parts = append(parts, buf.Slice(startOff, endOff))
+		hasSel = true
+	}
+	if hasSel {
+		if maxLine < minLine {
+			maxLine = minLine
+		}
+		return agents.Ref{
+			Kind:      agents.RefSelection,
+			Path:      t.path,
+			StartLine: minLine,
+			EndLine:   maxLine,
+			Text:      strings.Join(parts, "\n"),
+		}, true
+	}
+	return agents.Ref{Kind: agents.RefFile, Path: t.path}, true
+}
+
+func (w *Workbench) aiRootPath() string {
+	if w.ws == nil {
+		return ""
+	}
+	return w.ws.Root()
+}
+
+// aiOpenLocation opens a file (relative to workspace or absolute) in the editor
+// and navigates to 1-based line if line > 0.
+func (w *Workbench) aiOpenLocation(path string, line int) {
+	if path == "" || w.ws == nil {
+		return
+	}
+	target := path
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(w.ws.Root(), filepath.FromSlash(target))
+	}
+	target = filepath.Clean(target)
+	if !inside(target, w.ws.Root()) {
+		w.toast(locales.WorkspacePathOutside())
+		return
+	}
+	t := w.openFile(target, false)
+	if t == nil || line <= 0 {
+		return
+	}
+	pos := editor.Pos{Line: line - 1, Col: 0}
+	if t.st != nil && t.kind == kindText {
+		w.goToLine(t, line, 0)
+		return
+	}
+	t.goTo = &pos
+}
+
+// aiHandleMarkdownLink handles clicks on links inside AI agent markdown messages:
+// file:// URIs and relative paths open in the editor; remote URLs open via services.
+func (w *Workbench) aiHandleMarkdownLink(rawURL string) {
+	rawURL = strings.TrimSpace(rawURL)
+	if rawURL == "" {
+		return
+	}
+	if strings.HasPrefix(rawURL, "file://") {
+		path, line := parseAIFileURI(rawURL)
+		if path != "" {
+			w.aiOpenLocation(path, line)
+		}
+		return
+	}
+	if u, err := url.Parse(rawURL); err == nil && u.Scheme != "" {
+		if ui.SafeToOpen(rawURL) {
+			w.services.OpenURL(rawURL)
+		}
+		return
+	}
+	// Relative or bare local file path, optionally ending in :line or #Lline.
+	path, line := splitPathAndLine(rawURL)
+	if path != "" {
+		w.aiOpenLocation(path, line)
+	}
+}
+
+func parseAIFileURI(raw string) (path string, line int) {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "file" {
+		return "", 0
+	}
+	path = u.Path
+	if len(path) >= 3 && path[0] == '/' && path[2] == ':' {
+		path = path[1:]
+	}
+	if frag := strings.TrimPrefix(u.Fragment, "L"); frag != "" {
+		num, _, _ := strings.Cut(frag, ":")
+		num, _, _ = strings.Cut(num, "-")
+		if n, err := strconv.Atoi(num); err == nil && n > 0 {
+			line = n
+		}
+	}
+	if line == 0 {
+		path, line = splitPathAndLine(path)
+	}
+	return filepath.FromSlash(path), line
+}
+
+func splitPathAndLine(raw string) (string, int) {
+	if idx := strings.IndexByte(raw, '#'); idx >= 0 {
+		frag := strings.TrimPrefix(raw[idx+1:], "L")
+		num, _, _ := strings.Cut(frag, ":")
+		num, _, _ = strings.Cut(num, "-")
+		line, _ := strconv.Atoi(num)
+		return raw[:idx], max(0, line)
+	}
+	if idx := strings.LastIndexByte(raw, ':'); idx > 1 {
+		if n, err := strconv.Atoi(raw[idx+1:]); err == nil && n > 0 {
+			return raw[:idx], n
+		}
+	}
+	return raw, 0
+}
+
+func aiFirstPromptSummary(text string, refs []agents.Ref, root string) string {
+	s := strings.Join(strings.Fields(text), " ")
+	if s == "" && len(refs) > 0 {
+		s = refs[0].Label(root)
+	}
+	runes := []rune(s)
+	const maxRunes = 80
+	if len(runes) > maxRunes {
+		return string(runes[:maxRunes]) + "…"
+	}
+	return s
+}

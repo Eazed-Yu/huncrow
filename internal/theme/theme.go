@@ -233,6 +233,26 @@ const (
 	AIPanelMax       float32 = 720
 	AIPanelEditorMin float32 = 240
 
+	// AI chat view metrics, in DIPs.
+	AIInputMaxHeight       float32 = 160
+	AIInputMinLines                = 1
+	AIInputMaxLines                = 6
+	AIUserBubbleMaxPercent float32 = 88
+	AIAgentTriggerMaxWidth float32 = 200
+	AISelectorHeight       float32 = 24
+	AISelectorMaxWidth     float32 = 148
+	AIOptionMenuMaxHeight  float32 = 300
+	AIRefChipMaxWidth      float32 = 180
+	AIDiffMaxHeight        float32 = 220
+	AIToolOutputMaxHeight  float32 = 240
+	AIPlanListMaxHeight    float32 = 160
+	AICardMaxWidth         float32 = 320
+	AIScrollBottomOffset   float32 = 12
+	AIScrollBottomMargin   float32 = 24
+	AISpinnerSize          float32 = 13
+	AIDiffLineHeight       float32 = 1.4
+	AIPermissionBgAlpha    float32 = 0.14
+
 	BottomPanelHeight float32 = 200
 	BottomPanelMin    float32 = 100
 	// BottomPanelEditorMin is the room the editor keeps above the bottom
@@ -778,4 +798,17 @@ func (p *Palette) DiffDeletedTint() ui.Color {
 		return p.Deleted.Alpha(DiffPreviewTintDark)
 	}
 	return p.Deleted.Alpha(DiffPreviewTintLight)
+}
+
+// AIMessageBg returns the subtle background behind user chat bubbles.
+func (p *Palette) AIMessageBg() ui.Color {
+	if p.Dark {
+		return p.Elev
+	}
+	return p.Chrome
+}
+
+// AIPermissionBg returns the accent-tinted background for permission cards.
+func (p *Palette) AIPermissionBg() ui.Color {
+	return p.Accent.Alpha(AIPermissionBgAlpha).Over(p.Elev)
 }

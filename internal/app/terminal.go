@@ -156,6 +156,78 @@ func (w *Workbench) newTerminal(dir string) *termSession {
 	return w.newTerminalSession(dir, false)
 }
 
+// newTerminalCommand starts a new terminal session executing command directly
+// in dir with env (falling back to the login shell environment when env is nil).
+func (w *Workbench) newTerminalCommand(dir, title string, command, env []string) *termSession {
+	if dir == "" {
+		dir = w.termDir()
+	}
+	t := &w.term
+	t.nextID++
+	s := &termSession{id: t.nextID, dir: dir, name: title}
+	t.sessions = append(t.sessions, s)
+	t.active, t.focus = s.id, true
+	w.bottomOpen, w.section = true, sectionTerminal
+
+	cmd := slices.Clone(command)
+	customEnv := slices.Clone(env)
+	inherited := w.processEnv()
+	goos := w.goos
+	initTheme := w.terminalTheme(w.currentPalette())
+	o := terminal.Options{
+		Dir:              dir,
+		Font:             w.termFont(),
+		Theme:            initTheme,
+		DarkTheme:        initTheme,
+		NoExitMessage:    true,
+		NoClipboardWrite: true,
+		OpenLink:         func(link string) bool { return openTerminalLink(w.services.OpenURL, link) },
+		MinimumContrast:  theme.TerminalMinContrast,
+		Padding:          terminal.Padding{X: theme.TerminalPadX, Y: theme.TerminalPadY},
+		OnTitle:          func(title string) { w.update(func() { s.title = title }) },
+		OnExit:           func(code int) { w.update(func() { w.termExited(s, code) }) },
+		OnKey:            func(mods ui.Modifiers, key ui.Key) bool { return w.termKey(s, mods, key) },
+	}
+	go func() {
+		if len(customEnv) == 0 {
+			customEnv, _ = shellenv.Resolve(context.Background(), shellEnvTimeout)
+			if len(customEnv) == 0 {
+				customEnv = inherited
+			}
+		}
+		o.Command = cmd
+		o.Env = blankInherited(customEnv, inherited, goos)
+		term, err := terminal.New(o)
+		w.update(func() {
+			if s.closed {
+				if term != nil {
+					go term.Close()
+				}
+				w.dropSession(s)
+				return
+			}
+			if err != nil {
+				msg := locales.TerminalStartFailed(err.Error())
+				w.logf(outputApp, true, msg)
+				w.toast(msg)
+				w.dropSession(s)
+				return
+			}
+			shellName := title
+			if shellName == "" && len(cmd) > 0 {
+				shellName = filepath.Base(cmd[0])
+			}
+			s.term, s.shell, s.theme = term, shellName, initTheme
+			if cur := w.terminalTheme(w.currentPalette()); cur != s.theme {
+				s.theme = cur
+				term.SetTheme(cur, cur)
+			}
+			w.logf(outputApp, false, locales.OutputTerminalStarted(s.shell, s.dir))
+		})
+	}()
+	return s
+}
+
 func (w *Workbench) newTerminalSession(dir string, automatic bool) *termSession {
 	if dir == "" {
 		dir = w.termDir()

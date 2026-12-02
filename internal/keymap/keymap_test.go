@@ -225,6 +225,7 @@ func TestScopedEnterConflictsWithUnconditionalBinding(t *testing.T) {
 		{{"editor.find", "mod+f", ""}, {"git.log.focusFilter", "mod+f", "gitLogFocus"}},
 		{{"tree.rename", "enter", "treeFocus"}, global},
 		{{"git.showChangesDiff", "enter", "gitChangesFocus"}, global},
+		{{"ai.send", "enter", "aiInputFocus"}, global},
 	}
 	if got := keymap.Conflicts(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Conflicts = %v, want %v", got, want)

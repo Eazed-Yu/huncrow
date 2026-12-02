@@ -63,3 +63,34 @@ func Markdown(p *Palette, fontSize float32, codeFont string) *markdown.Theme {
 		},
 	}
 }
+
+// AIMarkdown returns a compact Markdown theme for AI chat messages and muted
+// thought blocks, keeping code block syntax highlighting aligned with the editor.
+func AIMarkdown(p *Palette, fontSize float32, codeFont string, muted bool) *markdown.Theme {
+	if fontSize <= 0 {
+		fontSize = FontBody
+	}
+	t := Markdown(p, fontSize, codeFont)
+	t.LineHeight = 1.5
+	t.BlockSpacing = 0.6
+	t.ItemSpacing = 0.25
+	t.CodeBlockPadding = 0.65
+	t.Headings = [6]markdown.HeadingStyle{
+		{Size: 1.3, Weight: WeightBold, Color: p.Text, Top: 0.9, Bottom: 0.4},
+		{Size: 1.2, Weight: WeightBold, Color: p.Text, Top: 0.8, Bottom: 0.35},
+		{Size: 1.1, Weight: WeightSemibold, Color: p.Text, Top: 0.7, Bottom: 0.3},
+		{Size: 1.05, Weight: WeightSemibold, Color: p.Text, Top: 0.65, Bottom: 0.25},
+		{Size: 1.0, Weight: WeightSemibold, Color: p.Text2, Top: 0.6, Bottom: 0.25},
+		{Size: 0.95, Weight: WeightSemibold, Color: p.Text3, Top: 0.55, Bottom: 0.25},
+	}
+	if muted {
+		t.Text = p.Text2
+		t.Strong = p.Text2
+		t.Code = p.Text2
+		t.QuoteText = p.Text3
+		for i := range t.Headings {
+			t.Headings[i].Color = p.Text2
+		}
+	}
+	return t
+}

@@ -340,7 +340,9 @@ func (w *Workbench) detectAIAgents() {
 			return
 		}
 		w.updateLive(func() {
-			w.aiAgents.applyDetected(gen, resolved)
+			if w.aiAgents.applyDetected(gen, resolved) {
+				w.aiOnAgentsResolved()
+			}
 		})
 	}()
 }

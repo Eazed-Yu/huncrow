@@ -311,6 +311,9 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 		w.opts.Updates.SetAutomaticChecks(s.UpdateAutoCheck)
 	}
 	if s.AIEnabled != old.AIEnabled || !reflect.DeepEqual(s.AIAgents, old.AIAgents) {
+		if !s.AIEnabled {
+			w.closeActiveAIChat()
+		}
 		w.aiAgents.pruneTestsForSettings(s.AIAgents)
 		w.detectAIAgents()
 	}

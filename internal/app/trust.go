@@ -145,6 +145,9 @@ func (w *Workbench) saveWorkspaceTrust(id gitx.WorkspaceIdentity) {
 			w.detectGit()
 			w.startIndex()
 			w.dropResults()
+			if w.aiOpen {
+				w.aiMaybeAutoConnect()
+			}
 		})
 	}()
 }
@@ -160,6 +163,7 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	w.revokedTrust[ws.Root()] = true
 	w.stopWorkspaceTrust()
 	w.stopLSP()
+	w.resetAIChatOnWorkspaceChange()
 	w.stopRepoDiscovery()
 	w.closeAllRepos()
 	for _, term := range slices.Clone(w.term.sessions) {

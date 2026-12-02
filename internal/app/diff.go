@@ -36,6 +36,8 @@ const (
 	diffStash
 	diffCompareFile
 	diffRevisionWorking
+	// diffInline compares two in-memory text snapshots (e.g. an AI tool diff).
+	diffInline
 )
 
 // diffPrefix starts the paths of diff tabs, which no file has.
@@ -56,6 +58,8 @@ type diffDoc struct {
 	fileStatus    byte
 	revisionLabel string
 	findRename    bool
+	inlineOld     string
+	inlineNew     string
 	repo          *repoState
 	repoGen       uint64
 	st            *editor.DiffState
@@ -122,6 +126,9 @@ func diffTabName(d *diffDoc) string {
 			return locales.GitComparisonDiffTitle(filepath.Base(d.file), gitLogShort(left), locales.GitLogWorkingTree())
 		}
 		return locales.GitComparisonDiffTitle(filepath.Base(d.file), left[:min(7, len(left))], right[:min(7, len(right))])
+	}
+	if d.mode == diffInline {
+		return locales.AiDiffTitle(filepath.Base(d.file))
 	}
 	return diffName(d.mode, d.file)
 }
@@ -212,6 +219,22 @@ func (w *Workbench) openCommitDiffFor(rs *repoState, detail gitx.CommitDetail, f
 	w.openDiffDoc(commitDiffPath(detail.Hash, file.Path), d)
 }
 
+// openInlineDiff shows an in-memory before/after diff for file in a read-only
+// diff tab without modifying existing Git or disk diff tabs.
+func (w *Workbench) openInlineDiff(file, oldText, newText string) {
+	if file == "" {
+		return
+	}
+	d := &diffDoc{
+		mode:      diffInline,
+		file:      file,
+		inlineOld: normalizeBufferText(oldText),
+		inlineNew: normalizeBufferText(newText),
+		goLine:    0,
+	}
+	w.openDiffDoc(diffPath(diffInline, file), d)
+}
+
 func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 	if t := w.tabForInGroup(path, w.activeGroup); t != nil {
 		if d.goLine >= 0 {
@@ -220,7 +243,10 @@ func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 		if d.repo != nil {
 			t.diff.repo, t.diff.repoGen = d.repo, d.repoGen
 		}
-		if t.diff.mode != d.mode {
+		if d.mode == diffInline {
+			t.diff.inlineOld, t.diff.inlineNew = d.inlineOld, d.inlineNew
+			w.loadDiff(t)
+		} else if t.diff.mode != d.mode {
 			w.switchDiff(t, d.mode)
 		}
 		w.activate(t.id, true)
@@ -284,6 +310,10 @@ func (w *Workbench) loadDiff(t *docTab) {
 	w.gen++
 	gen := w.gen
 	d.gen = gen
+	if d.mode == diffInline {
+		w.diffLoaded(t, diffSides{old: d.inlineOld, new: d.inlineNew}, nil)
+		return
+	}
 	d.loading = true
 	var buf *editor.Buffer
 	diskFile := document.File{Path: d.file, Workspace: w.ws}

@@ -42,6 +42,11 @@ func (w *Workbench) commands() map[string]func() {
 		"view.structure":        w.toggleStructure,
 		"view.ai":               w.toggleAI,
 		"ai.togglePanelSide":    w.toggleAIPanelSide,
+		"ai.send":               w.aiSendFromCommand,
+		"ai.newline":            w.aiInsertNewlineCommand,
+		"ai.cancel":             w.aiCancel,
+		"ai.newChat":            w.aiNewChat,
+		"ai.focusInput":         w.aiFocusInput,
 		"panel.left":            func() { w.leftOpen = !w.leftOpen },
 		"panel.bottom": func() {
 			w.bottomOpen = !w.bottomOpen

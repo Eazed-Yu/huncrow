@@ -182,8 +182,8 @@ func TestAIRailViewMenuAndDocking(t *testing.T) {
 	if !w.aiOpen || w.view != origView || w.leftOpen != origLeft {
 		t.Fatalf("after rail AI click: aiOpen=%v view=%v leftOpen=%v", w.aiOpen, w.view, w.leftOpen)
 	}
-	if _, ok := tt.Find(locales.AiPanelEmptyHint()); !ok {
-		t.Fatalf("missing AI empty hint %q", locales.AiPanelEmptyHint())
+	if _, ok := tt.Find(locales.AiNoFolderHint()); !ok {
+		t.Fatalf("missing AI no-folder hint %q", locales.AiNoFolderHint())
 	}
 
 	// Default right docking places AI panel to the right of the main editor region.

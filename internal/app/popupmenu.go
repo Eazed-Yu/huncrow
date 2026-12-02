@@ -21,6 +21,7 @@ type menuEntry struct {
 	Icon       *ui.SVG
 	Image      ui.ImageSource
 	Label      string
+	Subtitle   string
 	Shortcut   string
 	Note       string
 	InlineNote string
@@ -28,6 +29,7 @@ type menuEntry struct {
 	Tint       ui.Color
 	Disabled   bool
 	Checked    bool
+	Selected   bool
 	KeepOpen   bool
 	Dynamic    func() []menuEntry
 	Danger     bool
@@ -498,10 +500,17 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 		}
 	}
 	buildRow := func(c *ui.Context) ui.Element {
-		row := ui.ButtonBase(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Gap(theme.Space8).
+		row := ui.ButtonBase(c).Padding(0, theme.Space8).Gap(theme.Space8).
 			Radius(theme.RadiusS).Justify(ui.Start).Role(ui.RoleMenuItem).Label(e.Label).Disabled(e.Disabled)
+		if e.Subtitle != "" {
+			row.MinHeight(theme.MenuRowHeight).Padding(theme.Space4, theme.Space8)
+		} else {
+			row.Height(theme.MenuRowHeight)
+		}
 		if disabledTip != "" {
 			row.Description(disabledTip)
+		} else if e.Tooltip != "" {
+			row.Tooltip(e.Tooltip)
 		}
 		if !e.Disabled {
 			row.Cursor(ui.CursorPointer)
@@ -510,6 +519,9 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 		}
 		if e.Checked {
 			row.Role(ui.RoleMenuItemCheckBox).Checked(true)
+		}
+		if e.Selected {
+			row.Selected(true)
 		}
 		hovered := !e.Disabled && (row.Hovered() || rowHovered)
 		if hovered {
@@ -554,12 +566,19 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 			iconColor, labelColor, noteColor = p.Text3, p.Text3, p.Text3
 		case e.Danger:
 			iconColor, labelColor = p.Deleted, p.Deleted
+		case e.Selected:
+			iconColor, labelColor = p.AccentText, p.AccentText
 		default:
 			if e.Tint.A > 0 {
 				iconColor = e.Tint
 			}
 		}
-		if active {
+		switch {
+		case e.Selected && !e.Disabled && active:
+			row.Background(p.Hover.Over(p.Select))
+		case e.Selected && !e.Disabled:
+			row.Background(p.Select)
+		case active:
 			row.Background(p.Hover)
 		}
 
@@ -575,7 +594,14 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 					}
 				})
 			}
-			ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
+			if e.Subtitle != "" {
+				ui.Column(c).MinWidth(0).Shrink(1).Gap(theme.Space1).AlignItems(ui.Start).Children(func() {
+					ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0)
+					ui.Text(c, e.Subtitle).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0)
+				})
+			} else {
+				ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
+			}
 			if e.InlineNote != "" {
 				ui.Text(c, e.InlineNote).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0).Shrink(1)
 			}

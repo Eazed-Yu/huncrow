@@ -28,6 +28,7 @@ type platformKeys [3][]string
 const (
 	editorFocus     = "editorFocus"
 	gitChangesFocus = "gitChangesFocus"
+	aiInputFocus    = "aiInputFocus"
 )
 
 var actionDefaults = [...]struct {
@@ -147,6 +148,11 @@ var actionDefaults = [...]struct {
 
 	{"view.ai", platformKeys{{"ctrl+alt+i"}, {"ctrl+alt+i"}}, platformKeys{{"mod+8"}, {"alt+8"}}, "", true},
 	{"ai.togglePanelSide", platformKeys{}, platformKeys{}, "", false},
+	{"ai.send", platformKeys{{"enter"}, {"enter"}}, platformKeys{{"enter"}, {"enter"}}, aiInputFocus, false},
+	{"ai.newline", platformKeys{{"shift+enter"}, {"shift+enter"}}, platformKeys{{"shift+enter"}, {"shift+enter"}}, aiInputFocus, false},
+	{"ai.cancel", platformKeys{{"escape"}, {"escape"}}, platformKeys{{"escape"}, {"escape"}}, aiInputFocus, false},
+	{"ai.newChat", platformKeys{}, platformKeys{}, "", false},
+	{"ai.focusInput", platformKeys{}, platformKeys{}, "", false},
 
 	{"onboarding.show", platformKeys{}, platformKeys{}, "", false},
 	{"import.vscode", platformKeys{}, platformKeys{}, "", false},

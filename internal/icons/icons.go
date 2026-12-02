@@ -182,3 +182,18 @@ var (
 	KindConstant  = load("hash")
 	KindText      = load("text-align-start")
 )
+
+// AI chat.
+var (
+	NewChat   = load("square-pen")
+	Send      = load("arrow-up")
+	Stop      = load("square")
+	ArrowDown = load("arrow-down")
+	Attach    = load("paperclip")
+	Options   = load("sliders-horizontal")
+	Brain     = load("brain")
+	Move      = load("move")
+	Globe     = load("globe")
+	Wrench    = load("wrench")
+	Circle    = load("circle")
+)

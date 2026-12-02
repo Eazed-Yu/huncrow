@@ -23995,3 +23995,1085 @@ func GitRepoUnpin() string { return In(i18n.Locale()).GitRepoUnpin() }
 func (msgs Messages) GitRepoUnpin() string {
 	return Catalog.Format(msgs.locale, "gitRepoUnpin", nil)
 }
+
+// ActionAISend says "AI: Send Message"
+// in the language the app shows.
+//
+// Keymap action name for sending the current AI chat message.
+func ActionAISend() string { return In(i18n.Locale()).ActionAISend() }
+
+// ActionAISend says "AI: Send Message"
+// in the language of msgs.
+//
+// Keymap action name for sending the current AI chat message.
+func (msgs Messages) ActionAISend() string {
+	return Catalog.Format(msgs.locale, "actionAISend", nil)
+}
+
+// ActionAINewline says "AI: Insert Newline"
+// in the language the app shows.
+//
+// Keymap action name for inserting a newline in the AI chat input.
+func ActionAINewline() string { return In(i18n.Locale()).ActionAINewline() }
+
+// ActionAINewline says "AI: Insert Newline"
+// in the language of msgs.
+//
+// Keymap action name for inserting a newline in the AI chat input.
+func (msgs Messages) ActionAINewline() string {
+	return Catalog.Format(msgs.locale, "actionAINewline", nil)
+}
+
+// ActionAINewChat says "AI: New Chat"
+// in the language the app shows.
+//
+// Command and button name for starting a new AI conversation.
+func ActionAINewChat() string { return In(i18n.Locale()).ActionAINewChat() }
+
+// ActionAINewChat says "AI: New Chat"
+// in the language of msgs.
+//
+// Command and button name for starting a new AI conversation.
+func (msgs Messages) ActionAINewChat() string {
+	return Catalog.Format(msgs.locale, "actionAINewChat", nil)
+}
+
+// ActionAICancel says "AI: Stop Response"
+// in the language the app shows.
+//
+// Keymap action name for stopping the active AI response.
+func ActionAICancel() string { return In(i18n.Locale()).ActionAICancel() }
+
+// ActionAICancel says "AI: Stop Response"
+// in the language of msgs.
+//
+// Keymap action name for stopping the active AI response.
+func (msgs Messages) ActionAICancel() string {
+	return Catalog.Format(msgs.locale, "actionAICancel", nil)
+}
+
+// ActionAIFocusInput says "AI: Focus Chat Input"
+// in the language the app shows.
+//
+// Command name for opening the AI panel and focusing its chat input.
+func ActionAIFocusInput() string { return In(i18n.Locale()).ActionAIFocusInput() }
+
+// ActionAIFocusInput says "AI: Focus Chat Input"
+// in the language of msgs.
+//
+// Command name for opening the AI panel and focusing its chat input.
+func (msgs Messages) ActionAIFocusInput() string {
+	return Catalog.Format(msgs.locale, "actionAIFocusInput", nil)
+}
+
+// AiNewChat says "New Chat"
+// in the language the app shows.
+//
+// Short button and menu item label for starting a new AI conversation.
+func AiNewChat() string { return In(i18n.Locale()).AiNewChat() }
+
+// AiNewChat says "New Chat"
+// in the language of msgs.
+//
+// Short button and menu item label for starting a new AI conversation.
+func (msgs Messages) AiNewChat() string {
+	return Catalog.Format(msgs.locale, "aiNewChat", nil)
+}
+
+// AiSelectAgent says "Select Agent"
+// in the language the app shows.
+//
+// Accessible label and tooltip for the AI agent selector dropdown in the
+// panel header.
+func AiSelectAgent() string { return In(i18n.Locale()).AiSelectAgent() }
+
+// AiSelectAgent says "Select Agent"
+// in the language of msgs.
+//
+// Accessible label and tooltip for the AI agent selector dropdown in the
+// panel header.
+func (msgs Messages) AiSelectAgent() string {
+	return Catalog.Format(msgs.locale, "aiSelectAgent", nil)
+}
+
+// AiManageAgents says "Manage Agents…"
+// in the language the app shows.
+//
+// Menu item at the bottom of the AI agent dropdown that opens AI settings.
+func AiManageAgents() string { return In(i18n.Locale()).AiManageAgents() }
+
+// AiManageAgents says "Manage Agents…"
+// in the language of msgs.
+//
+// Menu item at the bottom of the AI agent dropdown that opens AI settings.
+func (msgs Messages) AiManageAgents() string {
+	return Catalog.Format(msgs.locale, "aiManageAgents", nil)
+}
+
+// AiNoReadyAgents says "No agents ready"
+// in the language the app shows.
+//
+// Disabled menu row shown when no AI agents are ready to use.
+func AiNoReadyAgents() string { return In(i18n.Locale()).AiNoReadyAgents() }
+
+// AiNoReadyAgents says "No agents ready"
+// in the language of msgs.
+//
+// Disabled menu row shown when no AI agents are ready to use.
+func (msgs Messages) AiNoReadyAgents() string {
+	return Catalog.Format(msgs.locale, "aiNoReadyAgents", nil)
+}
+
+// AiNoFolderTitle says "No Folder Open"
+// in the language the app shows.
+//
+// Heading shown in the AI panel when no workspace folder is open.
+func AiNoFolderTitle() string { return In(i18n.Locale()).AiNoFolderTitle() }
+
+// AiNoFolderTitle says "No Folder Open"
+// in the language of msgs.
+//
+// Heading shown in the AI panel when no workspace folder is open.
+func (msgs Messages) AiNoFolderTitle() string {
+	return Catalog.Format(msgs.locale, "aiNoFolderTitle", nil)
+}
+
+// AiNoFolderHint says "Open a folder to chat with AI."
+// in the language the app shows.
+//
+// Hint shown in the AI panel when no workspace folder is open.
+func AiNoFolderHint() string { return In(i18n.Locale()).AiNoFolderHint() }
+
+// AiNoFolderHint says "Open a folder to chat with AI."
+// in the language of msgs.
+//
+// Hint shown in the AI panel when no workspace folder is open.
+func (msgs Messages) AiNoFolderHint() string {
+	return Catalog.Format(msgs.locale, "aiNoFolderHint", nil)
+}
+
+// AiUntrustedTitle says "Restricted Mode"
+// in the language the app shows.
+//
+// Heading shown in the AI panel when the open workspace is not trusted.
+func AiUntrustedTitle() string { return In(i18n.Locale()).AiUntrustedTitle() }
+
+// AiUntrustedTitle says "Restricted Mode"
+// in the language of msgs.
+//
+// Heading shown in the AI panel when the open workspace is not trusted.
+func (msgs Messages) AiUntrustedTitle() string {
+	return Catalog.Format(msgs.locale, "aiUntrustedTitle", nil)
+}
+
+// AiUntrustedHint says "Trust this folder to use AI Assistant."
+// in the language the app shows.
+//
+// Hint shown in the AI panel when the open workspace is not trusted.
+func AiUntrustedHint() string { return In(i18n.Locale()).AiUntrustedHint() }
+
+// AiUntrustedHint says "Trust this folder to use AI Assistant."
+// in the language of msgs.
+//
+// Hint shown in the AI panel when the open workspace is not trusted.
+func (msgs Messages) AiUntrustedHint() string {
+	return Catalog.Format(msgs.locale, "aiUntrustedHint", nil)
+}
+
+// AiManageTrust says "Manage"
+// in the language the app shows.
+//
+// Button label in the AI panel restricted mode prompt that opens workspace
+// trust management.
+func AiManageTrust() string { return In(i18n.Locale()).AiManageTrust() }
+
+// AiManageTrust says "Manage"
+// in the language of msgs.
+//
+// Button label in the AI panel restricted mode prompt that opens workspace
+// trust management.
+func (msgs Messages) AiManageTrust() string {
+	return Catalog.Format(msgs.locale, "aiManageTrust", nil)
+}
+
+// AiDetectingAgents says "Detecting agents…"
+// in the language the app shows.
+//
+// Status message shown while detecting available local AI agents.
+func AiDetectingAgents() string { return In(i18n.Locale()).AiDetectingAgents() }
+
+// AiDetectingAgents says "Detecting agents…"
+// in the language of msgs.
+//
+// Status message shown while detecting available local AI agents.
+func (msgs Messages) AiDetectingAgents() string {
+	return Catalog.Format(msgs.locale, "aiDetectingAgents", nil)
+}
+
+// AiNoAgentTitle says "No Available Agents"
+// in the language the app shows.
+//
+// Heading shown in the AI panel when no ready AI agents were detected.
+func AiNoAgentTitle() string { return In(i18n.Locale()).AiNoAgentTitle() }
+
+// AiNoAgentTitle says "No Available Agents"
+// in the language of msgs.
+//
+// Heading shown in the AI panel when no ready AI agents were detected.
+func (msgs Messages) AiNoAgentTitle() string {
+	return Catalog.Format(msgs.locale, "aiNoAgentTitle", nil)
+}
+
+// AiNoAgentHint says "Install or configure an ACP coding agent in AI Settings."
+// in the language the app shows.
+//
+// Hint shown in the AI panel when no ready AI agents were detected.
+func AiNoAgentHint() string { return In(i18n.Locale()).AiNoAgentHint() }
+
+// AiNoAgentHint says "Install or configure an ACP coding agent in AI Settings."
+// in the language of msgs.
+//
+// Hint shown in the AI panel when no ready AI agents were detected.
+func (msgs Messages) AiNoAgentHint() string {
+	return Catalog.Format(msgs.locale, "aiNoAgentHint", nil)
+}
+
+// AiConnecting says "Connecting to {agent}…"
+// in the language the app shows.
+//
+// Status line shown while connecting to an AI agent.
+func AiConnecting(agent string) string { return In(i18n.Locale()).AiConnecting(agent) }
+
+// AiConnecting says "Connecting to {agent}…"
+// in the language of msgs.
+//
+// Status line shown while connecting to an AI agent.
+func (msgs Messages) AiConnecting(agent string) string {
+	return Catalog.Format(msgs.locale, "aiConnecting", map[string]any{"agent": agent})
+}
+
+// AiDisconnected says "Agent disconnected"
+// in the language the app shows.
+//
+// Status message shown when the AI agent process exits unexpectedly or
+// disconnects.
+func AiDisconnected() string { return In(i18n.Locale()).AiDisconnected() }
+
+// AiDisconnected says "Agent disconnected"
+// in the language of msgs.
+//
+// Status message shown when the AI agent process exits unexpectedly or
+// disconnects.
+func (msgs Messages) AiDisconnected() string {
+	return Catalog.Format(msgs.locale, "aiDisconnected", nil)
+}
+
+// AiReconnect says "Reconnect"
+// in the language the app shows.
+//
+// Button label to reconnect to a disconnected AI chat session.
+func AiReconnect() string { return In(i18n.Locale()).AiReconnect() }
+
+// AiReconnect says "Reconnect"
+// in the language of msgs.
+//
+// Button label to reconnect to a disconnected AI chat session.
+func (msgs Messages) AiReconnect() string {
+	return Catalog.Format(msgs.locale, "aiReconnect", nil)
+}
+
+// AiAuthRequiredTitle says "Sign in to {agent}"
+// in the language the app shows.
+//
+// Heading on the authentication card when an AI agent requires login.
+func AiAuthRequiredTitle(agent string) string { return In(i18n.Locale()).AiAuthRequiredTitle(agent) }
+
+// AiAuthRequiredTitle says "Sign in to {agent}"
+// in the language of msgs.
+//
+// Heading on the authentication card when an AI agent requires login.
+func (msgs Messages) AiAuthRequiredTitle(agent string) string {
+	return Catalog.Format(msgs.locale, "aiAuthRequiredTitle", map[string]any{"agent": agent})
+}
+
+// AiAuthRequiredHint says "This agent requires authentication before starting a chat."
+// in the language the app shows.
+//
+// Description on the authentication card when an AI agent requires login.
+func AiAuthRequiredHint() string { return In(i18n.Locale()).AiAuthRequiredHint() }
+
+// AiAuthRequiredHint says "This agent requires authentication before starting a chat."
+// in the language of msgs.
+//
+// Description on the authentication card when an AI agent requires login.
+func (msgs Messages) AiAuthRequiredHint() string {
+	return Catalog.Format(msgs.locale, "aiAuthRequiredHint", nil)
+}
+
+// AiAuthInTerminal says "Sign In in Terminal"
+// in the language the app shows.
+//
+// Button label for launching a terminal authentication method.
+func AiAuthInTerminal() string { return In(i18n.Locale()).AiAuthInTerminal() }
+
+// AiAuthInTerminal says "Sign In in Terminal"
+// in the language of msgs.
+//
+// Button label for launching a terminal authentication method.
+func (msgs Messages) AiAuthInTerminal() string {
+	return Catalog.Format(msgs.locale, "aiAuthInTerminal", nil)
+}
+
+// AiAuthSignIn says "Sign In"
+// in the language the app shows.
+//
+// Default button label for an agent-managed authentication method.
+func AiAuthSignIn() string { return In(i18n.Locale()).AiAuthSignIn() }
+
+// AiAuthSignIn says "Sign In"
+// in the language of msgs.
+//
+// Default button label for an agent-managed authentication method.
+func (msgs Messages) AiAuthSignIn() string {
+	return Catalog.Format(msgs.locale, "aiAuthSignIn", nil)
+}
+
+// AiAuthAuthenticating says "Signing in…"
+// in the language the app shows.
+//
+// Status label while an agent-managed sign-in request is running.
+func AiAuthAuthenticating() string { return In(i18n.Locale()).AiAuthAuthenticating() }
+
+// AiAuthAuthenticating says "Signing in…"
+// in the language of msgs.
+//
+// Status label while an agent-managed sign-in request is running.
+func (msgs Messages) AiAuthAuthenticating() string {
+	return Catalog.Format(msgs.locale, "aiAuthAuthenticating", nil)
+}
+
+// AiAuthFailed says "Authentication failed: {error}"
+// in the language the app shows.
+//
+// Error message shown when AI agent authentication fails.
+func AiAuthFailed(error string) string { return In(i18n.Locale()).AiAuthFailed(error) }
+
+// AiAuthFailed says "Authentication failed: {error}"
+// in the language of msgs.
+//
+// Error message shown when AI agent authentication fails.
+func (msgs Messages) AiAuthFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiAuthFailed", map[string]any{"error": error})
+}
+
+// AiAuthTerminalStarted says "Login command opened in terminal. Click Retry after signing in."
+// in the language the app shows.
+//
+// Notice shown after opening a terminal login flow for an AI agent.
+func AiAuthTerminalStarted() string { return In(i18n.Locale()).AiAuthTerminalStarted() }
+
+// AiAuthTerminalStarted says "Login command opened in terminal. Click Retry after signing in."
+// in the language of msgs.
+//
+// Notice shown after opening a terminal login flow for an AI agent.
+func (msgs Messages) AiAuthTerminalStarted() string {
+	return Catalog.Format(msgs.locale, "aiAuthTerminalStarted", nil)
+}
+
+// AiEmptyChatHint says "Ask {agent} anything. {newline} for a new line."
+// in the language the app shows.
+//
+// Hint shown in an empty AI chat telling the user which agent is active and
+// the newline shortcut.
+func AiEmptyChatHint(agent string, newline string) string {
+	return In(i18n.Locale()).AiEmptyChatHint(agent, newline)
+}
+
+// AiEmptyChatHint says "Ask {agent} anything. {newline} for a new line."
+// in the language of msgs.
+//
+// Hint shown in an empty AI chat telling the user which agent is active and
+// the newline shortcut.
+func (msgs Messages) AiEmptyChatHint(agent string, newline string) string {
+	return Catalog.Format(msgs.locale, "aiEmptyChatHint", map[string]any{"agent": agent, "newline": newline})
+}
+
+// AiEmptyChatHintPlain says "Ask {agent} anything."
+// in the language the app shows.
+//
+// Hint shown in an empty AI chat when no newline shortcut is bound.
+func AiEmptyChatHintPlain(agent string) string { return In(i18n.Locale()).AiEmptyChatHintPlain(agent) }
+
+// AiEmptyChatHintPlain says "Ask {agent} anything."
+// in the language of msgs.
+//
+// Hint shown in an empty AI chat when no newline shortcut is bound.
+func (msgs Messages) AiEmptyChatHintPlain(agent string) string {
+	return Catalog.Format(msgs.locale, "aiEmptyChatHintPlain", map[string]any{"agent": agent})
+}
+
+// AiInputPlaceholder says "Ask {agent}…"
+// in the language the app shows.
+//
+// Placeholder text inside the AI chat message input.
+func AiInputPlaceholder(agent string) string { return In(i18n.Locale()).AiInputPlaceholder(agent) }
+
+// AiInputPlaceholder says "Ask {agent}…"
+// in the language of msgs.
+//
+// Placeholder text inside the AI chat message input.
+func (msgs Messages) AiInputPlaceholder(agent string) string {
+	return Catalog.Format(msgs.locale, "aiInputPlaceholder", map[string]any{"agent": agent})
+}
+
+// AiInputLabel says "AI chat message"
+// in the language the app shows.
+//
+// Accessible label for the AI chat multiline text input.
+func AiInputLabel() string { return In(i18n.Locale()).AiInputLabel() }
+
+// AiInputLabel says "AI chat message"
+// in the language of msgs.
+//
+// Accessible label for the AI chat multiline text input.
+func (msgs Messages) AiInputLabel() string {
+	return Catalog.Format(msgs.locale, "aiInputLabel", nil)
+}
+
+// AiThoughtRunning says "Thinking…"
+// in the language the app shows.
+//
+// Collapsible header label for an in-progress AI thought block.
+func AiThoughtRunning() string { return In(i18n.Locale()).AiThoughtRunning() }
+
+// AiThoughtRunning says "Thinking…"
+// in the language of msgs.
+//
+// Collapsible header label for an in-progress AI thought block.
+func (msgs Messages) AiThoughtRunning() string {
+	return Catalog.Format(msgs.locale, "aiThoughtRunning", nil)
+}
+
+// AiThoughtDone says "Thinking process"
+// in the language the app shows.
+//
+// Collapsible header label for a completed AI thought block.
+func AiThoughtDone() string { return In(i18n.Locale()).AiThoughtDone() }
+
+// AiThoughtDone says "Thinking process"
+// in the language of msgs.
+//
+// Collapsible header label for a completed AI thought block.
+func (msgs Messages) AiThoughtDone() string {
+	return Catalog.Format(msgs.locale, "aiThoughtDone", nil)
+}
+
+// AiPlanTitle says "Plan"
+// in the language the app shows.
+//
+// Header label for the AI agent's task plan section.
+func AiPlanTitle() string { return In(i18n.Locale()).AiPlanTitle() }
+
+// AiPlanTitle says "Plan"
+// in the language of msgs.
+//
+// Header label for the AI agent's task plan section.
+func (msgs Messages) AiPlanTitle() string {
+	return Catalog.Format(msgs.locale, "aiPlanTitle", nil)
+}
+
+// AiPlanProgress says "Plan ({done}/{total})"
+// in the language the app shows.
+//
+// Header label showing completed and total entries in the AI agent's plan.
+func AiPlanProgress(done int, total int) string { return In(i18n.Locale()).AiPlanProgress(done, total) }
+
+// AiPlanProgress says "Plan ({done}/{total})"
+// in the language of msgs.
+//
+// Header label showing completed and total entries in the AI agent's plan.
+func (msgs Messages) AiPlanProgress(done int, total int) string {
+	return Catalog.Format(msgs.locale, "aiPlanProgress", map[string]any{"done": done, "total": total})
+}
+
+// AiToolPending says "Pending"
+// in the language the app shows.
+//
+// Status label for a pending AI tool call.
+func AiToolPending() string { return In(i18n.Locale()).AiToolPending() }
+
+// AiToolPending says "Pending"
+// in the language of msgs.
+//
+// Status label for a pending AI tool call.
+func (msgs Messages) AiToolPending() string {
+	return Catalog.Format(msgs.locale, "aiToolPending", nil)
+}
+
+// AiToolRunning says "Running"
+// in the language the app shows.
+//
+// Status label for an in-progress AI tool call.
+func AiToolRunning() string { return In(i18n.Locale()).AiToolRunning() }
+
+// AiToolRunning says "Running"
+// in the language of msgs.
+//
+// Status label for an in-progress AI tool call.
+func (msgs Messages) AiToolRunning() string {
+	return Catalog.Format(msgs.locale, "aiToolRunning", nil)
+}
+
+// AiToolCompleted says "Completed"
+// in the language the app shows.
+//
+// Status label for a completed AI tool call.
+func AiToolCompleted() string { return In(i18n.Locale()).AiToolCompleted() }
+
+// AiToolCompleted says "Completed"
+// in the language of msgs.
+//
+// Status label for a completed AI tool call.
+func (msgs Messages) AiToolCompleted() string {
+	return Catalog.Format(msgs.locale, "aiToolCompleted", nil)
+}
+
+// AiToolFailed says "Failed"
+// in the language the app shows.
+//
+// Status label for a failed AI tool call.
+func AiToolFailed() string { return In(i18n.Locale()).AiToolFailed() }
+
+// AiToolFailed says "Failed"
+// in the language of msgs.
+//
+// Status label for a failed AI tool call.
+func (msgs Messages) AiToolFailed() string {
+	return Catalog.Format(msgs.locale, "aiToolFailed", nil)
+}
+
+// AiToolDefaultTitle says "Tool Call"
+// in the language the app shows.
+//
+// Fallback title for an AI tool call without a title.
+func AiToolDefaultTitle() string { return In(i18n.Locale()).AiToolDefaultTitle() }
+
+// AiToolDefaultTitle says "Tool Call"
+// in the language of msgs.
+//
+// Fallback title for an AI tool call without a title.
+func (msgs Messages) AiToolDefaultTitle() string {
+	return Catalog.Format(msgs.locale, "aiToolDefaultTitle", nil)
+}
+
+// AiToolKindRead says "Read"
+// in the language the app shows.
+//
+// Fallback label for a read tool call.
+func AiToolKindRead() string { return In(i18n.Locale()).AiToolKindRead() }
+
+// AiToolKindRead says "Read"
+// in the language of msgs.
+//
+// Fallback label for a read tool call.
+func (msgs Messages) AiToolKindRead() string {
+	return Catalog.Format(msgs.locale, "aiToolKindRead", nil)
+}
+
+// AiToolKindEdit says "Edit"
+// in the language the app shows.
+//
+// Fallback label for an edit tool call.
+func AiToolKindEdit() string { return In(i18n.Locale()).AiToolKindEdit() }
+
+// AiToolKindEdit says "Edit"
+// in the language of msgs.
+//
+// Fallback label for an edit tool call.
+func (msgs Messages) AiToolKindEdit() string {
+	return Catalog.Format(msgs.locale, "aiToolKindEdit", nil)
+}
+
+// AiToolKindDelete says "Delete"
+// in the language the app shows.
+//
+// Fallback label for a delete tool call.
+func AiToolKindDelete() string { return In(i18n.Locale()).AiToolKindDelete() }
+
+// AiToolKindDelete says "Delete"
+// in the language of msgs.
+//
+// Fallback label for a delete tool call.
+func (msgs Messages) AiToolKindDelete() string {
+	return Catalog.Format(msgs.locale, "aiToolKindDelete", nil)
+}
+
+// AiToolKindMove says "Move"
+// in the language the app shows.
+//
+// Fallback label for a move tool call.
+func AiToolKindMove() string { return In(i18n.Locale()).AiToolKindMove() }
+
+// AiToolKindMove says "Move"
+// in the language of msgs.
+//
+// Fallback label for a move tool call.
+func (msgs Messages) AiToolKindMove() string {
+	return Catalog.Format(msgs.locale, "aiToolKindMove", nil)
+}
+
+// AiToolKindSearch says "Search"
+// in the language the app shows.
+//
+// Fallback label for a search tool call.
+func AiToolKindSearch() string { return In(i18n.Locale()).AiToolKindSearch() }
+
+// AiToolKindSearch says "Search"
+// in the language of msgs.
+//
+// Fallback label for a search tool call.
+func (msgs Messages) AiToolKindSearch() string {
+	return Catalog.Format(msgs.locale, "aiToolKindSearch", nil)
+}
+
+// AiToolKindExecute says "Execute"
+// in the language the app shows.
+//
+// Fallback label for an execute tool call.
+func AiToolKindExecute() string { return In(i18n.Locale()).AiToolKindExecute() }
+
+// AiToolKindExecute says "Execute"
+// in the language of msgs.
+//
+// Fallback label for an execute tool call.
+func (msgs Messages) AiToolKindExecute() string {
+	return Catalog.Format(msgs.locale, "aiToolKindExecute", nil)
+}
+
+// AiToolKindThink says "Think"
+// in the language the app shows.
+//
+// Fallback label for a think tool call.
+func AiToolKindThink() string { return In(i18n.Locale()).AiToolKindThink() }
+
+// AiToolKindThink says "Think"
+// in the language of msgs.
+//
+// Fallback label for a think tool call.
+func (msgs Messages) AiToolKindThink() string {
+	return Catalog.Format(msgs.locale, "aiToolKindThink", nil)
+}
+
+// AiToolKindFetch says "Fetch"
+// in the language the app shows.
+//
+// Fallback label for a fetch tool call.
+func AiToolKindFetch() string { return In(i18n.Locale()).AiToolKindFetch() }
+
+// AiToolKindFetch says "Fetch"
+// in the language of msgs.
+//
+// Fallback label for a fetch tool call.
+func (msgs Messages) AiToolKindFetch() string {
+	return Catalog.Format(msgs.locale, "aiToolKindFetch", nil)
+}
+
+// AiViewDiffInEditor says "View Diff in Editor"
+// in the language the app shows.
+//
+// Tooltip and accessible label for opening a tool call diff in the editor
+// diff viewer.
+func AiViewDiffInEditor() string { return In(i18n.Locale()).AiViewDiffInEditor() }
+
+// AiViewDiffInEditor says "View Diff in Editor"
+// in the language of msgs.
+//
+// Tooltip and accessible label for opening a tool call diff in the editor
+// diff viewer.
+func (msgs Messages) AiViewDiffInEditor() string {
+	return Catalog.Format(msgs.locale, "aiViewDiffInEditor", nil)
+}
+
+// AiDiffTitle says "{name} (AI Changes)"
+// in the language the app shows.
+//
+// Tab title for an inline AI tool diff opened in the editor.
+func AiDiffTitle(name string) string { return In(i18n.Locale()).AiDiffTitle(name) }
+
+// AiDiffTitle says "{name} (AI Changes)"
+// in the language of msgs.
+//
+// Tab title for an inline AI tool diff opened in the editor.
+func (msgs Messages) AiDiffTitle(name string) string {
+	return Catalog.Format(msgs.locale, "aiDiffTitle", map[string]any{"name": name})
+}
+
+// AiToolTerminalRef says "Terminal: {id}"
+// in the language the app shows.
+//
+// Label shown for a terminal content item inside an AI tool call card.
+func AiToolTerminalRef(id string) string { return In(i18n.Locale()).AiToolTerminalRef(id) }
+
+// AiToolTerminalRef says "Terminal: {id}"
+// in the language of msgs.
+//
+// Label shown for a terminal content item inside an AI tool call card.
+func (msgs Messages) AiToolTerminalRef(id string) string {
+	return Catalog.Format(msgs.locale, "aiToolTerminalRef", map[string]any{"id": id})
+}
+
+// AiPermissionTitle says "Permission Required"
+// in the language the app shows.
+//
+// Heading of an AI tool permission confirmation card.
+func AiPermissionTitle() string { return In(i18n.Locale()).AiPermissionTitle() }
+
+// AiPermissionTitle says "Permission Required"
+// in the language of msgs.
+//
+// Heading of an AI tool permission confirmation card.
+func (msgs Messages) AiPermissionTitle() string {
+	return Catalog.Format(msgs.locale, "aiPermissionTitle", nil)
+}
+
+// AiPermissionHint says "The agent requests permission to continue."
+// in the language the app shows.
+//
+// Default prompt text in an AI tool permission confirmation card.
+func AiPermissionHint() string { return In(i18n.Locale()).AiPermissionHint() }
+
+// AiPermissionHint says "The agent requests permission to continue."
+// in the language of msgs.
+//
+// Default prompt text in an AI tool permission confirmation card.
+func (msgs Messages) AiPermissionHint() string {
+	return Catalog.Format(msgs.locale, "aiPermissionHint", nil)
+}
+
+// AiPendingPermissions says "{count, plural, one {# pending permission} other {# pending permissions}}"
+// in the language the app shows.
+//
+// Accessible description of the pending permission badge on the AI rail
+// button.
+func AiPendingPermissions(count int) string { return In(i18n.Locale()).AiPendingPermissions(count) }
+
+// AiPendingPermissions says "{count, plural, one {# pending permission} other {# pending permissions}}"
+// in the language of msgs.
+//
+// Accessible description of the pending permission badge on the AI rail
+// button.
+func (msgs Messages) AiPendingPermissions(count int) string {
+	return Catalog.Format(msgs.locale, "aiPendingPermissions", map[string]any{"count": count})
+}
+
+// AiPendingPermissionsTooltip says "{count, plural, one {# action waiting for confirmation} other {# actions waiting for confirmation}}"
+// in the language the app shows.
+//
+// Tooltip on the AI rail button when the panel is closed and permission
+// requests are pending.
+func AiPendingPermissionsTooltip(count int) string {
+	return In(i18n.Locale()).AiPendingPermissionsTooltip(count)
+}
+
+// AiPendingPermissionsTooltip says "{count, plural, one {# action waiting for confirmation} other {# actions waiting for confirmation}}"
+// in the language of msgs.
+//
+// Tooltip on the AI rail button when the panel is closed and permission
+// requests are pending.
+func (msgs Messages) AiPendingPermissionsTooltip(count int) string {
+	return Catalog.Format(msgs.locale, "aiPendingPermissionsTooltip", map[string]any{"count": count})
+}
+
+// AiScrollToBottom says "Scroll to Bottom"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the floating button that jumps to the
+// bottom of the AI chat.
+func AiScrollToBottom() string { return In(i18n.Locale()).AiScrollToBottom() }
+
+// AiScrollToBottom says "Scroll to Bottom"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the floating button that jumps to the
+// bottom of the AI chat.
+func (msgs Messages) AiScrollToBottom() string {
+	return Catalog.Format(msgs.locale, "aiScrollToBottom", nil)
+}
+
+// AiFileReadOnly says "File is read-only"
+// in the language the app shows.
+//
+// Error message returned when an AI agent tries to edit a read-only open
+// buffer.
+func AiFileReadOnly() string { return In(i18n.Locale()).AiFileReadOnly() }
+
+// AiFileReadOnly says "File is read-only"
+// in the language of msgs.
+//
+// Error message returned when an AI agent tries to edit a read-only open
+// buffer.
+func (msgs Messages) AiFileReadOnly() string {
+	return Catalog.Format(msgs.locale, "aiFileReadOnly", nil)
+}
+
+// AiPromptFailed says "Request failed: {error}"
+// in the language the app shows.
+//
+// Toast shown when an AI prompt turn fails.
+func AiPromptFailed(error string) string { return In(i18n.Locale()).AiPromptFailed(error) }
+
+// AiPromptFailed says "Request failed: {error}"
+// in the language of msgs.
+//
+// Toast shown when an AI prompt turn fails.
+func (msgs Messages) AiPromptFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiPromptFailed", map[string]any{"error": error})
+}
+
+// AiAddCurrentFile says "Add Current File"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the button adding the active editor file
+// to AI chat references.
+func AiAddCurrentFile() string { return In(i18n.Locale()).AiAddCurrentFile() }
+
+// AiAddCurrentFile says "Add Current File"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the button adding the active editor file
+// to AI chat references.
+func (msgs Messages) AiAddCurrentFile() string {
+	return Catalog.Format(msgs.locale, "aiAddCurrentFile", nil)
+}
+
+// AiAddCurrentSelection says "Add Current Selection"
+// in the language the app shows.
+//
+// Tooltip and accessible label for the button adding the active editor
+// selection to AI chat references.
+func AiAddCurrentSelection() string { return In(i18n.Locale()).AiAddCurrentSelection() }
+
+// AiAddCurrentSelection says "Add Current Selection"
+// in the language of msgs.
+//
+// Tooltip and accessible label for the button adding the active editor
+// selection to AI chat references.
+func (msgs Messages) AiAddCurrentSelection() string {
+	return Catalog.Format(msgs.locale, "aiAddCurrentSelection", nil)
+}
+
+// AiRemoveRef says "Remove {label}"
+// in the language the app shows.
+//
+// Accessible label and tooltip for removing a reference chip from the AI
+// composer.
+func AiRemoveRef(label string) string { return In(i18n.Locale()).AiRemoveRef(label) }
+
+// AiRemoveRef says "Remove {label}"
+// in the language of msgs.
+//
+// Accessible label and tooltip for removing a reference chip from the AI
+// composer.
+func (msgs Messages) AiRemoveRef(label string) string {
+	return Catalog.Format(msgs.locale, "aiRemoveRef", map[string]any{"label": label})
+}
+
+// AiSendButton says "Send"
+// in the language the app shows.
+//
+// Accessible label and tooltip for the AI chat send button.
+func AiSendButton() string { return In(i18n.Locale()).AiSendButton() }
+
+// AiSendButton says "Send"
+// in the language of msgs.
+//
+// Accessible label and tooltip for the AI chat send button.
+func (msgs Messages) AiSendButton() string {
+	return Catalog.Format(msgs.locale, "aiSendButton", nil)
+}
+
+// AiStopButton says "Stop"
+// in the language the app shows.
+//
+// Accessible label and tooltip for the AI chat stop button while a response
+// is running.
+func AiStopButton() string { return In(i18n.Locale()).AiStopButton() }
+
+// AiStopButton says "Stop"
+// in the language of msgs.
+//
+// Accessible label and tooltip for the AI chat stop button while a response
+// is running.
+func (msgs Messages) AiStopButton() string {
+	return Catalog.Format(msgs.locale, "aiStopButton", nil)
+}
+
+// AiOptionModel says "Model"
+// in the language the app shows.
+//
+// Accessible label for the AI model selector dropdown.
+func AiOptionModel() string { return In(i18n.Locale()).AiOptionModel() }
+
+// AiOptionModel says "Model"
+// in the language of msgs.
+//
+// Accessible label for the AI model selector dropdown.
+func (msgs Messages) AiOptionModel() string {
+	return Catalog.Format(msgs.locale, "aiOptionModel", nil)
+}
+
+// AiOptionThoughtLevel says "Reasoning"
+// in the language the app shows.
+//
+// Accessible label for the AI thought level selector dropdown.
+func AiOptionThoughtLevel() string { return In(i18n.Locale()).AiOptionThoughtLevel() }
+
+// AiOptionThoughtLevel says "Reasoning"
+// in the language of msgs.
+//
+// Accessible label for the AI thought level selector dropdown.
+func (msgs Messages) AiOptionThoughtLevel() string {
+	return Catalog.Format(msgs.locale, "aiOptionThoughtLevel", nil)
+}
+
+// AiOptionMode says "Mode"
+// in the language the app shows.
+//
+// Accessible label for the AI permission mode selector dropdown.
+func AiOptionMode() string { return In(i18n.Locale()).AiOptionMode() }
+
+// AiOptionMode says "Mode"
+// in the language of msgs.
+//
+// Accessible label for the AI permission mode selector dropdown.
+func (msgs Messages) AiOptionMode() string {
+	return Catalog.Format(msgs.locale, "aiOptionMode", nil)
+}
+
+// AiOptionMore says "More Options"
+// in the language the app shows.
+//
+// Accessible label and tooltip for the AI extra options menu button.
+func AiOptionMore() string { return In(i18n.Locale()).AiOptionMore() }
+
+// AiOptionMore says "More Options"
+// in the language of msgs.
+//
+// Accessible label and tooltip for the AI extra options menu button.
+func (msgs Messages) AiOptionMore() string {
+	return Catalog.Format(msgs.locale, "aiOptionMore", nil)
+}
+
+// AiSetOptionFailed says "Failed to change option: {error}"
+// in the language the app shows.
+//
+// Toast shown when changing an AI session option fails.
+func AiSetOptionFailed(error string) string { return In(i18n.Locale()).AiSetOptionFailed(error) }
+
+// AiSetOptionFailed says "Failed to change option: {error}"
+// in the language of msgs.
+//
+// Toast shown when changing an AI session option fails.
+func (msgs Messages) AiSetOptionFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiSetOptionFailed", map[string]any{"error": error})
+}
+
+// AiUsageTooltip says "Context: {used} / {size} tokens"
+// in the language the app shows.
+//
+// Tooltip showing exact token usage and context window size.
+func AiUsageTooltip(used string, size string) string {
+	return In(i18n.Locale()).AiUsageTooltip(used, size)
+}
+
+// AiUsageTooltip says "Context: {used} / {size} tokens"
+// in the language of msgs.
+//
+// Tooltip showing exact token usage and context window size.
+func (msgs Messages) AiUsageTooltip(used string, size string) string {
+	return Catalog.Format(msgs.locale, "aiUsageTooltip", map[string]any{"used": used, "size": size})
+}
+
+// AiUsageTooltipUsedOnly says "Context: {used} tokens"
+// in the language the app shows.
+//
+// Tooltip showing exact token usage when context window size is zero.
+func AiUsageTooltipUsedOnly(used string) string {
+	return In(i18n.Locale()).AiUsageTooltipUsedOnly(used)
+}
+
+// AiUsageTooltipUsedOnly says "Context: {used} tokens"
+// in the language of msgs.
+//
+// Tooltip showing exact token usage when context window size is zero.
+func (msgs Messages) AiUsageTooltipUsedOnly(used string) string {
+	return Catalog.Format(msgs.locale, "aiUsageTooltipUsedOnly", map[string]any{"used": used})
+}
+
+// AiUsageTooltipWithCost says "Context: {used} / {size} tokens · Cost: {cost}"
+// in the language the app shows.
+//
+// Tooltip showing exact token usage, context window size, and cumulative
+// cost.
+func AiUsageTooltipWithCost(used string, size string, cost string) string {
+	return In(i18n.Locale()).AiUsageTooltipWithCost(used, size, cost)
+}
+
+// AiUsageTooltipWithCost says "Context: {used} / {size} tokens · Cost: {cost}"
+// in the language of msgs.
+//
+// Tooltip showing exact token usage, context window size, and cumulative
+// cost.
+func (msgs Messages) AiUsageTooltipWithCost(used string, size string, cost string) string {
+	return Catalog.Format(msgs.locale, "aiUsageTooltipWithCost", map[string]any{"used": used, "size": size, "cost": cost})
+}
+
+// AiUsageTooltipUsedWithCost says "Context: {used} tokens · Cost: {cost}"
+// in the language the app shows.
+//
+// Tooltip showing exact token usage and cumulative cost when context window
+// size is zero.
+func AiUsageTooltipUsedWithCost(used string, cost string) string {
+	return In(i18n.Locale()).AiUsageTooltipUsedWithCost(used, cost)
+}
+
+// AiUsageTooltipUsedWithCost says "Context: {used} tokens · Cost: {cost}"
+// in the language of msgs.
+//
+// Tooltip showing exact token usage and cumulative cost when context window
+// size is zero.
+func (msgs Messages) AiUsageTooltipUsedWithCost(used string, cost string) string {
+	return Catalog.Format(msgs.locale, "aiUsageTooltipUsedWithCost", map[string]any{"used": used, "cost": cost})
+}
+
+// AiChatIndexOpenFailed says "Failed to open AI chat history index: {error}"
+// in the language the app shows.
+//
+// Output log message when opening the local AI chat history index fails.
+func AiChatIndexOpenFailed(error string) string {
+	return In(i18n.Locale()).AiChatIndexOpenFailed(error)
+}
+
+// AiChatIndexOpenFailed says "Failed to open AI chat history index: {error}"
+// in the language of msgs.
+//
+// Output log message when opening the local AI chat history index fails.
+func (msgs Messages) AiChatIndexOpenFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiChatIndexOpenFailed", map[string]any{"error": error})
+}
+
+// AiChatIndexSaveFailed says "Failed to save AI chat history: {error}"
+// in the language the app shows.
+//
+// Output log message when updating the local AI chat history index fails.
+func AiChatIndexSaveFailed(error string) string {
+	return In(i18n.Locale()).AiChatIndexSaveFailed(error)
+}
+
+// AiChatIndexSaveFailed says "Failed to save AI chat history: {error}"
+// in the language of msgs.
+//
+// Output log message when updating the local AI chat history index fails.
+func (msgs Messages) AiChatIndexSaveFailed(error string) string {
+	return Catalog.Format(msgs.locale, "aiChatIndexSaveFailed", map[string]any{"error": error})
+}

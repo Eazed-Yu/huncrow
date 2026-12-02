@@ -37,10 +37,18 @@ func (w *Workbench) rail(c *ui.Context, p *theme.Palette) {
 			}
 			b.Build(c.Key(v.key)).OnClick(func() { w.pickView(v.view) })
 		}
-		IconButton{
+		aiBtn := IconButton{
 			Icon: icons.AI, Label: locales.ViewAI(), Keys: w.shortcut("view.ai"),
 			Size: Regular, Quiet: true, On: w.aiOpen,
-		}.Build(c.Key("rail-ai")).OnClick(w.toggleAI)
+		}
+		if !w.aiOpen {
+			if n := w.aiPendingPermissionCount(); n > 0 {
+				aiBtn.Badge = badgeCount(n)
+				aiBtn.Description = locales.AiPendingPermissions(n)
+				aiBtn.Tooltip = locales.AiPendingPermissionsTooltip(n)
+			}
+		}
+		aiBtn.Build(c.Key("rail-ai")).OnClick(w.toggleAI)
 		ui.Spacer(c)
 		IconButton{
 			Icon: icons.Terminal, Label: locales.PanelTerminal(), Keys: w.shortcut("terminal.toggle"),

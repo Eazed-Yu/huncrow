@@ -330,7 +330,7 @@ type omniCommand struct {
 func (w *Workbench) omniCommands() []omniCommand {
 	var cmds []omniCommand
 	for _, a := range keymap.Actions() {
-		if !w.supportsAction(a) || a == "git.submitPush" {
+		if !w.supportsAction(a) || a == "git.submitPush" || a == "ai.send" || a == "ai.newline" || a == "ai.cancel" {
 			continue
 		}
 		disabled, note := w.gitActionDisabled(a)
