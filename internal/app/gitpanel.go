@@ -7,7 +7,6 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -60,10 +59,13 @@ func relTime(t, now time.Time, layouts ...string) string {
 
 // gitChangeCount is the count of changes the rail's badge shows.
 func (w *Workbench) gitChangeCount() int {
-	if w.git.repo == nil || !w.git.loaded {
-		return 0
+	total := 0
+	for _, rs := range w.git.openRepoStates() {
+		if rs.repo != nil && rs.loaded {
+			total += len(rs.status.Files)
+		}
 	}
-	return len(w.git.status.Files)
+	return total
 }
 
 // gitView is the Git view: the branch, the changes and the commit box, or
@@ -246,7 +248,8 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 // or unstaging them.
 func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	n := len(g.status.Files)
+	n := g.totalChangeCount()
+	conflicts := g.totalConflictCount()
 	ui.Row(c).Shrink(0).Padding(theme.Space4, theme.Space16, theme.Space2, theme.Space16).Gap(theme.Space8).
 		FontSize(theme.FontCaption).TextColor(p.Text3).Children(func() {
 		text := locales.GitNoChanges()
@@ -255,6 +258,18 @@ func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 		}
 		ui.Text(c, text).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
+		if g.isMultiRepoOpen() {
+			grouped := !g.changesFlat
+			groupLabel := locales.GitChangesGroupByRepo()
+			if grouped {
+				groupLabel = locales.GitChangesUngroupByRepo()
+			}
+			IconButton{Icon: icons.Repo, Label: groupLabel, On: grouped, Size: Compact}.
+				Build(c.Key("git-change-repo-group")).OnClick(func() {
+				g.changesFlat = !g.changesFlat
+				g.rebuildChangeRows()
+			})
+		}
 		icon, layoutLabel := icons.ListTree, locales.GitChangesTree()
 		if g.changesTree {
 			icon, layoutLabel = icons.List, locales.GitChangesFlat()
@@ -270,14 +285,14 @@ func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 				Build(c.Key("git-edit-files")).OnClick(func() { w.run("omnibar.files") })
 			return
 		}
-		if n == g.conflicts {
+		if n == conflicts {
 			return
 		}
 		icon, label := icons.Add, locales.GitStageAll()
-		if g.allStaged() {
+		if g.allReposStaged() {
 			icon, label = icons.Minus, locales.GitUnstageAll()
 		}
-		IconButton{Icon: icon, Label: label, Size: Compact, Disabled: g.busy}.
+		IconButton{Icon: icon, Label: label, Size: Compact, Disabled: g.allStageableReposBusy()}.
 			Build(c.Key("git-stage-all")).OnClick(w.stageAll)
 	})
 }
@@ -325,7 +340,7 @@ func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 	g := &w.git
 	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).
 		BorderWidth(theme.Hairline, 0, 0, 0).BorderColor(p.Line).Children(func() {
-		if len(g.conflictFiles) > 0 {
+		if g.sectionFileCount(0) > 0 {
 			w.gitConflictSection(c, p)
 			ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 		}
@@ -375,15 +390,15 @@ func (w *Workbench) gitSections(c *ui.Context, p *theme.Palette) {
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 					w.gitGraphHeader(c, p)
 				case graphOpen:
-					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
+					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), g.sectionFileCount(1), &g.trackedCollapsed, false)
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), g.sectionFileCount(2), &g.untrackedCollapsed, false)
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 					w.gitGraphPane(c, p, 0, true)
 				default:
-					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
+					w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), g.sectionFileCount(1), &g.trackedCollapsed, false)
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+					w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), g.sectionFileCount(2), &g.untrackedCollapsed, false)
 					ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 					w.gitGraphHeader(c, p)
 					ui.Spacer(c)
@@ -428,9 +443,9 @@ func (w *Workbench) gitChangesArea(c *ui.Context, p *theme.Palette, trackedOpen,
 			case trackedOpen:
 				w.gitChangePane(c.Key("git-pane-tracked"), p, locales.GitGroupTracked(), &g.trackedList, &g.trackedCollapsed, 0, true)
 				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
-				w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), len(g.untrackedFiles), &g.untrackedCollapsed, false)
+				w.gitSectionHeader(c.Key("git-head-untracked"), p, locales.GitGroupUntracked(), g.sectionFileCount(2), &g.untrackedCollapsed, false)
 			case untrackedOpen:
-				w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), len(g.trackedFiles), &g.trackedCollapsed, false)
+				w.gitSectionHeader(c.Key("git-head-tracked"), p, locales.GitGroupTracked(), g.sectionFileCount(1), &g.trackedCollapsed, false)
 				ui.Box(c).Height(theme.Hairline).Background(p.Line).Shrink(0)
 				w.gitChangePane(c.Key("git-pane-untracked"), p, locales.GitGroupUntracked(), &g.untrackedList, &g.untrackedCollapsed, 0, true)
 			}
@@ -458,7 +473,7 @@ func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string,
 	case &g.untrackedList:
 		section = 2
 	}
-	files := [3][]gitx.FileStatus{g.conflictFiles, g.trackedFiles, g.untrackedFiles}
+	count := g.sectionFileCount(section)
 	pane := ui.Column(c).AlignItems(ui.Stretch).MinHeight(0)
 	if grow {
 		pane.Grow(1)
@@ -470,11 +485,11 @@ func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string,
 		headerKey, listKey = "git-head-conflicts", "git-list-conflicts"
 	}
 	pane.Children(func() {
-		w.gitSectionHeader(c.Key(headerKey), p, title, len(files[section]), collapsed, section == 0)
+		w.gitSectionHeader(c.Key(headerKey), p, title, count, collapsed, section == 0)
 		if *collapsed {
 			return
 		}
-		if len(files[section]) == 0 {
+		if count == 0 {
 			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(theme.Space8).Children(func() {
 				ui.Text(c, locales.GitSectionEmpty()).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
 			})
@@ -571,26 +586,40 @@ func (w *Workbench) commitBox(c *ui.Context, p *theme.Palette) {
 	})
 }
 
-// commitButton commits the staged files, or every tracked change when
-// none is staged.
+// commitButton commits the staged files across involved repositories, or every
+// tracked change when none is staged.
 func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 	g := &w.git
-	label := locales.GitCommitFiles(g.staged)
+	plan := g.commitPlan()
+	label := locales.GitCommitFiles(plan.fileCount)
+	preflight := ""
+	disabled := false
 	switch {
 	case g.integrationBlocked():
 		label = locales.GitOpContinueNamed(operationName(g.status.Operation.Kind))
-	case g.busy:
-		label = locales.GitCommitting()
-	case g.commitOptions.Amend:
-		label = locales.GitAmend()
-	case g.staged == 0 && g.tracked > 0:
-		label = locales.GitCommitAll(g.tracked)
+		disabled = g.writeBlocked() || g.conflicts > 0
+		if g.conflicts > 0 {
+			preflight = locales.GitCommitConflicted()
+		}
+	default:
+		switch {
+		case plan.anyBusy() || (len(plan.targets) == 0 && g.busy):
+			label = locales.GitCommitting()
+		case plan.amend:
+			label = locales.GitAmend()
+		case plan.commitAll && plan.fileCount > 0:
+			label = locales.GitCommitAll(plan.fileCount)
+		}
+		preflight = preflightCommitTargets(plan.targets)
+		if len(plan.targets) == 0 && g.conflicts > 0 {
+			preflight = locales.GitCommitConflicted()
+		}
+		amendMissingLast := len(plan.targets) == 1 && g.commitOptions.Amend && !plan.targets[0].repo.hasLast
+		disabled = preflight != "" || !g.commitEditor.loaded || len(plan.targets) == 0 || amendMissingLast
 	}
-	disabled := g.writeBlocked() || g.conflicts > 0 || !g.integrationBlocked() &&
-		(!g.commitEditor.loaded || g.commitOptions.Amend && !g.hasLast || !g.commitOptions.Amend && g.staged == 0 && g.tracked == 0)
 	anchor := ui.Row(c.Key("commit-tooltip")).Grow(1).MinWidth(0)
-	if g.conflicts > 0 {
-		anchor.Tooltip(locales.GitCommitConflicted())
+	if preflight != "" {
+		anchor.Tooltip(preflight)
 	}
 	anchor.Children(func() {
 		b := ui.ButtonBase(c.Key("commit")).Height(theme.CommitButtonH).Grow(1).MinWidth(0).Justify(ui.Center).
@@ -620,10 +649,19 @@ func (w *Workbench) commitButton(c *ui.Context, p *theme.Palette) {
 // commitMenuEntries builds the actions next to the commit button.
 func (w *Workbench) commitMenuEntries() []menuEntry {
 	g := &w.git
+	plan := g.commitPlan()
 	blocked := g.writeBlocked() || g.integrationBlocked() || g.conflicts > 0
-	none := g.staged == 0 && g.tracked == 0 && !(g.commitOptions.Amend && g.hasLast)
+	preflight := preflightCommitTargets(plan.targets)
+	amendMissingLast := len(plan.targets) == 1 && g.commitOptions.Amend && !plan.targets[0].repo.hasLast
+	pushDisabled := !plan.canPush || preflight != "" || g.integrationBlocked() || amendMissingLast
+	pushTooltip := ""
+	if len(plan.targets) > 1 {
+		pushTooltip = plan.pushReason
+	} else if preflight != "" {
+		pushTooltip = preflight
+	}
 	return []menuEntry{
-		{Icon: icons.Push, Label: locales.GitCommitAndPush(), Disabled: blocked || none, Do: func() { w.commit(commitAndPush) }},
+		{Icon: icons.Push, Label: locales.GitCommitAndPush(), Disabled: pushDisabled, Tooltip: pushTooltip, Do: func() { w.commit(commitAndPush) }},
 		w.gitMenuAction("git.commitMessageHistory", locales.GitCommitHistory(), icons.Recent),
 		w.gitMenuAction("git.commitMessagePrev", locales.GitCommitMessagePrev(), icons.ChevronUp),
 		w.gitMenuAction("git.commitMessageNext", locales.GitCommitMessageNext(), icons.ChevronDown),

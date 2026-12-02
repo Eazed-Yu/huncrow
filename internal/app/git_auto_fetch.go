@@ -92,9 +92,7 @@ func gitAutoFetchInterval(repoOpen, trusted bool, s settings.Settings) time.Dura
 }
 
 func (w *Workbench) syncGitAutoFetch() {
-	for _, rs := range w.git.openRepoStates() {
-		w.syncGitAutoFetchFor(rs)
-	}
+	w.syncGitAutoFetchFor(w.git.repoState)
 }
 
 func (w *Workbench) syncGitAutoFetchFor(rs *repoState) {

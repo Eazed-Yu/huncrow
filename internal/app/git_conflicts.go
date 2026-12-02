@@ -12,6 +12,7 @@ import (
 
 type gitConflictDialog struct {
 	open, focus bool
+	repo        *repoState
 	paths       []string
 	selection   gitChangeSelection
 	list        ui.ListState
@@ -20,6 +21,13 @@ type gitConflictDialog struct {
 	loadingPath string
 	error       string
 	read        uint64
+}
+
+func (w *Workbench) conflictDialogRepo(d *gitConflictDialog) *repoState {
+	if d != nil && d.repo != nil {
+		return d.repo
+	}
+	return w.git.repoState
 }
 
 func conflictKindLabel(kind gitx.ConflictKind) string {
@@ -52,19 +60,26 @@ func conflictMergeUnavailable(f gitx.FileStatus) string {
 }
 
 func (w *Workbench) openGitConflicts(paths []string) {
+	w.openGitConflictsFor(w.git.repoState, paths)
+}
+
+func (w *Workbench) openGitConflictsFor(rs *repoState, paths []string) {
 	g := &w.git
-	if g.repo == nil || g.conflicts == 0 {
+	if rs == nil {
+		rs = g.repoState
+	}
+	if rs.repo == nil || rs.conflicts == 0 {
 		return
 	}
 	d := g.conflictDialog
-	if d == nil {
-		d = &gitConflictDialog{open: true, focus: true}
+	if d == nil || w.conflictDialogRepo(d) != rs {
+		d = &gitConflictDialog{open: true, focus: true, repo: rs}
 		g.conflictDialog = d
 		w.refreshConflictDialog(d)
 	}
 	if len(paths) > 0 {
 		d.selection.replace(paths)
-		d.selection.retain(g.byRel)
+		d.selection.retain(rs.byRel)
 		d.selection.anchor, d.selection.cursor = paths[0], paths[0]
 		if i := slices.Index(d.paths, paths[0]); i >= 0 {
 			d.list.ScrollIntoView(i)
@@ -74,18 +89,18 @@ func (w *Workbench) openGitConflicts(paths []string) {
 }
 
 func (w *Workbench) refreshConflictDialog(d *gitConflictDialog) {
-	g := &w.git
-	paths := make([]string, 0, len(g.conflictFiles))
-	files := make(map[string]gitx.FileStatus, len(g.conflictFiles))
-	for _, f := range g.conflictFiles {
+	rs := w.conflictDialogRepo(d)
+	paths := make([]string, 0, len(rs.conflictFiles))
+	files := make(map[string]gitx.FileStatus, len(rs.conflictFiles))
+	for _, f := range rs.conflictFiles {
 		paths = append(paths, f.Path)
 		files[f.Path] = f
 	}
 	slices.Sort(paths)
-	if slices.Equal(paths, d.paths) && d.op == g.status.Operation {
+	if slices.Equal(paths, d.paths) && d.op == rs.status.Operation {
 		return
 	}
-	d.paths, d.op = paths, g.status.Operation
+	d.paths, d.op = paths, rs.status.Operation
 	d.selection.retain(files)
 	if len(d.selection.paths) == 0 && len(paths) > 0 {
 		d.selection.choose(paths, 0, false, false)
@@ -98,7 +113,7 @@ func (w *Workbench) refreshConflictDialog(d *gitConflictDialog) {
 
 func (w *Workbench) readConflictDialogLabels(d *gitConflictDialog) {
 	g := &w.git
-	rs := g.repoState
+	rs := w.conflictDialogRepo(d)
 	rel := d.selection.cursor
 	if rel == "" || rel == d.loadingPath || !rs.byRel[rel].Conflict {
 		return
@@ -113,7 +128,7 @@ func (w *Workbench) readConflictDialogLabels(d *gitConflictDialog) {
 		if err == nil && !mergeTextAvailable(rel, v, fallback) {
 			reason = locales.GitConflictNotText()
 		}
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
 			if g.conflictDialog != d || d.read != read || d.loadingPath != rel {
 				return
 			}
@@ -189,8 +204,9 @@ func (w *Workbench) moveConflictSelection(d *gitConflictDialog, step int, extend
 
 func (w *Workbench) gitConflictDialogRow(row ui.ListRow, p *theme.Palette, d *gitConflictDialog) {
 	c := row.Context
+	rs := w.conflictDialogRepo(d)
 	rel := d.paths[row.Index]
-	f := w.git.byRel[rel]
+	f := rs.byRel[rel]
 	selected := d.selection.paths[rel]
 	e := ui.ButtonBase(c.Key("conflict-file-"+rel)).Row().Height(theme.GitRowHeight).Justify(ui.Start).
 		Padding(0, theme.Space8).Gap(theme.Space8).Radius(theme.RadiusS).Label(rel).Selected(selected).Cursor(ui.CursorPointer)
@@ -231,44 +247,52 @@ func (d *gitConflictDialog) selected() []string {
 }
 
 func (w *Workbench) conflictMergeReason(paths []string) string {
+	return w.conflictMergeReasonFor(w.git.repoState, paths)
+}
+
+func (w *Workbench) conflictMergeReasonFor(rs *repoState, paths []string) string {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	if len(paths) != 1 {
 		return locales.GitConflictSelectOne()
 	}
 	rel := paths[0]
-	return nonempty(conflictMergeUnavailable(w.git.byRel[rel]), w.git.conflictUnavailable[rel])
+	return nonempty(conflictMergeUnavailable(rs.byRel[rel]), rs.conflictUnavailable[rel])
 }
 
 func (w *Workbench) openSelectedConflict(d *gitConflictDialog) {
+	rs := w.conflictDialogRepo(d)
 	paths := d.selected()
-	if w.conflictMergeReason(paths) == "" {
-		w.openMergeConflict(paths[0])
+	if w.conflictMergeReasonFor(rs, paths) == "" {
+		w.openMergeConflictFor(rs, paths[0])
 	}
 }
 
 func (w *Workbench) gitConflictDialogActions(c *ui.Context, p *theme.Palette, d *gitConflictDialog) {
-	g := &w.git
+	rs := w.conflictDialogRepo(d)
 	ui.Row(c).Gap(theme.Space8).Children(func() {
 		paths := d.selected()
 		if len(d.paths) != 0 {
-			blocked := g.writeBlocked() || len(paths) == 0
+			blocked := rs.writeBlocked() || len(paths) == 0
 			setButtonDisabled(textButton(c.Key("conflict-accept-ours"), p, locales.GitConflictAcceptOurs(), buttonNormal), blocked).
-				OnClick(func() { w.resolveGitConflicts(paths, resolveConflictOurs, false) })
+				OnClick(func() { w.resolveGitConflictsFor(rs, paths, resolveConflictOurs, false) })
 			setButtonDisabled(textButton(c.Key("conflict-accept-theirs"), p, locales.GitConflictAcceptTheirs(), buttonNormal), blocked).
-				OnClick(func() { w.resolveGitConflicts(paths, resolveConflictTheirs, false) })
+				OnClick(func() { w.resolveGitConflictsFor(rs, paths, resolveConflictTheirs, false) })
 		}
 		ui.Spacer(c)
 		close := textButton(c.Key("conflict-close"), p, locales.ActionClose(), buttonNormal)
 		close.OnClick(func() { w.git.conflictDialog = nil })
 		if len(d.paths) == 0 {
 			close.AutoFocus()
-			if g.integrationBlocked() {
-				setButtonDisabled(textButton(c.Key("op-continue"), p, locales.GitOpContinueNamed(operationName(g.status.Operation.Kind)), buttonPrimary), g.writeBlocked()).
+			if rs.integrationBlocked() && w.git.isActiveRepoState(rs) {
+				setButtonDisabled(textButton(c.Key("op-continue"), p, locales.GitOpContinueNamed(operationName(rs.status.Operation.Kind)), buttonPrimary), rs.writeBlocked()).
 					OnClick(w.continueGitOperation)
 			}
 			return
 		}
-		reason := w.conflictMergeReason(paths)
-		gitConflictMergeButton(c, p, "conflict-merge", locales.GitConflictMerge(), reason, buttonPrimary, g.writeBlocked(),
+		reason := w.conflictMergeReasonFor(rs, paths)
+		gitConflictMergeButton(c, p, "conflict-merge", locales.GitConflictMerge(), reason, buttonPrimary, rs.writeBlocked(),
 			func() { w.openSelectedConflict(d) })
 	})
 }

@@ -87,6 +87,9 @@ type repoState struct {
 	// historyDirty signals that non-index Git metadata changed for this
 	// repository since its last applied status.
 	historyDirty atomic.Bool
+	// refreshPending marks a non-immediate repository whose working tree
+	// changed and awaits window focus, a .git change, or manual refresh.
+	refreshPending atomic.Bool
 }
 
 // repoStateKey normalizes a repository root path according to fsutil.EqualPath
@@ -169,9 +172,108 @@ func (rs *repoState) key() string {
 	return repoStateKey(root)
 }
 
+func (rs *repoState) displayName() string {
+	if rs == nil {
+		return ""
+	}
+	if name := repoDisplayName(rs.target); name != "" {
+		return name
+	}
+	if rs.real != "" {
+		return filepath.Base(rs.real)
+	}
+	if rs.repo != nil && rs.repo.Root() != "" {
+		return filepath.Base(rs.repo.Root())
+	}
+	return ""
+}
+
+func (g *gitState) openRepoForTarget(r gitx.DiscoveredRepo) *repoState {
+	key := repoStateKey(r.Root)
+	if key == "" {
+		return nil
+	}
+	if rs := g.repos[key]; rs != nil && !rs.closed && rs.repo != nil {
+		if r.Identity == (gitx.WorkspaceIdentity{}) || rs.target.Identity == (gitx.WorkspaceIdentity{}) || rs.target.Identity == r.Identity {
+			return rs
+		}
+	}
+	return nil
+}
+
+func (g *gitState) isMultiRepoOpen() bool {
+	return len(g.openRepoStates()) >= 2
+}
+
+// orderedOpenRepos returns all open repositories in discovery order with
+// submodules immediately following their parent repository.
+func (g *gitState) orderedOpenRepos() []*repoState {
+	open := g.openRepoStates()
+	if len(open) <= 1 {
+		return open
+	}
+	byKey := make(map[string]*repoState, len(open))
+	var unkeyed []*repoState
+	for _, rs := range open {
+		if k := rs.key(); k != "" {
+			byKey[k] = rs
+		} else {
+			unkeyed = append(unkeyed, rs)
+		}
+	}
+	ordered := make([]*repoState, 0, len(open))
+	seen := make(map[*repoState]bool, len(open))
+	for _, it := range orderRepoPickerItems(g.discovery.Repos, "") {
+		if rs := byKey[repoStateKey(it.repo.Root)]; rs != nil && !seen[rs] {
+			seen[rs] = true
+			ordered = append(ordered, rs)
+		}
+	}
+	if len(ordered) < len(open) {
+		var extra []*repoState
+		for _, rs := range open {
+			if !seen[rs] {
+				extra = append(extra, rs)
+			}
+		}
+		slices.SortFunc(extra, func(a, b *repoState) int {
+			if c := strings.Compare(a.target.Rel, b.target.Rel); c != 0 {
+				return c
+			}
+			return strings.Compare(a.key(), b.key())
+		})
+		targets := make([]gitx.DiscoveredRepo, len(extra))
+		extraByKey := make(map[string]*repoState, len(extra))
+		for i, rs := range extra {
+			t := rs.target
+			if t.Root == "" {
+				t.Root = rs.real
+			}
+			targets[i] = t
+			if k := repoStateKey(t.Root); k != "" {
+				extraByKey[k] = rs
+			}
+		}
+		for _, it := range orderRepoPickerItems(targets, "") {
+			if rs := extraByKey[repoStateKey(it.repo.Root)]; rs != nil && !seen[rs] {
+				seen[rs] = true
+				ordered = append(ordered, rs)
+			}
+		}
+		for _, rs := range unkeyed {
+			if !seen[rs] {
+				seen[rs] = true
+				ordered = append(ordered, rs)
+			}
+		}
+	}
+	return ordered
+}
+
 // read reads the status and the last commit of repo. It runs in the
 // background.
 func (rs *repoState) read(ctx context.Context, repo *gitx.Repo) statusResult {
+	rs.refreshPending.Store(false)
 	r := statusResult{seq: rs.seq.Add(1)}
 	r.st, r.err = repo.Status(ctx)
 	if r.err == nil {
@@ -506,9 +608,8 @@ func (rs *repoState) indexStatusData() {
 	}
 }
 
-// rebuildStatusView rebuilds the Git view's flattened rows and change tree
-// rows from the active repository's indexed status.
-func (g *gitState) rebuildStatusView() {
+// rebuildActiveRows rebuilds the active repository's flat row list.
+func (g *gitState) rebuildActiveRows() {
 	g.rows = g.rows[:0]
 	for _, grp := range []struct {
 		title    string
@@ -526,8 +627,113 @@ func (g *gitState) rebuildStatusView() {
 			}
 		}
 	}
-	g.changesSelection.retain(g.byRel)
+}
+
+func (g *gitState) changeViewRepos() []*repoState {
+	if open := g.orderedOpenRepos(); len(open) > 0 {
+		return open
+	}
+	if g.repoState != nil {
+		return []*repoState{g.repoState}
+	}
+	return nil
+}
+
+func (g *gitState) rowRepo(row gitChangeRow) *repoState {
+	if row.repo != nil {
+		return row.repo
+	}
+	return g.repoState
+}
+
+func (g *gitState) sectionFileCount(section int) int {
+	n := 0
+	for _, rs := range g.changeViewRepos() {
+		n += len(repoSectionFiles(rs, section))
+	}
+	return n
+}
+
+func (g *gitState) totalChangeCount() int {
+	n := 0
+	for _, rs := range g.changeViewRepos() {
+		n += len(rs.status.Files)
+	}
+	return n
+}
+
+func (g *gitState) totalConflictCount() int {
+	n := 0
+	for _, rs := range g.changeViewRepos() {
+		n += rs.conflicts
+	}
+	return n
+}
+
+func (g *gitState) allReposStaged() bool {
+	total, conflicts := 0, 0
+	for _, rs := range g.changeViewRepos() {
+		for _, f := range rs.status.Files {
+			if !f.Conflict && checkOf(f) != ui.CheckOn {
+				return false
+			}
+		}
+		total += len(rs.status.Files)
+		conflicts += rs.conflicts
+	}
+	return total > conflicts
+}
+
+func (g *gitState) allStageableReposBusy() bool {
+	anyStageable := false
+	for _, rs := range g.changeViewRepos() {
+		if len(rs.status.Files) > rs.conflicts {
+			anyStageable = true
+			if !rs.busy {
+				return false
+			}
+		}
+	}
+	return anyStageable
+}
+
+func (g *gitState) validChangeKeys() map[string]bool {
+	repos := g.changeViewRepos()
+	multi := len(repos) >= 2
+	valid := make(map[string]bool)
+	for _, rs := range repos {
+		for _, f := range rs.status.Files {
+			valid[gitChangeKey(rs, f.Path, multi)] = true
+		}
+	}
+	return valid
+}
+
+// rebuildMergedChangesView updates the merged changes selection and section
+// rows across all open repositories without modifying the active repository's
+// flat g.rows list.
+func (g *gitState) rebuildMergedChangesView() {
+	repos := g.changeViewRepos()
+	multi := len(repos) >= 2
+	if multi != g.changesKeyMulti {
+		var single *repoState
+		if multi {
+			single = g.repoState
+		} else if len(repos) == 1 {
+			single = repos[0]
+		}
+		g.changesSelection.migrateKeys(single, multi)
+		g.changesKeyMulti = multi
+	}
+	g.changesSelection.retainKeys(g.validChangeKeys())
 	g.rebuildChangeRows()
+}
+
+// rebuildStatusView rebuilds the active repository's flat row list and the
+// merged changes rows.
+func (g *gitState) rebuildStatusView() {
+	g.rebuildActiveRows()
+	g.rebuildMergedChangesView()
 }
 
 // updateRepo runs fn on the main thread only if rs still holds gen.
@@ -641,11 +847,26 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 	rs.pending = map[string]bool{}
 	rs.busy, rs.remote = false, nil
 	rs.historyDirty.Store(false)
+	rs.refreshPending.Store(false)
 	if key != "" && g.repos[key] == rs {
 		delete(g.repos, key)
 	}
 	if w.form != nil && w.form.repoBound && (w.form.repo == rs || (w.form.repo == nil && g.repoState == rs)) {
 		w.form = nil
+	}
+	if g.conflictDialog != nil && g.conflictDialog.repo == rs {
+		g.conflictDialog = nil
+	}
+	for _, t := range w.tabs {
+		if t.merge != nil && t.merge.repo == rs {
+			t.merge.saving = false
+		}
+		if d := t.diff; d != nil && d.repo == rs {
+			if d.loading {
+				d.loading = false
+				d.err = locales.GitNotRepoTitle()
+			}
+		}
 	}
 }
 
@@ -660,29 +881,18 @@ func (w *Workbench) activateRepoState(rs *repoState) {
 	g.repoState = rs
 }
 
-// clearGitViewState resets shared Git view state when the active repository is
-// closed or switched.
-func (w *Workbench) clearGitViewState() {
+// clearActiveRepoViewState resets Git view state bound exclusively to the
+// active repository (history, log, commit details, branch picker, editor base
+// and blame) without disturbing the merged changes list's selection, collapse,
+// or scroll positions.
+func (w *Workbench) clearActiveRepoViewState() {
 	g := &w.git
 	g.opening = false
 	g.activeRepo, g.hasActiveRepo = gitx.DiscoveredRepo{}, false
 	g.opMsg, g.conflictDialog = "", nil
 	g.mergeLoading = ""
 	g.rows = nil
-	g.changesRows = [3][]gitChangeRow{}
-	g.changesSelection = gitChangeSelection{}
-	g.changesFocused = false
-	g.changesCounts = nil
-	g.changesCountSeq++
-	if g.changesCancel != nil {
-		g.changesCancel()
-		g.changesCancel = nil
-	}
 	w.gitGutter = nil
-	g.conflictList.ScrollTo(0, ui.Start)
-	g.trackedList.ScrollTo(0, ui.Start)
-	g.untrackedList.ScrollTo(0, ui.Start)
-	g.splitInit = false
 	g.historyGen++
 	g.history, g.historyGraph, g.graphRows = nil, nil, nil
 	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy = false, false, false, false
@@ -699,7 +909,7 @@ func (w *Workbench) clearGitViewState() {
 	g.graphSplitInit = false
 	w.branches = branchPicker{}
 	for _, t := range w.tabs {
-		if t.merge != nil {
+		if t.merge != nil && (t.merge.repo == nil || t.merge.repo == g.repoState) {
 			t.merge.saving = false
 		}
 		if t.st != nil {
@@ -728,9 +938,40 @@ func (w *Workbench) clearGitViewState() {
 	}
 }
 
+// clearChangesViewState resets the shared changes list state (rows, selection,
+// line counts, scroll positions, and split initialization).
+func (w *Workbench) clearChangesViewState() {
+	g := &w.git
+	g.changesRows = [3][]gitChangeRow{}
+	g.changesSelection = gitChangeSelection{}
+	g.changesFocused = false
+	g.changesCounts = nil
+	g.changesCountSeq++
+	if g.changesCancel != nil {
+		g.changesCancel()
+		g.changesCancel = nil
+	}
+	g.conflictList.ScrollTo(0, ui.Start)
+	g.trackedList.ScrollTo(0, ui.Start)
+	g.untrackedList.ScrollTo(0, ui.Start)
+	g.splitInit = false
+	g.changesKeyMulti = false
+}
+
+// clearGitViewState resets all shared Git view state when closing the last or
+// sole repository.
+func (w *Workbench) clearGitViewState() {
+	w.clearActiveRepoViewState()
+	w.clearChangesViewState()
+}
+
 func (w *Workbench) closeAllRepos() {
-	for _, rs := range slices.Clone(w.git.openRepoStates()) {
-		if rs != w.git.repoState {
+	g := &w.git
+	g.activeOpenGen++
+	g.openingRepos = nil
+	g.consentedRepos = nil
+	for _, rs := range slices.Clone(g.openRepoStates()) {
+		if rs != g.repoState {
 			w.closeRepoState(rs)
 		}
 	}

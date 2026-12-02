@@ -56,6 +56,7 @@ type diffDoc struct {
 	fileStatus    byte
 	revisionLabel string
 	findRename    bool
+	repo          *repoState
 	repoGen       uint64
 	st            *editor.DiffState
 	err           string
@@ -140,12 +141,38 @@ func blobText(name string, b []byte, fallback document.Encoding) (string, bool) 
 // openDiff shows the diff of file by mode in a tab, going to the change at
 // line of its new side (the first change for 0).
 func (w *Workbench) openDiff(mode diffMode, file string, line int) {
+	var rs *repoState
+	if (mode == diffWorking || mode == diffStaged) && w.git.repoState != nil && w.git.repoState.repo != nil && !w.git.repoState.closed {
+		rs = w.git.repoState
+	}
+	w.openDiffFor(rs, mode, file, line)
+}
+
+// openDiffFor shows the diff of file by mode bound to repository rs.
+func (w *Workbench) openDiffFor(rs *repoState, mode diffMode, file string, line int) {
 	path := diffPath(mode, file)
 	if mode == diffStaged {
 		path = diffPath(diffWorking, file)
 	}
-	d := &diffDoc{mode: mode, file: file, goLine: line, modeChoice: int(mode)}
+	var repo *repoState
+	var repoGen uint64
+	if (mode == diffWorking || mode == diffStaged) && rs != nil && rs.repo != nil && !rs.closed {
+		repo, repoGen = rs, rs.gen
+	}
+	d := &diffDoc{mode: mode, file: file, goLine: line, modeChoice: int(mode), repo: repo, repoGen: repoGen}
 	w.openDiffDoc(path, d)
+}
+
+// diffRepo returns the repository associated with d, reporting closed when d
+// was bound to a specific repository that has since been closed.
+func (w *Workbench) diffRepo(d *diffDoc) (rs *repoState, closed bool) {
+	if d != nil && d.repo != nil {
+		if !w.git.repoValid(d.repo, d.repoGen) {
+			return nil, true
+		}
+		return d.repo, false
+	}
+	return w.git.repoState, false
 }
 
 // openCommitDiff shows a file's diff for a historical commit in a read-only
@@ -177,6 +204,9 @@ func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 	if t := w.tabForInGroup(path, w.activeGroup); t != nil {
 		if d.goLine >= 0 {
 			t.diff.goLine = d.goLine
+		}
+		if d.repo != nil {
+			t.diff.repo, t.diff.repoGen = d.repo, d.repoGen
 		}
 		if t.diff.mode != d.mode {
 			w.switchDiff(t, d.mode)
@@ -251,11 +281,17 @@ func (w *Workbench) loadDiff(t *docTab) {
 			diskFile = ft.documentFile()
 		}
 	}
-	rs := w.git.repoState
+	rs, repoClosed := w.diffRepo(d)
+	if repoClosed {
+		d.loading = false
+		d.err = locales.GitNotRepoTitle()
+		return
+	}
 	repo, repoGen := rs.repo, rs.gen
 	rel, inRepo := rs.relPath(w.git.discovery.Repos, d.file)
 	inWorkspace := w.ws != nil && inside(d.file, w.ws.Root())
 	mode, file, originRepoGen := d.mode, d.file, d.repoGen
+	boundRepo := d.repo != nil
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
 	if mode == diffDisk && buf == nil {
 		d.loading = false
@@ -387,7 +423,15 @@ func (w *Workbench) loadDiff(t *docTab) {
 			}
 		}
 		w.update(func() {
-			if !w.hasTab(t) || t.diff != d || d.gen != gen || (mode == diffCompareFile || mode == diffRevisionWorking) && !w.git.repoIsCurrent(rs, repoGen) {
+			if !w.hasTab(t) || t.diff != d || d.gen != gen {
+				return
+			}
+			if (mode == diffCompareFile || mode == diffRevisionWorking) && !w.git.repoIsCurrent(rs, repoGen) {
+				return
+			}
+			if boundRepo && !w.git.repoValid(rs, repoGen) {
+				d.loading = false
+				d.err = locales.GitNotRepoTitle()
 				return
 			}
 			if d.mode == diffWorking || d.mode == diffDisk || d.mode == diffRevisionWorking {
@@ -458,18 +502,34 @@ func (w *Workbench) readOnly(file string) bool {
 	return t != nil && t.st != nil && t.st.ReadOnly
 }
 
-// refreshDiffs reads the texts of the diff tabs again, as the status
-// changes. Historical commit diffs are immutable and skipped.
+// refreshDiffs reads the texts of the diff tabs for the active repository
+// again, as its status changes. Historical commit diffs are immutable and
+// skipped.
 func (w *Workbench) refreshDiffs() {
+	w.refreshDiffsFor(w.git.repoState)
+}
+
+// refreshDiffsFor refreshes open diff tabs belonging to rs.
+func (w *Workbench) refreshDiffsFor(rs *repoState) {
+	if rs == nil {
+		return
+	}
+	active := w.git.isActiveRepoState(rs)
 	for _, t := range w.tabs {
 		if t.diff == nil {
 			continue
 		}
 		switch t.diff.mode {
-		case diffWorking, diffStaged, diffDisk:
-			w.loadDiff(t)
+		case diffWorking, diffStaged:
+			if t.diff.repo == rs || (t.diff.repo == nil && active) {
+				w.loadDiff(t)
+			}
+		case diffDisk:
+			if active {
+				w.loadDiff(t)
+			}
 		case diffRevisionWorking:
-			if t.diff.parentHash == "" || t.diff.parentHash == "HEAD" {
+			if active && (t.diff.parentHash == "" || t.diff.parentHash == "HEAD") {
 				w.loadDiff(t)
 			}
 		}
@@ -497,6 +557,11 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 		notice(c, p, icons.Warning, locales.GitNotRepoTitle(), "", nil)
 		return
 	}
+	rs, repoClosed := w.diffRepo(d)
+	if repoClosed {
+		notice(c, p, icons.Warning, locales.GitNotRepoTitle(), "", nil)
+		return
+	}
 	w.syncDiffEditorSource(t)
 	d.resolveDiffSelectionPress()
 	if d.mode == diffWorking || d.mode == diffStaged {
@@ -517,8 +582,8 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 		var action func()
 		if d.mode == diffWorking {
 			action = func() {
-				setButtonDisabled(textButton(c.Key("diff-stage-file"), p, locales.GitStageWholeFile(), buttonNormal), w.git.busy).
-					OnClick(func() { w.stageDiffFile(d.file) })
+				setButtonDisabled(textButton(c.Key("diff-stage-file"), p, locales.GitStageWholeFile(), buttonNormal), rs.busy).
+					OnClick(func() { w.stageDiffFileFor(rs, d.file) })
 			}
 		}
 		notice(c, p, icons.Binary, locales.DiffNotText(), "", action)
@@ -557,8 +622,12 @@ func (w *Workbench) diffEditor(c *ui.Context, p *theme.Palette, t *docTab) {
 	st.Wrap = w.wrap
 	st.Theme = w.editorTheme(p)
 	gitDiff := d.mode == diffWorking || d.mode == diffStaged
-	rel, _ := w.git.relPath(d.file)
-	lineOps := gitDiff && !d.loading && !w.git.byRel[rel].Conflict
+	rs, repoClosed := w.diffRepo(d)
+	rel := ""
+	if rs != nil {
+		rel, _ = rs.relPath(w.git.discovery.Repos, d.file)
+	}
+	lineOps := gitDiff && !repoClosed && rs != nil && !d.loading && !rs.byRel[rel].Conflict
 	st.HunkActions, st.LineSelection = lineOps, lineOps
 	if lineOps {
 		st.OnLineSelection = d.drag.selectLines

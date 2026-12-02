@@ -1562,5 +1562,16 @@
   "structureNoLSP": "需要语言服务器",
   "structureUnsupported": "服务器不提供结构",
   "structureLoading": "正在加载结构…",
-  "structureError": "加载结构失败：{error}"
+  "structureError": "加载结构失败：{error}",
+  "gitChangesGroupByRepo": "按仓库分组",
+  "gitChangesUngroupByRepo": "合并显示全部仓库",
+  "gitCommitAmendSingleRepoOnly": "修改上次提交仅在只涉及单个仓库时可用。",
+  "gitCommitPushSingleRepoOnly": "提交并推送仅在只涉及单个仓库时可用。",
+  "gitCommitDoneMulti": "已提交到 {count} 个仓库：{subject}",
+  "gitCommitPartialFailed": "以下仓库提交失败：{repos}",
+  "gitCommitRepoConflicted": "提交前请先解决以下仓库中的冲突：{repos}",
+  "gitCommitRepoOperationInProgress": "以下仓库有正在进行的 Git 操作：{repos}",
+  "gitCommitRepoWriteInProgress": "以下仓库正在执行其他 Git 写操作：{repos}",
+  "gitMultiRepoActionFailed": "以下仓库操作失败：{repos}",
+  "outputGitRepoCommandFailed": "{repo}：git {command} 失败：{error}"
 }

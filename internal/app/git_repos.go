@@ -100,6 +100,122 @@ func canAutoOpenRepo(r gitx.DiscoveredRepo) bool {
 	return r.Initialized && !r.NeedsConsent
 }
 
+func (g *gitState) recordRepoConsent(r gitx.DiscoveredRepo) {
+	key := repoStateKey(r.Root)
+	if key == "" {
+		return
+	}
+	if g.consentedRepos == nil {
+		g.consentedRepos = map[string]gitx.WorkspaceIdentity{}
+	}
+	g.consentedRepos[key] = r.Identity
+}
+
+func (g *gitState) isRepoConsented(r gitx.DiscoveredRepo) bool {
+	if len(g.consentedRepos) == 0 {
+		return false
+	}
+	id, ok := g.consentedRepos[repoStateKey(r.Root)]
+	return ok && id == r.Identity
+}
+
+type discoverySyncPlan struct {
+	keepActive    bool
+	matchedActive gitx.DiscoveredRepo
+	nextActive    gitx.DiscoveredRepo
+	hasNextActive bool
+	toClose       []*repoState
+	toOpen        []gitx.DiscoveredRepo
+	keepKeys      map[string]bool
+	byKey         map[string]gitx.DiscoveredRepo
+}
+
+// planDiscoverySync reconciles newly discovered repositories against the
+// currently open repoStates and active selection.
+func planDiscoverySync(
+	discovered []gitx.DiscoveredRepo,
+	open []*repoState,
+	activeState *repoState,
+	active gitx.DiscoveredRepo,
+	hasActive, activePresent bool,
+	savedRel string,
+	consented map[string]gitx.WorkspaceIdentity,
+) discoverySyncPlan {
+	plan := discoverySyncPlan{
+		keepKeys: make(map[string]bool, len(discovered)),
+		byKey:    make(map[string]gitx.DiscoveredRepo, len(discovered)),
+	}
+	for _, r := range discovered {
+		if !r.Initialized {
+			continue
+		}
+		if key := repoStateKey(r.Root); key != "" {
+			plan.byKey[key] = r
+			plan.keepKeys[key] = true
+		}
+	}
+	plan.matchedActive, plan.keepActive = keepCurrentRepo(discovered, active, hasActive && activePresent)
+
+	openAlive := make(map[string]bool, len(open))
+	for _, rs := range open {
+		if rs == nil {
+			continue
+		}
+		if plan.keepActive && rs == activeState {
+			if k := repoStateKey(plan.matchedActive.Root); k != "" {
+				openAlive[k] = true
+			}
+			continue
+		}
+		key := rs.key()
+		cand, ok := plan.byKey[key]
+		if !ok || !cand.Initialized || (rs.target.Identity != (gitx.WorkspaceIdentity{}) && cand.Identity != rs.target.Identity) {
+			plan.toClose = append(plan.toClose, rs)
+			continue
+		}
+		openAlive[key] = true
+	}
+
+	if !plan.keepActive {
+		plan.nextActive, plan.hasNextActive = selectDiscoveredRepo(discovered, savedRel)
+		if !plan.hasNextActive {
+			for _, r := range discovered {
+				if r.Initialized && openAlive[repoStateKey(r.Root)] {
+					plan.nextActive, plan.hasNextActive = r, true
+					break
+				}
+			}
+		}
+	}
+
+	activeKey := ""
+	if plan.keepActive {
+		activeKey = repoStateKey(plan.matchedActive.Root)
+	} else if plan.hasNextActive {
+		activeKey = repoStateKey(plan.nextActive.Root)
+	}
+
+	for _, r := range discovered {
+		if !r.Initialized {
+			continue
+		}
+		key := repoStateKey(r.Root)
+		if key == "" || key == activeKey || openAlive[key] {
+			continue
+		}
+		permitted := !r.NeedsConsent
+		if !permitted && consented != nil {
+			if id, ok := consented[key]; ok && id == r.Identity {
+				permitted = true
+			}
+		}
+		if permitted {
+			plan.toOpen = append(plan.toOpen, r)
+		}
+	}
+	return plan
+}
+
 // selectDiscoveredRepo chooses the active repository according to priority:
 //  1. Saved session GitRepo (Rel), if initialized and requiring no consent;
 //  2. Enclosing repository;
@@ -260,6 +376,9 @@ func (w *Workbench) scheduleDiscoverRepos() {
 func (w *Workbench) stopRepoDiscovery() {
 	g := &w.git
 	g.discoverGen++
+	g.activeOpenGen++
+	g.openingRepos = nil
+	g.consentedRepos = nil
 	if g.discoverTimer != nil {
 		g.discoverTimer.Stop()
 		g.discoverTimer = nil
@@ -274,19 +393,51 @@ func (w *Workbench) stopRepoDiscovery() {
 	w.repoPicker = gitRepoPicker{}
 }
 
-// applyDiscovery updates the discovered repository list and keeps the current
-// repository if it still exists, otherwise selects the next best repository.
+// applyDiscovery updates the discovered repository list, closes repositories
+// that disappeared, keeps or selects the active repository, and opens all
+// other eligible repositories in the background.
 func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 	g := &w.git
+	g.init()
 	prev := g.discovery
 	g.discovery = disc
 	if len(disc.Repos) == 0 {
 		w.repoPicker.open = false
 	}
-	if matched, ok := keepCurrentRepo(disc.Repos, g.activeRepo, g.hasActiveRepo && (g.repo != nil || g.opening)); ok {
-		g.activeRepo = matched
+	plan := planDiscoverySync(
+		disc.Repos,
+		g.openRepoStates(),
+		g.repoState,
+		g.activeRepo,
+		g.hasActiveRepo,
+		g.repo != nil || g.opening,
+		g.savedRepo,
+		g.consentedRepos,
+	)
+	for key := range g.openingRepos {
+		if !plan.keepKeys[key] {
+			delete(g.openingRepos, key)
+		}
+	}
+	activeClosing := false
+	closedAny := false
+	for _, rs := range plan.toClose {
+		if rs == g.repoState {
+			activeClosing = true
+			continue
+		}
+		w.closeRepoState(rs)
+		closedAny = true
+	}
+	for _, rs := range g.openRepoStates() {
+		if matched, ok := plan.byKey[rs.key()]; ok {
+			rs.target = matched
+		}
+	}
+	if plan.keepActive {
+		g.activeRepo = plan.matchedActive
 		if g.repoState != nil && !g.repoState.closed {
-			g.repoState.target = matched
+			g.repoState.target = plan.matchedActive
 		}
 		for _, t := range w.tabs {
 			if t.st != nil && t.st.DiffBase != nil {
@@ -303,15 +454,32 @@ func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
 				}
 			}
 		}
+		for _, r := range plan.toOpen {
+			w.openBackgroundRepo(r)
+		}
+		if closedAny {
+			g.rebuildStatusView()
+			w.loadGitLineCounts()
+		}
 		return
 	}
-	chosen, ok := selectDiscoveredRepo(disc.Repos, g.savedRepo)
-	if !ok {
+	if !plan.hasNextActive {
 		w.closeAllRepos()
 		g.failure, g.failMsg = gitNotRepo, ""
 		return
 	}
-	w.openDiscoveredRepo(chosen, false)
+	if activeClosing && g.repoState != nil && !g.repoState.closed {
+		w.closeRepoState(g.repoState)
+		closedAny = true
+	}
+	w.openDiscoveredRepo(plan.nextActive, false)
+	for _, r := range plan.toOpen {
+		w.openBackgroundRepo(r)
+	}
+	if closedAny {
+		g.rebuildStatusView()
+		w.loadGitLineCounts()
+	}
 }
 
 func (w *Workbench) toggleRepoPickerFromRow() {
@@ -366,7 +534,7 @@ func (w *Workbench) activatePickedRepo(r gitx.DiscoveredRepo) {
 	if w.git.isCurrentRepo(r) && (w.git.repo != nil || w.git.opening) {
 		return
 	}
-	if r.NeedsConsent {
+	if r.NeedsConsent && w.git.openRepoForTarget(r) == nil && !w.git.isRepoConsented(r) {
 		w.askRepoConsent(r)
 		return
 	}
@@ -390,6 +558,7 @@ func (w *Workbench) askRepoConsent(r gitx.DiscoveredRepo) {
 		open:    true,
 		do: func() {
 			if ws == w.ws && w.trust.ctx != nil {
+				w.git.recordRepoConsent(target)
 				w.switchToRepo(target)
 			}
 		},
@@ -743,8 +912,12 @@ func (w *Workbench) repoPickerRow(row ui.ListRow, p *theme.Palette, it repoPicke
 			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0).
 				Tooltip(locales.GitRepoExternalMetadataTip())
 		}
-		if current && g.repo != nil && g.loaded {
-			branch := branchDisplayLabel(g.status)
+		rs := g.openRepoForTarget(r)
+		if rs == nil && current && g.repo != nil {
+			rs = g.repoState
+		}
+		if rs != nil && rs.repo != nil && rs.loaded {
+			branch := branchDisplayLabel(rs.status)
 			branchColor := p.Text2
 			if selected {
 				branchColor = p.AccentText
@@ -754,7 +927,7 @@ func (w *Workbench) repoPickerRow(row ui.ListRow, p *theme.Palette, it repoPicke
 				ui.Text(c, branch).FontSize(theme.FontCaption).TextColor(branchColor).
 					SingleLine().MaxWidth(theme.GitRefMaxWidth).Shrink(0)
 			}
-			n := len(g.status.Files)
+			n := len(rs.status.Files)
 			countColor := p.Text3
 			if n > 0 {
 				countColor = branchColor

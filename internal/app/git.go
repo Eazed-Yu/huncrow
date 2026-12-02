@@ -154,6 +154,9 @@ type gitState struct {
 	hasActiveRepo      bool
 	savedRepo          string
 	reposHintDismissed bool
+	openingRepos       map[string]uint64
+	activeOpenGen      uint64
+	consentedRepos     map[string]gitx.WorkspaceIdentity
 
 	rows           []gitRow
 	conflictDialog *gitConflictDialog
@@ -170,6 +173,8 @@ type gitState struct {
 
 	// Section viewports and resizable split state.
 	changesTree        bool
+	changesFlat        bool
+	changesKeyMulti    bool
 	changesCollapsed   map[string]bool
 	changesRows        [3][]gitChangeRow
 	changesSelection   gitChangeSelection
@@ -310,11 +315,53 @@ func shortMessage(err error) string {
 	return strings.Join(lines, " ")
 }
 
-// openDiscoveredRepo opens target in the background in place of the current
-// repository, revalidating workspace trust before opening target.Identity.
+// openDiscoveredRepo activates target if it is already open, or opens it in
+// the background as the active repository without closing other open
+// repositories, revalidating workspace trust before opening target.Identity.
 func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bool) {
-	w.closeRepo()
 	g := &w.git
+	g.init()
+	if rs := g.openRepoForTarget(target); rs != nil {
+		g.failure, g.failMsg = gitOK, ""
+		g.opening = false
+		g.activeOpenGen++
+		if rs == g.repoState {
+			rs.target = target
+			g.activeRepo, g.hasActiveRepo = target, true
+			return
+		}
+		if g.repoState != nil && g.repoState.autoFetch != nil {
+			g.repoState.autoFetch.stop()
+			g.repoState.autoFetch = nil
+		}
+		if w.form != nil && w.form.repoBound && w.form.repo != rs {
+			w.form = nil
+		}
+		g.commitEditor.closeRepo()
+		w.clearActiveRepoViewState()
+		rs.target = target
+		w.activateRepoState(rs)
+		g.activeRepo, g.hasActiveRepo = target, true
+		if userSwitch {
+			w.logf(outputGit, false, locales.OutputGitRepoSwitched(repoDisplayName(target)))
+		}
+		w.activateExistingRepo(rs)
+		return
+	}
+	if len(g.repos) > 0 {
+		if g.repoState != nil && g.repoState.autoFetch != nil {
+			g.repoState.autoFetch.stop()
+			g.repoState.autoFetch = nil
+		}
+		if w.form != nil && w.form.repoBound {
+			w.form = nil
+		}
+		g.commitEditor.closeRepo()
+		g.repoState = newPlaceholderRepoState(g.allocGen(), 0)
+		w.clearActiveRepoViewState()
+	} else {
+		w.closeRepo()
+	}
 	g.failure, g.failMsg = gitOK, ""
 	if w.ws == nil || w.trust.ctx == nil || !w.gitReady {
 		return
@@ -328,10 +375,43 @@ func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bo
 	}
 	g.activeRepo, g.hasActiveRepo = target, true
 	g.opening = true
-	placeholder := g.repoState
-	gen, bin, root := placeholder.gen, w.gitEnv.bin, w.ws.Root()
+	g.activeOpenGen++
+	openGen := g.activeOpenGen
+	if key := repoStateKey(target.Root); key != "" && g.openingRepos != nil {
+		delete(g.openingRepos, key)
+	}
+	w.startOpenRepo(target, true, openGen, userSwitch)
+}
+
+// openBackgroundRepo opens target in the background as a non-active repoState
+// when it is initialized and permitted without extra consent (or already
+// consented in this session).
+func (w *Workbench) openBackgroundRepo(target gitx.DiscoveredRepo) {
+	g := &w.git
+	g.init()
+	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || w.gitEnv.err != nil {
+		return
+	}
+	if !target.Initialized || (target.NeedsConsent && !g.isRepoConsented(target)) {
+		return
+	}
+	key := repoStateKey(target.Root)
+	if key == "" || g.openRepoForTarget(target) != nil || g.openingRepos[key] != 0 {
+		return
+	}
+	if g.openingRepos == nil {
+		g.openingRepos = map[string]uint64{}
+	}
+	openGen := g.allocGen()
+	g.openingRepos[key] = openGen
+	w.startOpenRepo(target, false, openGen, false)
+}
+
+func (w *Workbench) startOpenRepo(target gitx.DiscoveredRepo, makeActive bool, openGen uint64, userSwitch bool) {
+	bin, root := w.gitEnv.bin, w.ws.Root()
 	ctx, check, id := w.trust.ctx, w.trustGuard(), target.Identity
 	trasher, quarantine, stateDir := w.opts.Trasher, w.opts.Quarantine, w.stateDir()
+	key := repoStateKey(target.Root)
 	go func() {
 		var repo *gitx.Repo
 		err := check()
@@ -361,29 +441,77 @@ func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bo
 		}
 		w.update(func() {
 			g := &w.git
-			if g.repoState != placeholder || placeholder.gen != gen {
+			if makeActive {
+				if g.activeOpenGen != openGen || w.ws == nil || w.trust.ctx == nil || !w.gitReady {
+					return
+				}
+				g.opening = false
+				if err != nil {
+					g.failure, g.failMsg = failureOf(err), gitMessage(err)
+					if g.failure == gitNotRepo {
+						g.activeRepo, g.hasActiveRepo = gitx.DiscoveredRepo{}, false
+					} else {
+						w.logf(outputGit, true, locales.OutputGitCommandFailed("open", g.failMsg))
+					}
+					return
+				}
+				if userSwitch {
+					w.logf(outputGit, false, locales.OutputGitRepoSwitched(repoDisplayName(target)))
+				} else {
+					w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
+				}
+				rs := w.openRepoState(target, repo, root, real, sub, repoRel)
+				w.activateRepoState(rs)
+				g.rebuildMergedChangesView()
+				w.setRepo(rs)
 				return
 			}
-			g.opening = false
+			if g.openingRepos[key] != openGen || w.ws == nil || w.trust.ctx == nil || !w.gitReady {
+				return
+			}
+			delete(g.openingRepos, key)
 			if err != nil {
-				g.failure, g.failMsg = failureOf(err), gitMessage(err)
-				if g.failure == gitNotRepo {
-					g.activeRepo, g.hasActiveRepo = gitx.DiscoveredRepo{}, false
-				} else {
-					w.logf(outputGit, true, locales.OutputGitCommandFailed("open", g.failMsg))
+				if !errors.Is(err, context.Canceled) {
+					w.logf(outputGit, true, locales.OutputGitCommandFailed("open", gitMessage(err)))
 				}
 				return
 			}
-			if userSwitch {
-				w.logf(outputGit, false, locales.OutputGitRepoSwitched(repoDisplayName(target)))
-			} else {
-				w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
+			if g.openRepoForTarget(target) != nil {
+				return
 			}
+			w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
 			rs := w.openRepoState(target, repo, root, real, sub, repoRel)
-			w.activateRepoState(rs)
-			w.setRepo(rs)
+			g.rebuildMergedChangesView()
+			if rs.sched != nil {
+				rs.sched.Focused()
+			}
 		})
 	}()
+}
+
+// activateExistingRepo attaches active-repository pipelines and refreshes
+// active-only views when switching to an already-open repoState.
+func (w *Workbench) activateExistingRepo(rs *repoState) {
+	w.syncGitAutoFetchFor(rs)
+	w.loadEditorGitHostingFor(rs)
+	w.loadSubmodulesFor(rs)
+	if rs.loaded {
+		w.git.rebuildActiveRows()
+		w.fillAmendMessage()
+		rs.headRead, rs.head = true, rs.status.Head
+		for _, t := range w.tabs {
+			w.loadBase(t)
+		}
+	}
+	if rs.sched != nil {
+		rs.refreshPending.Store(false)
+		rs.sched.Focused()
+	}
+	w.loadGitHistory(true)
+	w.invalidateGitLog()
+	if w.branches.open {
+		w.loadBranches()
+	}
 }
 
 // setRepo starts the background pipelines for rs, which is now the active
@@ -461,9 +589,51 @@ func (w *Workbench) watchGitDir(rs *repoState) {
 	}
 }
 
+// shouldRefreshRepoImmediately reports whether rs is refreshed right away on
+// working-tree changes: true for the active repository and any repository that
+// owns a currently open tab's file.
+func (w *Workbench) shouldRefreshRepoImmediately(rs *repoState) bool {
+	if rs == nil {
+		return false
+	}
+	if w.git.isActiveRepoState(rs) {
+		return true
+	}
+	discovered := w.git.discovery.Repos
+	for _, t := range w.tabs {
+		switch {
+		case t.diff != nil:
+			if t.diff.repo == rs {
+				return true
+			}
+			if t.diff.repo == nil && t.diff.file != "" {
+				if _, ok := rs.relPath(discovered, t.diff.file); ok {
+					return true
+				}
+			}
+		case t.merge != nil:
+			if t.merge.repo == rs {
+				return true
+			}
+			if t.merge.file != "" {
+				if _, ok := rs.relPath(discovered, t.merge.file); ok {
+					return true
+				}
+			}
+		case t.path != "":
+			if _, ok := rs.relPath(discovered, t.path); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // gitWorkspaceChanged refreshes repository discovery when .git or .gitmodules
-// entries change, and refreshes status for every open repository affected by
-// changes outside its Git directory, which watchGitDir follows.
+// entries change, and refreshes status for affected open repositories using
+// tiered refresh: the active repository and repositories with open tabs
+// schedule immediately, while other repositories record a pending flag until
+// window focus, a .git change, or manual refresh.
 func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
 	if w.ws != nil && changesAffectDiscovery(w.ws.Root(), changes) {
 		w.scheduleDiscoverRepos()
@@ -473,8 +643,16 @@ func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
 		if rs.changesAffectGitmodules(discovered, changes) {
 			rs.submodulesDirty = true
 		}
-		if rs.sched != nil && rs.changesAffectRepo(discovered, changes) {
-			rs.sched.WorkspaceChanged()
+		if !rs.changesAffectRepo(discovered, changes) {
+			continue
+		}
+		if w.shouldRefreshRepoImmediately(rs) {
+			rs.refreshPending.Store(false)
+			if rs.sched != nil {
+				rs.sched.WorkspaceChanged()
+			}
+		} else {
+			rs.refreshPending.Store(true)
 		}
 	}
 }
@@ -503,6 +681,7 @@ func changesAffectDiscovery(wsRoot string, changes []workspace.Change) bool {
 func (w *Workbench) gitFocused() {
 	for _, rs := range w.git.openRepoStates() {
 		if rs.sched != nil {
+			rs.refreshPending.Store(false)
 			rs.sched.Focused()
 		}
 	}
@@ -512,6 +691,7 @@ func (w *Workbench) gitFocused() {
 func (w *Workbench) refreshGit() {
 	w.scheduleDiscoverRepos()
 	for _, rs := range w.git.openRepoStates() {
+		rs.refreshPending.Store(false)
 		if rs.sched != nil {
 			rs.historyDirty.Store(true)
 			rs.sched.GitDirChanged()
@@ -551,6 +731,8 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 				}
 			} else {
 				w.closeRepoState(rs)
+				g.rebuildMergedChangesView()
+				w.loadGitLineCounts()
 			}
 		default:
 			rs.readErr = gitMessage(res.err)
@@ -598,11 +780,17 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 		w.invalidateEditorGitHostingFor(rs)
 	}
 	if !active {
+		g.rebuildMergedChangesView()
+		if d := g.conflictDialog; d != nil && w.conflictDialogRepo(d) == rs {
+			w.refreshConflictDialog(d)
+		}
+		w.loadGitLineCounts()
+		w.refreshDiffsFor(rs)
 		return
 	}
 	w.fillAmendMessage()
 	g.rebuildStatusView()
-	if d := g.conflictDialog; d != nil {
+	if d := g.conflictDialog; d != nil && w.conflictDialogRepo(d) == rs {
 		w.refreshConflictDialog(d)
 	}
 	w.loadGitLineCounts()
@@ -998,11 +1186,15 @@ func shellLine(argv []string, goos string) string {
 	return strings.Join(parts, " ")
 }
 
-// toggleStage stages f, or unstages it once staged: its check box's
-// click.
+// toggleStage stages f in the active repository, or unstages it once staged:
+// its check box's click.
 func (w *Workbench) toggleStage(f gitx.FileStatus) {
-	rs := w.git.repoState
-	if rs.repo == nil || rs.pending[f.Path] {
+	w.toggleStageFor(w.git.repoState, f)
+}
+
+// toggleStageFor stages or unstages f in rs.
+func (w *Workbench) toggleStageFor(rs *repoState, f gitx.FileStatus) {
+	if rs == nil || rs.repo == nil || rs.busy || rs.pending[f.Path] {
 		return
 	}
 	unstage := checkOf(f) == ui.CheckOn
@@ -1026,9 +1218,6 @@ func (w *Workbench) toggleStage(f gitx.FileStatus) {
 		return r.Stage(ctx, paths...)
 	}, func(err error) {
 		delete(rs.pending, f.Path)
-		if !w.git.isActiveRepoState(rs) {
-			return
-		}
 		op := "stage"
 		if unstage {
 			op = "unstage"
@@ -1037,70 +1226,216 @@ func (w *Workbench) toggleStage(f gitx.FileStatus) {
 	})
 }
 
-// stageAll stages every change but the conflicts, or unstages them all
-// once they are.
+// stageAll stages every change but the conflicts across all open repositories,
+// or unstages them all once every change is staged.
 func (w *Workbench) stageAll() {
-	rs := w.git.repoState
-	if rs.repo == nil || rs.busy {
+	repos := w.git.orderedOpenRepos()
+	if len(repos) <= 1 {
+		rs := w.git.repoState
+		if rs == nil || rs.repo == nil || rs.busy {
+			return
+		}
+		unstage := rs.allStaged()
+		var paths []string
+		for _, f := range rs.status.Files {
+			if f.Conflict {
+				continue
+			}
+			paths = append(paths, f.Path)
+			if unstage && f.OrigPath != "" {
+				paths = append(paths, f.OrigPath)
+			}
+		}
+		if len(paths) == 0 {
+			return
+		}
+		rs.busy = true
+		if unstage {
+			w.logf(outputGit, false, locales.OutputGitCommand("reset HEAD -- ."))
+		} else {
+			w.logf(outputGit, false, locales.OutputGitCommand("add --all"))
+		}
+		w.gitWriteFor(rs, func(ctx context.Context, r *gitx.Repo) error {
+			if unstage {
+				return r.Unstage(ctx, paths...)
+			}
+			return r.Stage(ctx, paths...)
+		}, func(err error) {
+			rs.busy = false
+			op := "stage"
+			if unstage {
+				op = "unstage"
+			}
+			w.gitFailed(err, op)
+		})
 		return
 	}
-	unstage := rs.allStaged()
-	var paths []string
-	for _, f := range rs.status.Files {
-		if f.Conflict {
+	unstage := w.git.allReposStaged()
+	var items []gitChangeItem
+	for _, rs := range repos {
+		if rs.repo == nil || rs.busy {
 			continue
 		}
-		paths = append(paths, f.Path)
-		if unstage && f.OrigPath != "" {
-			paths = append(paths, f.OrigPath)
+		for _, f := range rs.status.Files {
+			if !f.Conflict {
+				items = append(items, gitChangeItem{repo: rs, file: f})
+			}
 		}
 	}
-	if len(paths) == 0 {
-		return
-	}
-	rs.busy = true
-	if unstage {
-		w.logf(outputGit, false, locales.OutputGitCommand("reset HEAD -- ."))
-	} else {
-		w.logf(outputGit, false, locales.OutputGitCommand("add --all"))
-	}
-	w.gitWriteFor(rs, func(ctx context.Context, r *gitx.Repo) error {
-		if unstage {
-			return r.Unstage(ctx, paths...)
-		}
-		return r.Stage(ctx, paths...)
-	}, func(err error) {
-		rs.busy = false
-		if !w.git.isActiveRepoState(rs) {
-			return
-		}
-		op := "stage"
-		if unstage {
-			op = "unstage"
-		}
-		w.gitFailed(err, op)
-	})
+	w.stageChangeItems(items, unstage)
 }
 
-// askDiscard asks whether to discard the changes of files, by their paths
-// in the repository.
+// askDiscard asks whether to discard the changes of files in the active
+// repository, by their paths in the repository.
 func (w *Workbench) askDiscard(files []string) {
 	rs := w.git.repoState
 	if len(files) == 0 || rs.repo == nil {
 		return
 	}
-	title := locales.GitDiscardMany(len(files))
-	if len(files) == 1 {
-		title = locales.GitDiscardOne(filepath.Base(files[0]))
+	items := make([]gitChangeItem, len(files))
+	for i, p := range files {
+		items[i] = gitChangeItem{repo: rs, file: gitx.FileStatus{Path: p}}
 	}
-	gen := rs.gen
+	w.askDiscardItems(items)
+}
+
+// askDiscardItems asks whether to discard the changes of items across one or
+// more repositories.
+func (w *Workbench) askDiscardItems(items []gitChangeItem) {
+	groups := groupChangesByRepo(items, w.git.orderedOpenRepos())
+	type target struct {
+		rs    *repoState
+		gen   uint64
+		name  string
+		paths []string
+	}
+	var targets []target
+	total := 0
+	var onlyPath string
+	for _, grp := range groups {
+		rs := grp.repo
+		if rs == nil || rs.repo == nil || rs.busy {
+			continue
+		}
+		paths := make([]string, 0, len(grp.files))
+		for _, f := range grp.files {
+			if !f.Conflict {
+				paths = append(paths, f.Path)
+			}
+		}
+		if len(paths) == 0 {
+			continue
+		}
+		if total == 0 {
+			onlyPath = paths[0]
+		}
+		total += len(paths)
+		targets = append(targets, target{rs: rs, gen: rs.gen, name: rs.displayName(), paths: paths})
+	}
+	if total == 0 {
+		return
+	}
+	title := locales.GitDiscardMany(total)
+	if total == 1 {
+		title = locales.GitDiscardOne(filepath.Base(onlyPath))
+	}
 	w.ask = &askRequest{
 		title: title, body: locales.GitDiscardHint(), confirm: locales.GitDiscardConfirm(), danger: true,
 		do: func() {
-			if w.git.repoIsCurrent(rs, gen) {
-				w.discardFor(rs, files)
+			if len(targets) == 1 {
+				t := targets[0]
+				if w.git.repoValid(t.rs, t.gen) {
+					w.discardFor(t.rs, t.paths)
+				}
+				return
 			}
+			var batch []gitRepoDiscard
+			for _, t := range targets {
+				if w.git.repoValid(t.rs, t.gen) && !t.rs.busy {
+					batch = append(batch, gitRepoDiscard{rs: t.rs, name: t.name, paths: t.paths})
+				}
+			}
+			w.discardMultiRepo(batch)
 		}, open: true,
+	}
+}
+
+type gitRepoDiscard struct {
+	rs    *repoState
+	name  string
+	paths []string
+}
+
+func (w *Workbench) discardMultiRepo(targets []gitRepoDiscard) {
+	if len(targets) == 0 {
+		return
+	}
+	if len(targets) == 1 {
+		w.discardFor(targets[0].rs, targets[0].paths)
+		return
+	}
+	type undoEntry struct {
+		rs   *repoState
+		gen  uint64
+		undo gitx.Undo
+	}
+	remaining := len(targets)
+	total := 0
+	var failed []string
+	var undos []undoEntry
+	for _, t := range targets {
+		rs, paths, name := t.rs, slices.Clone(t.paths), t.name
+		if rs.repo == nil || rs.busy {
+			remaining--
+			continue
+		}
+		total += len(paths)
+		rs.busy = true
+		gen, repo, ctx := rs.gen, rs.repo, rs.ctx
+		w.logf(outputGit, false, locales.OutputGitDiscard(strings.Join(paths, ", ")))
+		resume := rs.autoFetch.pauseWrite()
+		go func() {
+			defer resume()
+			u, err := repo.Discard(ctx, paths...)
+			res := rs.read(ctx, repo)
+			w.update(func() {
+				if w.git.repoValid(rs, gen) {
+					rs.busy = false
+					for _, f := range paths {
+						if tab := w.tabFor(rs.absPath(f)); tab != nil {
+							w.check(tab)
+						}
+					}
+					w.applyStatus(rs, res)
+				}
+				if err != nil && !errors.Is(err, context.Canceled) {
+					w.logf(outputGit, true, locales.OutputGitRepoCommandFailed(name, "discard", gitMessage(err)))
+					failed = append(failed, name)
+				} else if err == nil && !u.Empty() {
+					undos = append(undos, undoEntry{rs: rs, gen: gen, undo: u})
+				}
+				remaining--
+				if remaining > 0 {
+					return
+				}
+				if len(failed) > 0 {
+					w.toast(locales.GitMultiRepoActionFailed(strings.Join(failed, ", ")))
+					return
+				}
+				if len(undos) == 0 {
+					w.toast(locales.GitDiscarded(total))
+					return
+				}
+				savedUndos := slices.Clone(undos)
+				w.toastAction(locales.GitDiscarded(total), locales.ActionUndo(), func() {
+					for _, e := range savedUndos {
+						if w.git.repoValid(e.rs, e.gen) {
+							w.restoreFor(e.rs, e.undo)
+						}
+					}
+				})
+			})
+		}()
 	}
 }
 
@@ -1128,9 +1463,6 @@ func (w *Workbench) discardFor(rs *repoState, files []string) {
 				w.check(t)
 			}
 		}
-		if !w.git.isActiveRepoState(rs) {
-			return
-		}
 		if err != nil {
 			if !undo.Empty() {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("discard", gitMessage(err)))
@@ -1147,7 +1479,7 @@ func (w *Workbench) discardFor(rs *repoState, files []string) {
 		}
 		gen := rs.gen
 		w.toastAction(locales.GitDiscarded(len(files)), locales.ActionUndo(), func() {
-			if w.git.repoIsCurrent(rs, gen) {
+			if w.git.repoValid(rs, gen) {
 				w.restoreFor(rs, undo)
 			}
 		})
@@ -1169,14 +1501,10 @@ func (w *Workbench) restoreFor(rs *repoState, undo gitx.Undo) {
 		w.updateRepo(rs, gen, func() {
 			if err != nil {
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("restore", gitMessage(err)))
-				if w.git.isActiveRepoState(rs) {
-					w.toastAction(locales.GitRestoreFailed(shortMessage(err)), locales.GitRecoveryTitle(), w.gitRecoveryAction())
-				}
+				w.toastAction(locales.GitRestoreFailed(shortMessage(err)), locales.GitRecoveryTitle(), w.gitRecoveryAction())
 			} else {
 				w.logf(outputGit, false, locales.OutputGitCommand("restore"))
-				if w.git.isActiveRepoState(rs) {
-					w.toast(locales.GitRestored())
-				}
+				w.toast(locales.GitRestored())
 			}
 			if w.git.isActiveRepoState(rs) {
 				w.refreshGit()
@@ -1196,24 +1524,63 @@ const (
 	commitAndPush
 )
 
-// commit commits the staged changes with the message typed, or every
-// tracked change when none is staged.
+// commit commits the staged changes across involved repositories with the
+// message typed, or every tracked change when no repository has staged files.
 func (w *Workbench) commit(mode commitMode) {
 	g := &w.git
-	if g.repo == nil || g.writeBlocked() {
+	if len(g.openRepoStates()) == 0 && g.repo == nil {
 		w.showView(viewGit)
-		return
-	}
-	if g.conflicts > 0 {
-		w.toast(locales.GitCommitConflicted())
 		return
 	}
 	if g.integrationBlocked() {
 		if mode == commitPlain {
+			if g.conflicts > 0 {
+				w.toast(locales.GitCommitConflicted())
+				return
+			}
+			if g.writeBlocked() {
+				w.showView(viewGit)
+				return
+			}
 			w.continueGitOperation()
 		} else {
 			w.toast(locales.GitOperationInProgress())
 		}
+		return
+	}
+	plan := g.commitPlan()
+	if len(plan.targets) == 0 {
+		if g.conflicts > 0 {
+			w.toast(locales.GitCommitConflicted())
+			return
+		}
+		if g.writeBlocked() {
+			w.showView(viewGit)
+			return
+		}
+		if !g.commitEditor.loaded {
+			w.showView(viewGit)
+			w.loadCommitEditor()
+			return
+		}
+		if strings.TrimSpace(g.msg) == "" {
+			w.showView(viewGit)
+			g.focusMsg = true
+			w.toast(locales.GitCommitNeedsMessage())
+			return
+		}
+		if g.commitOptions.Amend && !g.hasLast {
+			return
+		}
+		w.toast(locales.GitNothingToCommit())
+		return
+	}
+	if mode == commitAndPush && !plan.canPush {
+		w.toast(plan.pushReason)
+		return
+	}
+	if reason := preflightCommitTargets(plan.targets); reason != "" {
+		w.toast(reason)
 		return
 	}
 	if !g.commitEditor.loaded {
@@ -1228,7 +1595,7 @@ func (w *Workbench) commit(mode commitMode) {
 		w.toast(locales.GitCommitNeedsMessage())
 		return
 	}
-	if g.commitOptions.Amend && !g.hasLast {
+	if len(plan.targets) == 1 && g.commitOptions.Amend && !plan.targets[0].repo.hasLast {
 		return
 	}
 	if !validCommitAuthor(g.commitOptions.Author) {
@@ -1236,15 +1603,13 @@ func (w *Workbench) commit(mode commitMode) {
 		w.openCommitOptions()
 		return
 	}
-	o := g.commitRequestOptions(w.set, time.Now())
-	if g.staged == 0 && !o.Amend {
-		if g.tracked == 0 {
-			w.toast(locales.GitNothingToCommit())
-			return
-		}
-		o.All = true
+	o := g.commitRequestOptionsFor(plan, w.set, time.Now())
+	if len(plan.targets) == 1 {
+		t := plan.targets[0]
+		w.runCommitFor(t.repo, commitRequest{message: msg, options: o, mode: mode, head: t.head})
+		return
 	}
-	w.runCommit(commitRequest{message: msg, options: o, mode: mode, head: g.status.Head})
+	w.runMultiCommit(multiCommitRequest{targets: plan.targets, message: msg, options: o})
 }
 
 // undoCommit undoes the last commit, keeping its changes staged, unless

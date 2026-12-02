@@ -38,7 +38,7 @@ func (w *Workbench) navigateGitChange(cmd editor.Command) {
 
 func (w *Workbench) rollbackGit() {
 	if w.git.changesFocused {
-		w.rollbackGitChanges(w.selectedGitChanges())
+		w.rollbackGitChangeItems(w.selectedGitChangeItems())
 		return
 	}
 	t := w.activeTab()
@@ -56,14 +56,14 @@ func (w *Workbench) rollbackGit() {
 }
 
 func (w *Workbench) showGitDiffCommand() {
-	if files := w.selectedGitChanges(); w.git.changesFocused && len(files) != 0 {
-		w.showGitChangeDiffs(files)
+	if items := w.selectedGitChangeItems(); w.git.changesFocused && len(items) != 0 {
+		w.showGitChangeItemDiffs(items)
 		return
 	}
 	if t := w.activeTab(); t != nil && t.kind == kindText {
 		w.openDiff(diffWorking, t.path, t.st.CursorPos().Line)
 	} else if len(w.git.changesSelection.paths) != 0 {
-		w.showGitChangeDiffs(w.selectedGitChanges())
+		w.showGitChangeItemDiffs(w.selectedGitChangeItems())
 	}
 }
 
@@ -77,9 +77,9 @@ func (w *Workbench) openGitQuickMenu() {
 	ready := g.repo != nil && g.loaded
 	rollback, showDiff := w.rollbackGit, w.showGitDiffCommand
 	if g.changesFocused {
-		files := w.selectedGitChanges()
-		rollback = func() { w.rollbackGitChanges(files) }
-		showDiff = func() { w.showGitChangeDiffs(files) }
+		items := w.selectedGitChangeItems()
+		rollback = func() { w.rollbackGitChangeItems(items) }
+		showDiff = func() { w.showGitChangeItemDiffs(items) }
 	}
 	w.gitGutter = nil
 	entries := []menuEntry{
@@ -229,7 +229,11 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 			func(_ string, h gitx.Hosting) string { return h.CompareURL("main", "topic") })
 		return !ready || g.status.Detached || g.status.Branch == "" || len(links) == 0, ""
 	case "git.commit":
-		if g.conflicts > 0 {
+		plan := g.commitPlan()
+		if reason := preflightCommitTargets(plan.targets); reason != "" {
+			return true, reason
+		}
+		if len(plan.targets) == 0 && g.conflicts > 0 {
 			return true, locales.GitCommitConflicted()
 		}
 	case "git.continue", "git.abort":

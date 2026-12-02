@@ -1562,5 +1562,16 @@
   "structureNoLSP": "需要語言伺服器",
   "structureUnsupported": "伺服器不提供結構",
   "structureLoading": "正在載入結構…",
-  "structureError": "載入結構失敗：{error}"
+  "structureError": "載入結構失敗：{error}",
+  "gitChangesGroupByRepo": "依儲存庫分組",
+  "gitChangesUngroupByRepo": "合併顯示全部儲存庫",
+  "gitCommitAmendSingleRepoOnly": "修改上次提交僅在只涉及單一儲存庫時可用。",
+  "gitCommitPushSingleRepoOnly": "提交並推送僅在只涉及單一儲存庫時可用。",
+  "gitCommitDoneMulti": "已提交至 {count} 個儲存庫：{subject}",
+  "gitCommitPartialFailed": "以下儲存庫提交失敗：{repos}",
+  "gitCommitRepoConflicted": "提交前請先解決以下儲存庫中的衝突：{repos}",
+  "gitCommitRepoOperationInProgress": "以下儲存庫有正在進行的 Git 操作：{repos}",
+  "gitCommitRepoWriteInProgress": "以下儲存庫正在執行其他 Git 寫入操作：{repos}",
+  "gitMultiRepoActionFailed": "以下儲存庫操作失敗：{repos}",
+  "outputGitRepoCommandFailed": "{repo}：git {command} 失敗：{error}"
 }

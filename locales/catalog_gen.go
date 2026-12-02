@@ -22537,3 +22537,191 @@ func StructureError(error string) string { return In(i18n.Locale()).StructureErr
 func (msgs Messages) StructureError(error string) string {
 	return Catalog.Format(msgs.locale, "structureError", map[string]any{"error": error})
 }
+
+// GitChangesGroupByRepo says "Group Changes by Repository"
+// in the language the app shows.
+//
+// Toolbar toggle button label and tooltip to group Git changes by
+// repository.
+func GitChangesGroupByRepo() string { return In(i18n.Locale()).GitChangesGroupByRepo() }
+
+// GitChangesGroupByRepo says "Group Changes by Repository"
+// in the language of msgs.
+//
+// Toolbar toggle button label and tooltip to group Git changes by
+// repository.
+func (msgs Messages) GitChangesGroupByRepo() string {
+	return Catalog.Format(msgs.locale, "gitChangesGroupByRepo", nil)
+}
+
+// GitChangesUngroupByRepo says "Show All Repositories Together"
+// in the language the app shows.
+//
+// Toolbar toggle button label and tooltip to show Git changes from all
+// repositories in one list.
+func GitChangesUngroupByRepo() string { return In(i18n.Locale()).GitChangesUngroupByRepo() }
+
+// GitChangesUngroupByRepo says "Show All Repositories Together"
+// in the language of msgs.
+//
+// Toolbar toggle button label and tooltip to show Git changes from all
+// repositories in one list.
+func (msgs Messages) GitChangesUngroupByRepo() string {
+	return Catalog.Format(msgs.locale, "gitChangesUngroupByRepo", nil)
+}
+
+// GitCommitAmendSingleRepoOnly says "Amend is only available when committing a single repository."
+// in the language the app shows.
+//
+// Tooltip explaining why the Amend option is disabled when multiple
+// repositories are involved in a commit.
+func GitCommitAmendSingleRepoOnly() string { return In(i18n.Locale()).GitCommitAmendSingleRepoOnly() }
+
+// GitCommitAmendSingleRepoOnly says "Amend is only available when committing a single repository."
+// in the language of msgs.
+//
+// Tooltip explaining why the Amend option is disabled when multiple
+// repositories are involved in a commit.
+func (msgs Messages) GitCommitAmendSingleRepoOnly() string {
+	return Catalog.Format(msgs.locale, "gitCommitAmendSingleRepoOnly", nil)
+}
+
+// GitCommitPushSingleRepoOnly says "Commit and Push is only available when committing a single repository."
+// in the language the app shows.
+//
+// Tooltip explaining why Commit and Push is disabled when multiple
+// repositories are involved in a commit.
+func GitCommitPushSingleRepoOnly() string { return In(i18n.Locale()).GitCommitPushSingleRepoOnly() }
+
+// GitCommitPushSingleRepoOnly says "Commit and Push is only available when committing a single repository."
+// in the language of msgs.
+//
+// Tooltip explaining why Commit and Push is disabled when multiple
+// repositories are involved in a commit.
+func (msgs Messages) GitCommitPushSingleRepoOnly() string {
+	return Catalog.Format(msgs.locale, "gitCommitPushSingleRepoOnly", nil)
+}
+
+// GitCommitDoneMulti says "Committed to {count} repositories: {subject}"
+// in the language the app shows.
+//
+// Toast shown after committing successfully across multiple repositories.
+func GitCommitDoneMulti(count int, subject string) string {
+	return In(i18n.Locale()).GitCommitDoneMulti(count, subject)
+}
+
+// GitCommitDoneMulti says "Committed to {count} repositories: {subject}"
+// in the language of msgs.
+//
+// Toast shown after committing successfully across multiple repositories.
+func (msgs Messages) GitCommitDoneMulti(count int, subject string) string {
+	return Catalog.Format(msgs.locale, "gitCommitDoneMulti", map[string]any{"count": count, "subject": subject})
+}
+
+// GitCommitPartialFailed says "Commit failed in: {repos}"
+// in the language the app shows.
+//
+// Toast listing repository names where committing failed in a
+// multi-repository commit.
+func GitCommitPartialFailed(repos string) string {
+	return In(i18n.Locale()).GitCommitPartialFailed(repos)
+}
+
+// GitCommitPartialFailed says "Commit failed in: {repos}"
+// in the language of msgs.
+//
+// Toast listing repository names where committing failed in a
+// multi-repository commit.
+func (msgs Messages) GitCommitPartialFailed(repos string) string {
+	return Catalog.Format(msgs.locale, "gitCommitPartialFailed", map[string]any{"repos": repos})
+}
+
+// GitCommitRepoConflicted says "Resolve conflicts in {repos} before committing."
+// in the language the app shows.
+//
+// Error shown when one or more repositories involved in a commit have
+// unresolved conflicts.
+func GitCommitRepoConflicted(repos string) string {
+	return In(i18n.Locale()).GitCommitRepoConflicted(repos)
+}
+
+// GitCommitRepoConflicted says "Resolve conflicts in {repos} before committing."
+// in the language of msgs.
+//
+// Error shown when one or more repositories involved in a commit have
+// unresolved conflicts.
+func (msgs Messages) GitCommitRepoConflicted(repos string) string {
+	return Catalog.Format(msgs.locale, "gitCommitRepoConflicted", map[string]any{"repos": repos})
+}
+
+// GitCommitRepoOperationInProgress says "A Git operation is in progress in: {repos}"
+// in the language the app shows.
+//
+// Error shown when one or more repositories involved in a commit have an
+// active merge, rebase, or similar operation.
+func GitCommitRepoOperationInProgress(repos string) string {
+	return In(i18n.Locale()).GitCommitRepoOperationInProgress(repos)
+}
+
+// GitCommitRepoOperationInProgress says "A Git operation is in progress in: {repos}"
+// in the language of msgs.
+//
+// Error shown when one or more repositories involved in a commit have an
+// active merge, rebase, or similar operation.
+func (msgs Messages) GitCommitRepoOperationInProgress(repos string) string {
+	return Catalog.Format(msgs.locale, "gitCommitRepoOperationInProgress", map[string]any{"repos": repos})
+}
+
+// GitCommitRepoWriteInProgress says "Another Git write operation is in progress in: {repos}"
+// in the language the app shows.
+//
+// Error shown when one or more repositories involved in a commit are busy
+// with another write operation.
+func GitCommitRepoWriteInProgress(repos string) string {
+	return In(i18n.Locale()).GitCommitRepoWriteInProgress(repos)
+}
+
+// GitCommitRepoWriteInProgress says "Another Git write operation is in progress in: {repos}"
+// in the language of msgs.
+//
+// Error shown when one or more repositories involved in a commit are busy
+// with another write operation.
+func (msgs Messages) GitCommitRepoWriteInProgress(repos string) string {
+	return Catalog.Format(msgs.locale, "gitCommitRepoWriteInProgress", map[string]any{"repos": repos})
+}
+
+// GitMultiRepoActionFailed says "Operation failed in: {repos}"
+// in the language the app shows.
+//
+// Toast listing repositories where a multi-repository Git change action
+// failed.
+func GitMultiRepoActionFailed(repos string) string {
+	return In(i18n.Locale()).GitMultiRepoActionFailed(repos)
+}
+
+// GitMultiRepoActionFailed says "Operation failed in: {repos}"
+// in the language of msgs.
+//
+// Toast listing repositories where a multi-repository Git change action
+// failed.
+func (msgs Messages) GitMultiRepoActionFailed(repos string) string {
+	return Catalog.Format(msgs.locale, "gitMultiRepoActionFailed", map[string]any{"repos": repos})
+}
+
+// OutputGitRepoCommandFailed says "{repo}: git {command} failed: {error}"
+// in the language the app shows.
+//
+// Output panel Git channel error line for a named repository in a
+// multi-repository operation.
+func OutputGitRepoCommandFailed(repo string, command string, error string) string {
+	return In(i18n.Locale()).OutputGitRepoCommandFailed(repo, command, error)
+}
+
+// OutputGitRepoCommandFailed says "{repo}: git {command} failed: {error}"
+// in the language of msgs.
+//
+// Output panel Git channel error line for a named repository in a
+// multi-repository operation.
+func (msgs Messages) OutputGitRepoCommandFailed(repo string, command string, error string) string {
+	return Catalog.Format(msgs.locale, "outputGitRepoCommandFailed", map[string]any{"repo": repo, "command": command, "error": error})
+}

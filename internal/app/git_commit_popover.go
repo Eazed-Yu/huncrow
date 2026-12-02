@@ -56,10 +56,27 @@ func (w *Workbench) commitOptionsButton(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) commitOptionsContent(c *ui.Context, p *theme.Palette) {
 	g, s := &w.git, &w.git.commitEditor
 	prefs, form := &g.commitOptions, &s.optionsForm
-	amend, signoff := prefs.Amend, commitPreference(prefs.Signoff, w.set.GitSignoff)
-	canAmend := g.hasLast || amend
-	amendCheck := form.check(c.Key("commit-amend"), p, locales.GitAmend(), &amend, !canAmend).
-		OnClick(func() { w.setCommitAmend(amend) })
+	plan := g.commitPlan()
+	multiTargets := len(plan.targets) > 1
+	targetRepo := g.repoState
+	if len(plan.targets) == 1 && plan.targets[0].repo != nil {
+		targetRepo = plan.targets[0].repo
+	}
+	amend := !multiTargets && prefs.Amend
+	signoff := commitPreference(prefs.Signoff, w.set.GitSignoff)
+	canAmend := !multiTargets && (plan.canAmend || prefs.Amend)
+	var amendCheck ui.Element
+	amendRow := ui.Column(c.Key("commit-amend-row")).AlignItems(ui.Stretch)
+	amendRow.Children(func() {
+		amendCheck = form.check(c.Key("commit-amend"), p, locales.GitAmend(), &amend, !canAmend).
+			OnClick(func() { w.setCommitAmend(amend) })
+		if multiTargets && plan.amendReason != "" {
+			amendCheck.Description(plan.amendReason)
+		}
+	})
+	if multiTargets && plan.amendReason != "" {
+		gitOverlayTooltip(c.Key("commit-amend-tooltip"), p, amendRow, plan.amendReason)
+	}
 	signoffCheck := form.check(c.Key("commit-signoff"), p, locales.GitCommitSignoff(), &signoff, false).
 		OnClick(func() { prefs.Signoff = setCommitPreference(signoff) })
 	if canAmend {
@@ -85,15 +102,15 @@ func (w *Workbench) commitOptionsContent(c *ui.Context, p *theme.Palette) {
 	if message := rule.check(); message != "" && (form.attempted || form.edited[&prefs.Author]) {
 		ui.Text(c, message).FontSize(theme.FontSmall).TextColor(p.Deleted)
 	}
-	if prefs.Amend {
+	if amend {
 		now := prefs.AuthorNow
 		form.check(c.Key("commit-author-date"), p, locales.GitCommitAuthorNow(), &now, false).
 			OnClick(func() { prefs.AuthorNow = now })
 		switch {
 		case prefs.AuthorNow:
 			ui.Text(c, locales.GitCommitUseCurrentDate()).FontSize(theme.FontSmall).TextColor(p.Text2)
-		case g.hasLast:
-			date := historyDisplayDate(g.last.When)
+		case targetRepo != nil && targetRepo.hasLast:
+			date := historyDisplayDate(targetRepo.last.When)
 			ui.Text(c, locales.GitCommitKeepAuthorDate(date)).FontSize(theme.FontSmall).TextColor(p.Text2)
 		}
 	}

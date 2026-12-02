@@ -18,15 +18,17 @@ import (
 
 func (g *gitState) rebuildChangeRows() {
 	previous := g.changesRows[0]
-	for i, files := range [3][]gitx.FileStatus{g.conflictFiles, g.trackedFiles, g.untrackedFiles} {
-		g.changesRows[i] = gitChangeRows(files, g.changesTree, g.changesCollapsed)
+	repos := g.changeViewRepos()
+	groupByRepo := !g.changesFlat
+	for i := range 3 {
+		g.changesRows[i] = gitMergedChangeRows(repos, i, groupByRepo, g.changesTree, g.changesCollapsed)
 	}
-	firstFile := func(row gitChangeRow) bool { return !row.directory() }
+	firstFile := func(row gitChangeRow) bool { return row.isFile() }
 	current := g.changesRows[0]
 	first := slices.IndexFunc(current, firstFile)
 	if first >= gitConflictViewportRows {
 		old := slices.IndexFunc(previous, firstFile)
-		if first != old || previous[old].path != current[first].path {
+		if first != old || previous[old].rowKey() != current[first].rowKey() {
 			g.conflictList.ScrollIntoView(first)
 		}
 	}
@@ -46,8 +48,8 @@ func (g *gitState) visibleChangePaths() []string {
 	for i, rows := range g.changesRows {
 		if !collapsed[i] {
 			for _, row := range rows {
-				if !row.directory() {
-					paths = append(paths, row.path)
+				if row.isFile() {
+					paths = append(paths, row.rowKey())
 				}
 			}
 		}
@@ -57,7 +59,7 @@ func (g *gitState) visibleChangePaths() []string {
 
 func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, rows []gitChangeRow, list *ui.ListState, label string) {
 	listTheme(c, p).Children(func() {
-		el := ui.List(c, list, len(rows)).ItemKey(func(i int) any { return rows[i].path }).
+		el := ui.List(c, list, len(rows)).ItemKey(func(i int) any { return rows[i].rowKey() }).
 			Focusable().Grow(1).MinHeight(0).Padding(0, theme.ScrollbarGutter, theme.Space4, theme.Space6).Label(label)
 		for _, key := range w.keyIdx.gitChanges {
 			if el.Shortcut(key.mods, key.key) {
@@ -88,7 +90,7 @@ func (w *Workbench) moveGitChange(c *ui.Context, step int, extend bool) {
 	g.changesSelection.choose(paths, i, false, extend)
 	lists := [3]*ui.ListState{&g.conflictList, &g.trackedList, &g.untrackedList}
 	for j, rows := range g.changesRows {
-		at := slices.IndexFunc(rows, func(row gitChangeRow) bool { return !row.directory() && row.path == paths[i] })
+		at := slices.IndexFunc(rows, func(row gitChangeRow) bool { return row.isFile() && row.rowKey() == paths[i] })
 		if at >= 0 {
 			lists[j].ScrollIntoView(at)
 			lists[j].Handle.Focus(c)
@@ -105,10 +107,16 @@ type gitChangeClick struct {
 func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChangeRow, list *ui.ListState) {
 	c := row.Context
 	g := &w.git
-	selected := g.changesSelection.paths[change.path] && !change.directory()
+	key := change.rowKey()
+	selected := change.isFile() && g.changesSelection.paths[key]
 	e := ui.ButtonBase(c).Row().Justify(ui.Start).Height(theme.GitRowHeight).Padding(0, theme.Space6, 0, theme.Space10).Gap(theme.Space6).
 		Radius(theme.RadiusS).FontSize(theme.FontUI).Cursor(ui.CursorPointer).Label(change.name).Selected(selected)
-	if !change.directory() && change.file.Submodule {
+	switch {
+	case change.repoHeader():
+		e.Expanded(!g.changesCollapsed[key]).Description(locales.GitChanges(len(change.items)))
+	case change.directory():
+		e.Expanded(!g.changesCollapsed[key])
+	case change.file.Submodule:
 		if tags := submoduleStateTags(change.file.SubmoduleState); len(tags) > 0 {
 			e.Description(strings.Join(tags, ", "))
 		}
@@ -123,9 +131,12 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChang
 		if change.depth > 0 {
 			ui.Box(c).Width(float32(change.depth) * theme.TreeIndent).Shrink(0)
 		}
-		if change.directory() {
+		switch {
+		case change.repoHeader():
+			w.gitChangeRepoHeader(c, p, change)
+		case change.directory():
 			w.gitChangeDirectory(c, p, change)
-		} else {
+		default:
 			w.gitChangeFile(c, p, change, selected)
 		}
 	})
@@ -136,16 +147,17 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChang
 			click.mods, click.opened = ev.Mods, false
 		}
 	})
-	if e.DoubleClicked() && !change.directory() && click.mods == 0 {
+	if e.DoubleClicked() && change.isFile() && click.mods == 0 {
 		click.opened = true
+		rs := g.rowRepo(change)
 		switch {
 		case change.file.Conflict:
-			w.openMergeConflict(change.file.Path)
+			w.openMergeConflictFor(rs, change.file.Path)
 		case change.file.Submodule:
-			w.openSubmoduleRepo(change.file)
+			w.openSubmoduleRepoFor(rs, change.file)
 		default:
-			w.pinGitFileDiff(change.file)
-			w.openGitChangeFile(change.file)
+			w.pinGitFileDiffFor(rs, change.file)
+			w.openGitChangeFileFor(rs, change.file)
 		}
 	}
 	if e.Clicked() {
@@ -159,16 +171,17 @@ func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, change gitChang
 
 func (w *Workbench) clickGitChange(change gitChangeRow, mods ui.Modifiers) {
 	g := &w.git
-	if change.directory() {
+	key := change.rowKey()
+	if change.repoHeader() || change.directory() {
 		if g.changesCollapsed == nil {
 			g.changesCollapsed = make(map[string]bool)
 		}
-		g.changesCollapsed[change.path] = !g.changesCollapsed[change.path]
+		g.changesCollapsed[key] = !g.changesCollapsed[key]
 		g.rebuildChangeRows()
 		return
 	}
 	paths := g.visibleChangePaths()
-	i := slices.Index(paths, change.path)
+	i := slices.Index(paths, key)
 	if i < 0 {
 		return
 	}
@@ -179,27 +192,60 @@ func (w *Workbench) clickGitChange(change gitChangeRow, mods ui.Modifiers) {
 	toggle, extend := mods&mod != 0, mods&ui.Shift != 0
 	g.changesSelection.choose(paths, i, toggle, extend)
 	if !toggle && !extend {
+		rs := g.rowRepo(change)
 		switch {
 		case change.file.Conflict:
-			w.openMergeConflict(change.file.Path)
+			w.openMergeConflictFor(rs, change.file.Path)
 		case !change.file.Submodule:
-			w.openGitFileDiff(change.file)
+			w.openGitFileDiffFor(rs, change.file)
 		}
 	}
 }
 
+func (w *Workbench) gitChangeRepoHeader(c *ui.Context, p *theme.Palette, row gitChangeRow) {
+	g := &w.git
+	rs := g.rowRepo(row)
+	chevron := icons.ChevronDown
+	if g.changesCollapsed[row.rowKey()] {
+		chevron = icons.ChevronRight
+	}
+	ui.Icon(c, chevron).FontSize(theme.TreeChevron).TextColor(p.Text3).Shrink(0)
+	icon := icons.Repo
+	if rs != nil {
+		icon = repoIcon(rs.target)
+	}
+	ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+	ui.Text(c, row.name).FontWeight(theme.WeightSemibold).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
+	if row.branch != "" {
+		ui.Text(c, row.branch).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(2)
+	}
+	ui.Spacer(c)
+	count := len(row.items)
+	if count == 0 {
+		count = len(row.files)
+	}
+	ui.Text(c, strconv.Itoa(count)).FontSize(theme.FontCaption).TextColor(p.Text3).Shrink(0).
+		Label(locales.GitChanges(count))
+}
+
 func (w *Workbench) gitChangeDirectory(c *ui.Context, p *theme.Palette, row gitChangeRow) {
 	g := &w.git
+	key := row.rowKey()
 	chevron := icons.ChevronDown
-	collapsed := g.changesCollapsed[row.path]
+	collapsed := g.changesCollapsed[key]
 	if collapsed {
 		chevron = icons.ChevronRight
 	}
 	ui.Icon(c, chevron).FontSize(theme.TreeChevron).TextColor(p.Text3).Shrink(0)
+	items := row.items
+	if len(items) == 0 {
+		items = wrapChangeItems(g.rowRepo(row), row.files)
+	}
 	state := gitDirectoryCheck(row.files)
-	pending := g.busy || !gitCapabilities(row.files).stage && !gitCapabilities(row.files).unstage
+	cap := gitCapabilities(row.files)
+	pending := (!cap.stage && !cap.unstage) || allItemReposBusy(items)
 	w.gitStageBox(c, p, row.name, state, pending, func() {
-		w.stageChanges(row.files, state == ui.CheckOn)
+		w.stageChangeItems(items, state == ui.CheckOn)
 	})
 	ui.Image(c, fileicons.Lookup(row.name, true, !collapsed)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 	ui.Text(c, row.name).TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
@@ -211,11 +257,13 @@ func (w *Workbench) gitChangeDirectory(c *ui.Context, p *theme.Palette, row gitC
 func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChangeRow, selected bool) {
 	f := row.file
 	g := &w.git
+	rs := g.rowRepo(row)
 	mark := markOf(f)
 	if f.Conflict {
 		ui.Icon(c, icons.Warning).FontSize(theme.IconSize).TextColor(p.Warning).Label(conflictKindLabel(f.ConflictKind))
 	} else {
-		w.gitStageBox(c, p, row.name, checkOf(f), g.busy || g.pending[f.Path], func() { w.toggleStage(f) })
+		disabled := rs == nil || rs.busy || rs.pending[f.Path]
+		w.gitStageBox(c, p, row.name, checkOf(f), disabled, func() { w.toggleStageFor(rs, f) })
 	}
 	icon := fileicons.Lookup(row.name, false, false)
 	if f.Submodule {
@@ -233,8 +281,15 @@ func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChange
 	if f.Submodule {
 		submoduleTags(c, p, submoduleStateTags(f.SubmoduleState), selected)
 	}
+	if row.repoLabel != "" {
+		ui.Text(c, row.repoLabel).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().MinWidth(0).Shrink(1)
+	}
 	if dir := path.Dir(f.Path); !g.changesTree && dir != "." {
-		ui.Text(c, dir).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().MinWidth(0).Shrink(1)
+		shrink := float32(1)
+		if row.repoLabel != "" {
+			shrink = 2
+		}
+		ui.Text(c, dir).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().MinWidth(0).Shrink(shrink)
 	}
 	ui.Spacer(c)
 	if f.Conflict {
@@ -242,7 +297,7 @@ func (w *Workbench) gitChangeFile(c *ui.Context, p *theme.Palette, row gitChange
 		ui.Text(c, label).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().MinWidth(0).Tooltip(label)
 		return
 	}
-	if count, ok := g.changesCounts[f.Path]; ok {
+	if count, ok := g.changesCounts[row.rowKey()]; ok {
 		ui.Text(c, fmt.Sprintf("+%d −%d", count.added, count.deleted)).FontSize(theme.FontCaption).TextColor(secondary).SingleLine().Shrink(0)
 	}
 	ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(color).
@@ -270,7 +325,14 @@ func (w *Workbench) gitStageBox(c *ui.Context, p *theme.Palette, name string, st
 }
 
 func (w *Workbench) openGitFileDiff(f gitx.FileStatus) {
-	w.openDiff(changeDiffMode(f), w.git.absPath(f.Path), -1)
+	w.openGitFileDiffFor(w.git.repoState, f)
+}
+
+func (w *Workbench) openGitFileDiffFor(rs *repoState, f gitx.FileStatus) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	w.openDiffFor(rs, changeDiffMode(f), rs.absPath(f.Path), -1)
 }
 
 func changeDiffMode(f gitx.FileStatus) diffMode {
@@ -281,14 +343,28 @@ func changeDiffMode(f gitx.FileStatus) diffMode {
 }
 
 func (w *Workbench) pinGitFileDiff(f gitx.FileStatus) {
-	file := w.git.absPath(f.Path)
+	w.pinGitFileDiffFor(w.git.repoState, f)
+}
+
+func (w *Workbench) pinGitFileDiffFor(rs *repoState, f gitx.FileStatus) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	file := rs.absPath(f.Path)
 	if t := w.tabForInGroup(diffPath(diffWorking, file), w.activeGroup); t != nil {
 		t.preview = false
 	}
 }
 
 func (w *Workbench) openGitChangeFile(f gitx.FileStatus) {
+	w.openGitChangeFileFor(w.git.repoState, f)
+}
+
+func (w *Workbench) openGitChangeFileFor(rs *repoState, f gitx.FileStatus) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	if f.Conflict || gitChangeHasWorktree(f) {
-		w.openFile(w.git.absPath(f.Path), false)
+		w.openFile(rs.absPath(f.Path), false)
 	}
 }

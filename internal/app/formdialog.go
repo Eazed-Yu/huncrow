@@ -260,6 +260,9 @@ func (w *Workbench) gitFormCurrent(d *formDialog, seq, gen uint64) bool {
 }
 
 func (w *Workbench) gitFormCurrentFor(d *formDialog, rs *repoState, seq, gen uint64) bool {
+	if d.repo != nil {
+		return w.form == d && d.open && d.generation == seq && w.git.repoValid(rs, gen)
+	}
 	return w.form == d && d.open && d.generation == seq && w.git.repoIsCurrent(rs, gen)
 }
 
@@ -271,15 +274,28 @@ func (w *Workbench) showGitForm(d *formDialog) {
 	w.showForm(d)
 }
 
+func (w *Workbench) showGitFormFor(rs *repoState, d *formDialog) {
+	if rs == nil || rs == w.git.repoState {
+		w.showGitForm(d)
+		return
+	}
+	gen := rs.gen
+	d.repoBound = true
+	d.repo = rs
+	d.available = func() bool { return w.git.repoValid(rs, gen) && rs.repo != nil && !rs.writeBlocked() }
+	w.showForm(d)
+}
+
 func (w *Workbench) submitGitForm(d *formDialog, command string, integration bool, op gitMutation, done func()) {
 	d.err = ""
 	rs := d.repo
 	if rs == nil {
 		rs = w.git.repoState
 	}
+	gen := rs.gen
 	d.running = w.startGitMutationFor(rs, command, integration, op, func(err error) {
 		d.running = false
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		if err != nil {

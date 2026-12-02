@@ -27,8 +27,11 @@ const (
 )
 
 func (w *Workbench) resolveGitConflicts(paths []string, mode conflictResolution, force bool) {
-	rs := w.git.repoState
-	if len(paths) == 0 || rs.writeBlocked() {
+	w.resolveGitConflictsFor(w.git.repoState, paths, mode, force)
+}
+
+func (w *Workbench) resolveGitConflictsFor(rs *repoState, paths []string, mode conflictResolution, force bool) {
+	if rs == nil || len(paths) == 0 || rs.writeBlocked() {
 		return
 	}
 	for _, rel := range paths {
@@ -38,14 +41,14 @@ func (w *Workbench) resolveGitConflicts(paths []string, mode conflictResolution,
 	}
 	gen, head, op := rs.gen, rs.status.Head, rs.status.Operation
 	run := func() {
-		if !w.git.repoIsCurrent(rs, gen) || head != rs.status.Head || op != rs.status.Operation || rs.writeBlocked() {
+		if !w.git.repoValid(rs, gen) || head != rs.status.Head || op != rs.status.Operation || rs.writeBlocked() {
 			return
 		}
-		w.writeConflictResolution(paths, mode, force)
+		w.writeConflictResolutionFor(rs, paths, mode, force)
 	}
 	if mode != markConflictResolved {
 		for _, t := range w.tabs {
-			if t.merge != nil && t.dirty() && slices.Contains(paths, t.merge.rel) {
+			if t.merge != nil && t.dirty() && w.mergeTabRepo(t.merge) == rs && slices.Contains(paths, t.merge.rel) {
 				w.ask = &askRequest{open: true, title: locales.GitMergeDiscardTitle(), body: locales.GitMergeDiscardHint(),
 					confirm: locales.ActionDontSave(), danger: true, do: run}
 				return
@@ -56,12 +59,18 @@ func (w *Workbench) resolveGitConflicts(paths []string, mode conflictResolution,
 }
 
 func (w *Workbench) writeConflictResolution(paths []string, mode conflictResolution, force bool) {
-	rs := w.git.repoState
+	w.writeConflictResolutionFor(w.git.repoState, paths, mode, force)
+}
+
+func (w *Workbench) writeConflictResolutionFor(rs *repoState, paths []string, mode conflictResolution, force bool) {
+	if rs == nil {
+		return
+	}
 	gen, before, fallback := rs.gen, rs.conflicts, w.fallbackEncoding()
 	head, op := rs.status.Head, rs.status.Operation
 	var mergeTabs []*docTab
 	for _, t := range w.tabs {
-		if t.merge != nil && t.merge.gen == gen && slices.Contains(paths, t.merge.rel) {
+		if t.merge != nil && t.merge.gen == gen && w.mergeTabRepo(t.merge) == rs && slices.Contains(paths, t.merge.rel) {
 			t.merge.saving = true
 			mergeTabs = append(mergeTabs, t)
 		}
@@ -85,14 +94,11 @@ func (w *Workbench) writeConflictResolution(paths []string, mode conflictResolut
 			t.merge.saving = false
 		}
 		defer w.continueClose()
-		if !w.git.isActiveRepoState(rs) {
-			return
-		}
 		switch {
 		case errors.Is(err, gitx.ErrMarkers) && !force:
 			w.askForceConflict(func() {
-				if w.git.repoIsCurrent(rs, gen) && head == rs.status.Head && op == rs.status.Operation {
-					w.resolveGitConflicts(paths, mode, true)
+				if w.git.repoValid(rs, gen) && head == rs.status.Head && op == rs.status.Operation {
+					w.resolveGitConflictsFor(rs, paths, mode, true)
 				}
 			})
 		case err != nil:
@@ -103,7 +109,7 @@ func (w *Workbench) writeConflictResolution(paths []string, mode conflictResolut
 					w.dropTabs([]int{t.id})
 				}
 			}
-			w.gitResolutionDone(before)
+			w.gitResolutionDoneFor(rs, before)
 		}
 	})
 }
@@ -136,9 +142,15 @@ func (w *Workbench) askForceConflict(run func()) {
 }
 
 func (w *Workbench) gitResolutionDone(before int) {
-	rs := w.git.repoState
+	w.gitResolutionDoneFor(w.git.repoState, before)
+}
+
+func (w *Workbench) gitResolutionDoneFor(rs *repoState, before int) {
+	if rs == nil {
+		return
+	}
 	if before > 0 && rs.conflicts == 0 {
-		if rs.integrationBlocked() {
+		if rs.integrationBlocked() && w.git.isActiveRepoState(rs) {
 			gen, head, op := rs.gen, rs.status.Head, rs.status.Operation
 			w.toastAction(locales.GitConflictsResolved(), locales.GitOpContinueNamed(operationName(rs.status.Operation.Kind)), func() {
 				if w.git.repoIsCurrent(rs, gen) && head == rs.status.Head && op == rs.status.Operation && rs.conflicts == 0 {
@@ -152,23 +164,60 @@ func (w *Workbench) gitResolutionDone(before int) {
 }
 
 func (w *Workbench) gitConflictMenu(files []gitx.FileStatus) []menuEntry {
-	var paths []string
-	for _, f := range files {
-		if f.Conflict {
-			paths = append(paths, f.Path)
+	return w.gitConflictMenuForItems(wrapChangeItems(w.git.repoState, files))
+}
+
+func (w *Workbench) gitConflictMenuForItems(items []gitChangeItem) []menuEntry {
+	var conflictItems []gitChangeItem
+	for _, it := range items {
+		if it.file.Conflict {
+			conflictItems = append(conflictItems, it)
 		}
 	}
-	if len(paths) == 0 {
+	if len(conflictItems) == 0 {
 		return nil
 	}
-	reason, busy := w.conflictMergeReason(paths), w.git.writeBlocked()
+	groups := groupChangesByRepo(conflictItems, w.git.orderedOpenRepos())
+	if len(groups) == 0 {
+		return nil
+	}
+	if len(groups) == 1 {
+		rs := groups[0].repo
+		paths := make([]string, len(groups[0].files))
+		for i, f := range groups[0].files {
+			paths[i] = f.Path
+		}
+		reason, busy := w.conflictMergeReasonFor(rs, paths), rs.writeBlocked()
+		return []menuEntry{
+			{Icon: icons.Diff, Label: locales.GitConflictMerge(), Disabled: reason != "" || busy, InlineNote: reason,
+				Do: func() { w.openMergeConflictFor(rs, paths[0]) }},
+			{Icon: icons.ArrowLeft, Label: locales.GitConflictAcceptOurs(), Disabled: busy, Do: func() { w.resolveGitConflictsFor(rs, paths, resolveConflictOurs, false) }},
+			{Icon: icons.ArrowRight, Label: locales.GitConflictAcceptTheirs(), Disabled: busy, Do: func() { w.resolveGitConflictsFor(rs, paths, resolveConflictTheirs, false) }},
+			{Icon: icons.Check, Label: locales.GitConflictMarkResolved(), Disabled: busy, Do: func() { w.resolveGitConflictsFor(rs, paths, markConflictResolved, false) }},
+			{Icon: icons.Warning, Label: locales.GitViewConflicts(), Do: func() { w.openGitConflictsFor(rs, paths) }},
+		}
+	}
+	allBlocked := true
+	for _, grp := range groups {
+		if !grp.repo.writeBlocked() {
+			allBlocked = false
+			break
+		}
+	}
+	resolveAll := func(mode conflictResolution) {
+		for _, grp := range groups {
+			paths := make([]string, len(grp.files))
+			for i, f := range grp.files {
+				paths[i] = f.Path
+			}
+			w.resolveGitConflictsFor(grp.repo, paths, mode, false)
+		}
+	}
 	return []menuEntry{
-		{Icon: icons.Diff, Label: locales.GitConflictMerge(), Disabled: reason != "" || busy, InlineNote: reason,
-			Do: func() { w.openMergeConflict(paths[0]) }},
-		{Icon: icons.ArrowLeft, Label: locales.GitConflictAcceptOurs(), Disabled: busy, Do: func() { w.resolveGitConflicts(paths, resolveConflictOurs, false) }},
-		{Icon: icons.ArrowRight, Label: locales.GitConflictAcceptTheirs(), Disabled: busy, Do: func() { w.resolveGitConflicts(paths, resolveConflictTheirs, false) }},
-		{Icon: icons.Check, Label: locales.GitConflictMarkResolved(), Disabled: busy, Do: func() { w.resolveGitConflicts(paths, markConflictResolved, false) }},
-		{Icon: icons.Warning, Label: locales.GitViewConflicts(), Do: func() { w.openGitConflicts(paths) }},
+		{Icon: icons.Diff, Label: locales.GitConflictMerge(), Disabled: true, InlineNote: locales.GitConflictSelectOne()},
+		{Icon: icons.ArrowLeft, Label: locales.GitConflictAcceptOurs(), Disabled: allBlocked, Do: func() { resolveAll(resolveConflictOurs) }},
+		{Icon: icons.ArrowRight, Label: locales.GitConflictAcceptTheirs(), Disabled: allBlocked, Do: func() { resolveAll(resolveConflictTheirs) }},
+		{Icon: icons.Check, Label: locales.GitConflictMarkResolved(), Disabled: allBlocked, Do: func() { resolveAll(markConflictResolved) }},
 	}
 }
 

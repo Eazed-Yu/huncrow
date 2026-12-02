@@ -85,10 +85,12 @@ func (w *Workbench) gitDiffHeader(c *ui.Context, p *theme.Palette, t *docTab) {
 
 func (w *Workbench) gitLineButtons(c *ui.Context, p *theme.Palette, t *docTab, sel gitx.LineSelection, hunk *editor.DiffHunk) {
 	d := t.diff
+	rs, closed := w.diffRepo(d)
+	busy := closed || rs == nil || rs.busy
 	button := func(key, label string, action gitLineAction) {
 		b := ui.ButtonBase(c.Key(key)).Height(theme.GitDiffActionHeight).Padding(0, theme.Space8).
 			Radius(theme.RadiusS).Border(theme.Hairline, p.Line).Background(p.Elev).Label(label)
-		setButtonDisabled(b, w.git.busy || d.loading)
+		setButtonDisabled(b, busy || d.loading)
 		if !b.IsDisabled() && (b.Hovered() || b.Pressed()) {
 			b.Background(p.Hover.Over(p.Elev))
 		}
@@ -187,11 +189,12 @@ var errNoUnstagedLines = errors.New("git: no unstaged lines in this change")
 
 func (w *Workbench) applyDiffLines(t *docTab, action gitLineAction, sel gitx.LineSelection, hunk *editor.DiffHunk) {
 	d := t.diff
-	if d == nil || d.st == nil || d.loading || w.git.busy || d.err != "" || d.notText {
+	rs, closed := w.diffRepo(d)
+	if d == nil || d.st == nil || d.loading || closed || rs == nil || rs.busy || d.err != "" || d.notText {
 		return
 	}
-	rel, _ := w.git.relPath(d.file)
-	if w.git.byRel[rel].Conflict {
+	rel, _ := rs.relPath(w.git.discovery.Repos, d.file)
+	if rs.byRel[rel].Conflict {
 		return
 	}
 	if action == revertLines && d.st.Editable {
@@ -210,8 +213,8 @@ func (w *Workbench) applyDiffLines(t *docTab, action gitLineAction, sel gitx.Lin
 	}
 	req := gitLineRequest{file: d.file, old: d.st.Old.String(), new: d.st.New.String(), mode: d.mode,
 		encoding: w.fallbackEncoding(), action: action, selection: sel, hunk: hunk != nil, editable: d.st.Editable,
-		rename: d.mode == diffStaged && w.git.byRel[rel].OrigPath != ""}
-	w.applyGitLines(req, func() bool { return w.hasTab(t) && t.diff == d && d.mode == req.mode }, func() {
+		rename: d.mode == diffStaged && rs.byRel[rel].OrigPath != ""}
+	w.applyGitLinesFor(rs, req, func() bool { return w.hasTab(t) && t.diff == d && d.mode == req.mode }, func() {
 		d.st.SetSelectedLines(editor.DiffLineRange{}, false)
 		w.loadDiff(t)
 	})
@@ -245,8 +248,14 @@ func (w *Workbench) revertDiffSelection(t *docTab, selection gitx.LineSelection)
 }
 
 func (w *Workbench) applyGitLines(req gitLineRequest, current func() bool, reload func()) {
+	w.applyGitLinesFor(w.git.repoState, req, current, reload)
+}
+
+func (w *Workbench) applyGitLinesFor(rs *repoState, req gitLineRequest, current func() bool, reload func()) {
 	g := &w.git
-	rs := g.repoState
+	if rs == nil {
+		return
+	}
 	rel, ok := rs.relPath(g.discovery.Repos, req.file)
 	if !ok || rs.repo == nil || rs.busy || rs.pending[rel] {
 		return
@@ -257,9 +266,9 @@ func (w *Workbench) applyGitLines(req gitLineRequest, current func() bool, reloa
 		if !g.repoValid(rs, gen) {
 			return
 		}
-		if !saved || !g.isActiveRepoState(rs) || !current() {
+		if !saved || !current() {
 			rs.busy = false
-			if !saved && g.isActiveRepoState(rs) {
+			if !saved {
 				w.toast(locales.GitSaveBeforeLinesFailed())
 			}
 			return
@@ -271,13 +280,10 @@ func (w *Workbench) applyGitLines(req gitLineRequest, current func() bool, reloa
 			return err
 		}, func(err error) {
 			rs.busy = false
-			if !g.isActiveRepoState(rs) {
-				return
-			}
 			if current() {
 				reload()
 			}
-			w.finishGitLines(req, undo, err)
+			w.finishGitLinesFor(rs, req, undo, err)
 		})
 	}
 	if t := w.tabFor(req.file); t != nil && (t.dirty() || w.savingTab(t) != nil) {
@@ -292,13 +298,19 @@ func (w *Workbench) applyGitLines(req gitLineRequest, current func() bool, reloa
 }
 
 func (w *Workbench) finishGitLines(req gitLineRequest, undo gitx.Undo, err error) {
+	w.finishGitLinesFor(w.git.repoState, req, undo, err)
+}
+
+func (w *Workbench) finishGitLinesFor(rs *repoState, req gitLineRequest, undo gitx.Undo, err error) {
 	g := &w.git
-	rs := g.repoState
+	if rs == nil {
+		return
+	}
 	gen := rs.gen
 	switch {
 	case err == nil && !undo.Empty():
 		w.toastAction(locales.GitLinesRolledBack(), locales.ActionUndo(), func() {
-			if g.repoIsCurrent(rs, gen) {
+			if g.repoValid(rs, gen) {
 				w.restoreFor(rs, undo)
 			}
 		})
@@ -310,17 +322,17 @@ func (w *Workbench) finishGitLines(req gitLineRequest, undo gitx.Undo, err error
 	case errors.Is(err, gitx.ErrNotLineBased):
 		if req.action == unstageLines {
 			w.toastAction(locales.GitLinesUnsupported(), locales.GitUnstageWholeFile(), func() {
-				if g.repoIsCurrent(rs, gen) {
+				if g.repoValid(rs, gen) {
 					rel, ok := rs.relPath(g.discovery.Repos, req.file)
 					if f, exists := rs.byRel[rel]; ok && exists {
-						w.stageChanges([]gitx.FileStatus{f}, true)
+						w.stageChangeItems([]gitChangeItem{{repo: rs, file: f}}, true)
 					}
 				}
 			})
 		} else {
 			w.toastAction(locales.GitLinesUnsupported(), locales.GitStageWholeFile(), func() {
-				if g.repoIsCurrent(rs, gen) {
-					w.stageDiffFile(req.file)
+				if g.repoValid(rs, gen) {
+					w.stageDiffFileFor(rs, req.file)
 				}
 			})
 		}
@@ -332,11 +344,18 @@ func (w *Workbench) finishGitLines(req gitLineRequest, undo gitx.Undo, err error
 }
 
 func (w *Workbench) stageDiffFile(file string) {
-	rel, ok := w.git.relPath(file)
-	if !ok || w.git.busy {
+	w.stageDiffFileFor(w.git.repoState, file)
+}
+
+func (w *Workbench) stageDiffFileFor(rs *repoState, file string) {
+	if rs == nil {
 		return
 	}
-	if f, ok := w.git.byRel[rel]; ok && !f.Conflict && checkOf(f) != ui.CheckOn {
-		w.toggleStage(f)
+	rel, ok := rs.relPath(w.git.discovery.Repos, file)
+	if !ok || rs.busy {
+		return
+	}
+	if f, ok := rs.byRel[rel]; ok && !f.Conflict && checkOf(f) != ui.CheckOn {
+		w.toggleStageFor(rs, f)
 	}
 }

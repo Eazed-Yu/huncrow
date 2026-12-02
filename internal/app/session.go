@@ -162,6 +162,7 @@ func (w *Workbench) sessionState() session.State {
 		Expanded:              expanded,
 		SearchQuery:           w.search.query,
 		GitChangesTree:        w.git.changesTree,
+		GitChangesFlat:        w.git.changesFlat,
 		GitRepo:               w.git.savedRepo,
 		GitReposHintDismissed: w.git.reposHintDismissed,
 		GitLog:                cloneGitLogState(w.git.log.state),
@@ -187,6 +188,7 @@ func sessionEqual(a, b session.State) bool {
 		a.View == b.View &&
 		a.SearchQuery == b.SearchQuery &&
 		a.GitChangesTree == b.GitChangesTree &&
+		a.GitChangesFlat == b.GitChangesFlat &&
 		a.GitRepo == b.GitRepo &&
 		a.GitReposHintDismissed == b.GitReposHintDismissed &&
 		gitLogStatesEqual(a.GitLog, b.GitLog) &&
@@ -281,6 +283,7 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 	w.git.changesCollapsed = nil
 	w.git.changesTree = st.GitChangesTree
+	w.git.changesFlat = st.GitChangesFlat
 	w.git.savedRepo = st.GitRepo
 	w.git.reposHintDismissed = st.GitReposHintDismissed
 	w.git.log.state = cloneGitLogState(st.GitLog)

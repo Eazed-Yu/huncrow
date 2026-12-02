@@ -201,13 +201,17 @@ func (w *Workbench) gitStashFiles(c *ui.Context, p *theme.Palette, item gitx.Sta
 }
 
 func (w *Workbench) openStashForm(paths []string) {
-	if w.git.repo == nil || w.git.writeBlocked() || len(w.git.status.Files) == 0 {
+	w.openStashFormFor(w.git.repoState, paths)
+}
+
+func (w *Workbench) openStashFormFor(rs *repoState, paths []string) {
+	if rs == nil || rs.repo == nil || rs.writeBlocked() || len(rs.status.Files) == 0 {
 		return
 	}
 	var o gitx.StashOptions
 	o.Paths = paths
 	for _, p := range paths {
-		o.IncludeUntracked = o.IncludeUntracked || w.git.byRel[p].Index == '?'
+		o.IncludeUntracked = o.IncludeUntracked || rs.byRel[p].Index == '?'
 	}
 	title := locales.GitStashChangesTitle()
 	if len(paths) != 0 {
@@ -225,7 +229,7 @@ func (w *Workbench) openStashForm(paths []string) {
 			return repo.StashPush(ctx, opts)
 		}, func() { w.toast(locales.GitStashDone()) })
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) stashMenu(item gitx.Stash) []menuEntry {

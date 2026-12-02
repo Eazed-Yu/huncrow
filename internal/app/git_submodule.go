@@ -252,15 +252,22 @@ func discoverySubmodulesChanged(prev, next gitx.Discovery) bool {
 }
 
 func (w *Workbench) findSubmoduleRepo(relPath string) (gitx.DiscoveredRepo, bool) {
+	return w.findSubmoduleRepoFor(w.git.repoState, relPath)
+}
+
+func (w *Workbench) findSubmoduleRepoFor(rs *repoState, relPath string) (gitx.DiscoveredRepo, bool) {
 	g := &w.git
-	abs := g.absPath(relPath)
+	if rs == nil {
+		return gitx.DiscoveredRepo{}, false
+	}
+	abs := rs.absPath(relPath)
 	for _, r := range g.discovery.Repos {
 		if fsutil.EqualPath(r.Root, abs) {
 			return r, true
 		}
 	}
-	if g.repo != nil {
-		if realAbs, err := g.repo.Abs(relPath); err == nil && !fsutil.EqualPath(realAbs, abs) {
+	if rs.repo != nil {
+		if realAbs, err := rs.repo.Abs(relPath); err == nil && !fsutil.EqualPath(realAbs, abs) {
 			for _, r := range g.discovery.Repos {
 				if fsutil.EqualPath(r.Root, realAbs) {
 					return r, true
@@ -272,11 +279,18 @@ func (w *Workbench) findSubmoduleRepo(relPath string) (gitx.DiscoveredRepo, bool
 }
 
 func (w *Workbench) openSubmoduleRepo(f gitx.FileStatus) {
-	if r, ok := w.findSubmoduleRepo(f.Path); ok {
+	w.openSubmoduleRepoFor(w.git.repoState, f)
+}
+
+func (w *Workbench) openSubmoduleRepoFor(rs *repoState, f gitx.FileStatus) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if r, ok := w.findSubmoduleRepoFor(rs, f.Path); ok {
 		w.chooseRepoEntry(r)
 		return
 	}
-	for _, m := range w.git.submodules {
+	for _, m := range rs.submodules {
 		if m.Path == f.Path && m.Status == gitx.SubmoduleUninitialized {
 			w.toast(locales.GitRepoSubmoduleInitFirst())
 			return
@@ -316,8 +330,11 @@ func submoduleSyncCommandName(paths []string, recursive bool, shell string) stri
 }
 
 func (w *Workbench) runSubmoduleUpdate(o gitx.SubmoduleUpdateOptions) {
-	rs := w.git.repoState
-	if rs.repo == nil || rs.writeBlocked() {
+	w.runSubmoduleUpdateFor(w.git.repoState, o)
+}
+
+func (w *Workbench) runSubmoduleUpdateFor(rs *repoState, o gitx.SubmoduleUpdateOptions) {
+	if rs == nil || rs.repo == nil || rs.writeBlocked() {
 		return
 	}
 	opts := gitx.SubmoduleUpdateOptions{
@@ -343,7 +360,7 @@ func (w *Workbench) finishSubmoduleUpdate(root, command, authLine string, err er
 func (w *Workbench) finishSubmoduleUpdateFor(rs *repoState, root, command, authLine string, err error) {
 	w.loadSubmodulesFor(rs)
 	w.scheduleDiscoverRepos()
-	if !w.git.isActiveRepoState(rs) {
+	if rs == nil {
 		return
 	}
 	switch {
@@ -358,8 +375,11 @@ func (w *Workbench) finishSubmoduleUpdateFor(rs *repoState, root, command, authL
 }
 
 func (w *Workbench) runSubmoduleSync(paths []string, recursive bool) {
-	rs := w.git.repoState
-	if rs.repo == nil || rs.writeBlocked() {
+	w.runSubmoduleSyncFor(w.git.repoState, paths, recursive)
+}
+
+func (w *Workbench) runSubmoduleSyncFor(rs *repoState, paths []string, recursive bool) {
+	if rs == nil || rs.repo == nil || rs.writeBlocked() {
 		return
 	}
 	cloned := slices.Clone(paths)
@@ -368,9 +388,6 @@ func (w *Workbench) runSubmoduleSync(paths []string, recursive bool) {
 		return repo.SubmoduleSync(ctx, cloned, recursive)
 	}, func(err error) {
 		w.loadSubmodulesFor(rs)
-		if !w.git.isActiveRepoState(rs) {
-			return
-		}
 		if err != nil {
 			w.gitFailed(err, command)
 			return

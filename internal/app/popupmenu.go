@@ -24,6 +24,7 @@ type menuEntry struct {
 	Shortcut   string
 	Note       string
 	InlineNote string
+	Tooltip    string
 	Tint       ui.Color
 	Disabled   bool
 	Checked    bool
@@ -486,126 +487,143 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 	}
 	m := &w.menu
 	hasSub := len(e.Sub) > 0
-	row := ui.ButtonBase(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Gap(theme.Space8).
-		Radius(theme.RadiusS).Justify(ui.Start).Role(ui.RoleMenuItem).Label(e.Label).Disabled(e.Disabled)
-	if !e.Disabled {
-		row.Cursor(ui.CursorPointer)
-	}
-	if e.Checked {
-		row.Role(ui.RoleMenuItemCheckBox).Checked(true)
-	}
-	hovered := !e.Disabled && (row.Hovered() || rowHovered)
-	if hovered {
-		*ptrHover = idx
-		lastHover := m.lastPtrHover
-		if isSub {
-			lastHover = m.lastSubPtrHover
+	disabledTip := ""
+	if e.Disabled {
+		disabledTip = e.Tooltip
+		if disabledTip == "" {
+			disabledTip = e.InlineNote
 		}
-		if !m.kbNav || idx != lastHover {
-			wasKb := m.kbNav
-			prevSubIdx := m.subIdx
-			m.kbNav = false
-			if isSub {
-				m.inSub = true
-				m.subHi = idx
-			} else {
-				m.inSub = false
-				m.hi = idx
-				if hasSub {
-					m.subIdx = idx
-					m.subHi = -1
-				} else if m.subIdx >= 0 {
-					m.subIdx = -1
-					m.subHi = -1
-				}
-			}
-			if wasKb || prevSubIdx != m.subIdx {
-				c.Invalidate()
-			}
+		if disabledTip == "" {
+			disabledTip = e.Note
 		}
 	}
-	if hasSub {
-		row.Expanded(!isSub && m.subIdx == idx)
-	}
-	active := menuItemActive(m, idx, isSub, hasSub, e.Disabled, hovered)
-
-	iconColor := p.Text2
-	labelColor := p.Text
-	noteColor := p.Text3
-	switch {
-	case e.Disabled:
-		iconColor, labelColor, noteColor = p.Text3, p.Text3, p.Text3
-	case e.Danger:
-		iconColor, labelColor = p.Deleted, p.Deleted
-	default:
-		if e.Tint.A > 0 {
-			iconColor = e.Tint
+	buildRow := func(c *ui.Context) ui.Element {
+		row := ui.ButtonBase(c).Height(theme.MenuRowHeight).Padding(0, theme.Space8).Gap(theme.Space8).
+			Radius(theme.RadiusS).Justify(ui.Start).Role(ui.RoleMenuItem).Label(e.Label).Disabled(e.Disabled)
+		if disabledTip != "" {
+			row.Description(disabledTip)
 		}
-	}
-	if active {
-		row.Background(p.Hover)
-	}
-
-	hasTrailing := e.Note != "" || e.Shortcut != "" || hasSub || e.Checked
-	row.Children(func() {
-		if reserveIcon || e.Icon != nil || e.Image != nil {
-			ui.Row(c).Size(theme.MenuIconCol, theme.MenuIconCol).Center().Shrink(0).Children(func() {
-				switch {
-				case e.Image != nil:
-					ui.Image(c, e.Image).Size(theme.MenuIconCol, theme.MenuIconCol)
-				case e.Icon != nil:
-					ui.Icon(c, e.Icon).FontSize(theme.IconSize).TextColor(iconColor)
-				}
-			})
-		}
-		label := ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
-		if e.Disabled {
-			message := e.InlineNote
-			if message == "" {
-				message = e.Note
-			}
-			if message != "" {
-				label.Tooltip(message)
-			}
-		}
-		if e.InlineNote != "" {
-			ui.Text(c, e.InlineNote).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0).Shrink(1)
-		}
-		spacer := ui.Spacer(c)
-		if hasTrailing {
-			spacer.MinWidth(theme.Space4)
-		}
-		if e.Note != "" {
-			ui.Text(c, e.Note).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().Shrink(0)
-		}
-		if e.Shortcut != "" {
-			ui.Text(c, formatMenuShortcut(e.Shortcut)).FontSize(theme.FontKbd).TextColor(noteColor).SingleLine().Shrink(0)
-		}
-		switch {
-		case hasSub:
-			ui.Icon(c, icons.ChevronRight).FontSize(theme.IconSmall).TextColor(noteColor).Shrink(0)
-		case e.Checked:
-			ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
-		}
-	})
-
-	if !e.Disabled && row.Clicked() {
-		if hasSub && !isSub {
-			m.subIdx = idx
-			m.hi = idx
-			m.inSub = true
-			m.subHi = firstMenuHighlight(e.Sub)
+		if !e.Disabled {
+			row.Cursor(ui.CursorPointer)
 		} else {
-			do := e.Do
-			if !e.KeepOpen {
-				w.closePopupMenu()
+			row.Cursor(ui.CursorDefault)
+		}
+		if e.Checked {
+			row.Role(ui.RoleMenuItemCheckBox).Checked(true)
+		}
+		hovered := !e.Disabled && (row.Hovered() || rowHovered)
+		if hovered {
+			*ptrHover = idx
+			lastHover := m.lastPtrHover
+			if isSub {
+				lastHover = m.lastSubPtrHover
 			}
-			if do != nil {
-				do()
+			if !m.kbNav || idx != lastHover {
+				wasKb := m.kbNav
+				prevSubIdx := m.subIdx
+				m.kbNav = false
+				if isSub {
+					m.inSub = true
+					m.subHi = idx
+				} else {
+					m.inSub = false
+					m.hi = idx
+					if hasSub {
+						m.subIdx = idx
+						m.subHi = -1
+					} else if m.subIdx >= 0 {
+						m.subIdx = -1
+						m.subHi = -1
+					}
+				}
+				if wasKb || prevSubIdx != m.subIdx {
+					c.Invalidate()
+				}
 			}
 		}
+		if hasSub {
+			row.Expanded(!isSub && m.subIdx == idx)
+		}
+		active := menuItemActive(m, idx, isSub, hasSub, e.Disabled, hovered)
+
+		iconColor := p.Text2
+		labelColor := p.Text
+		noteColor := p.Text3
+		switch {
+		case e.Disabled:
+			iconColor, labelColor, noteColor = p.Text3, p.Text3, p.Text3
+		case e.Danger:
+			iconColor, labelColor = p.Deleted, p.Deleted
+		default:
+			if e.Tint.A > 0 {
+				iconColor = e.Tint
+			}
+		}
+		if active {
+			row.Background(p.Hover)
+		}
+
+		hasTrailing := e.Note != "" || e.Shortcut != "" || hasSub || e.Checked
+		row.Children(func() {
+			if reserveIcon || e.Icon != nil || e.Image != nil {
+				ui.Row(c).Size(theme.MenuIconCol, theme.MenuIconCol).Center().Shrink(0).Children(func() {
+					switch {
+					case e.Image != nil:
+						ui.Image(c, e.Image).Size(theme.MenuIconCol, theme.MenuIconCol)
+					case e.Icon != nil:
+						ui.Icon(c, e.Icon).FontSize(theme.IconSize).TextColor(iconColor)
+					}
+				})
+			}
+			ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
+			if e.InlineNote != "" {
+				ui.Text(c, e.InlineNote).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0).Shrink(1)
+			}
+			spacer := ui.Spacer(c)
+			if hasTrailing {
+				spacer.MinWidth(theme.Space4)
+			}
+			if e.Note != "" {
+				ui.Text(c, e.Note).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().Shrink(0)
+			}
+			if e.Shortcut != "" {
+				ui.Text(c, formatMenuShortcut(e.Shortcut)).FontSize(theme.FontKbd).TextColor(noteColor).SingleLine().Shrink(0)
+			}
+			switch {
+			case hasSub:
+				ui.Icon(c, icons.ChevronRight).FontSize(theme.IconSmall).TextColor(noteColor).Shrink(0)
+			case e.Checked:
+				ui.Icon(c, icons.Check).FontSize(theme.IconSmall).TextColor(p.AccentText).Shrink(0)
+			}
+		})
+
+		if !e.Disabled && row.Clicked() {
+			if hasSub && !isSub {
+				m.subIdx = idx
+				m.hi = idx
+				m.inSub = true
+				m.subHi = firstMenuHighlight(e.Sub)
+			} else {
+				do := e.Do
+				if !e.KeepOpen {
+					w.closePopupMenu()
+				}
+				if do != nil {
+					do()
+				}
+			}
+		}
+		return row
 	}
-	return row
+	if disabledTip != "" {
+		var row ui.Element
+		wrap := ui.Row(c).FillWidth().AlignItems(ui.Stretch).Tooltip(disabledTip)
+		wrap.Children(func() {
+			row = buildRow(c.Key("item")).Grow(1).MinWidth(0)
+		})
+		return row
+	}
+	return buildRow(c)
 }
 
 func (w *Workbench) handleMenuKeys(c *ui.Context, panel ui.Element, items, subItems []menuEntry, useVirtualList bool) {

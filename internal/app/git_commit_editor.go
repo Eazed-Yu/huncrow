@@ -78,6 +78,30 @@ func (g *gitState) commitRequestOptions(s settings.Settings, now time.Time) gitx
 	return o
 }
 
+func (g *gitState) commitRequestOptionsFor(plan commitPlan, s settings.Settings, now time.Time) gitx.CommitOptions {
+	o := g.commitRequestOptions(s, now)
+	if len(plan.targets) > 1 {
+		o.Amend = false
+		o.Date = time.Time{}
+		o.All = plan.commitAll
+		return o
+	}
+	if len(plan.targets) == 1 {
+		target := plan.targets[0].repo
+		if o.Amend {
+			o.All = false
+			if g.commitOptions.AuthorNow {
+				o.Date = now
+			} else if target != nil {
+				o.Date = target.last.When
+			}
+		} else {
+			o.All = plan.commitAll
+		}
+	}
+	return o
+}
+
 func validCommitAuthor(author string) bool {
 	author = strings.TrimSpace(author)
 	if author == "" {
