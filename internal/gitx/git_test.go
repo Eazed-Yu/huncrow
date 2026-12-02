@@ -113,6 +113,9 @@ func runGitTestHelper(mode string) int {
 	case "wait":
 		child := exec.Command(os.Args[0])
 		child.Env = append(os.Environ(), "HUNCROW_GITX_TEST_HELPER=hold-pipes")
+		// The child outlives a cancelled parent on Windows; keep it out of the
+		// test's TempDir so cleanup can remove the directory.
+		child.Dir = os.TempDir()
 		child.Stdout, child.Stderr = os.Stdout, os.Stderr
 		if err := child.Start(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
