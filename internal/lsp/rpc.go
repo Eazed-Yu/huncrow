@@ -236,6 +236,9 @@ func (c *rpcClient) readLoop(r *bufio.Reader, options rpcOptions) {
 				c.fail(err)
 				return
 			}
+			if msg.Method == "window/showMessageRequest" && options.onNotification != nil {
+				options.onNotification(msg.Method, msg.Params)
+			}
 		case options.onNotification != nil:
 			options.onNotification(msg.Method, msg.Params)
 		}
@@ -271,7 +274,7 @@ func (c *rpcClient) replyTo(msg rpcMessage) error {
 			}
 			reply.Result = result
 		}
-	case "window/workDoneProgress/create", "client/registerCapability":
+	case "window/workDoneProgress/create", "client/registerCapability", "window/showMessageRequest":
 		reply.Result = json.RawMessage("null")
 	default:
 		reply.Error = &rpcError{Code: -32601, Message: "Method not found"}

@@ -47,6 +47,7 @@ func initializeParams(root string, options json.RawMessage) map[string]any {
 		"capabilities": map[string]any{
 			"general":   map[string]any{"positionEncodings": []PosEncoding{PositionUTF8, PositionUTF16}},
 			"workspace": map[string]any{"configuration": true},
+			"window":    map[string]any{"workDoneProgress": true},
 			"textDocument": map[string]any{
 				"synchronization":    map[string]any{"didSave": true},
 				"publishDiagnostics": map[string]any{"versionSupport": true},

@@ -15,6 +15,7 @@ import (
 
 const fakeServerEnv = "HUNCROW_TEST_LSP_SERVER"
 const fakeConfigurationResult = "workspace/configuration/result"
+const fakeServerResponse = "server/response"
 
 type fakeConfig struct {
 	Transcript                    string
@@ -27,6 +28,8 @@ type fakeConfig struct {
 	ConfigurationDuringInitialize bool            `json:",omitempty"`
 	EnvironmentKeys               []string        `json:",omitempty"`
 	Capabilities                  json.RawMessage `json:",omitempty"`
+	InitializeEvents              []rpcMessage    `json:",omitempty"`
+	QueryEvents                   [][]rpcMessage  `json:",omitempty"`
 	ProbeMode                     string          `json:",omitempty"`
 	CrashImmediately              bool
 	CrashAfterFirst               bool
@@ -127,6 +130,12 @@ func runFakeServer(config fakeConfig) error {
 			}
 			continue
 		}
+		if message.Method == "" && (len(config.InitializeEvents) != 0 || len(config.QueryEvents) != 0) {
+			if err := server.record(fakeServerResponse, frame); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := server.record(message.Method, message.Params); err != nil {
 			return err
 		}
@@ -200,6 +209,11 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 		if s.queries == s.crashAt {
 			return errors.New("intentional request crash")
 		}
+		if s.queries <= len(s.config.QueryEvents) {
+			if err := s.sendEvents(s.config.QueryEvents[s.queries-1]); err != nil {
+				return err
+			}
+		}
 	}
 	switch method {
 	case "initialize":
@@ -232,6 +246,9 @@ func (s *fakeServer) initialize(id json.RawMessage) error {
 		return s.send(map[string]any{
 			"jsonrpc": "2.0", "id": id, "error": &rpcError{Code: -32603, Message: "initialization rejected"},
 		})
+	}
+	if err := s.sendEvents(s.config.InitializeEvents); err != nil {
+		return err
 	}
 	if gate := s.config.Gate; gate != "" {
 		for {
@@ -292,7 +309,16 @@ func (s *fakeServer) respond(id json.RawMessage, result any) error {
 	return s.send(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-func (s *fakeServer) send(message map[string]any) error {
+func (s *fakeServer) sendEvents(events []rpcMessage) error {
+	for _, event := range events {
+		if err := s.send(event); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *fakeServer) send(message any) error {
 	data, err := json.Marshal(message)
 	if err != nil {
 		return err

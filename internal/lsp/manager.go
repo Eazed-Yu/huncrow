@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/Licoy/huncrow/internal/workspace"
 )
@@ -33,26 +34,29 @@ type Manager struct {
 	workspaceFiles *workspace.Workspace
 	configuration  map[string]any
 
-	diagFn   func(string, int, []Diagnostic)
-	statusFn func([]ServerStatus)
-	events   []func()
-	event    *sync.Cond
+	diagFn    func(string, int, []Diagnostic)
+	statusFn  func([]ServerStatus)
+	messageFn func(ServerMessage)
+	events    []func()
+	event     *sync.Cond
 
 	logMu sync.Mutex
 	log   io.Writer
 }
 
 type server struct {
-	spec        ServerSpec
-	env         []string
-	settings    map[string]any
-	settingsErr error
-	status      ServerStatus
-	path        string
-	run         *serverRun
-	session     *serverSession
-	pending     []documentEvent
-	changed     chan struct{}
+	spec           ServerSpec
+	env            []string
+	settings       map[string]any
+	settingsErr    error
+	status         ServerStatus
+	path           string
+	run            *serverRun
+	session        *serverSession // Ready to receive editor requests.
+	activeSession  *serverSession // Accepts server events during initialization too.
+	recentMessages map[string]time.Time
+	pending        []documentEvent
+	changed        chan struct{}
 }
 
 // NewManager takes an independent copy of env and specs. Nil env uses the
@@ -108,24 +112,32 @@ func (m *Manager) SetWorkspaceFiles(ws *workspace.Workspace) {
 
 // OnStatus replaces the callback for future status changes. Callbacks execute
 // serially on the manager's dispatcher and may call back into the manager.
+// Work-done progress reports are coalesced per server over 200 ms. Progress
+// begin and end notifications publish a status change immediately.
 func (m *Manager) OnStatus(fn func([]ServerStatus)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.statusFn = fn
 }
 
-// Status returns an independent snapshot in specification order.
+// Status returns an independent snapshot in specification order, including
+// the latest work-done progress even before the next status callback.
 func (m *Manager) Status() []ServerStatus {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.statusLocked()
+	return m.statusLocked(true)
 }
 
-func (m *Manager) statusLocked() []ServerStatus {
+func (m *Manager) statusLocked(latest bool) []ServerStatus {
 	result := make([]ServerStatus, 0, len(m.servers))
 	for _, s := range m.servers {
 		status := s.status
 		status.Languages = slices.Clone(status.Languages)
+		if latest {
+			status.Progress = s.progressSnapshot()
+		} else {
+			status.Progress = slices.Clone(status.Progress)
+		}
 		result = append(result, status)
 	}
 	return result
@@ -158,7 +170,7 @@ func (s *server) signalChanged() {
 
 func (m *Manager) publishStatus() {
 	if fn := m.statusFn; fn != nil {
-		status := m.statusLocked()
+		status := m.statusLocked(false)
 		m.enqueueEvent(func() { fn(status) })
 	}
 }
@@ -187,7 +199,8 @@ func (m *Manager) dispatch() {
 	}
 }
 
-// SetLog sets the destination for server stderr and notification errors.
+// SetLog sets the destination for server stderr, server messages, and
+// notification errors.
 // A nil writer discards logs.
 func (m *Manager) SetLog(w io.Writer) {
 	m.logMu.Lock()
@@ -227,6 +240,7 @@ func (m *Manager) Restart(name string) error {
 		} else {
 			s.run.replaced = true
 			s.session, s.pending = nil, nil
+			m.detachSession(s)
 			m.updateStarting(s, 0, nil)
 			s.run.force()
 			s.run.stop()
@@ -248,6 +262,7 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 				s.run.stop()
 			}
 			s.session, s.pending = nil, nil
+			m.detachSession(s)
 			m.setStatus(s, Stopped, "", nil)
 		}
 		m.event.Broadcast()

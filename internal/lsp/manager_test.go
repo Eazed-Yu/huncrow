@@ -233,9 +233,11 @@ func verifyStartupTranscript(t *testing.T, transcript, root string) {
 		InitializationOptions map[string]bool
 		Capabilities          struct {
 			General struct{ PositionEncodings []PosEncoding }
+			Window  struct{ WorkDoneProgress bool }
 		}
 	}](t, all[1])
 	if init.RootURI != fileURI(root) || !init.InitializationOptions["test"] ||
+		!init.Capabilities.Window.WorkDoneProgress ||
 		!slices.Equal(init.Capabilities.General.PositionEncodings, []PosEncoding{PositionUTF8, PositionUTF16}) {
 		t.Errorf("initialize = %+v", init)
 	}

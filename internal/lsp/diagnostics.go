@@ -55,9 +55,19 @@ type wireDiagnostic struct {
 }
 
 func (m *Manager) notification(s *server, session *serverSession, method string, params json.RawMessage) {
-	if method != "textDocument/publishDiagnostics" {
-		return
+	switch method {
+	case "textDocument/publishDiagnostics":
+		m.publishDiagnostics(s, session, params)
+	case "$/progress":
+		m.workDoneProgress(s, session, params)
+	case "window/showMessage", "window/showMessageRequest", "window/logMessage":
+		m.messageNotification(s, session, method, params)
+	case "language/status":
+		m.languageStatus(s, session, params)
 	}
+}
+
+func (m *Manager) publishDiagnostics(s *server, session *serverSession, params json.RawMessage) {
 	var notice publishedDiagnostics
 	if err := json.Unmarshal(params, &notice); err != nil {
 		m.report(fmt.Errorf("lsp: decode diagnostics: %w", err))

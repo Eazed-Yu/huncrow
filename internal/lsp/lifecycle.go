@@ -27,6 +27,10 @@ type serverSession struct {
 	rpc  *rpcClient
 	enc  PosEncoding
 	sync textSync
+
+	progress      []workProgress
+	progressTimer *time.Timer
+	lastProgress  time.Time
 }
 
 type serverCrash struct {
@@ -180,11 +184,21 @@ func (m *Manager) serve(s *server, run *serverRun, executable, root string) (cra
 		return err, nil
 	}
 	session := &serverSession{}
+	m.mu.Lock()
+	if run.ctx.Err() == nil {
+		s.activeSession = session
+	}
+	m.mu.Unlock()
 	session.rpc = newRPC(p.out, p.in, rpcOptions{
 		onNotification: func(method string, params json.RawMessage) { m.notification(s, session, method, params) },
 		configuration:  func() map[string]any { return m.configurationSnapshot(s) },
 	})
 	defer func() {
+		m.mu.Lock()
+		if s.activeSession == session {
+			m.detachSession(s)
+		}
+		m.mu.Unlock()
 		if err := p.close(run.forced); err != nil {
 			shutdownErr = errors.Join(shutdownErr, err)
 		}

@@ -59,4 +59,30 @@ type ServerStatus struct {
 	Stderr      string // Captured stderr tail for a crashed process.
 	InstallHint string
 	Restarts    int
+	// Progress lists the server's in-flight work-done progress, oldest first.
+	Progress []Progress
 }
+
+// Progress describes an active unit of a server's work.
+type Progress struct {
+	Title      string // Title from the begin notification.
+	Message    string // Latest message, which may be empty.
+	Percentage int    // 0-100, or -1 if the server did not report one.
+}
+
+// ServerMessage is a server message for the user.
+type ServerMessage struct {
+	Server  string
+	Type    MessageType
+	Message string
+}
+
+// MessageType is the protocol message severity.
+type MessageType int
+
+const (
+	MessageError MessageType = iota + 1
+	MessageWarning
+	MessageInfo
+	MessageLog
+)
