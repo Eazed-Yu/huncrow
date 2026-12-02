@@ -25,6 +25,7 @@ type historyDiff struct {
 	err        error
 	binary     bool
 	line       int
+	overview   minimapTrack
 }
 
 func fileHistoryFilters(previous session.GitLog, rel string, dir bool) session.GitLog {
@@ -218,7 +219,10 @@ func (w *Workbench) historyDiffView(c *ui.Context, p *theme.Palette, d *historyD
 		ui.Text(c, locales.GitLoading()).TextColor(p.Text2).Padding(theme.Space8)
 	default:
 		d.st.Font, d.st.Wrap, d.st.Theme = w.codeFont(), w.wrap, w.editorTheme(p)
-		editor.DiffView(c, d.st).Grow(1).MinHeight(0)
+		ui.Row(c.Key("history-diff-row")).Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
+			editor.DiffView(c.Key("history-diff-view"), d.st).Grow(1).MinHeight(0).MinWidth(0)
+			w.diffOverviewStrip(c, p, d.st, &d.overview, "history-diff-overview")
+		})
 		if d.line >= 0 && !d.st.Comparing() {
 			if i := hunkAt(d.st.Hunks(), d.line); i >= 0 {
 				d.st.GoToHunk(i)

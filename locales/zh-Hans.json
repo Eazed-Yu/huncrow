@@ -1453,5 +1453,7 @@
   "gitHostingRemoteChoice": "{remote} · {provider}",
   "gitCreatePullRequest": "新建拉取请求或合并请求",
   "gitCreatePullOnProvider": "在 {provider} 上新建拉取请求",
-  "gitCreateMergeOnProvider": "在 {provider} 上新建合并请求"
+  "gitCreateMergeOnProvider": "在 {provider} 上新建合并请求",
+  "editorMinimapLabel": "缩略图",
+  "diffOverviewLabel": "变更概览"
 }

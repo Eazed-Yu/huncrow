@@ -1453,5 +1453,7 @@
   "gitHostingRemoteChoice": "{remote} · {provider}",
   "gitCreatePullRequest": "建立提取要求或合併請求",
   "gitCreatePullOnProvider": "在 {provider} 上建立提取要求",
-  "gitCreateMergeOnProvider": "在 {provider} 上建立合併請求"
+  "gitCreateMergeOnProvider": "在 {provider} 上建立合併請求",
+  "editorMinimapLabel": "縮圖",
+  "diffOverviewLabel": "變更概覽"
 }

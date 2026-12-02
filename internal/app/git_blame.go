@@ -317,5 +317,10 @@ func (w *Workbench) codeEditorView(c *ui.Context, p *theme.Palette, t *docTab, k
 			w.blameColumn(c, p, t)
 		}
 		drawEditor()
+		if w.set.EditorMinimap {
+			w.editorMinimapView(c, p, t)
+		} else {
+			t.minimap.clear()
+		}
 	})
 }

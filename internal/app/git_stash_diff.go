@@ -12,7 +12,7 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-func stashDiffView(c *ui.Context, p *theme.Palette, st *editor.DiffState) {
+func (w *Workbench) stashDiffView(c *ui.Context, p *theme.Palette, st *editor.DiffState, overview *minimapTrack, loading bool) {
 	st.RenderSeparator = func(c *ui.Context, sep ui.Element, s *editor.DiffSeparator) {
 		if s.Lines > 0 {
 			sep.Row().AlignItems(ui.Stretch).Background(p.Chrome)
@@ -26,7 +26,12 @@ func stashDiffView(c *ui.Context, p *theme.Palette, st *editor.DiffState) {
 					FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine()
 			}
 		})
-		editor.DiffView(c.Key("stash-diff-view"), st).FillWidth().Grow(1).MinHeight(0)
+		ui.Row(c.Key("stash-diff-body")).FillWidth().Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
+			editor.DiffView(c.Key("stash-diff-view"), st).Grow(1).MinHeight(0).MinWidth(0)
+			if !loading && overview != nil {
+				w.diffOverviewStrip(c, p, st, overview, "stash-diff-overview")
+			}
+		})
 	})
 }
 

@@ -227,6 +227,11 @@ type Workbench struct {
 	paneFocused       [2]bool
 	focusGroupPending int
 
+	// Minimap hover preview requested by this frame's build, and the
+	// read-only editor that renders it.
+	minimapPreview   *minimapPreviewSpec
+	minimapPreviewSt *editor.State
+
 	// Markdown split preview ratio and cached theme.
 	mdSplitPct    float32
 	mdThemeDark   bool
@@ -407,6 +412,7 @@ func (w *Workbench) stopWindowCallbacks() {
 // View builds the window's content.
 func (w *Workbench) View(c *ui.Context) {
 	p := w.applyTheme(c)
+	w.minimapPreview = nil
 	w.services = c.Services()
 	w.syncWindowTitle()
 	w.maybeOpenOnboarding()
@@ -442,6 +448,7 @@ func (w *Workbench) View(c *ui.Context) {
 		w.statusBar(c, p)
 	})
 	w.gitMenuAnchor = w.rootHandle.Bounds(c)
+	w.minimapPreviewView(c, p)
 	w.gitGutterView(c, p)
 	w.formView(c, p)
 	w.gitConflictDialogView(c, p)

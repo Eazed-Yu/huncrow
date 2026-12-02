@@ -20875,3 +20875,31 @@ func GitCreateMergeOnProvider(provider string) string {
 func (msgs Messages) GitCreateMergeOnProvider(provider string) string {
 	return Catalog.Format(msgs.locale, "gitCreateMergeOnProvider", map[string]any{"provider": provider})
 }
+
+// EditorMinimapLabel says "Minimap"
+// in the language the app shows.
+//
+// Accessible label for the code editor minimap.
+func EditorMinimapLabel() string { return In(i18n.Locale()).EditorMinimapLabel() }
+
+// EditorMinimapLabel says "Minimap"
+// in the language of msgs.
+//
+// Accessible label for the code editor minimap.
+func (msgs Messages) EditorMinimapLabel() string {
+	return Catalog.Format(msgs.locale, "editorMinimapLabel", nil)
+}
+
+// DiffOverviewLabel says "Change overview"
+// in the language the app shows.
+//
+// Accessible label for the diff change overview strip.
+func DiffOverviewLabel() string { return In(i18n.Locale()).DiffOverviewLabel() }
+
+// DiffOverviewLabel says "Change overview"
+// in the language of msgs.
+//
+// Accessible label for the diff change overview strip.
+func (msgs Messages) DiffOverviewLabel() string {
+	return Catalog.Format(msgs.locale, "diffOverviewLabel", nil)
+}

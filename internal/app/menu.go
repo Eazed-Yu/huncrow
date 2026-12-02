@@ -39,6 +39,7 @@ type nativeMenuSnapshot struct {
 	bottomOpen   bool
 	bottomMax    bool
 	wrap         bool
+	minimap      bool
 	tabsWrap     bool
 	columnSel    bool
 	splitOpen    bool
@@ -58,6 +59,7 @@ func (w *Workbench) nativeMenuState() nativeMenuSnapshot {
 		bottomOpen:   w.bottomOpen,
 		bottomMax:    w.bottomMax,
 		wrap:         w.wrap,
+		minimap:      w.set.EditorMinimap,
 		tabsWrap:     w.set.WorkbenchTabsWrap,
 		columnSel:    editorSelectionModeIsColumn(w.set.EditorSelectionMode),
 		splitOpen:    w.splitOpen,
@@ -437,6 +439,12 @@ func (w *Workbench) nativeViewMenuItems() []*mygo.MenuItem {
 			Type:    mygo.MenuItemCheckbox,
 			Checked: w.wrap,
 			Click:   w.menuClick(w.toggleWordWrap),
+		},
+		{
+			Label:   locales.SettingEditorMinimap(),
+			Type:    mygo.MenuItemCheckbox,
+			Checked: w.set.EditorMinimap,
+			Click:   w.menuClick(w.toggleMinimap),
 		},
 		{
 			Label:   locales.SettingWorkbenchTabsWrap(),
@@ -902,6 +910,11 @@ func (w *Workbench) appViewMenuEntries() []menuEntry {
 			Do:      w.toggleWordWrap,
 		},
 		{
+			Label:   locales.SettingEditorMinimap(),
+			Checked: w.set.EditorMinimap,
+			Do:      w.toggleMinimap,
+		},
+		{
 			Label:   locales.SettingWorkbenchTabsWrap(),
 			Checked: w.set.WorkbenchTabsWrap,
 			Do:      w.toggleTabsWrap,
@@ -1102,6 +1115,11 @@ func (w *Workbench) toggleFullScreen() {
 func (w *Workbench) toggleWordWrap() {
 	w.wrap = !w.wrap
 	w.set.EditorWordWrap = w.wrap
+	w.commitSettings()
+}
+
+func (w *Workbench) toggleMinimap() {
+	w.set.EditorMinimap = !w.set.EditorMinimap
 	w.commitSettings()
 }
 

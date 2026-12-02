@@ -228,6 +228,31 @@ const (
 	// BottomPanelEditorMin is the room the editor keeps above the bottom
 	// panel.
 	BottomPanelEditorMin float32 = 120
+
+	// Minimap and diff overview strip metrics, in DIPs.
+	MinimapWidth            float32 = 84
+	MinimapPadX             float32 = 4
+	MinimapRowHeight        float32 = 2
+	MinimapBlockHeight      float32 = 1.5
+	MinimapColWidth         float32 = 1
+	MinimapMaxCols                  = 80
+	MinimapTokenAlpha       float32 = 0.55
+	MinimapSliderMin        float32 = 20
+	MinimapMarkWidth        float32 = 3
+	MinimapMarkMinHeight    float32 = 2
+	MinimapPreviewWidth     float32 = 460
+	MinimapPreviewGap       float32 = 8
+	MinimapPreviewPad       float32 = 6
+	MinimapSliderAlpha      float32 = 0.14
+	MinimapSliderHoverAlpha float32 = 0.24
+	MinimapSliderDragAlpha  float32 = 0.34
+
+	DiffOverviewWidth     float32 = 16
+	DiffOverviewMarkMin   float32 = 2
+	DiffOverviewGap       float32 = 1
+	DiffOverviewMarkAlpha float32 = 0.85
+	DiffPreviewTintLight  float32 = 0.12
+	DiffPreviewTintDark   float32 = 0.20
 )
 
 // Sizes of components, in DIPs.
@@ -712,3 +737,28 @@ func hex(c ui.Color) string { return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
 
 // BlameAgeAlpha grades annotation backgrounds from newest to oldest.
 var BlameAgeAlpha = [...]float32{0.14, 0.09, 0.05}
+
+// MinimapSlider returns the resting viewport slider color for minimap and diff overview.
+func (p *Palette) MinimapSlider() ui.Color { return p.Text3.Alpha(MinimapSliderAlpha) }
+
+// MinimapSliderHover returns the hovered viewport slider color.
+func (p *Palette) MinimapSliderHover() ui.Color { return p.Text3.Alpha(MinimapSliderHoverAlpha) }
+
+// MinimapSliderDrag returns the active/dragged viewport slider color.
+func (p *Palette) MinimapSliderDrag() ui.Color { return p.Text3.Alpha(MinimapSliderDragAlpha) }
+
+// DiffAddedTint returns the faint background fill for added lines in diff previews.
+func (p *Palette) DiffAddedTint() ui.Color {
+	if p.Dark {
+		return p.Added.Alpha(DiffPreviewTintDark)
+	}
+	return p.Added.Alpha(DiffPreviewTintLight)
+}
+
+// DiffDeletedTint returns the faint background fill for deleted lines in diff previews.
+func (p *Palette) DiffDeletedTint() ui.Color {
+	if p.Dark {
+		return p.Deleted.Alpha(DiffPreviewTintDark)
+	}
+	return p.Deleted.Alpha(DiffPreviewTintLight)
+}

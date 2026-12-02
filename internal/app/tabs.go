@@ -95,6 +95,7 @@ type docTab struct {
 	editorBounds     ui.Rect
 	gutterGen        uint64
 	blame            blameViewState
+	minimap          editorMinimapState
 	gitTracking      gitTracking
 	revision         *gitRevisionFile
 	afterGitTextLoad func(*docTab)

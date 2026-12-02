@@ -5419,5 +5419,9 @@
   "gitCreatePullOnProvider": "Create Pull Request on {provider}",
   "@gitCreatePullOnProvider": {"description": "Branch action to create a pull request on a named hosting platform.", "placeholders": {"provider": {"type": "String"}}},
   "gitCreateMergeOnProvider": "Create Merge Request on {provider}",
-  "@gitCreateMergeOnProvider": {"description": "Branch action to create a merge request on a named hosting platform.", "placeholders": {"provider": {"type": "String"}}}
+  "@gitCreateMergeOnProvider": {"description": "Branch action to create a merge request on a named hosting platform.", "placeholders": {"provider": {"type": "String"}}},
+  "editorMinimapLabel": "Minimap",
+  "@editorMinimapLabel": {"description": "Accessible label for the code editor minimap."},
+  "diffOverviewLabel": "Change overview",
+  "@diffOverviewLabel": {"description": "Accessible label for the diff change overview strip."}
 }

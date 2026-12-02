@@ -74,6 +74,7 @@ type diffDoc struct {
 	switching  bool
 	drag       diffLineDrag
 	lineGen    uint64
+	overview   minimapTrack
 }
 
 // diffPath is the path of the diff tab comparing file by mode.
@@ -571,12 +572,17 @@ func (w *Workbench) diffEditor(c *ui.Context, p *theme.Palette, t *docTab) {
 	}
 	key := "diff-" + strconv.Itoa(t.id)
 	if d.mode == diffStash {
-		stashDiffView(c.Key(key), p, st)
+		w.stashDiffView(c.Key(key), p, st, &d.overview, d.loading)
 	} else {
-		view := editor.DiffView(c.Key(key), st).Grow(1).MinHeight(0)
-		if st.LineSelection {
-			d.trackLineSelection(view, c.Services().Invalidate)
-		}
+		ui.Row(c.Key(key + "-row")).Grow(1).MinHeight(0).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
+			view := editor.DiffView(c.Key(key), st).Grow(1).MinHeight(0).MinWidth(0)
+			if st.LineSelection {
+				d.trackLineSelection(view, c.Services().Invalidate)
+			}
+			if !d.loading {
+				w.diffOverviewStrip(c, p, st, &d.overview, key+"-overview")
+			}
+		})
 	}
 	if d.goLine >= 0 && !st.Comparing() {
 		if i := hunkAt(st.Hunks(), d.goLine); i >= 0 {
