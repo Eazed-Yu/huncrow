@@ -563,7 +563,9 @@ func (w *Workbench) switchToRepo(r gitx.DiscoveredRepo) {
 		w.git.repoPinned = true
 	}
 	w.git.savedRepo = r.Rel
-	resetRepoGitLogFilters(&w.git.log.state)
+	if len(w.git.log.repoFilter) == 0 {
+		resetRepoGitLogFilters(&w.git.log.state)
+	}
 	w.openDiscoveredRepo(r, true)
 }
 
@@ -1167,6 +1169,8 @@ func (w *Workbench) followActiveEditorRepo() {
 		}
 	}
 	g.savedRepo = target.Rel
-	resetRepoGitLogFilters(&g.log.state)
+	if len(g.log.repoFilter) == 0 {
+		resetRepoGitLogFilters(&g.log.state)
+	}
 	w.openDiscoveredRepo(target, false)
 }

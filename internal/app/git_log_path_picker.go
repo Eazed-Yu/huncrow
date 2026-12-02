@@ -58,15 +58,11 @@ func (w *Workbench) listGitLogPaths(d *formDialog, f *gitLogPathPicker, dir stri
 	if ws == nil {
 		return
 	}
-	rs := d.repo
-	if rs == nil {
-		rs = w.git.repoState
-	}
 	f.seq++
-	seq, gen := f.seq, rs.gen
+	seq := f.seq
 	go func() {
 		entries, err := ws.List(dir)
-		w.updateCurrentRepo(rs, gen, func() {
+		w.update(func() {
 			if w.form != d || w.ws != ws || seq != f.seq {
 				return
 			}
@@ -109,7 +105,24 @@ func (w *Workbench) gitLogPathBody(c *ui.Context, p *theme.Palette, d *formDialo
 }
 
 func (w *Workbench) gitLogPathRow(c *ui.Context, p *theme.Palette, d *formDialog, f *gitLogPathPicker, e workspace.Entry) {
-	rel, ok := w.git.relPath(e.Path)
+	var rel string
+	var ok bool
+	if w.git.log.multi {
+		if owner := w.git.repoFor(e.Path); owner != nil && w.gitLogIncludesRepo(owner) {
+			rel, ok = owner.relPath(w.git.discovery.Repos, e.Path)
+		} else {
+			for _, rs := range w.gitLogRepos() {
+				if r, matched := rs.relPath(w.git.discovery.Repos, e.Path); matched {
+					rel, ok = r, true
+					break
+				}
+			}
+		}
+	} else if rs := w.gitLogRepo(); rs != nil {
+		rel, ok = rs.relPath(w.git.discovery.Repos, e.Path)
+	} else {
+		rel, ok = w.git.relPath(e.Path)
+	}
 	if !ok {
 		return
 	}

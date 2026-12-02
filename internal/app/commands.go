@@ -116,7 +116,7 @@ func (w *Workbench) commands() map[string]func() {
 		"git.copyHostingLink":       func() { w.gitFileAction("git.copyHostingLink") },
 		"git.showLog":               w.showGitLog,
 		"git.log.focusFilter":       w.focusGitLogFilter,
-		"git.log.copyHash":          func() { w.copyGitLogHashes(w.git.log.selectedCommits()) },
+		"git.log.copyHash":          func() { w.copyGitLogHashes(gitLogEntryCommits(w.git.log.selectedEntries(w.gitLogSingleRepo()))) },
 		"git.cherryPick":            func() { w.runGitLogAction("git.cherryPick") },
 		"git.revertCommit":          func() { w.runGitLogAction("git.revertCommit") },
 		"git.resetToCommit":         func() { w.runGitLogAction("git.resetToCommit") },

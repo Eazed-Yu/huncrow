@@ -15,18 +15,40 @@ import (
 )
 
 func (w *Workbench) openTagForm(rev string) {
-	w.openTagFormFor(w.git.repoState, rev)
+	if rev == "" {
+		w.openTagFormWith(w.defaultGitRepo(), "", true)
+		return
+	}
+	w.openTagFormWith(w.git.repoState, rev, false)
 }
 
 func (w *Workbench) openTagFormFor(rs *repoState, rev string) {
+	w.openTagFormWith(rs, rev, false)
+}
+
+func (w *Workbench) openTagFormWith(rs *repoState, rev string, allowRepoSwitch bool) {
 	if rs == nil {
 		rs = w.git.repoState
 	}
 	var n refFormName
 	message := ""
-	d := &formDialog{id: "new-tag-dialog", title: locales.GitTagNewTitle(), primary: locales.GitCreateRef(), disabled: true}
+	d := &formDialog{
+		id:             "new-tag-dialog",
+		title:          locales.GitTagNewTitle(),
+		primary:        locales.GitCreateRef(),
+		disabled:       true,
+		repoSelectable: allowRepoSwitch,
+	}
 	d.rules = []formRule{{&n.value, n.validation}}
+	d.onRepoSwitch = func(_ *repoState) {
+		n.checked, n.err = "", ""
+		d.err, d.disabled = "", true
+		if strings.TrimSpace(n.value) != "" {
+			n.check(w, d, "", true)
+		}
+	}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
+		w.gitFormRepoField(c, p, d)
 		d.field(c, p, "tag-name", locales.GitTagName(), &n.value, true)
 		n.check(w, d, "", true)
 		d.field(c, p, "tag-message", locales.GitTagMessage(), &message, false)
@@ -267,7 +289,14 @@ func (w *Workbench) deleteRemoteBranchFor(rs *repoState, it branchItem) {
 }
 
 func (w *Workbench) commitRefMenuEntries(cm gitx.LogCommit) []menuEntry {
-	rs := w.gitLogRepo()
+	rs := w.gitLogSingleRepo()
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	return w.commitRefMenuEntriesFor(rs, cm)
+}
+
+func (w *Workbench) commitRefMenuEntriesFor(rs *repoState, cm gitx.LogCommit) []menuEntry {
 	busy, blocked := rs == nil || rs.writeBlocked(), rs == nil || rs.integrationBlocked()
 	note := ""
 	if blocked {

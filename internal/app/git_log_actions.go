@@ -5,6 +5,7 @@ import (
 
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/locales"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -31,9 +32,9 @@ func (w *Workbench) gitScopedKeys(c *ui.Context, handle *ui.Handle, scope string
 	}
 }
 
-func (w *Workbench) gitActionCommits() []gitx.LogCommit {
+func (w *Workbench) gitActionEntries() []gitLogEntry {
 	if w.bottomOpen && w.section == sectionGitLog {
-		return w.git.log.selectedCommits()
+		return w.git.log.selectedEntries(w.gitLogSingleRepo())
 	}
 	g := &w.git
 	i := *keyboardRows(&g.historyList)
@@ -41,11 +42,15 @@ func (w *Workbench) gitActionCommits() []gitx.LogCommit {
 		row := g.graphRows[i]
 		for _, cm := range g.history {
 			if cm.Hash == row.hash {
-				return []gitx.LogCommit{cm}
+				return []gitLogEntry{{repo: g.repoState, commit: cm}}
 			}
 		}
 	}
 	return nil
+}
+
+func (w *Workbench) gitActionCommits() []gitx.LogCommit {
+	return gitLogEntryCommits(w.gitActionEntries())
 }
 
 func (w *Workbench) runGitLogAction(id string) {
@@ -70,20 +75,38 @@ func (w *Workbench) runGitLogAction(id string) {
 		}
 		return
 	}
-	commits := w.gitActionCommits()
-	if len(commits) == 0 {
+	entries := w.gitActionEntries()
+	if len(entries) == 0 {
 		return
 	}
-	check := w.requestGitCommitCheck(commits)
+	fallback := w.gitLogSingleRepo()
+	if fallback == nil {
+		fallback = w.git.repoState
+	}
+	rs, sameRepo := commonEntryRepo(entries, fallback)
+	if !sameRepo {
+		w.toast(locales.GitLogMixedRepos())
+		return
+	}
+	commits := gitLogEntryCommits(entries)
+	check := w.requestGitCommitCheckFor(rs, commits)
 	if check != nil && check.details == nil {
 		w.git.log.menuAction = id
 		return
 	}
-	w.runCheckedGitLogAction(id, commits, check)
+	w.runCheckedGitLogActionFor(rs, id, commits, check)
 }
 
 func (w *Workbench) runCheckedGitLogAction(id string, commits []gitx.LogCommit, check *gitCommitCheck) {
-	for _, item := range w.gitCommitEntries(commits, check) {
+	rs := w.gitLogSingleRepo()
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	w.runCheckedGitLogActionFor(rs, id, commits, check)
+}
+
+func (w *Workbench) runCheckedGitLogActionFor(rs *repoState, id string, commits []gitx.LogCommit, check *gitCommitCheck) {
+	for _, item := range w.gitCommitEntriesFor(rs, commits, check) {
 		if item.Action == id {
 			if !item.Disabled {
 				item.Do()

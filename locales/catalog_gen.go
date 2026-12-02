@@ -25197,3 +25197,269 @@ func AiChatIndexSaveFailed(error string) string {
 func (msgs Messages) AiChatIndexSaveFailed(error string) string {
 	return Catalog.Format(msgs.locale, "aiChatIndexSaveFailed", map[string]any{"error": error})
 }
+
+// GitLogRepo says "Repository"
+// in the language the app shows.
+//
+// Label for the repository column in merged Git log view and the repository
+// dropdown in Git dialogs.
+func GitLogRepo() string { return In(i18n.Locale()).GitLogRepo() }
+
+// GitLogRepo says "Repository"
+// in the language of msgs.
+//
+// Label for the repository column in merged Git log view and the repository
+// dropdown in Git dialogs.
+func (msgs Messages) GitLogRepo() string {
+	return Catalog.Format(msgs.locale, "gitLogRepo", nil)
+}
+
+// GitLogRepos says "Repositories"
+// in the language the app shows.
+//
+// Filter button label and tooltip prefix for selecting repositories in the
+// Git log.
+func GitLogRepos() string { return In(i18n.Locale()).GitLogRepos() }
+
+// GitLogRepos says "Repositories"
+// in the language of msgs.
+//
+// Filter button label and tooltip prefix for selecting repositories in the
+// Git log.
+func (msgs Messages) GitLogRepos() string {
+	return Catalog.Format(msgs.locale, "gitLogRepos", nil)
+}
+
+// GitLogAllRepos says "All Repositories"
+// in the language the app shows.
+//
+// Menu item and button label selecting all open repositories in the Git
+// log.
+func GitLogAllRepos() string { return In(i18n.Locale()).GitLogAllRepos() }
+
+// GitLogAllRepos says "All Repositories"
+// in the language of msgs.
+//
+// Menu item and button label selecting all open repositories in the Git
+// log.
+func (msgs Messages) GitLogAllRepos() string {
+	return Catalog.Format(msgs.locale, "gitLogAllRepos", nil)
+}
+
+// GitLogReposCount says "{count} repositories"
+// in the language the app shows.
+//
+// Filter button label showing how many repositories are selected in the Git
+// log.
+func GitLogReposCount(count int) string { return In(i18n.Locale()).GitLogReposCount(count) }
+
+// GitLogReposCount says "{count} repositories"
+// in the language of msgs.
+//
+// Filter button label showing how many repositories are selected in the Git
+// log.
+func (msgs Messages) GitLogReposCount(count int) string {
+	return Catalog.Format(msgs.locale, "gitLogReposCount", map[string]any{"count": count})
+}
+
+// GitLogRepoReadFailed says "{repo}: {error}"
+// in the language the app shows.
+//
+// Error summary prefix for a repository whose log failed to read in merged
+// Git log view.
+func GitLogRepoReadFailed(repo string, error string) string {
+	return In(i18n.Locale()).GitLogRepoReadFailed(repo, error)
+}
+
+// GitLogRepoReadFailed says "{repo}: {error}"
+// in the language of msgs.
+//
+// Error summary prefix for a repository whose log failed to read in merged
+// Git log view.
+func (msgs Messages) GitLogRepoReadFailed(repo string, error string) string {
+	return Catalog.Format(msgs.locale, "gitLogRepoReadFailed", map[string]any{"repo": repo, "error": error})
+}
+
+// GitLogMixedRepos says "Select commits from a single repository"
+// in the language the app shows.
+//
+// Disabled action note when selected Git log commits belong to different
+// repositories.
+func GitLogMixedRepos() string { return In(i18n.Locale()).GitLogMixedRepos() }
+
+// GitLogMixedRepos says "Select commits from a single repository"
+// in the language of msgs.
+//
+// Disabled action note when selected Git log commits belong to different
+// repositories.
+func (msgs Messages) GitLogMixedRepos() string {
+	return Catalog.Format(msgs.locale, "gitLogMixedRepos", nil)
+}
+
+// GitSubmoduleCompareCommits says "Compare Submodule Commits"
+// in the language the app shows.
+//
+// Context menu item on a changed submodule row to compare recorded and
+// checked-out commits.
+func GitSubmoduleCompareCommits() string { return In(i18n.Locale()).GitSubmoduleCompareCommits() }
+
+// GitSubmoduleCompareCommits says "Compare Submodule Commits"
+// in the language of msgs.
+//
+// Context menu item on a changed submodule row to compare recorded and
+// checked-out commits.
+func (msgs Messages) GitSubmoduleCompareCommits() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareCommits", nil)
+}
+
+// GitSubmoduleCompareTitle says "{path} ({recorded} → {checked})"
+// in the language the app shows.
+//
+// Dialog title showing the submodule path and recorded-to-checked short
+// commit hashes.
+func GitSubmoduleCompareTitle(path string, recorded string, checked string) string {
+	return In(i18n.Locale()).GitSubmoduleCompareTitle(path, recorded, checked)
+}
+
+// GitSubmoduleCompareTitle says "{path} ({recorded} → {checked})"
+// in the language of msgs.
+//
+// Dialog title showing the submodule path and recorded-to-checked short
+// commit hashes.
+func (msgs Messages) GitSubmoduleCompareTitle(path string, recorded string, checked string) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareTitle", map[string]any{"path": path, "recorded": recorded, "checked": checked})
+}
+
+// GitSubmoduleCompareAdded says "New commits in submodule ({count})"
+// in the language the app shows.
+//
+// Section heading for commits present in the submodule checkout but not in
+// the parent's recorded commit.
+func GitSubmoduleCompareAdded(count string) string {
+	return In(i18n.Locale()).GitSubmoduleCompareAdded(count)
+}
+
+// GitSubmoduleCompareAdded says "New commits in submodule ({count})"
+// in the language of msgs.
+//
+// Section heading for commits present in the submodule checkout but not in
+// the parent's recorded commit.
+func (msgs Messages) GitSubmoduleCompareAdded(count string) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareAdded", map[string]any{"count": count})
+}
+
+// GitSubmoduleCompareMissing says "Commits recorded by parent but not checked out ({count})"
+// in the language the app shows.
+//
+// Section heading for commits reachable from the parent's recorded commit
+// but missing from the submodule checkout.
+func GitSubmoduleCompareMissing(count string) string {
+	return In(i18n.Locale()).GitSubmoduleCompareMissing(count)
+}
+
+// GitSubmoduleCompareMissing says "Commits recorded by parent but not checked out ({count})"
+// in the language of msgs.
+//
+// Section heading for commits reachable from the parent's recorded commit
+// but missing from the submodule checkout.
+func (msgs Messages) GitSubmoduleCompareMissing(count string) string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareMissing", map[string]any{"count": count})
+}
+
+// GitSubmoduleCompareNone says "None"
+// in the language the app shows.
+//
+// Empty group placeholder in the submodule commit comparison dialog.
+func GitSubmoduleCompareNone() string { return In(i18n.Locale()).GitSubmoduleCompareNone() }
+
+// GitSubmoduleCompareNone says "None"
+// in the language of msgs.
+//
+// Empty group placeholder in the submodule commit comparison dialog.
+func (msgs Messages) GitSubmoduleCompareNone() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareNone", nil)
+}
+
+// GitSubmoduleCompareMore says "More commits not shown"
+// in the language the app shows.
+//
+// Footer shown when a submodule commit comparison group exceeds the display
+// limit.
+func GitSubmoduleCompareMore() string { return In(i18n.Locale()).GitSubmoduleCompareMore() }
+
+// GitSubmoduleCompareMore says "More commits not shown"
+// in the language of msgs.
+//
+// Footer shown when a submodule commit comparison group exceeds the display
+// limit.
+func (msgs Messages) GitSubmoduleCompareMore() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareMore", nil)
+}
+
+// GitSubmoduleCompareRecordedMissing says "The recorded commit was not found in the submodule. You may need to fetch the submodule first."
+// in the language the app shows.
+//
+// Notice shown in the submodule comparison dialog when the parent's
+// recorded commit does not exist locally in the submodule.
+func GitSubmoduleCompareRecordedMissing() string {
+	return In(i18n.Locale()).GitSubmoduleCompareRecordedMissing()
+}
+
+// GitSubmoduleCompareRecordedMissing says "The recorded commit was not found in the submodule. You may need to fetch the submodule first."
+// in the language of msgs.
+//
+// Notice shown in the submodule comparison dialog when the parent's
+// recorded commit does not exist locally in the submodule.
+func (msgs Messages) GitSubmoduleCompareRecordedMissing() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareRecordedMissing", nil)
+}
+
+// GitSubmoduleCompareNeedsConsent says "Submodule requires trust confirmation before opening."
+// in the language the app shows.
+//
+// Disabled menu tooltip when a submodule cannot be compared because its
+// repository requires trust confirmation.
+func GitSubmoduleCompareNeedsConsent() string {
+	return In(i18n.Locale()).GitSubmoduleCompareNeedsConsent()
+}
+
+// GitSubmoduleCompareNeedsConsent says "Submodule requires trust confirmation before opening."
+// in the language of msgs.
+//
+// Disabled menu tooltip when a submodule cannot be compared because its
+// repository requires trust confirmation.
+func (msgs Messages) GitSubmoduleCompareNeedsConsent() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareNeedsConsent", nil)
+}
+
+// GitSubmoduleCompareIgnored says "Submodule repository is ignored in settings."
+// in the language the app shows.
+//
+// Disabled menu tooltip when a submodule cannot be compared because its
+// path is ignored.
+func GitSubmoduleCompareIgnored() string { return In(i18n.Locale()).GitSubmoduleCompareIgnored() }
+
+// GitSubmoduleCompareIgnored says "Submodule repository is ignored in settings."
+// in the language of msgs.
+//
+// Disabled menu tooltip when a submodule cannot be compared because its
+// path is ignored.
+func (msgs Messages) GitSubmoduleCompareIgnored() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareIgnored", nil)
+}
+
+// GitSubmoduleCompareNotOpen says "Submodule repository is not open."
+// in the language the app shows.
+//
+// Disabled menu tooltip when a submodule cannot be compared because its
+// repository is not currently open.
+func GitSubmoduleCompareNotOpen() string { return In(i18n.Locale()).GitSubmoduleCompareNotOpen() }
+
+// GitSubmoduleCompareNotOpen says "Submodule repository is not open."
+// in the language of msgs.
+//
+// Disabled menu tooltip when a submodule cannot be compared because its
+// repository is not currently open.
+func (msgs Messages) GitSubmoduleCompareNotOpen() string {
+	return Catalog.Format(msgs.locale, "gitSubmoduleCompareNotOpen", nil)
+}

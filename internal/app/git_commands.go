@@ -133,8 +133,12 @@ func (w *Workbench) gitOperationMenuEntries() []menuEntry {
 		w.gitMenuAction("git.commitMessageHistory", locales.GitCommitHistory(), icons.Recent),
 		w.gitMenuAction("git.setIdentity", locales.GitIdentityTitle(), icons.Edit),
 		{Dynamic: func() []menuEntry {
-			if commits := w.gitActionCommits(); len(commits) == 1 {
-				return w.hostingCommitEntries(commits[0].Hash)
+			if entries := w.gitActionEntries(); len(entries) == 1 {
+				rs := entries[0].repo
+				if rs == nil {
+					rs = w.gitLogRepo()
+				}
+				return w.hostingCommitEntriesFor(rs, entries[0].commit.Hash)
 			}
 			return nil
 		}},
@@ -198,20 +202,28 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		}
 		return reason != "", reason
 	case "git.showLog":
-		return g.repo == nil, ""
+		return len(g.openRepoStates()) == 0 && g.repo == nil, ""
 	case "git.log.focusFilter":
-		return g.repo == nil, ""
+		return len(g.openRepoStates()) == 0 && g.repo == nil, ""
 	case "git.log.copyHash":
-		return len(w.git.log.selectedCommits()) == 0, ""
+		return len(w.git.log.selectedEntries(w.gitLogSingleRepo())) == 0, ""
 	case "git.cherryPick", "git.revertCommit", "git.resetToCommit", "git.rewordCommit", "git.interactiveRebase":
-		commits := w.gitActionCommits()
-		if len(commits) == 0 {
+		entries := w.gitActionEntries()
+		if len(entries) == 0 {
 			return true, ""
 		}
-		if len(commits) != 1 && action != "git.cherryPick" && action != "git.revertCommit" {
+		if len(entries) != 1 && action != "git.cherryPick" && action != "git.revertCommit" {
 			return true, ""
 		}
-		if g.conflicts > 0 || g.integrationBlocked() || g.writeBlocked() {
+		fallback := w.gitLogSingleRepo()
+		if fallback == nil {
+			fallback = g.repoState
+		}
+		rs, sameRepo := commonEntryRepo(entries, fallback)
+		if !sameRepo {
+			return true, locales.GitLogMixedRepos()
+		}
+		if rs.conflicts > 0 || rs.integrationBlocked() || rs.writeBlocked() {
 			return true, locales.GitOperationInProgress()
 		}
 	case "git.commitMessageHistory":
@@ -220,10 +232,25 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		s := &g.commitEditor
 		return g.repo == nil || g.integrationBlocked() || len(s.local)+len(s.recent) == 0, ""
 	case "git.setIdentity":
+		if g.isMultiRepoOpen() {
+			for _, rs := range g.openRepoStates() {
+				if rs.repo != nil && !rs.writeBlocked() {
+					return false, ""
+				}
+			}
+			return true, ""
+		}
 		return g.repo == nil || g.writeBlocked(), ""
 	case "git.openCommitOnHosting":
-		commits := w.gitActionCommits()
-		return len(commits) != 1 || len(w.hostingCommitLinks(commits[0].Hash)) == 0, ""
+		entries := w.gitActionEntries()
+		if len(entries) != 1 {
+			return true, ""
+		}
+		rs := entries[0].repo
+		if rs == nil {
+			rs = w.gitLogRepo()
+		}
+		return len(w.hostingCommitLinksFor(rs, entries[0].commit.Hash)) == 0, ""
 	case "git.createPullRequest":
 		links := hostingLinks(g.fileHosting.remotes, g.status.Upstream, w.set.GitHostingKind,
 			func(_ string, h gitx.Hosting) string { return h.CompareURL("main", "topic") })
@@ -259,16 +286,58 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		default:
 			return !w.canResolveMerge(t), ""
 		}
-	case "git.push", "git.pull", "git.update", "git.updateWithOptions", "git.merge", "git.checkoutRevision":
+	case "git.merge":
+		if g.isMultiRepoOpen() {
+			anyReady := false
+			anyBlocked := false
+			for _, rs := range g.openRepoStates() {
+				if rs.repo == nil || !rs.loaded {
+					continue
+				}
+				anyReady = true
+				if rs.integrationBlocked() {
+					anyBlocked = true
+					continue
+				}
+				if !rs.writeBlocked() {
+					return false, ""
+				}
+			}
+			if anyReady && anyBlocked {
+				return true, locales.GitOperationInProgress()
+			}
+			return true, ""
+		}
+		if g.integrationBlocked() {
+			return true, locales.GitOperationInProgress()
+		}
+		return !ready || g.writeBlocked(), ""
+	case "git.push", "git.pull", "git.update", "git.updateWithOptions", "git.checkoutRevision":
 		if g.integrationBlocked() {
 			return true, locales.GitOperationInProgress()
 		}
 		return !ready || g.writeBlocked(), ""
 	case "git.stash":
+		if g.isMultiRepoOpen() {
+			for _, rs := range g.openRepoStates() {
+				if rs.repo != nil && rs.loaded && !rs.writeBlocked() && len(rs.status.Files) > 0 {
+					return false, ""
+				}
+			}
+			return true, ""
+		}
 		return !ready || g.writeBlocked() || len(g.status.Files) == 0, ""
 	case "git.fetch", "git.newBranch":
 		return !ready || g.writeBlocked(), ""
 	case "git.manageRemotes", "git.worktrees":
+		if g.isMultiRepoOpen() {
+			for _, rs := range g.openRepoStates() {
+				if rs.repo != nil && rs.loaded {
+					return false, ""
+				}
+			}
+			return true, ""
+		}
 		return !ready, ""
 	case actionGitSwitchRepo:
 		return w.ws == nil || w.trust.ctx == nil || !w.gitReady || len(g.discovery.Repos) == 0, ""

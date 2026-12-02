@@ -36,34 +36,83 @@ func gitCommitHashes(commits []gitx.LogCommit, oldestFirst bool) []string {
 }
 
 func (w *Workbench) gitCommitMenu(commits []gitx.LogCommit) []menuEntry {
-	rs := w.gitLogRepo()
+	rs := w.gitLogSingleRepo()
 	if rs == nil {
+		rs = w.git.repoState
+	}
+	entries := make([]gitLogEntry, len(commits))
+	for i, cm := range commits {
+		entries[i] = gitLogEntry{repo: rs, commit: cm}
+	}
+	return w.gitCommitMenuForEntries(entries)
+}
+
+func (w *Workbench) gitCommitMenuForEntries(entries []gitLogEntry) []menuEntry {
+	if len(entries) == 0 {
 		return nil
 	}
+	fallback := w.gitLogSingleRepo()
+	if fallback == nil {
+		fallback = w.git.repoState
+	}
+	rs, sameRepo := commonEntryRepo(entries, fallback)
+	if !sameRepo {
+		return w.gitMixedRepoCommitEntries(entries)
+	}
+	commits := gitLogEntryCommits(entries)
 	w.loadEditorGitHostingFor(rs)
-	check := w.requestGitCommitCheck(commits)
+	check := w.requestGitCommitCheckFor(rs, commits)
 	gen := rs.gen
 	return []menuEntry{{Dynamic: func() []menuEntry {
-		if !w.git.repoValid(rs, gen) || w.gitLogRepo() != rs {
+		if !w.git.repoValid(rs, gen) || rs.closed {
 			return nil
 		}
-		return w.gitCommitEntries(commits, check)
+		return w.gitCommitEntriesFor(rs, commits, check)
 	}}}
 }
 
+func (w *Workbench) gitMixedRepoCommitEntries(entries []gitLogEntry) []menuEntry {
+	commits := gitLogEntryCommits(entries)
+	reason := locales.GitLogMixedRepos()
+	disabled := func(id, label string, icon *ui.SVG, danger bool) menuEntry {
+		return menuEntry{Icon: icon, Label: label, Shortcut: w.shortcut(id).Text, Action: id, Disabled: true, Note: reason, Danger: danger}
+	}
+	return []menuEntry{
+		{Icon: icons.Copy, Label: locales.GitCopyHash(), Do: func() { w.copyGitLogHashes(commits) }},
+		{Icon: icons.Copy, Label: locales.GitCopyMessage(), Do: func() { w.copyGitLogEntryMessages(entries) }},
+		{Sep: true},
+		disabled("git.cherryPick", locales.GitLogCherryPick(), icons.Add, false),
+		disabled("git.revertCommit", locales.GitLogRevert(), icons.Discard, false),
+		{Sep: true},
+		disabled("git.resetToCommit", locales.GitLogReset(), icons.Discard, false),
+		disabled("git.rewordCommit", locales.GitLogReword(), icons.Edit, false),
+		disabled("git.fixupCommit", locales.GitLogFixupTo(), icons.MergeApplyOurs, false),
+		disabled("git.squashCommit", locales.GitLogSquashTo(), icons.MergeApplyTheirs, false),
+		disabled("git.dropCommit", locales.GitLogDrop(), icons.Delete, true),
+		disabled("git.interactiveRebase", locales.GitLogInteractive(), icons.Branch, false),
+	}
+}
+
 func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCheck {
+	rs := w.gitLogSingleRepo()
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	return w.requestGitCommitCheckFor(rs, commits)
+}
+
+func (w *Workbench) requestGitCommitCheckFor(rs *repoState, commits []gitx.LogCommit) *gitCommitCheck {
 	s := &w.git.log
-	rs := w.gitLogRepo()
-	if len(commits) == 0 || rs == nil || rs.repo == nil {
+	if len(commits) == 0 || rs == nil || rs.closed || rs.repo == nil {
 		return nil
 	}
 	hashes := gitCommitHashes(commits, false)
-	key := rs.status.Head + ":" + strings.Join(hashes, ":")
-	if s.menuKey == key {
+	key := gitLogRepoKey(rs) + "\x00" + rs.status.Head + ":" + strings.Join(hashes, ":")
+	if s.menuKey == key && s.menuRepo == rs {
 		return s.menuCheck
 	}
 	c := &gitCommitCheck{}
-	s.menuKey, s.menuCheck, s.menuAction = key, c, ""
+	s.menuKey, s.menuCheck, s.menuAction, s.menuRepo = key, c, "", rs
 	repo, ctx, gen, head := rs.repo, rs.ctx, rs.gen, rs.status.Head
 	if ctx == nil {
 		ctx = context.Background()
@@ -71,8 +120,8 @@ func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCh
 	go func() {
 		result := readGitCommitCheck(ctx, repo, hashes)
 		result.headHash = head
-		w.updateGitLogRepo(rs, gen, func() {
-			if key != s.menuKey || s.menuCheck != c {
+		w.updateRepo(rs, gen, func() {
+			if key != s.menuKey || s.menuCheck != c || s.menuRepo != rs {
 				return
 			}
 			*c = result
@@ -81,8 +130,10 @@ func (w *Workbench) requestGitCommitCheck(commits []gitx.LogCommit) *gitCommitCh
 			}
 			if action := s.menuAction; action != "" {
 				s.menuAction = ""
-				if slices.Equal(hashes, gitCommitHashes(w.gitActionCommits(), false)) {
-					w.runCheckedGitLogAction(action, commits, c)
+				curEntries := w.gitActionEntries()
+				curRepo, ok := commonEntryRepo(curEntries, w.git.repoState)
+				if ok && curRepo == rs && slices.Equal(hashes, gitCommitHashes(gitLogEntryCommits(curEntries), false)) {
+					w.runCheckedGitLogActionFor(rs, action, commits, c)
 				}
 			}
 		})
@@ -135,10 +186,17 @@ func readGitCommitCheck(ctx context.Context, repo *gitx.Repo, hashes []string) g
 }
 
 func gitCommitDisable(g *gitState, check *gitCommitCheck, commits []gitx.LogCommit, action string) string {
-	if g.conflicts > 0 {
+	return gitCommitDisableFor(g.repoState, check, commits, action)
+}
+
+func gitCommitDisableFor(rs *repoState, check *gitCommitCheck, commits []gitx.LogCommit, action string) string {
+	if rs == nil {
+		return locales.GitNotRepoTitle()
+	}
+	if rs.conflicts > 0 {
 		return locales.GitConflictNotice()
 	}
-	if g.integrationBlocked() || g.writeBlocked() {
+	if rs.integrationBlocked() || rs.writeBlocked() {
 		return locales.GitOperationInProgress()
 	}
 	if check == nil || check.details == nil {
@@ -156,7 +214,7 @@ func gitCommitDisable(g *gitState, check *gitCommitCheck, commits []gitx.LogComm
 			continue
 		}
 		if action == "git.resetToCommit" {
-			if g.status.Detached || g.status.Head == "" {
+			if rs.status.Detached || rs.status.Head == "" {
 				return locales.GitLogOutsideBranch()
 			}
 			if errors.Is(check.resetErr, gitx.ErrMergesInRange) {
@@ -167,7 +225,7 @@ func gitCommitDisable(g *gitState, check *gitCommitCheck, commits []gitx.LogComm
 			}
 			continue
 		}
-		if _, ok := check.onHead[cm.Hash]; !ok || g.status.Detached {
+		if _, ok := check.onHead[cm.Hash]; !ok || rs.status.Detached {
 			return locales.GitLogOutsideBranch()
 		}
 		if len(d.Parents) == 0 && (action == "git.interactiveRebase" || action == "git.squashCommit") {
@@ -181,43 +239,52 @@ func gitCommitDisable(g *gitState, check *gitCommitCheck, commits []gitx.LogComm
 }
 
 func (w *Workbench) gitCommitEntries(commits []gitx.LogCommit, check *gitCommitCheck) []menuEntry {
+	rs := w.gitLogSingleRepo()
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	return w.gitCommitEntriesFor(rs, commits, check)
+}
+
+func (w *Workbench) gitCommitEntriesFor(rs *repoState, commits []gitx.LogCommit, check *gitCommitCheck) []menuEntry {
 	if len(commits) == 0 {
 		return nil
 	}
-	g := &w.git
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	cm := commits[0]
 	entries := []menuEntry{
 		{Icon: icons.Copy, Label: locales.GitCopyHash(), Do: func() { w.copyGitLogHashes(commits) }},
-		{Icon: icons.Copy, Label: locales.GitCopyMessage(), Do: func() { w.copyGitLogMessages(commits) }},
+		{Icon: icons.Copy, Label: locales.GitCopyMessage(), Do: func() { w.copyGitLogMessagesFor(rs, commits) }},
 	}
 	single := len(commits) == 1
 	if single {
-		entries = append(entries, w.gitFileHistoryMenu(cm)...)
+		entries = append(entries, w.gitFileHistoryMenuFor(rs, cm)...)
 	}
 	if single {
-		entries = append(entries, w.hostingCommitEntries(cm.Hash)...)
+		entries = append(entries, w.hostingCommitEntriesFor(rs, cm.Hash)...)
 	}
 	add := func(id string, label string, icon *ui.SVG, available, danger bool, run func()) {
-		reason := gitCommitDisable(g, check, commits, id)
+		reason := gitCommitDisableFor(rs, check, commits, id)
 		entries = append(entries, menuEntry{Icon: icon, Label: label, Shortcut: w.shortcut(id).Text, Action: id, Disabled: !available || reason != "", Note: reason, Danger: danger, Do: run})
 	}
 	entries = append(entries, menuEntry{Sep: true})
-	add("git.cherryPick", locales.GitLogCherryPick(), icons.Add, true, false, func() { w.replayGitLogCommits(commits, true) })
-	add("git.revertCommit", locales.GitLogRevert(), icons.Discard, true, false, func() { w.replayGitLogCommits(commits, false) })
+	add("git.cherryPick", locales.GitLogCherryPick(), icons.Add, true, false, func() { w.replayGitLogCommitsFor(rs, commits, true) })
+	add("git.revertCommit", locales.GitLogRevert(), icons.Discard, true, false, func() { w.replayGitLogCommitsFor(rs, commits, false) })
 	var legacy []menuEntry
 	if single {
-		legacy = w.commitRefMenuEntries(cm)
+		legacy = w.commitRefMenuEntriesFor(rs, cm)
 		entries = append(entries, menuEntry{Sep: true}, legacy[3], legacy[2], legacy[1])
 	}
 	entries = append(entries, menuEntry{Sep: true})
-	add("git.resetToCommit", locales.GitLogReset(), icons.Discard, single, false, func() { w.openGitLogReset(cm, check.headHash) })
-	add("git.rewordCommit", locales.GitLogReword(), icons.Edit, single, false, func() { w.rewordGitLogCommit(cm, check) })
-	add("git.fixupCommit", locales.GitLogFixupTo(), icons.MergeApplyOurs, !single, false, func() { w.openGitLogCombine(commits, check, false) })
-	add("git.squashCommit", locales.GitLogSquashTo(), icons.MergeApplyTheirs, !single, false, func() { w.openGitLogCombine(commits, check, true) })
-	add("git.dropCommit", locales.GitLogDrop(), icons.Delete, true, true, func() { w.askDropGitLogCommits(commits, check) })
-	add("git.interactiveRebase", locales.GitLogInteractive(), icons.Branch, single, false, func() { w.openGitRebaseEditor(cm, check) })
+	add("git.resetToCommit", locales.GitLogReset(), icons.Discard, single, false, func() { w.openGitLogResetFor(rs, cm, check.headHash) })
+	add("git.rewordCommit", locales.GitLogReword(), icons.Edit, single, false, func() { w.rewordGitLogCommitFor(rs, cm, check) })
+	add("git.fixupCommit", locales.GitLogFixupTo(), icons.MergeApplyOurs, !single, false, func() { w.openGitLogCombineFor(rs, commits, check, false) })
+	add("git.squashCommit", locales.GitLogSquashTo(), icons.MergeApplyTheirs, !single, false, func() { w.openGitLogCombineFor(rs, commits, check, true) })
+	add("git.dropCommit", locales.GitLogDrop(), icons.Delete, true, true, func() { w.askDropGitLogCommitsFor(rs, commits, check) })
+	add("git.interactiveRebase", locales.GitLogInteractive(), icons.Branch, single, false, func() { w.openGitRebaseEditorFor(rs, cm, check) })
 	if single {
-		rs := w.gitLogRepo()
 		entries = append(entries, legacy[4], menuEntry{Sep: true}, menuEntry{Icon: icons.Diff, Label: locales.GitLogCompareLocal(), Do: func() {
 			w.openGitComparisonFor(rs, cm.Hash, "", cm.Short, locales.GitLogWorkingTree())
 		}})
@@ -228,8 +295,8 @@ func (w *Workbench) gitCommitEntries(commits []gitx.LogCommit, check *gitCommitC
 				}})
 			}
 		}
-		if cm.IsHead && g.hasLast && !g.writeBlocked() {
-			entries = append(entries, menuEntry{Sep: true}, menuEntry{Icon: icons.Discard, Label: locales.GitUndoCommitLabel(), Do: w.undoCommit})
+		if cm.IsHead && rs != nil && rs.hasLast && !rs.writeBlocked() {
+			entries = append(entries, menuEntry{Sep: true}, menuEntry{Icon: icons.Discard, Label: locales.GitUndoCommitLabel(), Do: func() { w.undoCommitFor(rs) }})
 		}
 		if len(legacy) > 5 {
 			entries = append(entries, menuEntry{Sep: true})
@@ -250,27 +317,81 @@ func (w *Workbench) copyGitLogHashes(commits []gitx.LogCommit) {
 }
 
 func (w *Workbench) copyGitLogMessages(commits []gitx.LogCommit) {
-	rs := w.gitLogRepo()
-	if rs == nil || rs.repo == nil {
+	rs := w.gitLogSingleRepo()
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	w.copyGitLogMessagesFor(rs, commits)
+}
+
+func (w *Workbench) copyGitLogMessagesFor(rs *repoState, commits []gitx.LogCommit) {
+	if rs == nil || rs.closed || rs.repo == nil {
 		return
 	}
 	repo, ctx, gen := rs.repo, rs.ctx, rs.gen
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	hashes := gitCommitHashes(commits, false)
 	go func() {
-		messages := make([]string, 0, len(commits))
-		for _, cm := range commits {
-			d, err := repo.CommitDetails(ctx, cm.Hash)
+		messages := make([]string, 0, len(hashes))
+		for _, hash := range hashes {
+			d, err := repo.CommitDetails(ctx, hash)
 			if err != nil {
-				w.updateGitLogRepo(rs, gen, func() {
+				w.updateRepo(rs, gen, func() {
 					w.gitFailed(err, "show")
 				})
 				return
 			}
 			messages = append(messages, gitCommitMessage(d))
 		}
-		w.updateGitLogRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
+			w.services.WriteClipboard(strings.Join(messages, "\n\n"))
+		})
+	}()
+}
+
+func (w *Workbench) copyGitLogEntryMessages(entries []gitLogEntry) {
+	type msgTask struct {
+		rs   *repoState
+		repo *gitx.Repo
+		gen  uint64
+		hash string
+	}
+	tasks := make([]msgTask, 0, len(entries))
+	for _, e := range entries {
+		rs := e.repo
+		if rs == nil {
+			rs = w.gitLogSingleRepo()
+		}
+		if rs == nil || rs.closed || rs.repo == nil {
+			continue
+		}
+		tasks = append(tasks, msgTask{rs: rs, repo: rs.repo, gen: rs.gen, hash: e.commit.Hash})
+	}
+	if len(tasks) == 0 {
+		return
+	}
+	ctx := w.trust.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	go func() {
+		messages := make([]string, 0, len(tasks))
+		for _, t := range tasks {
+			d, err := t.repo.CommitDetails(ctx, t.hash)
+			if err != nil {
+				w.update(func() { w.gitFailed(err, "show") })
+				return
+			}
+			messages = append(messages, gitCommitMessage(d))
+		}
+		w.update(func() {
+			for _, t := range tasks {
+				if !w.git.repoValid(t.rs, t.gen) {
+					return
+				}
+			}
 			w.services.WriteClipboard(strings.Join(messages, "\n\n"))
 		})
 	}()
@@ -284,7 +405,17 @@ func gitCommitMessage(d gitx.CommitDetail) string {
 }
 
 func (w *Workbench) replayGitLogCommits(commits []gitx.LogCommit, cherry bool) {
-	rs := w.git.repoState
+	w.replayGitLogCommitsFor(w.git.repoState, commits, cherry)
+}
+
+func (w *Workbench) replayGitLogCommitsFor(rs *repoState, commits []gitx.LogCommit, cherry bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return
+	}
+	gen := rs.gen
 	command := "revert"
 	if cherry {
 		command = "cherry-pick"
@@ -296,8 +427,8 @@ func (w *Workbench) replayGitLogCommits(commits []gitx.LogCommit, cherry bool) {
 		}
 		return repo.Revert(ctx, hashes...)
 	}, func(err error) {
-		if w.git.isActiveRepoState(rs) {
-			w.gitIntegrationDone(err, command, locales.GitLogRewriteDone())
+		if w.git.repoValid(rs, gen) {
+			w.gitIntegrationDoneFor(rs, err, command, locales.GitLogRewriteDone())
 		}
 	})
 }
@@ -320,10 +451,11 @@ func (w *Workbench) startGitLogMutationFor(rs *repoState, command string, run gi
 func (w *Workbench) gitLogToolbar(c *ui.Context, p *theme.Palette) {
 	w.gitLogActionButton(c, p, "git.log.focusFilter", icons.Search)
 	w.gitLogActionButton(c, p, "git.log.copyHash", icons.Copy)
-	more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: len(w.git.log.selectedCommits()) == 0}.
+	entries := w.git.log.selectedEntries(w.gitLogSingleRepo())
+	more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: len(entries) == 0}.
 		Build(c.Key("git-log-actions"))
 	w.popupMenu(c, p, more, popupMenuOptions{ID: "git-log-actions", At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd}, func() []menuEntry {
-		return w.gitCommitMenu(w.git.log.selectedCommits())
+		return w.gitCommitMenuForEntries(w.git.log.selectedEntries(w.gitLogSingleRepo()))
 	})
 }
 

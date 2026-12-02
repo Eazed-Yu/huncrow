@@ -357,7 +357,7 @@ func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bo
 			g.activeRepo, g.hasActiveRepo = target, true
 			return
 		}
-		if w.form != nil && w.form.repoBound && w.form.repo != rs {
+		if w.form != nil && w.form.repoBound && !w.form.repoSelectable && w.form.repo != rs {
 			w.form = nil
 		}
 		g.commitEditor.closeRepo()
@@ -814,7 +814,7 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 		}
 		w.loadGitLineCounts()
 		w.refreshDiffsFor(rs)
-		if dirty && w.gitLogRepo() == rs {
+		if dirty && w.gitLogIncludesRepo(rs) {
 			w.invalidateGitLog()
 		}
 		if changedFiles {
@@ -835,7 +835,7 @@ func (w *Workbench) applyStatus(rs *repoState, res statusResult) {
 	if !g.historyLoaded || g.historyKey != key || dirty {
 		g.historyKey = key
 		w.loadGitHistory(true)
-		if w.gitLogRepo() == rs {
+		if w.gitLogIncludesRepo(rs) {
 			w.invalidateGitLog()
 		}
 	}
@@ -1648,10 +1648,17 @@ func (w *Workbench) commit(mode commitMode) {
 // undoCommit undoes the last commit, keeping its changes staged, unless
 // it is pushed.
 func (w *Workbench) undoCommit() {
-	rs := w.git.repoState
-	if rs.repo == nil || rs.busy || !rs.hasLast || rs.integrationBlocked() || rs.conflicts > 0 {
+	w.undoCommitFor(w.git.repoState)
+}
+
+func (w *Workbench) undoCommitFor(rs *repoState) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil || rs.repo == nil || rs.busy || !rs.hasLast || rs.integrationBlocked() || rs.conflicts > 0 {
 		return
 	}
+	gen := rs.gen
 	subject := rs.last.Subject
 	rs.busy = true
 	w.logf(outputGit, false, locales.OutputGitCommand("reset --soft HEAD~1"))
@@ -1659,14 +1666,14 @@ func (w *Workbench) undoCommit() {
 		return r.UndoLastCommit(ctx)
 	}, func(err error) {
 		rs.busy = false
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		if err != nil {
 			w.gitFailed(err, "reset")
 			return
 		}
-		if strings.TrimSpace(w.git.msg) == "" {
+		if w.git.isActiveRepoState(rs) && strings.TrimSpace(w.git.msg) == "" {
 			w.git.msg = subject
 		}
 		w.toast(locales.GitUndoDone())

@@ -1,8 +1,10 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -27,9 +29,96 @@ const (
 	gitLogScrollCommit
 )
 
+// gitLogRepoRef tracks a selected repository and its lifetime generation in the
+// Git Log view's repository filter (UI-only state, never persisted to session).
+type gitLogRepoRef struct {
+	rs  *repoState
+	gen uint64
+}
+
+// gitLogEntry pairs a commit row in the Git Log table with its owning
+// repository metadata. In single-repo mode repoKey is empty so key() equals
+// commit.Hash; in merged multi-repo mode repoKey disambiguates identical commit
+// hashes across repositories.
+type gitLogEntry struct {
+	repo      *repoState
+	repoKey   string
+	repoName  string
+	repoTip   string
+	repoIndex int
+	commit    gitx.LogCommit
+}
+
+func (e gitLogEntry) key() string {
+	return gitLogEntryKey(e.repoKey, e.commit.Hash)
+}
+
+func gitLogEntryKey(repoKey, hash string) string {
+	if repoKey == "" {
+		return hash
+	}
+	return repoKey + "\x00" + hash
+}
+
+func gitLogRepoKey(rs *repoState) string {
+	if rs == nil {
+		return ""
+	}
+	if k := rs.key(); k != "" {
+		return k
+	}
+	if rs.target.Rel != "" {
+		return rs.target.Rel
+	}
+	return fmt.Sprintf("ptr:%p", rs)
+}
+
+func gitLogRepoTooltip(rs *repoState) string {
+	if rs == nil {
+		return ""
+	}
+	name := rs.displayName()
+	if rel := repoRelLabel(rs.target); rel != "" && name != "" {
+		return name + " (" + rel + ")"
+	}
+	return name
+}
+
+// gitLogRepoStream buffers fetched commits for one repository during multi-repo
+// K-way pagination so already-displayed rows stay stable when loading more pages.
+type gitLogRepoStream struct {
+	rs       *repoState
+	gen      uint64
+	repoKey  string
+	name     string
+	tip      string
+	order    int
+	colorIdx int
+	offset   int
+	hasMore  bool
+	failed   bool
+	buffer   []gitLogEntry
+}
+
+// gitLogMultiPageResult holds one repository's fetched page for applyMultiPage.
+type gitLogMultiPageResult struct {
+	rs       *repoState
+	gen      uint64
+	repoKey  string
+	name     string
+	tip      string
+	order    int
+	colorIdx int
+	fetched  bool
+	res      gitx.LogResult
+	err      error
+}
+
 type gitLogState struct {
 	repo                                             *repoState
 	repoGen                                          uint64
+	repoFilter                                       []gitLogRepoRef
+	multi                                            bool
 	historyDiff                                      *historyDiff
 	historyLocal, historyPath, appliedFollowPath     string
 	state                                            session.GitLog
@@ -39,9 +128,12 @@ type gitLogState struct {
 	cancel                                           context.CancelFunc
 	offset                                           int
 	commits                                          []gitx.LogCommit
+	entries                                          []gitLogEntry
+	streams                                          []gitLogRepoStream
 	graph                                            []gitx.GraphRow
 	graphWidth                                       float32
 	exact, pinned                                    *gitx.LogCommit
+	exactEntry, pinnedEntry, pendingJumpEntry        *gitLogEntry
 	selected                                         ui.Selection[string]
 	list                                             ui.ListState
 	scroll                                           ui.ScrollState
@@ -53,13 +145,16 @@ type gitLogState struct {
 	pushed                                           map[string]bool
 	metadata                                         gitLogMetadata
 	detail                                           gitx.CommitDetail
-	detailHash, detailError                          string
+	detailRepo                                       *repoState
+	detailRepoGen                                    uint64
+	detailKey, detailHash, detailError               string
 	files                                            ui.Selection[string]
 	fileList, branchesList                           ui.ListState
 	collapsed                                        map[string]bool
 	fileCollapsed                                    map[string]bool
 	authorQuery                                      string
 	menuKey, menuAction                              string
+	menuRepo                                         *repoState
 	menuCheck                                        *gitCommitCheck
 	jumpExact                                        bool
 	rewriteGeneration                                uint64
@@ -73,6 +168,58 @@ type gitLogMetadata struct {
 	tags     []gitx.Tag
 	authors  []gitx.Author
 	email    string
+}
+
+func mergeGitLogMetadata(list []gitLogMetadata) gitLogMetadata {
+	var out gitLogMetadata
+	seenBranch := make(map[string]int)
+	seenRemote := make(map[string]bool)
+	seenTag := make(map[string]bool)
+	authorIdx := make(map[string]int)
+	for _, m := range list {
+		if out.email == "" && m.email != "" {
+			out.email = m.email
+		}
+		for _, r := range m.remotes {
+			if !seenRemote[r.Name] {
+				seenRemote[r.Name] = true
+				out.remotes = append(out.remotes, r)
+			}
+		}
+		for _, b := range m.branches {
+			k := "L:" + b.Name
+			if b.Remote {
+				k = "R:" + b.Name
+			}
+			if idx, ok := seenBranch[k]; ok {
+				if b.Current {
+					out.branches[idx].Current = true
+				}
+				continue
+			}
+			seenBranch[k] = len(out.branches)
+			out.branches = append(out.branches, b)
+		}
+		for _, t := range m.tags {
+			if !seenTag[t.Name] {
+				seenTag[t.Name] = true
+				out.tags = append(out.tags, t)
+			}
+		}
+		for _, a := range m.authors {
+			k := a.Name + "\x00" + a.Email
+			if idx, ok := authorIdx[k]; ok {
+				out.authors[idx].Commits += a.Commits
+				continue
+			}
+			authorIdx[k] = len(out.authors)
+			out.authors = append(out.authors, a)
+		}
+	}
+	slices.SortFunc(out.authors, func(a, b gitx.Author) int {
+		return cmp.Or(cmp.Compare(b.Commits, a.Commits), strings.Compare(a.Name, b.Name), strings.Compare(a.Email, b.Email))
+	})
+	return out
 }
 
 func cloneGitLogState(f session.GitLog) session.GitLog {
@@ -139,19 +286,105 @@ func toggleGitLogValue(items []string, item string) []string {
 	return append(slices.Clone(items), item)
 }
 
-func (s *gitLogState) selectedCommits() []gitx.LogCommit {
-	if s.pinned != nil && s.selected.Has(s.pinned.Hash) && !slices.ContainsFunc(s.commits, func(cm gitx.LogCommit) bool { return cm.Hash == s.pinned.Hash }) {
+func (s *gitLogState) baseEntries(defaultRepo *repoState) []gitLogEntry {
+	if s.multi || len(s.entries) == len(s.commits) && len(s.entries) > 0 {
+		return s.entries
+	}
+	if len(s.commits) == 0 {
+		return nil
+	}
+	entries := make([]gitLogEntry, len(s.commits))
+	for i, cm := range s.commits {
+		entries[i] = gitLogEntry{repo: defaultRepo, commit: cm}
+	}
+	return entries
+}
+
+func (s *gitLogState) tableEntries(defaultRepo *repoState) []gitLogEntry {
+	base := s.baseEntries(defaultRepo)
+	var pinned *gitLogEntry
+	if s.pinnedEntry != nil {
+		pinned = s.pinnedEntry
+	} else if s.pinned != nil {
+		e := gitLogEntry{repo: defaultRepo, commit: *s.pinned}
+		pinned = &e
+	}
+	if pinned == nil || slices.ContainsFunc(base, func(e gitLogEntry) bool { return e.key() == pinned.key() }) {
+		return base
+	}
+	out := make([]gitLogEntry, 0, len(base)+1)
+	out = append(out, *pinned)
+	out = append(out, base...)
+	return out
+}
+
+func (s *gitLogState) selectedEntries(defaultRepo *repoState) []gitLogEntry {
+	base := s.baseEntries(defaultRepo)
+	var pinned *gitLogEntry
+	if s.pinnedEntry != nil {
+		pinned = s.pinnedEntry
+	} else if s.pinned != nil {
+		e := gitLogEntry{repo: defaultRepo, commit: *s.pinned}
+		pinned = &e
+	}
+	if pinned != nil && s.selected.Has(pinned.key()) && !slices.ContainsFunc(base, func(e gitLogEntry) bool { return e.key() == pinned.key() }) {
 		if at := keyboardRows(&s.list); *at == 0 || s.selected.Len() == 1 {
-			return []gitx.LogCommit{*s.pinned}
+			return []gitLogEntry{*pinned}
 		}
 	}
-	var out []gitx.LogCommit
-	for _, cm := range s.commits {
-		if s.selected.Has(cm.Hash) {
-			out = append(out, cm)
+	var out []gitLogEntry
+	for _, e := range base {
+		if s.selected.Has(e.key()) {
+			out = append(out, e)
 		}
 	}
 	return out
+}
+
+func (s *gitLogState) selectedCommits() []gitx.LogCommit {
+	entries := s.selectedEntries(s.repo)
+	if len(entries) == 0 {
+		return nil
+	}
+	out := make([]gitx.LogCommit, len(entries))
+	for i, e := range entries {
+		out[i] = e.commit
+	}
+	return out
+}
+
+func gitLogEntryCommits(entries []gitLogEntry) []gitx.LogCommit {
+	if len(entries) == 0 {
+		return nil
+	}
+	out := make([]gitx.LogCommit, len(entries))
+	for i, e := range entries {
+		out[i] = e.commit
+	}
+	return out
+}
+
+// commonEntryRepo returns the single repository owning every entry in entries,
+// or (nil, false) when entries is empty or spans multiple repositories.
+func commonEntryRepo(entries []gitLogEntry, fallback *repoState) (*repoState, bool) {
+	if len(entries) == 0 {
+		return nil, false
+	}
+	first := entries[0].repo
+	if first == nil {
+		first = fallback
+	}
+	firstKey := entries[0].repoKey
+	for _, e := range entries[1:] {
+		rs := e.repo
+		if rs == nil {
+			rs = fallback
+		}
+		if rs != first || e.repoKey != firstKey {
+			return nil, false
+		}
+	}
+	return first, first != nil
 }
 
 func gitLogPath(value string) (string, bool) {

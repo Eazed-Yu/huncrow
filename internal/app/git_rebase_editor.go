@@ -12,6 +12,8 @@ import (
 )
 
 type gitRebaseEditor struct {
+	repo            *repoState
+	repoGen         uint64
 	base, head      string
 	original, steps []gitx.RebaseStep
 	details         map[string]gitx.LogCommit

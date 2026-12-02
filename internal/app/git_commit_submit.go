@@ -556,38 +556,61 @@ func (w *Workbench) openCommitHookErrorFor(rs *repoState, req commitRequest, out
 func (w *Workbench) setGitIdentity() { w.openGitIdentity(nil) }
 
 func (w *Workbench) openGitIdentity(retry func()) bool {
-	return w.openGitIdentityFor(w.git.repoState, retry)
+	if retry == nil {
+		return w.openGitIdentityWith(w.defaultGitRepo(), nil, true)
+	}
+	return w.openGitIdentityWith(w.git.repoState, retry, false)
 }
 
 func (w *Workbench) openGitIdentityFor(rs *repoState, retry func()) bool {
+	return w.openGitIdentityWith(rs, retry, false)
+}
+
+func (w *Workbench) openGitIdentityWith(rs *repoState, retry func(), allowRepoSwitch bool) bool {
+	if rs == nil {
+		rs = w.defaultGitRepo()
+	}
 	if rs == nil || rs.repo == nil {
 		return false
 	}
-	d, fill := w.gitIdentityForm(retry, func(d *formDialog, id gitx.Identity, global bool, saved func()) {
+	d, fill, resetFields := w.gitIdentityFormWith(retry, allowRepoSwitch, func(d *formDialog, id gitx.Identity, global bool, saved func()) {
 		w.submitGitForm(d, "config", false, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.SetIdentity(ctx, id, global)
 		}, saved)
 	})
+	loadIdentity := func() {
+		gitFormRead(w, d, func(repo *gitx.Repo, ctx context.Context) (gitx.Identity, error) { return repo.Identity(ctx) },
+			func(id gitx.Identity, err error) {
+				if err != nil {
+					d.err = gitMessage(err)
+					return
+				}
+				fill(id)
+			})
+	}
+	d.onRepoSwitch = func(_ *repoState) {
+		resetFields()
+		d.err = ""
+		loadIdentity()
+	}
 	w.showGitFormFor(rs, d)
 	if w.form != d {
 		return false
 	}
-	gitFormRead(w, d, func(repo *gitx.Repo, ctx context.Context) (gitx.Identity, error) { return repo.Identity(ctx) },
-		func(id gitx.Identity, err error) {
-			if err != nil {
-				d.err = gitMessage(err)
-				return
-			}
-			fill(id)
-		})
+	loadIdentity()
 	return true
 }
 
 func (w *Workbench) gitIdentityForm(retry func(), save func(*formDialog, gitx.Identity, bool, func())) (*formDialog, func(gitx.Identity)) {
+	d, fill, _ := w.gitIdentityFormWith(retry, false, save)
+	return d, fill
+}
+
+func (w *Workbench) gitIdentityFormWith(retry func(), allowRepoSwitch bool, save func(*formDialog, gitx.Identity, bool, func())) (*formDialog, func(gitx.Identity), func()) {
 	editor := &w.git.commitEditor
 	name, email := editor.identity.Name, editor.identity.Email
 	scope := 0
-	d := &formDialog{id: "identity-dialog", title: locales.GitIdentityTitle(), primary: locales.GitIdentitySave()}
+	d := &formDialog{id: "identity-dialog", title: locales.GitIdentityTitle(), primary: locales.GitIdentitySave(), repoSelectable: allowRepoSwitch}
 	d.rules = []formRule{requiredField(&name), {&email, func() string {
 		value := strings.TrimSpace(email)
 		parsed, err := mail.ParseAddress(value)
@@ -597,6 +620,7 @@ func (w *Workbench) gitIdentityForm(retry func(), save func(*formDialog, gitx.Id
 		return ""
 	}}}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
+		w.gitFormRepoField(c, p, d)
 		d.field(c, p, "identity-name", locales.GitIdentityName(), &name, true)
 		d.field(c, p, "identity-email", locales.GitIdentityEmail(), &email, false)
 		Pills(c.Key("identity-scope"), locales.GitIdentityScope(), &scope, []Pill{
@@ -615,7 +639,7 @@ func (w *Workbench) gitIdentityForm(retry func(), save func(*formDialog, gitx.Id
 			}
 		})
 	}
-	return d, func(id gitx.Identity) {
+	fill := func(id gitx.Identity) {
 		if !d.edited[&name] {
 			name = id.Name
 		}
@@ -623,6 +647,11 @@ func (w *Workbench) gitIdentityForm(retry func(), save func(*formDialog, gitx.Id
 			email = id.Email
 		}
 	}
+	reset := func() {
+		name, email = "", ""
+		d.edited = nil
+	}
+	return d, fill, reset
 }
 
 func (w *Workbench) gitIdentityNotice(c *ui.Context, p *theme.Palette) {

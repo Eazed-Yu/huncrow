@@ -28,6 +28,13 @@ var gitLogResetModes = []gitLogResetMode{
 }
 
 func (w *Workbench) openGitLogReset(cm gitx.LogCommit, head string) {
+	w.openGitLogResetFor(w.git.repoState, cm, head)
+}
+
+func (w *Workbench) openGitLogResetFor(rs *repoState, cm gitx.LogCommit, head string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	mode := gitx.ResetMixed
 	d := &formDialog{id: "reset-dialog", title: locales.GitLogResetTitle(), primary: locales.GitLogResetConfirm()}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
@@ -45,18 +52,18 @@ func (w *Workbench) openGitLogReset(cm gitx.LogCommit, head string) {
 	d.submit = func() {
 		w.dismissForm(d)
 		choice := mode
-		w.confirmGitLogRewrite(head, func(ctx context.Context, repo *gitx.Repo) ([]string, error) {
+		w.confirmGitLogRewriteFor(rs, head, func(ctx context.Context, repo *gitx.Repo) ([]string, error) {
 			return gitLogResetAffected(ctx, repo, cm.Hash)
 		}, func() {
 			var undo gitx.Undo
-			w.startGitLogRewrite("reset", head, func(ctx context.Context, repo *gitx.Repo) error {
+			w.startGitLogRewriteFor(rs, "reset", head, func(ctx context.Context, repo *gitx.Repo) error {
 				var err error
 				undo, err = repo.Reset(ctx, cm.Hash, choice)
 				return err
-			}, func(err error) { w.gitLogResetDone(choice, undo, err) })
+			}, func(err error) { w.gitLogResetDoneFor(rs, choice, undo, err) })
 		})
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func gitLogResetAffected(ctx context.Context, repo *gitx.Repo, target string) ([]string, error) {
@@ -75,6 +82,10 @@ func gitLogResetAffected(ctx context.Context, repo *gitx.Repo, target string) ([
 }
 
 func (w *Workbench) gitLogResetDone(mode gitx.ResetMode, undo gitx.Undo, err error) {
+	w.gitLogResetDoneFor(w.git.repoState, mode, undo, err)
+}
+
+func (w *Workbench) gitLogResetDoneFor(rs *repoState, mode gitx.ResetMode, undo gitx.Undo, err error) {
 	var changes *gitx.LocalChangesError
 	switch {
 	case mode == gitx.ResetKeep && errors.As(err, &changes):
@@ -82,10 +93,10 @@ func (w *Workbench) gitLogResetDone(mode gitx.ResetMode, undo gitx.Undo, err err
 	case err != nil:
 		w.gitFailed(err, "reset")
 		if !undo.Empty() {
-			w.offerGitLogResetUndo(undo, locales.GitLogResetRecover())
+			w.offerGitLogResetUndoFor(rs, undo, locales.GitLogResetRecover())
 		}
 	case mode == gitx.ResetHard && !undo.Empty():
-		w.offerGitLogResetUndo(undo, locales.GitLogResetDone())
+		w.offerGitLogResetUndoFor(rs, undo, locales.GitLogResetDone())
 	default:
 		w.toast(locales.GitLogResetDone())
 	}
@@ -96,8 +107,17 @@ func gitLogResetKeepMessage(err *gitx.LocalChangesError) string {
 }
 
 func (w *Workbench) confirmGitLogRewrite(expectedHead string, affected func(context.Context, *gitx.Repo) ([]string, error), run func()) {
+	w.confirmGitLogRewriteFor(w.git.repoState, expectedHead, affected, run)
+}
+
+func (w *Workbench) confirmGitLogRewriteFor(rs *repoState, expectedHead string, affected func(context.Context, *gitx.Repo) ([]string, error), run func()) {
 	g := &w.git
-	rs := g.repoState
+	if rs == nil {
+		rs = g.repoState
+	}
+	if rs == nil {
+		return
+	}
 	repo, ctx, gen, head := rs.repo, rs.ctx, rs.gen, rs.status.Head
 	if repo == nil || rs.writeBlocked() || rs.integrationBlocked() || rs.conflicts > 0 {
 		return
@@ -105,6 +125,9 @@ func (w *Workbench) confirmGitLogRewrite(expectedHead string, affected func(cont
 	if head != expectedHead {
 		w.toast(locales.GitLogHeadChanged())
 		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
 	}
 	g.log.rewriteGeneration++
 	seq := g.log.rewriteGeneration
@@ -121,7 +144,7 @@ func (w *Workbench) confirmGitLogRewrite(expectedHead string, affected func(cont
 		if err == nil && len(hashes) > 0 {
 			pushed, err = repo.Pushed(ctx, hashes...)
 		}
-		w.updateCurrentRepo(rs, gen, func() {
+		w.updateRepo(rs, gen, func() {
 			if g.log.rewriteGeneration != seq {
 				return
 			}
@@ -130,7 +153,7 @@ func (w *Workbench) confirmGitLogRewrite(expectedHead string, affected func(cont
 				return
 			}
 			apply := func() {
-				if !g.repoIsCurrent(rs, gen) {
+				if !g.repoValid(rs, gen) {
 					return
 				}
 				if rs.status.Head != head {
@@ -156,21 +179,33 @@ func (w *Workbench) confirmPushedGitLogRewrite(hashes []string, pushed map[strin
 }
 
 func (w *Workbench) confirmGitLogRange(check *gitCommitCheck, run func()) {
+	w.confirmGitLogRangeFor(w.git.repoState, check, run)
+}
+
+func (w *Workbench) confirmGitLogRangeFor(rs *repoState, check *gitCommitCheck, run func()) {
 	hashes := gitCommitHashes(check.head, false)
-	w.confirmGitLogRewrite(check.headHash, func(context.Context, *gitx.Repo) ([]string, error) { return hashes, nil }, run)
+	w.confirmGitLogRewriteFor(rs, check.headHash, func(context.Context, *gitx.Repo) ([]string, error) { return hashes, nil }, run)
 }
 
 func (w *Workbench) rewordGitLogCommit(cm gitx.LogCommit, check *gitCommitCheck) {
-	w.gitLogEditMessage(locales.GitLogRewordTitle(), gitCommitMessage(check.details[cm.Hash]), false, func(message string) {
-		w.confirmGitLogRange(check, func() {
-			w.startGitLogRewrite("reword", check.headHash, func(ctx context.Context, repo *gitx.Repo) error {
+	w.rewordGitLogCommitFor(w.git.repoState, cm, check)
+}
+
+func (w *Workbench) rewordGitLogCommitFor(rs *repoState, cm gitx.LogCommit, check *gitCommitCheck) {
+	w.gitLogEditMessageFor(rs, locales.GitLogRewordTitle(), gitCommitMessage(check.details[cm.Hash]), false, func(message string) {
+		w.confirmGitLogRangeFor(rs, check, func() {
+			w.startGitLogRewriteFor(rs, "reword", check.headHash, func(ctx context.Context, repo *gitx.Repo) error {
 				return repo.Reword(ctx, cm.Hash, message)
-			}, func(err error) { w.gitIntegrationDone(err, "reword", locales.GitLogRewriteDone()) })
+			}, func(err error) { w.gitIntegrationDoneFor(rs, err, "reword", locales.GitLogRewriteDone()) })
 		})
 	}, nil)
 }
 
 func (w *Workbench) gitLogEditMessage(title, message string, optional bool, saved func(string), cancel func()) {
+	w.gitLogEditMessageFor(w.git.repoState, title, message, optional, saved, cancel)
+}
+
+func (w *Workbench) gitLogEditMessageFor(rs *repoState, title, message string, optional bool, saved func(string), cancel func()) {
 	d := &formDialog{id: "git-log-message-dialog", title: title, primary: locales.ActionSave(), noEnterSubmit: true, cancel: cancel}
 	if !optional {
 		d.rules = []formRule{requiredField(&message)}
@@ -181,21 +216,29 @@ func (w *Workbench) gitLogEditMessage(title, message string, optional bool, save
 			FontSize(theme.FontUI).TextColor(p.Text).Label(locales.GitCommitMessage()).AutoFocus().OnChange(func() { d.edit(&message) })
 	}
 	d.submit = func() { w.form = nil; saved(message) }
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) askDropGitLogCommits(commits []gitx.LogCommit, check *gitCommitCheck) {
+	w.askDropGitLogCommitsFor(w.git.repoState, commits, check)
+}
+
+func (w *Workbench) askDropGitLogCommitsFor(rs *repoState, commits []gitx.LogCommit, check *gitCommitCheck) {
 	hashes := gitCommitHashes(commits, false)
 	w.ask = &askRequest{open: true, title: locales.GitLogDropTitle(), body: locales.GitLogDropWarning(len(hashes)),
 		confirm: locales.GitLogDropTitle(), danger: true, do: func() {
-			w.confirmGitLogRange(check, func() {
-				w.startGitLogRewrite("drop", check.headHash, func(ctx context.Context, repo *gitx.Repo) error { return repo.Drop(ctx, hashes...) },
-					func(err error) { w.gitIntegrationDone(err, "drop", locales.GitLogRewriteDone()) })
+			w.confirmGitLogRangeFor(rs, check, func() {
+				w.startGitLogRewriteFor(rs, "drop", check.headHash, func(ctx context.Context, repo *gitx.Repo) error { return repo.Drop(ctx, hashes...) },
+					func(err error) { w.gitIntegrationDoneFor(rs, err, "drop", locales.GitLogRewriteDone()) })
 			})
 		}}
 }
 
 func (w *Workbench) openGitLogCombine(commits []gitx.LogCommit, check *gitCommitCheck, squash bool) {
+	w.openGitLogCombineFor(w.git.repoState, commits, check, squash)
+}
+
+func (w *Workbench) openGitLogCombineFor(rs *repoState, commits []gitx.LogCommit, check *gitCommitCheck, squash bool) {
 	target := check.head[len(check.head)-1]
 	rev := target.Short
 	title := locales.GitLogFixupTitle()
@@ -213,15 +256,15 @@ func (w *Workbench) openGitLogCombine(commits []gitx.LogCommit, check *gitCommit
 	d.submit = func() {
 		if rev == target.Short || rev == target.Hash {
 			w.dismissForm(d)
-			w.combineGitLogCommits(commits, target, check, squash)
+			w.combineGitLogCommitsFor(rs, commits, target, check, squash)
 			return
 		}
-		w.loadGitLogCombineTarget(d, commits, check, &rev, squash)
+		w.loadGitLogCombineTarget(rs, d, commits, check, &rev, squash)
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
-func (w *Workbench) loadGitLogCombineTarget(d *formDialog, commits []gitx.LogCommit, check *gitCommitCheck, requested *string, squash bool) {
+func (w *Workbench) loadGitLogCombineTarget(rs *repoState, d *formDialog, commits []gitx.LogCommit, check *gitCommitCheck, requested *string, squash bool) {
 	type checkedTarget struct {
 		hash string
 		info gitCommitCheck
@@ -262,25 +305,33 @@ func (w *Workbench) loadGitLogCombineTarget(d *formDialog, commits []gitx.LogCom
 			}
 		}
 		w.dismissForm(d)
-		w.combineGitLogCommits(commits, result.info.head[i], &result.info, squash)
+		w.combineGitLogCommitsFor(rs, commits, result.info.head[i], &result.info, squash)
 	})
 }
 
 func (w *Workbench) combineGitLogCommits(commits []gitx.LogCommit, target gitx.LogCommit, check *gitCommitCheck, squash bool) {
+	w.combineGitLogCommitsFor(w.git.repoState, commits, target, check, squash)
+}
+
+func (w *Workbench) combineGitLogCommitsFor(rs *repoState, commits []gitx.LogCommit, target gitx.LogCommit, check *gitCommitCheck, squash bool) {
 	chosen := gitCommitHashes(commits, false)
 	chosen = slices.DeleteFunc(chosen, func(hash string) bool { return hash == target.Hash })
 	if squash {
-		w.squashGitLogCommits(target, chosen, check)
+		w.squashGitLogCommitsFor(rs, target, chosen, check)
 		return
 	}
-	w.confirmGitLogRange(check, func() {
-		w.startGitLogRewrite("fixup", check.headHash, func(ctx context.Context, repo *gitx.Repo) error {
+	w.confirmGitLogRangeFor(rs, check, func() {
+		w.startGitLogRewriteFor(rs, "fixup", check.headHash, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.Fixup(ctx, target.Hash, chosen...)
-		}, func(err error) { w.gitIntegrationDone(err, "fixup", locales.GitLogRewriteDone()) })
+		}, func(err error) { w.gitIntegrationDoneFor(rs, err, "fixup", locales.GitLogRewriteDone()) })
 	})
 }
 
 func (w *Workbench) squashGitLogCommits(target gitx.LogCommit, chosen []string, check *gitCommitCheck) {
+	w.squashGitLogCommitsFor(w.git.repoState, target, chosen, check)
+}
+
+func (w *Workbench) squashGitLogCommitsFor(rs *repoState, target gitx.LogCommit, chosen []string, check *gitCommitCheck) {
 	base := check.details[target.Hash].Parents[0]
 	messages := []string{gitCommitMessage(check.details[target.Hash])}
 	for _, cm := range slices.Backward(check.head) {
@@ -288,9 +339,9 @@ func (w *Workbench) squashGitLogCommits(target gitx.LogCommit, chosen []string, 
 			messages = append(messages, gitCommitMessage(check.details[cm.Hash]))
 		}
 	}
-	w.gitLogEditMessage(locales.GitLogSquashTitle(), strings.Join(messages, "\n\n"), false, func(message string) {
-		w.confirmGitLogRange(check, func() {
-			w.startGitLogRewrite("squash", check.headHash, func(ctx context.Context, repo *gitx.Repo) error {
+	w.gitLogEditMessageFor(rs, locales.GitLogSquashTitle(), strings.Join(messages, "\n\n"), false, func(message string) {
+		w.confirmGitLogRangeFor(rs, check, func() {
+			w.startGitLogRewriteFor(rs, "squash", check.headHash, func(ctx context.Context, repo *gitx.Repo) error {
 				plan, err := repo.RebasePlan(ctx, base)
 				if err != nil {
 					return err
@@ -300,7 +351,7 @@ func (w *Workbench) squashGitLogCommits(target gitx.LogCommit, chosen []string, 
 					return err
 				}
 				return repo.InteractiveRebase(ctx, base, steps)
-			}, func(err error) { w.gitIntegrationDone(err, "squash", locales.GitLogRewriteDone()) })
+			}, func(err error) { w.gitIntegrationDoneFor(rs, err, "squash", locales.GitLogRewriteDone()) })
 		})
 	}, nil)
 }
@@ -327,17 +378,33 @@ func gitLogSquashSteps(plan []gitx.RebaseStep, target string, commits []string, 
 }
 
 func (w *Workbench) offerGitLogResetUndo(undo gitx.Undo, message string) {
-	rs := w.git.repoState
+	w.offerGitLogResetUndoFor(w.git.repoState, undo, message)
+}
+
+func (w *Workbench) offerGitLogResetUndoFor(rs *repoState, undo gitx.Undo, message string) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	gen := rs.gen
 	w.toastAction(message, locales.ActionUndo(), func() {
-		if w.git.repoIsCurrent(rs, gen) {
+		if w.git.repoValid(rs, gen) {
 			w.restoreFor(rs, undo)
 		}
 	})
 }
 
 func (w *Workbench) startGitLogRewrite(command, head string, run gitMutation, done func(error)) bool {
-	rs := w.git.repoState
+	return w.startGitLogRewriteFor(w.git.repoState, command, head, run, done)
+}
+
+func (w *Workbench) startGitLogRewriteFor(rs *repoState, command, head string, run gitMutation, done func(error)) bool {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	if rs == nil {
+		return false
+	}
+	gen := rs.gen
 	return w.startGitLogMutationFor(rs, command, func(ctx context.Context, repo *gitx.Repo) error {
 		actual, err := repo.ResolveRev(ctx, "HEAD")
 		if err != nil {
@@ -348,7 +415,7 @@ func (w *Workbench) startGitLogRewrite(command, head string, run gitMutation, do
 		}
 		return run(ctx, repo)
 	}, func(err error) {
-		if w.git.isActiveRepoState(rs) && done != nil {
+		if w.git.repoValid(rs, gen) && done != nil {
 			done(err)
 		}
 	})

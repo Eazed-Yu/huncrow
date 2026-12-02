@@ -455,6 +455,8 @@ const (
 	GitConflictMax float32 = 132
 	// Git commit history graph metrics.
 	GitLogMaxGraphWidth    float32 = 126
+	GitLogRepoBarWidth     float32 = 3
+	GitLogRepoWidth        float32 = 92
 	GitLogSubjectMinWidth  float32 = 112
 	GitLogAuthorWidth      float32 = 104
 	GitLogDateWidth        float32 = 104

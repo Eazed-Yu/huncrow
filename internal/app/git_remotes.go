@@ -14,13 +14,42 @@ import (
 )
 
 func (w *Workbench) openRemotesForm() {
-	if w.git.repo == nil {
+	w.openRemotesFormFor(w.defaultGitRepo())
+}
+
+func (w *Workbench) openRemotesFormFor(rs *repoState) {
+	if rs == nil {
+		rs = w.defaultGitRepo()
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
-	d := &formDialog{id: "git-remotes-dialog", title: locales.GitManageRemotesTitle(), cancelLabel: locales.ActionCloseTab()}
+	d := &formDialog{
+		id:             "git-remotes-dialog",
+		title:          locales.GitManageRemotesTitle(),
+		cancelLabel:    locales.ActionCloseTab(),
+		repoSelectable: true,
+	}
 	var remotes []gitx.Remote
 	loading := true
+	loadRemotes := func() {
+		gitFormRead(w, d, (*gitx.Repo).Remotes, func(items []gitx.Remote, err error) {
+			remotes, loading = items, false
+			if err != nil {
+				d.err = gitMessage(err)
+			}
+		})
+	}
+	d.onRepoSwitch = func(_ *repoState) {
+		remotes, loading, d.err = nil, true, ""
+		loadRemotes()
+	}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
+		w.gitFormRepoField(c, p, d)
+		cur := d.repo
+		if cur == nil {
+			cur = w.git.repoState
+		}
 		if loading {
 			ui.Text(c, locales.GitLoading()).FontSize(theme.FontUI).TextColor(p.Text2)
 		} else if len(remotes) == 0 && d.err == "" {
@@ -29,25 +58,21 @@ func (w *Workbench) openRemotesForm() {
 		ui.Scroll(c.Key("remotes-list")).MaxHeight(theme.MenuMaxHeight).Gap(theme.Space4).AlignItems(ui.Stretch).
 			Children(func() {
 				for _, remote := range remotes {
-					w.gitRemoteRow(c.Key(remote.Name), p, d, remote)
+					w.gitRemoteRow(c.Key(remote.Name), p, d, cur, remote)
 				}
 			})
 		ui.Row(c).Gap(theme.Space6).Children(func() {
-			IconButton{Icon: icons.Add, Label: locales.GitRemoteAdd(), Disabled: w.git.writeBlocked()}.
-				Build(c.Key("remote-add")).OnClick(func() { w.editGitRemote(gitx.Remote{}) })
+			IconButton{Icon: icons.Add, Label: locales.GitRemoteAdd(), Disabled: cur == nil || cur.writeBlocked()}.
+				Build(c.Key("remote-add")).OnClick(func() { w.editGitRemoteFor(cur, gitx.Remote{}) })
 			ui.Text(c, locales.GitRemoteAdd()).FontSize(theme.FontUI).TextColor(p.Text2)
 		})
 	}
-	w.showGitForm(d)
-	gitFormRead(w, d, (*gitx.Repo).Remotes, func(items []gitx.Remote, err error) {
-		remotes, loading = items, false
-		if err != nil {
-			d.err = gitMessage(err)
-		}
-	})
+	w.showGitFormFor(rs, d)
+	loadRemotes()
 }
 
-func (w *Workbench) gitRemoteRow(c *ui.Context, p *theme.Palette, d *formDialog, r gitx.Remote) {
+func (w *Workbench) gitRemoteRow(c *ui.Context, p *theme.Palette, d *formDialog, rs *repoState, r gitx.Remote) {
+	busy := d.running || rs == nil || rs.writeBlocked()
 	ui.Row(c).Padding(theme.Space6).Gap(theme.Space6).AlignItems(ui.Center).
 		Background(p.Base).Radius(theme.RadiusM).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).AlignItems(ui.Stretch).Children(func() {
@@ -58,20 +83,27 @@ func (w *Workbench) gitRemoteRow(c *ui.Context, p *theme.Palette, d *formDialog,
 				ui.Text(c, url).FontSize(theme.FontSmall).TextColor(p.Text2).SingleLine().Tooltip(url)
 			}
 		})
-		IconButton{Icon: icons.Edit, Label: locales.GitRemoteEdit(), Disabled: d.running || w.git.writeBlocked()}.
-			Build(c.Key("remote-edit")).OnClick(func() { w.editGitRemote(r) })
-		IconButton{Icon: icons.Delete, Label: locales.ActionDelete(), Danger: true, Disabled: d.running || w.git.writeBlocked()}.
+		IconButton{Icon: icons.Edit, Label: locales.GitRemoteEdit(), Disabled: busy}.
+			Build(c.Key("remote-edit")).OnClick(func() { w.editGitRemoteFor(rs, r) })
+		IconButton{Icon: icons.Delete, Label: locales.ActionDelete(), Danger: true, Disabled: busy}.
 			Build(c.Key("remote-remove")).OnClick(func() { w.askRemoveGitRemote(d, r.Name) })
 	})
 }
 
 func (w *Workbench) editGitRemote(old gitx.Remote) {
+	w.editGitRemoteFor(w.git.repoState, old)
+}
+
+func (w *Workbench) editGitRemoteFor(rs *repoState, old gitx.Remote) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	name, url := old.Name, old.FetchURL
 	title := locales.GitRemoteAddTitle()
 	if old.Name != "" {
 		title = locales.GitRemoteEditTitle()
 	}
-	d := &formDialog{id: "git-remote-edit-dialog", title: title, primary: locales.ActionSave(), cancel: w.openRemotesForm}
+	d := &formDialog{id: "git-remote-edit-dialog", title: title, primary: locales.ActionSave(), cancel: func() { w.openRemotesFormFor(rs) }}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
 		d.field(c, p, "remote-name", locales.GitRemoteName(), &name, true)
 		d.field(c, p, "remote-url", locales.GitRemoteURL(), &url, false)
@@ -81,7 +113,7 @@ func (w *Workbench) editGitRemote(old gitx.Remote) {
 		updated := gitx.Remote{Name: strings.TrimSpace(name), FetchURL: strings.TrimSpace(url)}
 		w.applyRemoteForm(d, &old, updated)
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 }
 
 func (w *Workbench) applyRemoteForm(d *formDialog, old *gitx.Remote, next gitx.Remote) {
@@ -89,6 +121,7 @@ func (w *Workbench) applyRemoteForm(d *formDialog, old *gitx.Remote, next gitx.R
 	if rs == nil {
 		rs = w.git.repoState
 	}
+	gen := rs.gen
 	before := *old
 	renamed := false
 	d.running = w.startGitMutationFor(rs, "remote configure", false, func(ctx context.Context, repo *gitx.Repo) error {
@@ -112,21 +145,25 @@ func (w *Workbench) applyRemoteForm(d *formDialog, old *gitx.Remote, next gitx.R
 				old.Name = next.Name
 				err = errors.Join(errors.New(locales.GitRemoteRenamedURLFailed(next.Name)), err)
 			}
-			if w.git.isActiveRepoState(rs) {
+			if w.git.repoValid(rs, gen) {
 				d.err = gitMessage(err)
 				w.gitFailed(err, "remote configure")
 			}
 			return
 		}
 		w.invalidateEditorGitHostingFor(rs)
-		if w.git.isActiveRepoState(rs) {
+		if w.git.repoValid(rs, gen) {
 			w.toast(locales.GitRemoteSaved(next.Name))
-			w.openRemotesForm()
+			w.openRemotesFormFor(rs)
 		}
 	})
 }
 
 func (w *Workbench) askRemoveGitRemote(d *formDialog, name string) {
+	rs := d.repo
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	w.ask = &askRequest{title: locales.GitRemoteRemove(name), confirm: locales.ActionDelete(), danger: true, open: true, do: func() {
 		if w.form != d {
 			return
@@ -134,9 +171,9 @@ func (w *Workbench) askRemoveGitRemote(d *formDialog, name string) {
 		w.submitGitForm(d, "remote remove", false, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.RemoveRemote(ctx, name)
 		}, func() {
-			w.invalidateEditorGitHosting()
+			w.invalidateEditorGitHostingFor(rs)
 			w.toast(locales.GitRemoteRemoved(name))
-			w.openRemotesForm()
+			w.openRemotesFormFor(rs)
 		})
 	}}
 }

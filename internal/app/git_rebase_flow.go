@@ -13,16 +13,22 @@ import (
 )
 
 func (w *Workbench) openGitRebaseEditor(cm gitx.LogCommit, check *gitCommitCheck) {
+	w.openGitRebaseEditorFor(w.git.repoState, cm, check)
+}
+
+func (w *Workbench) openGitRebaseEditorFor(rs *repoState, cm gitx.LogCommit, check *gitCommitCheck) {
 	g := &w.git
-	rs := g.repoState
-	repo, gen, head := rs.repo, rs.gen, check.headHash
-	if repo == nil {
+	if rs == nil {
+		rs = g.repoState
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
+	gen, head := rs.gen, check.headHash
 	base := check.details[cm.Hash].Parents[0]
 	d := &formDialog{id: "rebase-editor", title: locales.GitLogRebaseTitle(), primary: locales.GitLogRebaseStart(),
 		wide: true, noEnterSubmit: true, disabled: true, submitKey: "rebase-start"}
-	e := &gitRebaseEditor{base: base, head: head, dialog: d, details: make(map[string]gitx.LogCommit)}
+	e := &gitRebaseEditor{repo: rs, repoGen: gen, base: base, head: head, dialog: d, details: make(map[string]gitx.LogCommit)}
 	for _, entry := range check.head {
 		e.details[entry.Hash] = entry
 	}
@@ -34,12 +40,12 @@ func (w *Workbench) openGitRebaseEditor(cm gitx.LogCommit, check *gitCommitCheck
 	}
 	d.submit = func() { w.confirmGitRebaseEditor(e) }
 	g.log.rebase = e
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 	gitFormRead(w, d, func(repo *gitx.Repo, ctx context.Context) ([]gitx.RebaseStep, error) {
 		return repo.RebasePlan(ctx, base)
 	},
 		func(plan []gitx.RebaseStep, err error) {
-			if !g.repoIsCurrent(rs, gen) || w.form != d {
+			if !g.repoValid(rs, gen) || w.form != d {
 				return
 			}
 			if err != nil {
@@ -56,10 +62,21 @@ func (w *Workbench) openGitRebaseEditor(cm gitx.LogCommit, check *gitCommitCheck
 		})
 }
 
+func (e *gitRebaseEditor) targetRepo(w *Workbench) *repoState {
+	if e != nil && e.repo != nil {
+		return e.repo
+	}
+	if e != nil && e.dialog != nil && e.dialog.repo != nil {
+		return e.dialog.repo
+	}
+	return w.git.repoState
+}
+
 func (w *Workbench) editGitRebaseMessage(e *gitRebaseEditor, i int) {
 	if !e.canEdit(i) {
 		return
 	}
+	rs := e.targetRepo(w)
 	step := e.steps[i]
 	title := locales.GitLogRewordTitle()
 	message := step.Message
@@ -67,22 +84,21 @@ func (w *Workbench) editGitRebaseMessage(e *gitRebaseEditor, i int) {
 	if squash {
 		title = locales.GitLogSquashTitle()
 	}
-	restore := func() { w.showGitForm(e.dialog) }
+	restore := func() { w.showGitFormFor(rs, e.dialog) }
 	if !squash && message == "" {
 		info := e.details[step.Hash]
-		rs := e.dialog.repo
-		if rs == nil {
-			rs = w.git.repoState
+		if rs == nil || rs.repo == nil {
+			return
 		}
 		repo, ctx, gen := rs.repo, rs.ctx, rs.gen
-		if repo == nil {
-			return
+		if ctx == nil {
+			ctx = context.Background()
 		}
 		e.dialog.generation++
 		seq := e.dialog.generation
 		go func() {
 			d, err := repo.CommitDetails(ctx, info.Hash)
-			w.updateCurrentRepo(rs, gen, func() {
+			w.updateRepo(rs, gen, func() {
 				if w.form != e.dialog || e.dialog.generation != seq {
 					return
 				}
@@ -90,20 +106,21 @@ func (w *Workbench) editGitRebaseMessage(e *gitRebaseEditor, i int) {
 					w.gitFailed(err, "show")
 					return
 				}
-				w.gitLogEditMessage(title, gitCommitMessage(d), false, func(message string) { e.saveMessage(step.Hash, message); restore() }, restore)
+				w.gitLogEditMessageFor(rs, title, gitCommitMessage(d), false, func(message string) { e.saveMessage(step.Hash, message); restore() }, restore)
 			})
 		}()
 		return
 	}
-	w.gitLogEditMessage(title, message, squash, func(message string) { e.saveMessage(step.Hash, message); restore() }, restore)
+	w.gitLogEditMessageFor(rs, title, message, squash, func(message string) { e.saveMessage(step.Hash, message); restore() }, restore)
 }
 
 func (w *Workbench) confirmGitRebaseEditor(e *gitRebaseEditor) {
+	rs := e.targetRepo(w)
 	if message := e.validation(); message != "" {
 		e.dialog.err = message
 		return
 	}
-	if w.git.status.Head != e.head {
+	if rs == nil || rs.status.Head != e.head {
 		e.dialog.err = locales.GitLogHeadChanged()
 		return
 	}
@@ -112,7 +129,7 @@ func (w *Workbench) confirmGitRebaseEditor(e *gitRebaseEditor) {
 		hashes[i] = step.Hash
 	}
 	apply := func() {
-		w.confirmGitLogRewrite(e.head, func(context.Context, *gitx.Repo) ([]string, error) { return hashes, nil }, func() { w.runGitRebaseEditor(e) })
+		w.confirmGitLogRewriteFor(rs, e.head, func(context.Context, *gitx.Repo) ([]string, error) { return hashes, nil }, func() { w.runGitRebaseEditor(e) })
 	}
 	if e.allDropped() {
 		w.ask = &askRequest{open: true, title: locales.GitLogRebaseTitle(), body: locales.GitLogRebaseAllDropped(), confirm: locales.GitLogRebaseStart(), danger: true, do: apply}
@@ -122,7 +139,8 @@ func (w *Workbench) confirmGitRebaseEditor(e *gitRebaseEditor) {
 }
 
 func (w *Workbench) runGitRebaseEditor(e *gitRebaseEditor) {
-	if len(w.git.status.Files) == 0 {
+	rs := e.targetRepo(w)
+	if rs == nil || len(rs.status.Files) == 0 {
 		w.startGitRebaseEditor(e, false)
 		return
 	}
@@ -131,7 +149,11 @@ func (w *Workbench) runGitRebaseEditor(e *gitRebaseEditor) {
 }
 
 func (w *Workbench) startGitRebaseEditor(e *gitRebaseEditor, stash bool) {
-	rs := w.git.repoState
+	rs := e.targetRepo(w)
+	if rs == nil {
+		return
+	}
+	gen := rs.gen
 	steps := slices.Clone(e.steps)
 	stashed := false
 	if !w.startGitLogMutationFor(rs, "rebase", func(ctx context.Context, repo *gitx.Repo) error {
@@ -157,10 +179,10 @@ func (w *Workbench) startGitRebaseEditor(e *gitRebaseEditor, stash bool) {
 		}
 		return repo.InteractiveRebase(ctx, e.base, steps)
 	}, func(err error) {
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
-		if stashed {
+		if stashed && w.git.isActiveRepoState(rs) {
 			w.git.log.rebaseStashed = true
 		}
 		if errors.Is(err, gitx.ErrRebaseStopped) {
@@ -170,9 +192,11 @@ func (w *Workbench) startGitRebaseEditor(e *gitRebaseEditor, stash bool) {
 			}
 			w.toast(locales.GitLogRebaseStopped(label))
 		} else {
-			w.gitIntegrationDone(err, "rebase", locales.GitRebaseDone())
+			w.gitIntegrationDoneFor(rs, err, "rebase", locales.GitRebaseDone())
 		}
-		w.gitRebaseStashReminder()
+		if w.git.isActiveRepoState(rs) {
+			w.gitRebaseStashReminder()
+		}
 	}) {
 		return
 	}

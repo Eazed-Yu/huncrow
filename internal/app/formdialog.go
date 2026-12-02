@@ -19,6 +19,11 @@ type formDialog struct {
 	wide, danger       bool
 	repoBound          bool
 	repo               *repoState
+	repoGen            uint64
+	repoKey            string
+	repoSelectable     bool
+	repoCheck          func(*repoState) bool
+	onRepoSwitch       func(*repoState)
 	focusPrimary       bool
 	modSubmit          bool
 	noEnterSubmit      bool
@@ -243,8 +248,14 @@ func gitFormRead[T any](w *Workbench, d *formDialog, read func(*gitx.Repo, conte
 	if rs == nil {
 		rs = w.git.repoState
 	}
+	if rs == nil || rs.repo == nil {
+		return
+	}
 	seq, gen := d.generation, rs.gen
 	ctx, repo := rs.ctx, rs.repo
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	go func() {
 		result, err := read(repo, ctx)
 		w.update(func() {
@@ -261,20 +272,162 @@ func (w *Workbench) gitFormCurrent(d *formDialog, seq, gen uint64) bool {
 
 func (w *Workbench) gitFormCurrentFor(d *formDialog, rs *repoState, seq, gen uint64) bool {
 	if d.repo != nil {
-		return w.form == d && d.open && d.generation == seq && w.git.repoValid(rs, gen)
+		return w.form == d && d.open && d.repo == rs && d.generation == seq && w.git.repoValid(rs, gen)
 	}
 	return w.form == d && d.open && d.generation == seq && w.git.repoIsCurrent(rs, gen)
 }
 
+func (w *Workbench) bindGitFormRepo(d *formDialog, rs *repoState) {
+	if rs == nil {
+		rs = w.defaultGitRepo()
+	}
+	d.repoBound = true
+	d.repo = rs
+	if rs != nil {
+		d.repoGen = rs.gen
+		d.repoKey = gitLogRepoKey(rs)
+	} else {
+		d.repoGen = 0
+		d.repoKey = ""
+	}
+	d.generation++
+	d.available = func() bool {
+		cur := d.repo
+		if cur == nil || !w.git.repoValid(cur, d.repoGen) || cur.repo == nil || cur.writeBlocked() {
+			return false
+		}
+		if d.repoCheck != nil && !d.repoCheck(cur) {
+			return false
+		}
+		return true
+	}
+}
+
+// switchGitFormRepo switches a repo-selectable form dialog to next, updating
+// its repoBound target and availability checks, invalidating in-flight reads
+// from the previous repository, and invoking onRepoSwitch.
+func (w *Workbench) switchGitFormRepo(d *formDialog, next *repoState) bool {
+	if d == nil || !d.repoSelectable || d.running || next == nil || next.closed || next.repo == nil || next == d.repo {
+		return false
+	}
+	w.bindGitFormRepo(d, next)
+	if d.onRepoSwitch != nil {
+		d.onRepoSwitch(next)
+	}
+	return true
+}
+
+// gitFormRepoField renders the repository selector dropdown at the top of a
+// repo-selectable form dialog when two or more repositories are open.
+func (w *Workbench) gitFormRepoField(c *ui.Context, p *theme.Palette, d *formDialog) {
+	if d == nil || !d.repoSelectable {
+		return
+	}
+	open := w.git.orderedOpenRepos()
+	if len(open) < 2 {
+		return
+	}
+	cur := d.repo
+	if cur == nil {
+		cur = w.defaultGitRepo()
+	}
+	curKey := gitLogRepoKey(cur)
+	if d.repoKey == "" {
+		d.repoKey = curKey
+	}
+	byKey := make(map[string]*repoState, len(open))
+	for _, rs := range open {
+		byKey[gitLogRepoKey(rs)] = rs
+	}
+	if _, ok := byKey[d.repoKey]; !ok && curKey != "" {
+		d.repoKey = curKey
+	}
+	label := locales.GitLogRepo()
+	ui.Column(c.Key("git-form-repo-field")).AlignItems(ui.Stretch).Gap(theme.Space4).Children(func() {
+		ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.Text2)
+		sel := ui.SelectBase(c.Key("git-form-repo-select"), &d.repoKey)
+		sel.Trigger.FillWidth().Height(theme.ButtonHeight).Padding(0, theme.Space10).Gap(theme.Space6).
+			Radius(theme.RadiusM).Background(p.Elev).Border(theme.Hairline, p.Line).Label(label)
+		setButtonDisabled(sel.Trigger, d.running)
+		if d.running {
+			sel.SetOpen(false)
+		} else if sel.Trigger.Hovered() {
+			sel.Trigger.Background(p.Hover.Over(p.Elev))
+		}
+		shown := byKey[d.repoKey]
+		if shown == nil {
+			shown = cur
+		}
+		sel.Trigger.Children(func() {
+			if shown != nil {
+				ui.Icon(c, repoIcon(shown.target)).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+				ui.Text(c, shown.displayName()).FontSize(theme.FontUI).TextColor(p.Text).SingleLine().MinWidth(0).Shrink(1)
+				if rel := repoRelLabel(shown.target); rel != "" {
+					ui.Text(c, rel).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(2)
+				}
+			}
+			ui.Spacer(c)
+			ui.Icon(c, icons.ChevronDown).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+		})
+		sel.Popup(func(panel ui.Element) {
+			theme.ShadowPopover.On(panel, p).Margin(theme.Space4, 0, 0, 0).
+				Padding(theme.Space4).Radius(theme.RadiusL).Background(p.Elev).Border(theme.Hairline, p.Line)
+			ui.Scroll(c).MaxHeight(theme.DialogListMax).AlignItems(ui.Stretch).Children(func() {
+				for _, rs := range open {
+					k := gitLogRepoKey(rs)
+					selected := k == d.repoKey
+					item := sel.Item(k).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Gap(theme.Space6).
+						Radius(theme.RadiusS).Cursor(ui.CursorPointer)
+					color, iconColor, relColor := p.Text, p.Text3, p.Text3
+					switch {
+					case selected && item.Highlighted():
+						item.Background(p.Hover.Over(p.Select))
+						color, iconColor, relColor = p.AccentText, p.AccentText, p.AccentText
+					case selected:
+						item.Background(p.Select)
+						color, iconColor, relColor = p.AccentText, p.AccentText, p.AccentText
+					case item.Highlighted():
+						item.Background(p.Hover)
+					}
+					item.Children(func() {
+						ui.Icon(c, repoIcon(rs.target)).FontSize(theme.IconSmall).TextColor(iconColor).Shrink(0)
+						ui.Text(c, rs.displayName()).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Shrink(1)
+						if rel := repoRelLabel(rs.target); rel != "" {
+							ui.Text(c, rel).FontSize(theme.FontCaption).TextColor(relColor).SingleLine().MinWidth(0).Shrink(2)
+						}
+					})
+				}
+			})
+		})
+		sel.Trigger.OnChange(func() {
+			if next := byKey[d.repoKey]; next != nil {
+				w.switchGitFormRepo(d, next)
+			}
+		})
+	})
+}
+
 func (w *Workbench) showGitForm(d *formDialog) {
+	if d.repoSelectable {
+		w.bindGitFormRepo(d, w.defaultGitRepo())
+		w.showForm(d)
+		return
+	}
 	rs := w.git.repoState
 	d.repoBound = true
 	d.repo = rs
+	d.repoGen = rs.gen
+	d.repoKey = gitLogRepoKey(rs)
 	d.available = func() bool { return w.git.isActiveRepoState(rs) && rs.repo != nil && !rs.writeBlocked() }
 	w.showForm(d)
 }
 
 func (w *Workbench) showGitFormFor(rs *repoState, d *formDialog) {
+	if d.repoSelectable {
+		w.bindGitFormRepo(d, rs)
+		w.showForm(d)
+		return
+	}
 	if rs == nil || rs == w.git.repoState {
 		w.showGitForm(d)
 		return
@@ -282,6 +435,8 @@ func (w *Workbench) showGitFormFor(rs *repoState, d *formDialog) {
 	gen := rs.gen
 	d.repoBound = true
 	d.repo = rs
+	d.repoGen = gen
+	d.repoKey = gitLogRepoKey(rs)
 	d.available = func() bool { return w.git.repoValid(rs, gen) && rs.repo != nil && !rs.writeBlocked() }
 	w.showForm(d)
 }

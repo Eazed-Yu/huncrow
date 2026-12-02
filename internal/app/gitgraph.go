@@ -390,7 +390,7 @@ func (w *Workbench) gitCommitRow(row ui.ListRow, p *theme.Palette, idx int) {
 }
 
 func (w *Workbench) commitContextMenuEntries(cm gitx.LogCommit) []menuEntry {
-	return w.gitCommitMenu([]gitx.LogCommit{cm})
+	return w.gitCommitMenuForEntries([]gitLogEntry{{repo: w.git.repoState, commit: cm}})
 }
 
 func (w *Workbench) gitCommitLoadingRow(row ui.ListRow, p *theme.Palette) {

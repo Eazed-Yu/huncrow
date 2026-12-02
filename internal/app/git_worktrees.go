@@ -14,43 +14,70 @@ import (
 )
 
 func (w *Workbench) openWorktreesForm() {
-	if w.git.repo == nil {
+	w.openWorktreesFormFor(w.defaultGitRepo())
+}
+
+func (w *Workbench) openWorktreesFormFor(rs *repoState) {
+	if rs == nil {
+		rs = w.defaultGitRepo()
+	}
+	if rs == nil || rs.repo == nil {
 		return
 	}
-	d := &formDialog{id: "git-worktrees-dialog", title: locales.GitWorktreesTitle(), wide: true, cancelLabel: locales.ActionCloseTab()}
+	d := &formDialog{
+		id:             "git-worktrees-dialog",
+		title:          locales.GitWorktreesTitle(),
+		wide:           true,
+		cancelLabel:    locales.ActionCloseTab(),
+		repoSelectable: true,
+	}
 	var trees []gitx.Worktree
 	loading := true
+	loadTrees := func() {
+		gitFormRead(w, d, (*gitx.Repo).Worktrees, func(items []gitx.Worktree, err error) {
+			trees, loading = items, false
+			if err != nil {
+				d.err = gitMessage(err)
+			}
+		})
+	}
+	d.onRepoSwitch = func(_ *repoState) {
+		trees, loading, d.err = nil, true, ""
+		loadTrees()
+	}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
+		w.gitFormRepoField(c, p, d)
+		cur := d.repo
+		if cur == nil {
+			cur = w.git.repoState
+		}
 		if loading {
 			ui.Text(c, locales.GitLoading()).FontSize(theme.FontUI).TextColor(p.Text2)
 		}
 		ui.Scroll(c.Key("worktree-list")).MaxHeight(theme.MenuMaxHeight).Gap(theme.Space4).AlignItems(ui.Stretch).
 			Children(func() {
 				for _, tree := range trees {
-					w.gitWorktreeRow(c.Key(tree.Path), p, d, tree)
+					w.gitWorktreeRow(c.Key(tree.Path), p, d, cur, tree)
 				}
 			})
+		busy := d.running || cur == nil || cur.writeBlocked()
 		ui.Row(c).Gap(theme.Space8).Children(func() {
-			setButtonDisabled(textButton(c.Key("worktree-add"), p, locales.GitWorktreeAdd(), buttonPrimary), d.running || w.git.writeBlocked()).
-				OnClick(w.openAddWorktree)
-			setButtonDisabled(textButton(c.Key("worktree-prune"), p, locales.GitWorktreePrune(), buttonNormal), d.running || w.git.writeBlocked()).
+			setButtonDisabled(textButton(c.Key("worktree-add"), p, locales.GitWorktreeAdd(), buttonPrimary), busy).
+				OnClick(func() { w.openAddWorktreeFor(cur) })
+			setButtonDisabled(textButton(c.Key("worktree-prune"), p, locales.GitWorktreePrune(), buttonNormal), busy).
 				OnClick(func() {
+					target := cur
 					w.submitGitForm(d, "worktree prune", false, func(ctx context.Context, repo *gitx.Repo) error {
 						return repo.PruneWorktrees(ctx)
 					}, func() {
 						w.toast(locales.GitWorktreePruned())
-						w.openWorktreesForm()
+						w.openWorktreesFormFor(target)
 					})
 				})
 		})
 	}
-	w.showGitForm(d)
-	gitFormRead(w, d, (*gitx.Repo).Worktrees, func(items []gitx.Worktree, err error) {
-		trees, loading = items, false
-		if err != nil {
-			d.err = gitMessage(err)
-		}
-	})
+	w.showGitFormFor(rs, d)
+	loadTrees()
 }
 
 func describeWorktree(tree gitx.Worktree) string {
@@ -71,7 +98,7 @@ func describeWorktree(tree gitx.Worktree) string {
 	return strings.Join(parts, " · ")
 }
 
-func (w *Workbench) gitWorktreeRow(c *ui.Context, p *theme.Palette, d *formDialog, tree gitx.Worktree) {
+func (w *Workbench) gitWorktreeRow(c *ui.Context, p *theme.Palette, d *formDialog, rs *repoState, tree gitx.Worktree) {
 	ui.Row(c).Padding(theme.Space6).Gap(theme.Space6).AlignItems(ui.Center).
 		Background(p.Base).Radius(theme.RadiusM).Children(func() {
 		ui.Column(c).Grow(1).MinWidth(0).Children(func() {
@@ -82,23 +109,23 @@ func (w *Workbench) gitWorktreeRow(c *ui.Context, p *theme.Palette, d *formDialo
 			Disabled: w.host == nil || tree.Prunable || d.running}.Build(c.Key("open-new")).OnClick(func() {
 			w.host.openFolderInNewWindow(tree.Path)
 		})
-		w.worktreeActions(c, d, tree)
+		w.worktreeActions(c, d, rs, tree)
 	})
 }
 
-func (w *Workbench) worktreeActions(c *ui.Context, d *formDialog, tree gitx.Worktree) {
+func (w *Workbench) worktreeActions(c *ui.Context, d *formDialog, rs *repoState, tree gitx.Worktree) {
 	label, icon := locales.GitWorktreeLock(), icons.Pin
 	if tree.Locked {
 		label, icon = locales.GitWorktreeUnlock(), icons.Close
 	}
-	busy := w.git.writeBlocked() || d.running
+	busy := rs == nil || rs.writeBlocked() || d.running
 	open := w.ws != nil && filepath.Clean(w.ws.Root()) == filepath.Clean(tree.Path) ||
 		w.host != nil && w.host.folderOpenElsewhere(w, tree.Path)
 	IconButton{Icon: icon, Label: label, Disabled: busy || tree.Main || tree.Prunable}.
 		Build(c.Key("worktree-lock")).OnClick(func() {
 		w.submitGitForm(d, "worktree lock", false, func(ctx context.Context, repo *gitx.Repo) error {
 			return repo.LockWorktree(ctx, tree.Path, !tree.Locked)
-		}, w.openWorktreesForm)
+		}, func() { w.openWorktreesFormFor(rs) })
 	})
 	IconButton{Icon: icons.Delete, Label: locales.GitWorktreeDelete(), Danger: true, Disabled: busy || tree.Main || tree.Locked || open}.
 		Build(c.Key("worktree-delete")).OnClick(func() { w.askRemoveWorktree(d, tree.Path, false) })
@@ -123,16 +150,17 @@ func (w *Workbench) removeGitWorktree(d *formDialog, path string, force bool) {
 	if rs == nil {
 		rs = w.git.repoState
 	}
+	gen := rs.gen
 	d.running = w.startGitMutationFor(rs, "worktree remove", false, func(ctx context.Context, repo *gitx.Repo) error {
 		return repo.RemoveWorktree(ctx, path, force)
 	}, func(err error) {
 		d.running = false
-		if !w.git.isActiveRepoState(rs) {
+		if !w.git.repoValid(rs, gen) {
 			return
 		}
 		if err == nil {
 			w.toast(locales.GitWorktreeDeleted())
-			w.openWorktreesForm()
+			w.openWorktreesFormFor(rs)
 			return
 		}
 		message := gitMessage(err)
@@ -153,9 +181,16 @@ type addWorktreeForm struct {
 }
 
 func (w *Workbench) openAddWorktree() {
+	w.openAddWorktreeFor(w.git.repoState)
+}
+
+func (w *Workbench) openAddWorktreeFor(rs *repoState) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
 	s := &addWorktreeForm{}
 	d := &formDialog{id: "git-worktree-add-dialog", title: locales.GitWorktreeAddTitle(), primary: locales.GitCreateRef(),
-		cancel: w.openWorktreesForm, disabled: true}
+		cancel: func() { w.openWorktreesFormFor(rs) }, disabled: true}
 	d.rules = []formRule{
 		{&s.path, func() string { return validateGitDirectory(s.path) }},
 		{&s.newName, func() string {
@@ -192,10 +227,10 @@ func (w *Workbench) openAddWorktree() {
 			return repo.AddWorktree(ctx, path, branch, create, base)
 		}, func() {
 			w.toast(locales.GitWorktreeAdded())
-			w.openWorktreesForm()
+			w.openWorktreesFormFor(rs)
 		})
 	}
-	w.showGitForm(d)
+	w.showGitFormFor(rs, d)
 	gitFormRead(w, d, (*gitx.Repo).Branches, func(branches []gitx.Branch, err error) {
 		if err != nil {
 			d.err = gitMessage(err)

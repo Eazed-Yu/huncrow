@@ -1127,9 +1127,7 @@ func (w *Workbench) closeRepoState(rs *repoState) {
 	if g.conflictDialog != nil && g.conflictDialog.repo == rs {
 		g.conflictDialog = nil
 	}
-	if g.log.repo == rs {
-		g.log = gitLogState{state: g.log.state}
-	}
+	w.removeClosedGitLogRepo(rs)
 	if w.branches.repo == rs {
 		w.branches = branchPicker{}
 	}
@@ -1201,7 +1199,12 @@ func (w *Workbench) clearActiveRepoViewState() {
 	g.history, g.historyGraph, g.graphRows = nil, nil, nil
 	g.historyMore, g.historyLoaded, g.historyLoading, g.historyMoreBusy = false, false, false, false
 	g.historyErr, g.historyKey = "", ""
-	g.log = gitLogState{state: g.log.state}
+	if len(g.openRepoStates()) <= 1 || len(g.log.repoFilter) == 0 {
+		if g.log.cancel != nil {
+			g.log.cancel()
+		}
+		g.log = gitLogState{state: g.log.state}
+	}
 	g.historyScroll.X, g.historyScroll.Y = 0, 0
 	g.historyList.Key = nil
 	g.historyList.ScrollTo(0, ui.Start)

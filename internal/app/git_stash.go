@@ -201,11 +201,26 @@ func (w *Workbench) gitStashFiles(c *ui.Context, p *theme.Palette, item gitx.Sta
 }
 
 func (w *Workbench) openStashForm(paths []string) {
-	w.openStashFormFor(w.git.repoState, paths)
+	if len(paths) == 0 {
+		w.openStashFormWith(w.defaultGitRepo(), nil, true)
+		return
+	}
+	w.openStashFormWith(w.git.repoState, paths, false)
 }
 
 func (w *Workbench) openStashFormFor(rs *repoState, paths []string) {
-	if rs == nil || rs.repo == nil || rs.writeBlocked() || len(rs.status.Files) == 0 {
+	w.openStashFormWith(rs, paths, false)
+}
+
+func (w *Workbench) openStashFormWith(rs *repoState, paths []string, allowRepoSwitch bool) {
+	if rs == nil {
+		rs = w.git.repoState
+	}
+	multi := allowRepoSwitch && w.git.isMultiRepoOpen()
+	if rs == nil || rs.repo == nil {
+		return
+	}
+	if !multi && (rs.writeBlocked() || len(rs.status.Files) == 0) {
 		return
 	}
 	var o gitx.StashOptions
@@ -217,8 +232,21 @@ func (w *Workbench) openStashFormFor(rs *repoState, paths []string) {
 	if len(paths) != 0 {
 		title = locales.GitStashSelectedTitle()
 	}
-	d := &formDialog{id: "stash-dialog", title: title, primary: locales.GitStashSubmit()}
+	d := &formDialog{
+		id:             "stash-dialog",
+		title:          title,
+		primary:        locales.GitStashSubmit(),
+		repoSelectable: allowRepoSwitch,
+		repoCheck:      func(cur *repoState) bool { return len(cur.status.Files) > 0 },
+	}
+	d.onRepoSwitch = func(_ *repoState) {
+		d.err = ""
+	}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
+		w.gitFormRepoField(c, p, d)
+		if d.repoSelectable && d.repo != nil && len(d.repo.status.Files) == 0 {
+			ui.Text(c, locales.GitNoChanges()).FontSize(theme.FontSmall).TextColor(p.Text2)
+		}
 		d.field(c, p, "stash-message", locales.GitStashMessage(), &o.Message, true)
 		d.check(c.Key("stash-keep-index"), p, locales.GitStashKeepIndex(), &o.KeepIndex, false)
 		d.check(c.Key("stash-untracked"), p, locales.GitStashIncludeUntracked(), &o.IncludeUntracked, false)

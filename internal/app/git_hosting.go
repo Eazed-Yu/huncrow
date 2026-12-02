@@ -214,10 +214,13 @@ func (w *Workbench) hostingCommitEntriesFor(rs *repoState, hash string) []menuEn
 }
 
 func (w *Workbench) openGitCommitOnHosting() {
-	commits := w.gitActionCommits()
-	if len(commits) == 1 {
-		rs := w.gitLogRepo()
-		w.chooseHostingLinkFor(rs, w.hostingCommitLinksFor(rs, commits[0].Hash), false)
+	entries := w.gitActionEntries()
+	if len(entries) == 1 {
+		rs := entries[0].repo
+		if rs == nil {
+			rs = w.gitLogRepo()
+		}
+		w.chooseHostingLinkFor(rs, w.hostingCommitLinksFor(rs, entries[0].commit.Hash), false)
 	}
 }
 

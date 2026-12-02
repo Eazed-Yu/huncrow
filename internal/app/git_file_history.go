@@ -57,10 +57,11 @@ func (w *Workbench) openFileHistory(target gitFileTarget) {
 	}
 	s.historyDiff, s.historyLocal, s.historyPath = nil, target.file, rel
 	s.state = fileHistoryFilters(s.state, rel, target.directory)
-	s.commits, s.graph, s.pinned, s.exact = nil, nil, nil, nil
+	s.commits, s.entries, s.streams, s.graph, s.pinned, s.exact, s.pinnedEntry, s.exactEntry = nil, nil, nil, nil, nil, nil, nil, nil
 	s.selected.Clear()
 	s.detailGeneration++
-	s.detailHash, s.detailError, s.detail = "", "", gitx.CommitDetail{}
+	s.detailRepo, s.detailRepoGen = nil, 0
+	s.detailKey, s.detailHash, s.detailError, s.detail = "", "", "", gitx.CommitDetail{}
 	w.showGitLog()
 	w.loadGitLog(true, true)
 	w.loadGitLogMetadata()
@@ -110,7 +111,7 @@ func (w *Workbench) gitFileHistoryDetail(c *ui.Context, p *theme.Palette, detail
 	if !ok {
 		return false
 	}
-	rs := w.gitLogRepo()
+	rs := w.gitLogDetailRepo()
 	if d := s.historyDiff; d == nil || d.hash != detail.Hash || d.path != cm.Path {
 		s.historyDiff = w.loadHistoryDiffFor(rs, detail.Hash, cm.Path, "", -1, -1, func(d *historyDiff) bool {
 			return s.historyDiff == d && s.detailHash == d.hash && s.fileHistoryCommit(cm)
@@ -256,11 +257,17 @@ func (w *Workbench) historyDiffView(c *ui.Context, p *theme.Palette, d *historyD
 }
 
 func (w *Workbench) gitFileHistoryMenu(cm gitx.LogCommit) []menuEntry {
+	return w.gitFileHistoryMenuFor(w.gitLogSingleRepo(), cm)
+}
+
+func (w *Workbench) gitFileHistoryMenuFor(rs *repoState, cm gitx.LogCommit) []menuEntry {
 	s := &w.git.log
 	if !s.fileHistoryCommit(cm) {
 		return nil
 	}
-	rs := w.gitLogRepo()
+	if rs == nil {
+		rs = w.gitLogSingleRepo()
+	}
 	if rs == nil {
 		return nil
 	}

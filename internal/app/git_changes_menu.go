@@ -104,6 +104,9 @@ func (w *Workbench) gitChangeItemsMenu(items []gitChangeItem) []menuEntry {
 				Label: locales.GitSubmoduleOpenRepo(),
 				Do:    func() { w.openSubmoduleRepoFor(sub.repo, sub.file) },
 			})
+			if cmpEntry, ok := w.submoduleCompareMenuEntry(sub.repo, sub.file); ok {
+				entries = append(entries, cmpEntry)
+			}
 		}
 		subGroups := groupChangesByRepo(subItems, w.git.orderedOpenRepos())
 		subBlocked := true

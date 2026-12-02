@@ -1740,5 +1740,21 @@
   "aiUsageTooltipWithCost": "上下文：{used} / {size} tokens · 費用：{cost}",
   "aiUsageTooltipUsedWithCost": "上下文：{used} tokens · 費用：{cost}",
   "aiChatIndexOpenFailed": "載入 AI 對話歷史索引失敗：{error}",
-  "aiChatIndexSaveFailed": "儲存 AI 對話歷史失敗：{error}"
+  "aiChatIndexSaveFailed": "儲存 AI 對話歷史失敗：{error}",
+  "gitLogRepo": "儲存庫",
+  "gitLogRepos": "儲存庫",
+  "gitLogAllRepos": "所有儲存庫",
+  "gitLogReposCount": "{count} 個儲存庫",
+  "gitLogRepoReadFailed": "{repo}：{error}",
+  "gitLogMixedRepos": "請僅選取同一儲存庫中的提交",
+  "gitSubmoduleCompareCommits": "比較子模組提交",
+  "gitSubmoduleCompareTitle": "{path} ({recorded} → {checked})",
+  "gitSubmoduleCompareAdded": "子模組中新增的提交 ({count})",
+  "gitSubmoduleCompareMissing": "父儲存庫記錄但未檢出的提交 ({count})",
+  "gitSubmoduleCompareNone": "無",
+  "gitSubmoduleCompareMore": "還有更多",
+  "gitSubmoduleCompareRecordedMissing": "子模組中找不到記錄的提交，可能需要先 fetch 子模組",
+  "gitSubmoduleCompareNeedsConsent": "子模組需要先確認信任後再開啟",
+  "gitSubmoduleCompareIgnored": "子模組儲存庫已在設定中被忽略",
+  "gitSubmoduleCompareNotOpen": "子模組儲存庫未開啟"
 }

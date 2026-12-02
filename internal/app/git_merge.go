@@ -21,12 +21,46 @@ type mergeFormState struct {
 }
 
 func (w *Workbench) openMergeForm() {
-	if w.git.repo == nil || w.git.writeBlocked() || w.git.integrationBlocked() {
+	rs := w.defaultGitRepo()
+	multi := w.git.isMultiRepoOpen()
+	if rs == nil || rs.repo == nil {
+		return
+	}
+	if !multi && (rs.writeBlocked() || rs.integrationBlocked()) {
 		return
 	}
 	s := &mergeFormState{}
-	d := &formDialog{id: "merge-dialog", title: locales.GitMergeTitle(), primary: locales.GitUpdateMerge(), disabled: true}
+	d := &formDialog{
+		id:             "merge-dialog",
+		title:          locales.GitMergeTitle(),
+		primary:        locales.GitUpdateMerge(),
+		disabled:       true,
+		repoSelectable: true,
+		repoCheck:      func(cur *repoState) bool { return !cur.integrationBlocked() },
+	}
+	loadRefs := func() {
+		gitFormRead(w, d, readMergeRefs, func(refs []mergeRef, err error) {
+			if err != nil {
+				d.err = gitMessage(err)
+				return
+			}
+			s.refs = refs
+			d.disabled = false
+		})
+	}
+	d.onRepoSwitch = func(_ *repoState) {
+		s.refs = nil
+		s.text = ""
+		s.chosen = mergeRef{}
+		d.err = ""
+		d.disabled = true
+		loadRefs()
+	}
 	d.body = func(c *ui.Context, p *theme.Palette, d *formDialog) {
+		w.gitFormRepoField(c, p, d)
+		if d.repo != nil && d.repo.integrationBlocked() {
+			ui.Text(c, locales.GitOperationInProgress()).FontSize(theme.FontSmall).TextColor(p.Text2)
+		}
 		s.buildRefs(c.Key("merge-ref"), p, d)
 		d.check(c.Key("merge-no-ff"), p, locales.GitMergeNoFF(), &s.o.NoFF, s.o.FFOnly || s.o.Squash)
 		d.check(c.Key("merge-ff-only"), p, locales.GitMergeFFOnly(), &s.o.FFOnly, s.o.NoFF || s.o.Squash || s.o.NoCommit)
@@ -41,18 +75,12 @@ func (w *Workbench) openMergeForm() {
 		return ""
 	}}}
 	d.submit = func() {
+		target := d.repo
 		w.form = nil
-		w.mergeGitRef(s.chosen.ref, s.o)
+		w.mergeGitRefFor(target, s.chosen.ref, s.o)
 	}
-	w.showGitForm(d)
-	gitFormRead(w, d, readMergeRefs, func(refs []mergeRef, err error) {
-		if err != nil {
-			d.err = gitMessage(err)
-			return
-		}
-		s.refs = refs
-		d.disabled = false
-	})
+	w.showGitFormFor(rs, d)
+	loadRefs()
 }
 
 func readMergeRefs(repo *gitx.Repo, ctx context.Context) ([]mergeRef, error) {

@@ -20,6 +20,10 @@ func (w *Workbench) gitLogFilters(c *ui.Context, p *theme.Palette) {
 			in := (&formDialog{}).input(c.Key("git-log-search"), p, locales.GitLogSearch(), &s.state.Text, false).
 				Bind(&s.filter).Placeholder(locales.GitLogSearchHint()).OnChange(w.gitLogFilterChanged)
 			in.OnSubmit(func() {
+				if s.exactEntry != nil && s.debounce.IsZero() {
+					w.selectGitLogEntry(*s.exactEntry)
+					return
+				}
 				if s.exact != nil && s.debounce.IsZero() {
 					w.selectGitLogCommit(*s.exact)
 					return
@@ -39,6 +43,9 @@ func (w *Workbench) gitLogFilters(c *ui.Context, p *theme.Palette) {
 				Build(c.Key("git-log-regex")).OnClick(func() { s.state.Regex = !s.state.Regex; w.gitLogFilterChanged() })
 			IconButton{Icon: icons.KindText, Label: locales.GitLogMatchCase(), On: s.state.MatchCase}.
 				Build(c.Key("git-log-case")).OnClick(func() { s.state.MatchCase = !s.state.MatchCase; w.gitLogFilterChanged() })
+			if w.git.isMultiRepoOpen() {
+				w.gitLogRepoFilterMenu(c, p)
+			}
 			w.gitLogFilterMenu(c, p, "log-filter-branch", locales.GitLogBranches(), icons.Branch, w.gitLogRefEntries)
 			w.gitLogFilterMenu(c, p, "log-filter-author", locales.GitLogAuthor(), icons.Signoff, w.gitLogAuthorEntries)
 			w.gitLogFilterMenu(c, p, "log-filter-date", locales.GitLogDate(), icons.Recent, w.gitLogDateEntries)
@@ -56,6 +63,80 @@ func (w *Workbench) gitLogFilters(c *ui.Context, p *theme.Palette) {
 func (w *Workbench) gitLogFilterMenu(c *ui.Context, p *theme.Palette, id, label string, icon *ui.SVG, entries func() []menuEntry) {
 	btn := branchMenuButton(c.Key(id), p, menuEntry{Label: label, Icon: icon})
 	w.popupMenu(c, p, btn, popupMenuOptions{ID: id, At: ui.AnchorBottomStart, Self: ui.AnchorTopStart}, entries)
+}
+
+func (w *Workbench) gitLogRepoFilterMenu(c *ui.Context, p *theme.Palette) {
+	open := w.git.orderedOpenRepos()
+	selected := w.gitLogRepos()
+	label, icon := locales.GitLogRepos(), icons.Repo
+	switch {
+	case len(selected) == 1:
+		label = selected[0].displayName()
+		icon = repoIcon(selected[0].target)
+	case len(selected) >= len(open) && len(open) > 0:
+		label = locales.GitLogAllRepos()
+	case len(selected) > 1:
+		label = locales.GitLogReposCount(len(selected))
+	}
+	names := make([]string, 0, len(selected))
+	for _, rs := range selected {
+		names = append(names, rs.displayName())
+	}
+	tip := locales.GitLogRepos()
+	if len(names) > 0 {
+		tip = locales.GitLogRepos() + ": " + strings.Join(names, ", ")
+	}
+	btn := branchMenuButton(c.Key("log-filter-repo"), p, menuEntry{Label: label, Icon: icon}).Tooltip(tip)
+	w.popupMenu(c, p, btn, popupMenuOptions{ID: "log-filter-repo", At: ui.AnchorBottomStart, Self: ui.AnchorTopStart, MaxHeight: theme.MenuMaxHeight}, func() []menuEntry {
+		return w.gitLogRepoEntries(p)
+	})
+}
+
+func (w *Workbench) gitLogRepoEntries(p *theme.Palette) []menuEntry {
+	open := w.git.orderedOpenRepos()
+	if len(open) == 0 {
+		return nil
+	}
+	allSelected := true
+	for _, rs := range open {
+		if rs != nil && !rs.closed && rs.repo != nil && !w.gitLogRepoSelected(rs) {
+			allSelected = false
+			break
+		}
+	}
+	entries := make([]menuEntry, 0, len(open)+2)
+	entries = append(entries,
+		menuEntry{
+			Key:      "repo-all",
+			Icon:     icons.Repo,
+			Label:    locales.GitLogAllRepos(),
+			Checked:  allSelected,
+			Selected: allSelected,
+			KeepOpen: true,
+			Do:       func() { w.selectAllGitLogRepos() },
+		},
+		menuEntry{Sep: true},
+	)
+	for i, rs := range open {
+		if rs == nil || rs.closed || rs.repo == nil {
+			continue
+		}
+		target := rs
+		on := w.gitLogRepoSelected(target)
+		entries = append(entries, menuEntry{
+			Key:      "repo-" + gitLogRepoKey(target),
+			Icon:     repoIcon(target.target),
+			Tint:     p.GraphColor(i),
+			Label:    target.displayName(),
+			Note:     repoRelLabel(target.target),
+			Tooltip:  gitLogRepoTooltip(target),
+			Checked:  on,
+			Selected: on,
+			KeepOpen: true,
+			Do:       func() { w.toggleGitLogRepo(target) },
+		})
+	}
+	return entries
 }
 
 func (w *Workbench) gitLogRefEntries() []menuEntry {

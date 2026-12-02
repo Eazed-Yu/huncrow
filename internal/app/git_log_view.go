@@ -14,8 +14,8 @@ import (
 
 func (w *Workbench) gitLogView(c *ui.Context, p *theme.Palette) {
 	s := &w.git.log
-	rs := w.gitLogRepo()
-	if rs == nil || rs.repo == nil {
+	repos := w.ensureGitLogRepos()
+	if len(repos) == 0 {
 		emptyState(c, p, icons.Repo, locales.GitNotRepoTitle(), "")
 		return
 	}
@@ -98,7 +98,7 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 		return
 	}
 	button.Margin(0, 0, 0, theme.Space12)
-	if button.DoubleClicked() {
+	if !s.multi && button.DoubleClicked() {
 		services := c.Services()
 		w.chooseBranch(it)
 		services.Invalidate()
@@ -111,7 +111,9 @@ func (w *Workbench) gitLogBranchRow(c *ui.Context, p *theme.Palette, it branchIt
 		}
 		w.gitLogFilterChanged()
 	}
-	w.contextMenu(button, func() []menuEntry { return w.branchSubmenuEntries(it) })
+	if !s.multi {
+		w.contextMenu(button, func() []menuEntry { return w.branchSubmenuEntries(it) })
+	}
 }
 
 func (w *Workbench) gitLogMod() ui.Modifiers {
@@ -130,9 +132,19 @@ func (s *gitLogState) tableCommits() []gitx.LogCommit {
 
 func (w *Workbench) gitLogTable(c *ui.Context, p *theme.Palette) {
 	s := &w.git.log
-	rows := s.tableCommits()
-	pinned := len(rows) > len(s.commits)
-	if s.exact != nil {
+	defaultRepo := w.gitLogSingleRepo()
+	rows := s.tableEntries(defaultRepo)
+	baseLen := len(s.commits)
+	if s.multi {
+		baseLen = len(s.entries)
+	}
+	pinned := len(rows) > baseLen
+	if s.exactEntry != nil {
+		entry := *s.exactEntry
+		cm := entry.commit
+		branchMenuButton(c.Key("git-log-exact"), p, menuEntry{Icon: icons.Focus, Label: locales.GitLogJump(cm.Short, cm.Subject)}).
+			OnClick(func() { w.selectGitLogEntry(entry) })
+	} else if s.exact != nil {
 		cm := *s.exact
 		branchMenuButton(c.Key("git-log-exact"), p, menuEntry{Icon: icons.Focus, Label: locales.GitLogJump(cm.Short, cm.Subject)}).
 			OnClick(func() { w.selectGitLogCommit(cm) })
@@ -154,40 +166,41 @@ func (w *Workbench) gitLogTable(c *ui.Context, p *theme.Palette) {
 	at := keyboardRows(&s.list)
 	if s.scrollMode != gitLogScrollNone {
 		first, last := s.list.Visible()
-		target := s.scrollTarget(rows, first, last)
-		if s.scrollMode == gitLogScrollCommit && rows[target].Hash == s.scrollHash {
+		target := s.scrollTargetEntry(rows, first, last)
+		if s.scrollMode == gitLogScrollCommit && target < len(rows) && rows[target].key() == s.scrollHash {
 			s.list.Choose(target)
 		}
 		s.list.ScrollTo(target, ui.Start)
 		s.scrollMode, s.scrollHash = gitLogScrollNone, ""
 	}
-	if pinned && s.selected.Has(rows[0].Hash) && s.selected.Len() > 1 {
+	if pinned && s.selected.Has(rows[0].key()) && s.selected.Len() > 1 {
 		if *at == 0 {
 			s.selected.Clear()
-			s.selected.Add(rows[0].Hash)
+			s.selected.Add(rows[0].key())
 		} else {
-			s.selected.Remove(rows[0].Hash)
+			s.selected.Remove(rows[0].key())
 		}
 	}
-	if *at >= 0 && *at < len(rows) && s.selected.Has(rows[*at].Hash) {
-		w.loadGitLogDetail(rows[*at].Hash)
+	if *at >= 0 && *at < len(rows) && s.selected.Has(rows[*at].key()) {
+		w.loadGitLogDetailEntry(rows[*at])
 	} else {
-		for _, cm := range rows {
-			if s.selected.Has(cm.Hash) {
-				w.loadGitLogDetail(cm.Hash)
+		for _, entry := range rows {
+			if s.selected.Has(entry.key()) {
+				w.loadGitLogDetailEntry(entry)
 				break
 			}
 		}
-		if s.selected.Len() == 0 && s.detailHash != "" {
+		if s.selected.Len() == 0 && (s.detailKey != "" || s.detailHash != "") {
 			s.detailGeneration++
-			s.detailHash, s.detailError, s.detail = "", "", gitx.CommitDetail{}
+			s.detailRepo, s.detailRepoGen = nil, 0
+			s.detailKey, s.detailHash, s.detailError, s.detail = "", "", "", gitx.CommitDetail{}
 		}
 	}
 	s.list.EndReached = func(_ int) { w.loadGitLog(false, false) }
 	s.list.NearEnd = 3
 	listTheme(c, p).Children(func() {
 		list := ui.List(c.Key("git-log-table"), &s.list, len(rows)).Bind(&s.table).Grow(1).MinHeight(0).
-			Label(locales.GitLogTitle()).ItemKey(func(i int) any { return rows[i].Hash }).Selection(&s.selected).
+			Label(locales.GitLogTitle()).ItemKey(func(i int) any { return rows[i].key() }).Selection(&s.selected).
 			TrackScroll(&s.scroll).Padding(0, theme.ScrollbarGutter, 0, 0)
 		if s.focusTable {
 			s.table.Focus(c)
@@ -203,9 +216,14 @@ func (w *Workbench) gitLogTableHeader(c *ui.Context, p *theme.Palette) {
 	s := &w.git.log
 	ui.Row(c.Key("git-log-columns")).Height(theme.GitRowHeight).Shrink(0).Gap(theme.Space6).
 		Padding(0, theme.ScrollbarGutter, 0, theme.Space6).Background(p.Chrome).Children(func() {
-		ui.Row(c).Width(s.graphWidth).Shrink(0).Children(func() {
-			ui.Icon(c, icons.Branch).FontSize(theme.IconSmall).TextColor(p.Text2).Label(locales.GitGroupGraph())
-		})
+		if s.multi {
+			ui.Box(c).Width(theme.GitLogRepoBarWidth).Shrink(0)
+			gitLogCell(c, p.Text2, locales.GitLogRepo(), theme.GitLogRepoWidth)
+		} else {
+			ui.Row(c).Width(s.graphWidth).Shrink(0).Children(func() {
+				ui.Icon(c, icons.Branch).FontSize(theme.IconSmall).TextColor(p.Text2).Label(locales.GitGroupGraph())
+			})
+		}
 		gitLogSubjectColumn(gitLogCell(c, p.Text2, locales.GitLogSubject(), 0))
 		gitLogCell(c, p.Text2, locales.GitLogAuthor(), theme.GitLogAuthorWidth)
 		gitLogCell(c, p.Text2, locales.GitLogDate(), theme.GitLogDateWidth)
@@ -224,10 +242,12 @@ func gitLogCell(c *ui.Context, color ui.Color, label string, width float32) ui.E
 	return t.Width(width).Shrink(1)
 }
 
-func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, cm gitx.LogCommit, pinned bool) {
+func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, entry gitLogEntry, pinned bool) {
 	c, s := row.Context, &w.git.log
+	cm := entry.commit
+	key := entry.key()
 	bg, color := p.Base, p.Text
-	line := ui.Row(c.Key("git-log-commit-"+cm.Hash)).Height(theme.GitGraphRowHeight).Gap(theme.Space6).
+	line := ui.Row(c.Key("git-log-commit-"+key)).Height(theme.GitGraphRowHeight).Gap(theme.Space6).
 		Padding(0, 0, 0, theme.Space6).Radius(theme.RadiusS).Cursor(ui.CursorPointer).
 		Tooltip(commitTooltip(cm, time.Now())).Label(cm.Subject)
 	switch {
@@ -241,12 +261,31 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, cm gitx.Lo
 		i--
 	}
 	line.Children(func() {
-		graph := ui.Box(c).Width(s.graphWidth).Height(theme.GitGraphRowHeight).Shrink(0).Clip()
-		if i >= 0 && i < len(s.graph) {
-			gr := s.graph[i]
-			graph.Draw(func(pt *ui.Painter, r ui.Rect) { drawCommitGraph(pt, r, gr, p, bg) })
+		if s.multi {
+			colorIdx := entry.repoIndex
+			if entry.repo != nil {
+				colorIdx = w.gitLogRepoColorIndex(entry.repo)
+			}
+			barTip := entry.repoTip
+			if barTip == "" {
+				barTip = entry.repoName
+			}
+			ui.Box(c.Key("repo-bar")).Width(theme.GitLogRepoBarWidth).Height(theme.GitRefHeight).
+				Radius(theme.RadiusFull).Background(p.GraphColor(colorIdx)).Shrink(0).
+				Label(entry.repoName).Tooltip(barTip)
+			repoColor := p.Text3
+			if row.Selected() {
+				repoColor = p.AccentText
+			}
+			gitLogCell(c, repoColor, entry.repoName, theme.GitLogRepoWidth).Tooltip(barTip)
+		} else {
+			graph := ui.Box(c).Width(s.graphWidth).Height(theme.GitGraphRowHeight).Shrink(0).Clip()
+			if i >= 0 && i < len(s.graph) {
+				gr := s.graph[i]
+				graph.Draw(func(pt *ui.Painter, r ui.Rect) { drawCommitGraph(pt, r, gr, p, bg) })
+			}
 		}
-		w.gitLogSubject(c, p, color, cm)
+		w.gitLogSubject(c, p, color, key, cm)
 		gitLogCell(c, color, cm.Author, theme.GitLogAuthorWidth)
 		gitLogCell(c, color, relTime(cm.When, time.Now()), theme.GitLogDateWidth).Tooltip(historyDisplayDate(cm.When))
 		gitLogCell(c, color, cm.Short, theme.GitLogHashWidth).Font(theme.CodeFont)
@@ -257,12 +296,12 @@ func (w *Workbench) gitLogCommitRow(row ui.ListRow, p *theme.Palette, cm gitx.Lo
 		}
 	})
 	w.contextMenu(line, func() []menuEntry {
-		if !s.selected.Has(cm.Hash) {
+		if !s.selected.Has(key) {
 			s.selected.Clear()
-			s.selected.Add(cm.Hash)
+			s.selected.Add(key)
 			s.list.Choose(row.Index)
 		}
-		return w.gitCommitMenu(s.selectedCommits())
+		return w.gitCommitMenuForEntries(s.selectedEntries(w.gitLogSingleRepo()))
 	})
 }
 
@@ -271,9 +310,9 @@ func gitLogSubjectColumn(e ui.Element) ui.Element {
 	return e.Grow(1).Basis(width).MinWidth(width)
 }
 
-func (w *Workbench) gitLogSubject(c *ui.Context, p *theme.Palette, color ui.Color, cm gitx.LogCommit) {
+func (w *Workbench) gitLogSubject(c *ui.Context, p *theme.Palette, color ui.Color, key string, cm gitx.LogCommit) {
 	gitLogSubjectColumn(ui.Row(c)).Gap(theme.Space4).Clip().Children(func() {
-		if pushed, known := w.git.log.pushed[cm.Hash]; known && !pushed {
+		if pushed, known := w.git.log.pushed[key]; known && !pushed {
 			ui.Box(c).Size(theme.BadgeDotSize, theme.BadgeDotSize).Radius(theme.RadiusFull).Background(p.Accent).
 				Shrink(0).Label(locales.GitLogUnpushed()).Tooltip(locales.GitLogUnpushed())
 		}
@@ -294,18 +333,36 @@ func gitLogTextWidth(c *ui.Context, text string) float32 {
 }
 
 func (w *Workbench) selectGitLogCommit(cm gitx.LogCommit) {
+	rs := w.gitLogSingleRepo()
+	w.selectGitLogEntry(gitLogEntry{repo: rs, commit: cm})
+}
+
+func (w *Workbench) selectGitLogEntry(entry gitLogEntry) {
 	s := &w.git.log
-	index := slices.IndexFunc(s.commits, func(v gitx.LogCommit) bool { return v.Hash == cm.Hash })
+	if entry.repo == nil {
+		entry.repo = w.gitLogSingleRepo()
+	}
+	if s.multi && entry.repoKey == "" && entry.repo != nil {
+		entry.repoKey = gitLogRepoKey(entry.repo)
+		entry.repoName = entry.repo.displayName()
+		entry.repoTip = gitLogRepoTooltip(entry.repo)
+		entry.repoIndex = w.gitLogRepoColorIndex(entry.repo)
+	}
+	key := entry.key()
+	base := s.baseEntries(w.gitLogSingleRepo())
+	index := slices.IndexFunc(base, func(v gitLogEntry) bool { return v.key() == key })
 	if index < 0 {
-		s.pinned, index = &cm, 0
+		cp := entry
+		cm := entry.commit
+		s.pinnedEntry, s.pinned, index = &cp, &cm, 0
 	} else {
-		s.pinned = nil
+		s.pinnedEntry, s.pinned = nil, nil
 	}
 	s.selected.Clear()
-	s.selected.Add(cm.Hash)
+	s.selected.Add(key)
 	keyboardRows(&s.list)
 	s.list.Choose(index)
-	s.scrollMode, s.scrollHash = gitLogScrollCommit, cm.Hash
+	s.scrollMode, s.scrollHash = gitLogScrollCommit, key
 	s.focusTable = true
-	w.loadGitLogDetail(cm.Hash)
+	w.loadGitLogDetailEntry(entry)
 }

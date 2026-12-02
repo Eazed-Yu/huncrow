@@ -1740,5 +1740,21 @@
   "aiUsageTooltipWithCost": "上下文：{used} / {size} tokens · 费用：{cost}",
   "aiUsageTooltipUsedWithCost": "上下文：{used} tokens · 费用：{cost}",
   "aiChatIndexOpenFailed": "加载 AI 对话历史索引失败：{error}",
-  "aiChatIndexSaveFailed": "保存 AI 对话历史失败：{error}"
+  "aiChatIndexSaveFailed": "保存 AI 对话历史失败：{error}",
+  "gitLogRepo": "仓库",
+  "gitLogRepos": "仓库",
+  "gitLogAllRepos": "全部仓库",
+  "gitLogReposCount": "{count} 个仓库",
+  "gitLogRepoReadFailed": "{repo}：{error}",
+  "gitLogMixedRepos": "请只选择同一仓库中的提交",
+  "gitSubmoduleCompareCommits": "比较子模块提交",
+  "gitSubmoduleCompareTitle": "{path} ({recorded} → {checked})",
+  "gitSubmoduleCompareAdded": "子模块中新增的提交 ({count})",
+  "gitSubmoduleCompareMissing": "父仓库记录但未检出的提交 ({count})",
+  "gitSubmoduleCompareNone": "无",
+  "gitSubmoduleCompareMore": "还有更多",
+  "gitSubmoduleCompareRecordedMissing": "子模块中找不到记录的提交，可能需要先 fetch 子模块",
+  "gitSubmoduleCompareNeedsConsent": "子模块需要先确认信任后再打开",
+  "gitSubmoduleCompareIgnored": "子模块仓库已在设置中被忽略",
+  "gitSubmoduleCompareNotOpen": "子模块仓库未打开"
 }
