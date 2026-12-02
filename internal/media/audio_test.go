@@ -40,8 +40,8 @@ func TestOpenAudioWAV(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	if _, err := a.stream.file.Stat(); !errors.Is(err, fs.ErrClosed) {
-		t.Errorf("file.Stat after Close = %v; want fs.ErrClosed", err)
+	if _, err := a.stream.file.Read(make([]byte, 1)); !errors.Is(err, fs.ErrClosed) {
+		t.Errorf("file.Read after Close = %v; want fs.ErrClosed", err)
 	}
 }
 
