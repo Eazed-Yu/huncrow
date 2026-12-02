@@ -43,6 +43,12 @@ func TestAppConfig(t *testing.T) {
 	var c struct {
 		MacOS struct {
 			InfoPlist struct {
+				ImportedTypes []struct {
+					Identifier string `json:"UTTypeIdentifier"`
+					Tags       struct {
+						Extensions []string `json:"public.filename-extension"`
+					} `json:"UTTypeTagSpecification"`
+				} `json:"UTImportedTypeDeclarations"`
 				DocumentTypes []struct {
 					Name       string   `json:"CFBundleTypeName"`
 					Rank       string   `json:"LSHandlerRank"`
@@ -53,6 +59,20 @@ func TestAppConfig(t *testing.T) {
 	}
 	if err := json.Unmarshal(config, &c); err != nil {
 		t.Fatal(err)
+	}
+	// Types declared for extensions macOS has none for, so that their
+	// default app can be set (a dynamic type can't).
+	declared := map[string]bool{}
+	for _, ty := range c.MacOS.InfoPlist.ImportedTypes {
+		if !strings.HasPrefix(ty.Identifier, "com.huncrow.type.") || len(ty.Tags.Extensions) == 0 {
+			t.Errorf("imported type %q needs a com.huncrow.type. identifier and extensions", ty.Identifier)
+		}
+		for _, ext := range ty.Tags.Extensions {
+			if !seen[ext] || declared[ext] {
+				t.Errorf("imported type %s: extension %q is not in fileAssociations or declared twice", ty.Identifier, ext)
+			}
+			declared[ext] = true
+		}
 	}
 	var mac []Association
 	for _, d := range c.MacOS.InfoPlist.DocumentTypes {

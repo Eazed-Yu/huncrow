@@ -116,6 +116,182 @@
         { "CFBundleTypeName": "Patch File", "CFBundleTypeRole": "Editor", "LSHandlerRank": "Default", "CFBundleTypeExtensions": ["diff", "patch"] },
         { "CFBundleTypeName": "R Script", "CFBundleTypeRole": "Editor", "LSHandlerRank": "Default", "CFBundleTypeExtensions": ["r"] },
         { "CFBundleTypeName": "Makefile", "CFBundleTypeRole": "Editor", "LSHandlerRank": "Default", "CFBundleTypeExtensions": ["mk", "mak"] }
+      ],
+      "UTImportedTypeDeclarations": [
+        {
+          "UTTypeIdentifier": "com.huncrow.type.go",
+          "UTTypeDescription": "Go Source File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["go"], "public.mime-type": ["text/x-go"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.rust",
+          "UTTypeDescription": "Rust Source File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["rs"], "public.mime-type": ["text/rust"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.python",
+          "UTTypeDescription": "Python Script",
+          "UTTypeConformsTo": ["public.python-script"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["pyi", "pyw"], "public.mime-type": ["text/x-python3"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.javascript",
+          "UTTypeDescription": "JavaScript File",
+          "UTTypeConformsTo": ["com.netscape.javascript-source"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["cjs"], "public.mime-type": ["text/javascript"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.jsx",
+          "UTTypeDescription": "JSX File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["jsx"], "public.mime-type": ["text/x-jsx"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.typescript",
+          "UTTypeDescription": "TypeScript File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["cts"], "public.mime-type": ["text/x-typescript"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.arkts",
+          "UTTypeDescription": "ArkTS File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["ets"], "public.mime-type": ["text/x-arkts"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.kotlin",
+          "UTTypeDescription": "Kotlin Source File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["kt", "kts"], "public.mime-type": ["text/x-kotlin"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.scala",
+          "UTTypeDescription": "Scala Source File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["scala", "sc", "sbt"], "public.mime-type": ["text/x-scala"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.csharp",
+          "UTTypeDescription": "C# Source File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["cs"], "public.mime-type": ["text/x-csharp"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.dart",
+          "UTTypeDescription": "Dart Source File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["dart"], "public.mime-type": ["application/vnd.dart"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.lua",
+          "UTTypeDescription": "Lua Script",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["lua"], "public.mime-type": ["text/x-lua"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.ruby",
+          "UTTypeDescription": "Ruby Script",
+          "UTTypeConformsTo": ["public.ruby-script"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["rake", "gemspec"], "public.mime-type": ["application/x-ruby"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.fish",
+          "UTTypeDescription": "Fish Script",
+          "UTTypeConformsTo": ["public.script"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["fish"], "public.mime-type": ["application/x-fishscript"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.graphql",
+          "UTTypeDescription": "GraphQL File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["graphql", "gql"], "public.mime-type": ["text/x-graphql"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.json-with-comments",
+          "UTTypeDescription": "JSON with Comments File",
+          "UTTypeConformsTo": ["public.json"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["jsonc"], "public.mime-type": ["text/x-jsonc"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.json5",
+          "UTTypeDescription": "JSON5 File",
+          "UTTypeConformsTo": ["public.json"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["json5"], "public.mime-type": ["application/json5"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.ini",
+          "UTTypeDescription": "INI File",
+          "UTTypeConformsTo": ["public.plain-text"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["conf"], "public.mime-type": ["text/x-ini"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.properties",
+          "UTTypeDescription": "Properties File",
+          "UTTypeConformsTo": ["public.plain-text"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["properties"], "public.mime-type": ["text/x-java-properties"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.mdx",
+          "UTTypeDescription": "MDX Document",
+          "UTTypeConformsTo": ["net.daringfireball.markdown"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["mdx"], "public.mime-type": ["text/x-mdx"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.vue",
+          "UTTypeDescription": "Vue Component",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["vue"], "public.mime-type": ["text/x-vue"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.svelte",
+          "UTTypeDescription": "Svelte Component",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["svelte"], "public.mime-type": ["text/x-svelte"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.scss",
+          "UTTypeDescription": "SCSS Stylesheet",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["scss"], "public.mime-type": ["text/x-scss"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.sass",
+          "UTTypeDescription": "Sass Stylesheet",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["sass"], "public.mime-type": ["text/x-sass"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.less",
+          "UTTypeDescription": "Less Stylesheet",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["less"], "public.mime-type": ["text/x-less"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.terraform",
+          "UTTypeDescription": "Terraform File",
+          "UTTypeConformsTo": ["public.plain-text"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["tf", "tfvars"], "public.mime-type": ["text/x-terraform"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.hcl",
+          "UTTypeDescription": "HCL File",
+          "UTTypeConformsTo": ["public.plain-text"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["hcl"], "public.mime-type": ["text/x-hcl"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.nix",
+          "UTTypeDescription": "Nix Expression",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["nix"], "public.mime-type": ["text/x-nix"] }
+        },
+        {
+          "UTTypeIdentifier": "com.huncrow.type.zig",
+          "UTTypeDescription": "Zig Source File",
+          "UTTypeConformsTo": ["public.source-code"],
+          "UTTypeTagSpecification": { "public.filename-extension": ["zig"], "public.mime-type": ["text/x-zig"] }
+        }
       ]
     }
   },
