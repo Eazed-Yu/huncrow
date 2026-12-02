@@ -62,9 +62,11 @@ func (d *Defaulter) Status(ctx context.Context) (Status, error) {
 	return status, nil
 }
 
-// MakeDefault makes this app the default for all associations where the
-// platform allows it.
-func (d *Defaulter) MakeDefault(ctx context.Context) (Outcome, error) {
+// MakeDefault makes this app the default for the associations with the
+// given names (all of them when names is empty), skipping file types it
+// already opens. progress may be nil.
+func (d *Defaulter) MakeDefault(ctx context.Context, names []string, progress Progress) (Outcome, error) {
+	_, _ = names, progress // TODO(B31-4)
 	backend, err := d.backend(ctx)
 	if err != nil {
 		return 0, err

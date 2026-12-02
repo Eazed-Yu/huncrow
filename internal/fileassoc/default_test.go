@@ -3,6 +3,7 @@ package fileassoc
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 )
 
@@ -55,7 +56,7 @@ func TestDefaulterStatus(t *testing.T) {
 				}}, nil
 			}
 			want := Status{State: tc.state, Default: tc.count, Total: tc.total}
-			if got, err := d.Status(t.Context()); got != want || !errors.Is(err, tc.err) {
+			if got, err := d.Status(t.Context()); !reflect.DeepEqual(got, want) || !errors.Is(err, tc.err) {
 				t.Fatalf("Status() = %+v, %v, want %+v, %v", got, err, want, tc.err)
 			}
 		})
@@ -92,7 +93,7 @@ func TestDefaulterMakeDefault(t *testing.T) {
 					return tc.outcome, tc.err
 				}}, nil
 			}
-			if got, err := d.MakeDefault(t.Context()); got != tc.outcome || !errors.Is(err, tc.err) {
+			if got, err := d.MakeDefault(t.Context(), nil, nil); got != tc.outcome || !errors.Is(err, tc.err) {
 				t.Fatalf("MakeDefault() = %v, %v, want %v, %v", got, err, tc.outcome, tc.err)
 			}
 		})
@@ -107,10 +108,10 @@ func TestDefaulterCanceled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if got, err := d.Status(ctx); got != (Status{State: StateUnavailable, Total: 1}) || !errors.Is(err, context.Canceled) {
+	if got, err := d.Status(ctx); !reflect.DeepEqual(got, Status{State: StateUnavailable, Total: 1}) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Status() = %+v, %v, want unavailable and context.Canceled", got, err)
 	}
-	if _, err := d.MakeDefault(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := d.MakeDefault(ctx, nil, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("MakeDefault() error = %v, want context.Canceled", err)
 	}
 }
@@ -125,7 +126,7 @@ func TestDefaulterCanceledDuringQuery(t *testing.T) {
 			return 1, 1, nil
 		}}, nil
 	}
-	if got, err := d.Status(ctx); got != (Status{State: StateUnavailable, Total: 2}) || !errors.Is(err, context.Canceled) {
+	if got, err := d.Status(ctx); !reflect.DeepEqual(got, Status{State: StateUnavailable, Total: 2}) || !errors.Is(err, context.Canceled) {
 		t.Fatalf("Status() = %+v, %v, want unavailable and context.Canceled", got, err)
 	}
 }

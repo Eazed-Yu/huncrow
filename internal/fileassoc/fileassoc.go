@@ -5,6 +5,7 @@ package fileassoc
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -81,7 +82,52 @@ const (
 type Status struct {
 	State          State
 	Default, Total int
+	// Groups has one entry per association, in mygo.json order, leaving out
+	// those with nothing to count here (on macOS, the TypeScript .ts and
+	// .mts the system takes for video). It is nil when State is
+	// StateUnavailable.
+	Groups []GroupStatus
+	// Confirm is how the system asks the user to confirm MakeDefault.
+	Confirm Confirm
 }
+
+// GroupStatus is the Status of one association.
+type GroupStatus struct {
+	// Name is the Association's Name, which MakeDefault takes.
+	Name string
+	// Ext are the extensions counted in Default and Total.
+	Ext            []string
+	State          State // StateNone, StatePartial or StateAll
+	Default, Total int
+	// Pending is how many changes MakeDefault makes for this association:
+	// on macOS the system file types not yet opened with Huncrow, each
+	// asking the user once; on Linux the MIME types; 0 on Windows.
+	Pending int
+}
+
+// Confirm is how the system asks the user to confirm MakeDefault.
+type Confirm int
+
+const (
+	// ConfirmNone: MakeDefault applies without asking (Linux).
+	ConfirmNone Confirm = iota
+	// ConfirmEachType: the system asks the user once per file type, one
+	// at a time; when they keep the current app MakeDefault stops with
+	// ErrDeclined (macOS).
+	ConfirmEachType
+	// ConfirmSystemSettings: MakeDefault opens the system's default apps
+	// settings (Windows).
+	ConfirmSystemSettings
+)
+
+// ErrDeclined is returned by MakeDefault when the user chose to keep the
+// current app in a system confirmation. The types confirmed before it stay
+// changed; the rest are left alone.
+var ErrDeclined = errors.New("fileassoc: the user kept the current default app")
+
+// Progress reports that MakeDefault finished done of total changes. It is
+// called on MakeDefault's goroutine.
+type Progress func(done, total int)
 
 // Outcome is what MakeDefault did.
 type Outcome int

@@ -13,7 +13,7 @@ import (
 // FileAssoc reads and changes whether the system opens code files with Huncrow.
 type FileAssoc interface {
 	Status(ctx context.Context) (fileassoc.Status, error)
-	MakeDefault(ctx context.Context) (fileassoc.Outcome, error)
+	MakeDefault(ctx context.Context, names []string, progress fileassoc.Progress) (fileassoc.Outcome, error)
 }
 
 type defaultAppErrKind uint8
@@ -167,7 +167,7 @@ func (w *Workbench) makeDefaultApp() {
 		ctx = context.Background()
 	}
 	go func() {
-		outcome, err := fa.MakeDefault(ctx)
+		outcome, err := fa.MakeDefault(ctx, nil, nil)
 		w.updateLive(func() {
 			if gen != w.defaultApp.gen {
 				return

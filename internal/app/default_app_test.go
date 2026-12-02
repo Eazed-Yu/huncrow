@@ -34,7 +34,7 @@ func (f *fakeFileAssoc) Status(ctx context.Context) (fileassoc.Status, error) {
 	return fileassoc.Status{}, nil
 }
 
-func (f *fakeFileAssoc) MakeDefault(ctx context.Context) (fileassoc.Outcome, error) {
+func (f *fakeFileAssoc) MakeDefault(ctx context.Context, names []string, progress fileassoc.Progress) (fileassoc.Outcome, error) {
 	f.mu.Lock()
 	f.makeCalls++
 	call := f.makeCalls

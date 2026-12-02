@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"syscall"
@@ -56,10 +57,10 @@ esac`)
 	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_DIRS"))
 	d := NewDefaulter(linuxTestConfig())
 	want := Status{State: StatePartial, Default: 2, Total: 3}
-	if got, err := d.Status(t.Context()); got != want || err != nil {
+	if got, err := d.Status(t.Context()); !reflect.DeepEqual(got, want) || err != nil {
 		t.Fatalf("Status() = %+v, %v, want %+v", got, err, want)
 	}
-	if got, err := d.MakeDefault(t.Context()); got != OutcomeApplied || err != nil {
+	if got, err := d.MakeDefault(t.Context(), nil, nil); got != OutcomeApplied || err != nil {
 		t.Fatalf("MakeDefault() = %v, %v, want OutcomeApplied", got, err)
 	}
 	checkLinuxCommands(t, log, []string{
@@ -86,10 +87,10 @@ func TestLinuxUnavailable(t *testing.T) {
 				writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_HOME"))
 			}
 			d := NewDefaulter(linuxTestConfig())
-			if got, err := d.Status(t.Context()); got != (Status{State: StateUnavailable, Total: 3}) || err != nil {
+			if got, err := d.Status(t.Context()); !reflect.DeepEqual(got, Status{State: StateUnavailable, Total: 3}) || err != nil {
 				t.Fatalf("Status() = %+v, %v, want StateUnavailable without error", got, err)
 			}
-			if _, err := d.MakeDefault(t.Context()); !errors.Is(err, errDefaultUnavailable) {
+			if _, err := d.MakeDefault(t.Context(), nil, nil); !errors.Is(err, errDefaultUnavailable) {
 				t.Fatalf("MakeDefault() error = %v, want errDefaultUnavailable", err)
 			}
 			checkLinuxCommands(t, log, nil)
@@ -118,7 +119,7 @@ func TestLinuxCommandError(t *testing.T) {
 	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_HOME"))
 	d := NewDefaulter(linuxTestConfig())
 	_, queryErr := d.Status(t.Context())
-	_, setErr := d.MakeDefault(t.Context())
+	_, setErr := d.MakeDefault(t.Context(), nil, nil)
 	for _, err := range []error{queryErr, setErr} {
 		if exit, ok := errors.AsType[*exec.ExitError](err); !ok || exit.ExitCode() != 5 || !strings.Contains(err.Error(), "permission denied") {
 			t.Errorf("xdg-mime error = %v, want exit code 5 and stderr", err)
@@ -134,7 +135,7 @@ case "$1:$3" in
 esac`)
 	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_HOME"))
 	d := NewDefaulter(linuxTestConfig())
-	if _, err := d.MakeDefault(t.Context()); err == nil || !strings.Contains(err.Error(), "1 of 3 extensions") {
+	if _, err := d.MakeDefault(t.Context(), nil, nil); err == nil || !strings.Contains(err.Error(), "1 of 3 extensions") {
 		t.Fatalf("MakeDefault() error = %v, want rejected default", err)
 	}
 	checkLinuxCommands(t, log, []string{
@@ -148,10 +149,10 @@ func TestLinuxEmptyAssociations(t *testing.T) {
 	log := fakeXDGMime(t, "exit 9")
 	writeLinuxDesktopEntry(t, os.Getenv("XDG_DATA_HOME"))
 	d := NewDefaulter(Config{Name: "Huncrow"})
-	if got, err := d.Status(t.Context()); got != (Status{State: StateNone}) || err != nil {
+	if got, err := d.Status(t.Context()); !reflect.DeepEqual(got, Status{State: StateNone}) || err != nil {
 		t.Fatalf("Status() = %+v, %v, want StateNone", got, err)
 	}
-	if got, err := d.MakeDefault(t.Context()); got != OutcomeApplied || err != nil {
+	if got, err := d.MakeDefault(t.Context(), nil, nil); got != OutcomeApplied || err != nil {
 		t.Fatalf("MakeDefault() = %v, %v, want OutcomeApplied", got, err)
 	}
 	checkLinuxCommands(t, log, nil)
@@ -163,7 +164,7 @@ func TestLinuxInvalidMIME(t *testing.T) {
 	cfg := linuxTestConfig()
 	cfg.Associations[1].MimeType = "--help"
 	d := NewDefaulter(cfg)
-	if _, err := d.MakeDefault(t.Context()); err == nil || !strings.Contains(err.Error(), "invalid MIME type") {
+	if _, err := d.MakeDefault(t.Context(), nil, nil); err == nil || !strings.Contains(err.Error(), "invalid MIME type") {
 		t.Fatalf("MakeDefault() error = %v, want invalid MIME type", err)
 	}
 	checkLinuxCommands(t, log, nil)
@@ -216,7 +217,7 @@ func TestLinuxQueuedSetCanceled(t *testing.T) {
 	d := NewDefaulter(linuxTestConfig())
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Millisecond)
 	defer cancel()
-	if _, err := d.MakeDefault(ctx); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := d.MakeDefault(ctx, nil, nil); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("MakeDefault() error = %v, want deadline while waiting to set default", err)
 	}
 	checkLinuxCommands(t, log, nil)
