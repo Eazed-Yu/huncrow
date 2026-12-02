@@ -53,8 +53,14 @@ type State struct {
 	Expanded    []string `json:"expanded"` // Slash-separated paths relative to Root.
 	SearchQuery string   `json:"searchQuery"`
 	// GitChangesTree shows the Git changes grouped by folder.
-	GitChangesTree bool      `json:"gitChangesTree,omitempty"`
-	GitCommit      GitCommit `json:"gitCommit,omitempty,omitzero"`
+	GitChangesTree bool `json:"gitChangesTree,omitempty"`
+	// GitRepo is the Rel of the repository last chosen in the workspace;
+	// empty chooses the default.
+	GitRepo string `json:"gitRepo,omitempty"`
+	// GitReposHintDismissed hides the notice that the workspace holds
+	// several repositories.
+	GitReposHintDismissed bool      `json:"gitReposHintDismissed,omitempty"`
+	GitCommit             GitCommit `json:"gitCommit,omitempty,omitzero"`
 	// Legacy update preferences are read for compatibility with old snapshots.
 	GitUpdateMethod     string `json:"gitUpdateMethod,omitempty"`
 	GitUpdateAutoStash  bool   `json:"gitUpdateAutoStash,omitempty"`
