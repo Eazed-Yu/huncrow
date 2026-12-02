@@ -16,7 +16,7 @@ func TestBlocksHeadingsAndThematicBreaks(t *testing.T) {
 	if len(blocks) != 12 {
 		t.Fatalf("got %d blocks, want 12: %#v", len(blocks), blocks)
 	}
-	for index, slug := range []string{"你好-été", "你好-été-1", "foo-1", "foo", "foo-2", "section", "section-1"} {
+	for index, slug := range []string{"你好-été", "你好-été-1", "foo-1", "foo", "foo-2", "section", ""} {
 		block := blocks[index]
 		requireBlock(t, block, BlockHeading, index+1, index+1)
 		if block.Slug != slug || block.Level != index%6+1 {
@@ -42,6 +42,19 @@ func TestBlocksHeadingsAndThematicBreaks(t *testing.T) {
 	requireBlock(t, blocks[0], BlockHeading, 1, 2)
 	if blocks[0].Level != 1 || visibleBlockText(blocks[1].Inlines) != "literal#" {
 		t.Errorf("Setext level or literal trailing # is incorrect: %#v", blocks)
+	}
+}
+
+func TestBlocksEmptyHeadingSlugs(t *testing.T) {
+	blocks := Parse("#\n# [](target)\n# ` ` &nbsp;\n# section\n# !!!\n").Blocks
+	if len(blocks) != 5 {
+		t.Fatalf("got %d blocks, want 5", len(blocks))
+	}
+	for i, want := range []string{"", "", "", "section", "section-1"} {
+		requireBlock(t, blocks[i], BlockHeading, i+1, i+1)
+		if got := blocks[i].Slug; got != want {
+			t.Errorf("heading %d: got slug %q, want %q", i+1, got, want)
+		}
 	}
 }
 

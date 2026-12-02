@@ -28,6 +28,7 @@ func TestStateRoundTrip(t *testing.T) {
 		},
 		Active: [2]int{0, 1}, Split: true, SplitRatio: 0.375,
 		SidebarW: 250, SidebarOpen: true, PanelH: 145, PanelOpen: true,
+		StructureW: 310.5, StructureOpen: true,
 		PanelView: "terminal", View: "search",
 		Expanded: []string{"internal/session", "test"}, SearchQuery: "workspace",
 		GitUpdateMethod: "rebase", GitUpdateAutoStash: true, GitUpdateSkipDialog: true,

@@ -131,7 +131,9 @@ func (p *blockParser) addHeading(block Block, title string) {
 	block.Inlines = parseInlines(title)
 	var slug slugText
 	slug.addInlines(block.Inlines)
-	block.Slug = p.slugs.unique(slug.text.String())
+	if slug.visible {
+		block.Slug = p.slugs.unique(slug.text.String())
+	}
 	p.addBlock(block)
 }
 
@@ -159,6 +161,7 @@ func (slugs *headingSlugs) unique(base string) string {
 type slugText struct {
 	text      strings.Builder
 	separator bool
+	visible   bool
 }
 
 func (slug *slugText) addInlines(inlines []Inline) {
@@ -176,6 +179,7 @@ func (slug *slugText) addInlines(inlines []Inline) {
 
 func (slug *slugText) addText(s string) {
 	for _, r := range s {
+		slug.visible = slug.visible || !unicode.IsSpace(r)
 		switch {
 		case unicode.IsLetter(r) || unicode.IsNumber(r):
 			if slug.separator && slug.text.Len() > 0 {

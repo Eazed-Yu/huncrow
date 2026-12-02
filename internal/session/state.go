@@ -46,6 +46,10 @@ type State struct {
 	SplitRatio  float32  `json:"splitRatio"` // Zero uses the default of 0.5.
 	SidebarW    float32  `json:"sidebarW"`   // Zero uses the default width.
 	SidebarOpen bool     `json:"sidebarOpen"`
+
+	StructureW    float32 `json:"structureW"` // Zero uses the default width.
+	StructureOpen bool    `json:"structureOpen"`
+
 	PanelH      float32  `json:"panelH"`
 	PanelOpen   bool     `json:"panelOpen"`
 	PanelView   string   `json:"panelView"`

@@ -41,7 +41,7 @@ type Block struct {
 	Kind               BlockKind
 	StartLine, EndLine int
 	Level              int
-	Slug               string
+	Slug               string // Empty for headings with no visible text.
 	Inlines            []Inline
 	Lang, Code         string
 	Children           []Block
