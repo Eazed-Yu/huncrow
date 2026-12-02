@@ -102,7 +102,7 @@ func (r *Repo) discardFile(root *os.Root, name string) (fs.FileInfo, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() && info.Mode()&fs.ModeSymlink == 0 {
-		return nil, fmt.Errorf("gitx: discard path %q is neither a regular file nor a symbolic link", name)
+		return nil, fmt.Errorf("gitx: discard path %q is neither a regular file nor a symbolic link: %w", name, errNonLineFile)
 	}
 	if runtime.GOOS == "windows" {
 		// Windows can load the identity lazily. Capture it while the path still names this file.

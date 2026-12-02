@@ -41,16 +41,36 @@ func (r *Repo) Show(ctx context.Context, rev, name string) ([]byte, error) {
 }
 
 func showObject(output []byte, name string, index bool) (string, error) {
-	unmerged := false
+	entry, err := findFileObject(output, name, index)
+	if errors.Is(err, errUnmergedFile) {
+		return "", fmt.Errorf("%w: %w", err, fs.ErrNotExist)
+	}
+	if err == nil && entry.oid == "" {
+		err = missingBlob(name)
+	}
+	return entry.oid, err
+}
+
+type fileObject struct {
+	mode, oid string
+	directory bool
+}
+
+func findFileObject(output []byte, name string, index bool) (fileObject, error) {
+	var entry fileObject
 	for len(output) > 0 {
 		record, rest, terminated := bytes.Cut(output, []byte{0})
 		metadata, file, separated := bytes.Cut(record, []byte{'\t'})
 		fields := strings.Fields(string(metadata))
 		if !terminated || !separated || len(fields) != 3 {
-			return "", fmt.Errorf("gitx: invalid file record %q", record)
+			return fileObject{}, fmt.Errorf("gitx: invalid file record %q", record)
 		}
 		output = rest
 		if string(file) != name {
+			if fields[0] == "160000" && strings.HasPrefix(name, string(file)+"/") {
+				return fileObject{}, fmt.Errorf("gitx: %q is inside a submodule: %w", name, errNonLineFile)
+			}
+			entry.directory = entry.directory || strings.HasPrefix(string(file), name+"/")
 			continue
 		}
 		oid := fields[2]
@@ -59,23 +79,19 @@ func showObject(output []byte, name string, index bool) (string, error) {
 			case "0":
 				oid = fields[1]
 			case "1", "2", "3":
-				unmerged = true
-				continue
+				return fileObject{}, fmt.Errorf("%w: %q", errUnmergedFile, name)
 			default:
-				return "", fmt.Errorf("gitx: invalid stage in index record %q", record)
+				return fileObject{}, fmt.Errorf("gitx: invalid stage in index record %q", record)
 			}
 		} else if fields[1] != "blob" {
-			return "", fmt.Errorf("gitx: %q is a %s, expected a blob", name, fields[1])
+			return fileObject{}, fmt.Errorf("gitx: %q is a %s, expected a blob: %w", name, fields[1], errNonLineFile)
 		}
 		if !validObjectID(oid) {
-			return "", fmt.Errorf("gitx: invalid object ID in file record %q", record)
+			return fileObject{}, fmt.Errorf("gitx: invalid object ID in file record %q", record)
 		}
-		return oid, nil
+		entry.mode, entry.oid = fields[0], oid
 	}
-	if unmerged {
-		return "", fmt.Errorf("gitx: index path %q is unmerged: %w", name, fs.ErrNotExist)
-	}
-	return "", missingBlob(name)
+	return entry, nil
 }
 
 func missingBlob(name string) error {
