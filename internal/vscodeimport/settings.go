@@ -56,6 +56,9 @@ var settingMappings = [...]settingMapping{
 	{"git.path", "git.path", replaceSetting(func(s *settings.Settings) *string { return &s.GitPath }, gitPath)},
 	{"git.autofetch", "git.autofetch", replaceSetting(func(s *settings.Settings) *bool { return &s.GitAutoFetch }, gitAutoFetch)},
 	{"git.autofetchPeriod", "git.autofetchPeriod", replaceSetting(func(s *settings.Settings) *int { return &s.GitAutoFetchPeriod }, allowedInt(settings.MinGitAutoFetchPeriod, settings.MaxGitAutoFetchPeriod))},
+	{"git.repositoryScanMaxDepth", "git.repositoryScanMaxDepth", replaceSetting(func(s *settings.Settings) *int { return &s.GitRepositoryScanMaxDepth }, allowedInt(settings.MinGitRepositoryScanMaxDepth, settings.MaxGitRepositoryScanMaxDepth))},
+	{"git.detectSubmodules", "git.detectSubmodules", replaceSetting(func(s *settings.Settings) *bool { return &s.GitDetectSubmodules }, decodeSetting[bool])},
+	{"git.ignoredRepositories", "git.ignoredRepositories", replaceIgnoredRepositories},
 	{"git.alwaysSignOff", "git.signoff", replaceSetting(func(s *settings.Settings) *bool { return &s.GitSignoff }, decodeSetting[bool])},
 	{"terminal.integrated.fontSize", "terminal.fontSize", replaceSetting(func(s *settings.Settings) *float32 { return &s.TerminalFontSize }, fontSize)},
 }
@@ -264,4 +267,26 @@ func gitAutoFetch(raw json.RawMessage) (bool, bool) {
 	}
 	mode, ok := decodeSetting[string](raw)
 	return mode == "all", ok && mode == "all"
+}
+
+func replaceIgnoredRepositories(raw json.RawMessage, _ string) func(*settings.Settings) bool {
+	// Decode pointers so a null element cannot become an empty string.
+	entries, ok := decodeSetting[[]*string](raw)
+	if !ok {
+		return nil
+	}
+	repos := make([]string, len(entries))
+	for i, entry := range entries {
+		if entry == nil {
+			return nil
+		}
+		repos[i] = *entry
+	}
+	return func(s *settings.Settings) bool {
+		if slices.Equal(s.GitIgnoredRepositories, repos) {
+			return false
+		}
+		s.GitIgnoredRepositories = slices.Clone(repos)
+		return true
+	}
 }

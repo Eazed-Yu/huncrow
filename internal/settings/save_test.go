@@ -297,6 +297,8 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		"lsp.servers": func(s *Settings) {
 			s.LSPServers["go"] = LSPServer{InitializationOptions: []byte(`{`)}
 		},
+
+		"git.repositoryScanMaxDepth": func(s *Settings) { s.GitRepositoryScanMaxDepth = 9 },
 	}
 	for key, change := range tests {
 		t.Run(key, func(t *testing.T) {

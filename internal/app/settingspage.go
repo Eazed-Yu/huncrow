@@ -130,6 +130,9 @@ var settingTexts = map[string][2]func() string{
 	"git.path":                      {locales.SettingGitPath, locales.SettingGitPathHint},
 	"git.autofetch":                 {locales.SettingGitAutofetch, locales.SettingGitAutofetchHint},
 	"git.autofetchPeriod":           {locales.SettingGitAutofetchPeriod, locales.SettingGitAutofetchPeriodHint},
+	"git.repositoryScanMaxDepth":    {locales.SettingGitRepositoryScanMaxDepth, locales.SettingGitRepositoryScanMaxDepthHint},
+	"git.detectSubmodules":          {locales.SettingGitDetectSubmodules, locales.SettingGitDetectSubmodulesHint},
+	"git.ignoredRepositories":       {locales.SettingGitIgnoredRepositories, locales.SettingGitIgnoredRepositoriesHint},
 	"git.updateMethod":              {locales.SettingGitUpdateMethod, locales.SettingGitUpdateMethodHint},
 	"git.autoStash":                 {locales.SettingGitAutoStash, locales.SettingGitAutoStashHint},
 	"git.confirmForcePush":          {locales.SettingGitConfirmForcePush, locales.SettingGitConfirmForcePushHint},
@@ -812,6 +815,8 @@ func boolSetting(s *settings.Settings, key string) *bool {
 		return &s.GitAutoFetch
 	case "git.autoStash":
 		return &s.GitAutoStash
+	case "git.detectSubmodules":
+		return &s.GitDetectSubmodules
 	case "git.confirmForcePush":
 		return &s.GitConfirmForcePush
 	case "git.signoff":
@@ -864,6 +869,8 @@ func listSetting(s *settings.Settings, key string) *[]string {
 		return &s.FilesExclude
 	case "search.exclude":
 		return &s.SearchExclude
+	case "git.ignoredRepositories":
+		return &s.GitIgnoredRepositories
 	}
 	return nil
 }
@@ -880,6 +887,8 @@ func numberRange(key string) (lo, hi, step float64, ok bool) {
 		return 100, 60000, 100, true
 	case "git.autofetchPeriod":
 		return settings.MinGitAutoFetchPeriod, float64(settings.MaxGitAutoFetchPeriod), 1, true
+	case "git.repositoryScanMaxDepth":
+		return settings.MinGitRepositoryScanMaxDepth, settings.MaxGitRepositoryScanMaxDepth, 1, true
 	}
 	return 0, 0, 0, false
 }
@@ -898,6 +907,8 @@ func numberSetting(s *settings.Settings, key string) float64 {
 		return float64(s.FilesAutoSaveDelay)
 	case "git.autofetchPeriod":
 		return float64(s.GitAutoFetchPeriod)
+	case "git.repositoryScanMaxDepth":
+		return float64(s.GitRepositoryScanMaxDepth)
 	}
 	return 0
 }
@@ -916,6 +927,8 @@ func setNumberSetting(s *settings.Settings, key string, v float64) {
 		s.FilesAutoSaveDelay = int(v)
 	case "git.autofetchPeriod":
 		s.GitAutoFetchPeriod = int(v)
+	case "git.repositoryScanMaxDepth":
+		s.GitRepositoryScanMaxDepth = int(v)
 	}
 }
 

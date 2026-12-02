@@ -21,6 +21,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 		`files.insertFinalNewline=false`, `files.autoSave="off"`, `files.autoSaveDelay=1000`,
 		`files.exclude=[".git",".DS_Store","Thumbs.db"]`, `search.exclude=["**/node_modules","**/dist","**/build"]`,
 		`search.useIgnoreFiles=true`, `git.path=""`, `git.autofetch=false`, `git.autofetchPeriod=180`,
+		`git.repositoryScanMaxDepth=1`, `git.detectSubmodules=true`, `git.ignoredRepositories=[]`,
 		`git.updateMethod="merge"`, `git.autoStash=true`, `git.confirmForcePush=true`, `git.signoff=false`,
 		`git.commitSign=false`, `git.blameInline=true`, `git.hostingKind={}`, `terminal.shell=""`,
 		`terminal.fontSize=13`, `terminal.env={}`, `lsp.servers={}`, `lsp.enabled=true`,
@@ -61,6 +62,9 @@ func TestDefaultsAndKeys(t *testing.T) {
 	}
 	if settings.WorkbenchKeymap != "vscode" {
 		t.Fatalf("default workbench keymap = %q, want vscode", settings.WorkbenchKeymap)
+	}
+	if settings.GitIgnoredRepositories == nil || len(settings.GitIgnoredRepositories) != 0 {
+		t.Fatalf("default ignored repositories = %#v, want empty slice", settings.GitIgnoredRepositories)
 	}
 	settings.FilesExclude[0] = "mutated"
 	settings.SearchExclude[0] = "mutated"

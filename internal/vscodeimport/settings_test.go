@@ -119,6 +119,9 @@ func TestMapSettingsModes(t *testing.T) {
 		{"files.autoSave", `"onFocusChange"`, autoSave, "onFocusChange"},
 		{"git.autofetch", `false`, func(s settings.Settings) any { return s.GitAutoFetch }, false},
 		{"git.autofetch", `true`, func(s settings.Settings) any { return s.GitAutoFetch }, true},
+		{"git.repositoryScanMaxDepth", `-1`, func(s settings.Settings) any { return s.GitRepositoryScanMaxDepth }, -1},
+		{"git.repositoryScanMaxDepth", `8`, func(s settings.Settings) any { return s.GitRepositoryScanMaxDepth }, 8},
+		{"git.detectSubmodules", `true`, func(s settings.Settings) any { return s.GitDetectSubmodules }, true},
 		{"git.path", `"/git"`, func(s settings.Settings) any { return s.GitPath }, "/git"},
 		{"editor.wordWrapColumn", `0`, func(s settings.Settings) any { return s.EditorWordWrapColumn }, 0},
 	} {
@@ -174,6 +177,17 @@ func TestMapSettingsInvalid(t *testing.T) {
 		{"git.autofetchPeriod", `60.5`},
 		{"git.autofetchPeriod", `"60"`},
 		{"git.autofetchPeriod", strconv.FormatInt(int64(settings.MaxGitAutoFetchPeriod)+1, 10)},
+		{"git.repositoryScanMaxDepth", `-2`},
+		{"git.repositoryScanMaxDepth", `9`},
+		{"git.repositoryScanMaxDepth", `1.5`},
+		{"git.repositoryScanMaxDepth", `"1"`},
+		{"git.repositoryScanMaxDepth", `null`},
+		{"git.detectSubmodules", `"true"`},
+		{"git.detectSubmodules", `null`},
+		{"git.ignoredRepositories", `null`},
+		{"git.ignoredRepositories", `{}`},
+		{"git.ignoredRepositories", `["a", 1]`},
+		{"git.ignoredRepositories", `["a", null]`},
 		{"git.alwaysSignOff", `"true"`},
 		{"git.alwaysSignOff", `null`},
 		{"terminal.integrated.env.osx", `{"TEST":"mac"}`},
@@ -190,6 +204,22 @@ func TestMapSettingsInvalid(t *testing.T) {
 				t.Errorf("mapped %s: %s", tc.key, tc.raw)
 			}
 		})
+	}
+}
+
+func TestMapSettingsEmptyIgnoredRepositories(t *testing.T) {
+	raw := decodeImportSettings(t, `{"git.ignoredRepositories": []}`)
+	mapped := mapSettings(raw, "linux")
+	if len(mapped) != 1 {
+		t.Fatalf("mapped %d values, want 1", len(mapped))
+	}
+	current := settings.Defaults()
+	current.GitIgnoredRepositories = []string{"old"}
+	if !mapped[0].apply(&current) || !reflect.DeepEqual(current.GitIgnoredRepositories, []string{}) {
+		t.Fatalf("ignored repositories = %#v, want empty slice", current.GitIgnoredRepositories)
+	}
+	if mapped[0].apply(&current) {
+		t.Error("repeated import reported a change")
 	}
 }
 

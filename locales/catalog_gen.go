@@ -4774,6 +4774,100 @@ func (msgs Messages) SettingGitAutofetchPeriodHint() string {
 	return Catalog.Format(msgs.locale, "settingGitAutofetchPeriodHint", nil)
 }
 
+// SettingGitRepositoryScanMaxDepth says "Repository Scan Depth"
+// in the language the app shows.
+//
+// The name of the setting for how deep to scan the folder for Git
+// repositories.
+func SettingGitRepositoryScanMaxDepth() string {
+	return In(i18n.Locale()).SettingGitRepositoryScanMaxDepth()
+}
+
+// SettingGitRepositoryScanMaxDepth says "Repository Scan Depth"
+// in the language of msgs.
+//
+// The name of the setting for how deep to scan the folder for Git
+// repositories.
+func (msgs Messages) SettingGitRepositoryScanMaxDepth() string {
+	return Catalog.Format(msgs.locale, "settingGitRepositoryScanMaxDepth", nil)
+}
+
+// SettingGitRepositoryScanMaxDepthHint says "How many folder levels below the open folder are searched for Git repositories. 0 uses only the repository containing…"
+// in the language the app shows.
+//
+// Explains the repository scan depth setting and its special values.
+func SettingGitRepositoryScanMaxDepthHint() string {
+	return In(i18n.Locale()).SettingGitRepositoryScanMaxDepthHint()
+}
+
+// SettingGitRepositoryScanMaxDepthHint says "How many folder levels below the open folder are searched for Git repositories. 0 uses only the repository containing…"
+// in the language of msgs.
+//
+// Explains the repository scan depth setting and its special values.
+func (msgs Messages) SettingGitRepositoryScanMaxDepthHint() string {
+	return Catalog.Format(msgs.locale, "settingGitRepositoryScanMaxDepthHint", nil)
+}
+
+// SettingGitDetectSubmodules says "Detect Submodules"
+// in the language the app shows.
+//
+// The name of the setting that finds Git submodules as repositories.
+func SettingGitDetectSubmodules() string { return In(i18n.Locale()).SettingGitDetectSubmodules() }
+
+// SettingGitDetectSubmodules says "Detect Submodules"
+// in the language of msgs.
+//
+// The name of the setting that finds Git submodules as repositories.
+func (msgs Messages) SettingGitDetectSubmodules() string {
+	return Catalog.Format(msgs.locale, "settingGitDetectSubmodules", nil)
+}
+
+// SettingGitDetectSubmodulesHint says "Lists the submodules registered in .gitmodules as repositories you can switch to."
+// in the language the app shows.
+//
+// Explains the detect submodules setting.
+func SettingGitDetectSubmodulesHint() string {
+	return In(i18n.Locale()).SettingGitDetectSubmodulesHint()
+}
+
+// SettingGitDetectSubmodulesHint says "Lists the submodules registered in .gitmodules as repositories you can switch to."
+// in the language of msgs.
+//
+// Explains the detect submodules setting.
+func (msgs Messages) SettingGitDetectSubmodulesHint() string {
+	return Catalog.Format(msgs.locale, "settingGitDetectSubmodulesHint", nil)
+}
+
+// SettingGitIgnoredRepositories says "Ignored Repositories"
+// in the language the app shows.
+//
+// The name of the setting listing repositories never opened.
+func SettingGitIgnoredRepositories() string { return In(i18n.Locale()).SettingGitIgnoredRepositories() }
+
+// SettingGitIgnoredRepositories says "Ignored Repositories"
+// in the language of msgs.
+//
+// The name of the setting listing repositories never opened.
+func (msgs Messages) SettingGitIgnoredRepositories() string {
+	return Catalog.Format(msgs.locale, "settingGitIgnoredRepositories", nil)
+}
+
+// SettingGitIgnoredRepositoriesHint says "Repositories that are never listed or opened. Use paths relative to the open folder, or absolute paths."
+// in the language the app shows.
+//
+// Explains the ignored repositories setting and the accepted path forms.
+func SettingGitIgnoredRepositoriesHint() string {
+	return In(i18n.Locale()).SettingGitIgnoredRepositoriesHint()
+}
+
+// SettingGitIgnoredRepositoriesHint says "Repositories that are never listed or opened. Use paths relative to the open folder, or absolute paths."
+// in the language of msgs.
+//
+// Explains the ignored repositories setting and the accepted path forms.
+func (msgs Messages) SettingGitIgnoredRepositoriesHint() string {
+	return Catalog.Format(msgs.locale, "settingGitIgnoredRepositoriesHint", nil)
+}
+
 // SettingGitUpdateMethod says "Update Method"
 // in the language the app shows.
 //

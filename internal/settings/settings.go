@@ -27,6 +27,10 @@ const (
 	MinGitAutoFetchPeriod = 60
 	// MaxGitAutoFetchPeriod is the largest period in seconds that fits both an int and a time.Duration.
 	MaxGitAutoFetchPeriod = int(min(math.MaxInt, math.MaxInt64/int64(time.Second)))
+	// MinGitRepositoryScanMaxDepth represents unlimited directory depth.
+	MinGitRepositoryScanMaxDepth = -1
+	// MaxGitRepositoryScanMaxDepth is the largest bounded directory depth.
+	MaxGitRepositoryScanMaxDepth = 8
 )
 
 // Settings is a mutable snapshot for use by one goroutine unless callers synchronize shared access.
@@ -79,6 +83,10 @@ type Settings struct {
 	LSPEnabled             bool
 	UpdateAutoCheck        bool
 	UpdateCheckInterval    string
+
+	GitRepositoryScanMaxDepth int
+	GitDetectSubmodules       bool
+	GitIgnoredRepositories    []string
 }
 
 // Defaults returns a fresh snapshot with the application's default settings.
@@ -121,6 +129,10 @@ func Defaults() Settings {
 		LSPEnabled:             true,
 		UpdateAutoCheck:        true,
 		UpdateCheckInterval:    defaultUpdateCheckInterval,
+
+		GitRepositoryScanMaxDepth: 1,
+		GitDetectSubmodules:       true,
+		GitIgnoredRepositories:    []string{},
 	}
 }
 

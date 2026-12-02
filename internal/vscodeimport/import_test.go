@@ -76,6 +76,7 @@ func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 		"workbench.theme": "dark",
 		"workbench.keymap": "jetbrains",
 		"files.exclude": [".user"], // keep pattern comment
+		"git.ignoredRepositories": ["previous/repo"],
 		"git.signoff": true,
 		"other.extension.key": { "a": true }, // keep unknown comment
 	}`)
@@ -88,6 +89,9 @@ func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 		"files.exclude": { "**/tmp": true, ".user": true },
 		"search.useIgnoreFiles": false,
 		"git.autofetchPeriod": 90,
+		"git.repositoryScanMaxDepth": -1,
+		"git.detectSubmodules": false,
+		"git.ignoredRepositories": ["../nested/repo", "/local repo", "../nested/repo", ""],
 		"git.alwaysSignOff": false,
 		"workbench.colorTheme": "Quiet Light",
 		"workbench.locale": "en",
@@ -97,7 +101,10 @@ func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 	parts := Parts{Settings: true, Theme: true}
 	dst := Targets{SettingsPath: path}
 	got := Import(t.Context(), src, parts, dst, "linux")
-	wantKeys := []string{"editor.diffOverview", "editor.fontSize", "editor.minimap", "editor.mouseWheelZoom", "files.exclude", "git.autofetchPeriod", "git.signoff", "search.useIgnoreFiles", "workbench.colorTheme"}
+	wantKeys := []string{
+		"editor.diffOverview", "editor.fontSize", "editor.minimap", "editor.mouseWheelZoom", "files.exclude", "git.autofetchPeriod",
+		"git.detectSubmodules", "git.ignoredRepositories", "git.repositoryScanMaxDepth", "git.signoff", "search.useIgnoreFiles", "workbench.colorTheme",
+	}
 	if len(got.Errors) != 0 || got.ThemeID != "quiet-light" || !slices.Equal(got.SettingsKeys, wantKeys) {
 		t.Fatalf("Import = %+v, want %v and quiet-light", got, wantKeys)
 	}
@@ -106,6 +113,10 @@ func TestImportSettingsAndBuiltinTheme(t *testing.T) {
 		s.GitAutoFetchPeriod != 90 || s.GitSignoff || s.Locale != "zh-Hans" || s.Theme != settings.ThemeDark ||
 		!slices.Equal(s.FilesExclude, []string{".user", "**/tmp"}) {
 		t.Errorf("imported settings = %+v", s)
+	}
+	if s.GitRepositoryScanMaxDepth != -1 || s.GitDetectSubmodules ||
+		!slices.Equal(s.GitIgnoredRepositories, []string{"../nested/repo", "/local repo", "../nested/repo", ""}) {
+		t.Errorf("imported repository settings = %+v", s)
 	}
 	data := readImportFile(t, path)
 	for _, want := range []string{"// keep font comment", "// keep pattern comment",

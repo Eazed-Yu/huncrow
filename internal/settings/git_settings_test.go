@@ -17,12 +17,26 @@ func TestLoadGitAutoFetchPeriodBounds(t *testing.T) {
 	}
 }
 
+func TestLoadGitRepositoryScanMaxDepthBounds(t *testing.T) {
+	for _, depth := range []int{-1, 0, 8} {
+		t.Run(strconv.Itoa(depth), func(t *testing.T) {
+			path := writeSettings(t, fmt.Sprintf(`{"git.repositoryScanMaxDepth": %d}`, depth))
+			want := Defaults()
+			want.GitRepositoryScanMaxDepth = depth
+			assertLoadedSettings(t, path, want, nil)
+		})
+	}
+}
+
 func TestLoadInvalidGitSettings(t *testing.T) {
 	for _, tc := range []struct {
 		key, valid string
 		invalid    []string
 	}{
 		{"git.autofetchPeriod", `60`, []string{`59`, `60.5`, `"180"`, `null`, strconv.FormatInt(int64(MaxGitAutoFetchPeriod)+1, 10)}},
+		{"git.repositoryScanMaxDepth", `0`, []string{`-2`, `9`, `1.5`, `"1"`, `null`}},
+		{"git.detectSubmodules", `false`, []string{`"false"`, `null`}},
+		{"git.ignoredRepositories", `["repo"]`, []string{`{}`, `null`, `["repo", null]`, `["repo", 1]`}},
 		{"git.updateMethod", `"rebase"`, []string{`"ff-only"`, `true`, `null`}},
 		{"git.autoStash", `false`, []string{`"false"`}},
 		{"git.confirmForcePush", `false`, []string{`"false"`}},
@@ -59,6 +73,9 @@ func TestSaveGitSettingsRoundTrip(t *testing.T) {
 	assertLoadedSettings(t, path, current, []string{"future.option"})
 
 	current.GitAutoFetchPeriod = 600
+	current.GitRepositoryScanMaxDepth = -1
+	current.GitDetectSubmodules = false
+	current.GitIgnoredRepositories = []string{"nested/repo", "/path/repo", "nested/repo"}
 	current.GitUpdateMethod = "ffOnly"
 	current.GitAutoStash = false
 	current.GitConfirmForcePush = false
@@ -85,6 +102,9 @@ func TestSaveGitSettingsRoundTrip(t *testing.T) {
   },
   "future.option" : [1, 2,], // keep unrelated comment
   "git.autofetchPeriod": 600,
+  "git.repositoryScanMaxDepth": -1,
+  "git.detectSubmodules": false,
+  "git.ignoredRepositories": ["nested/repo","/path/repo","nested/repo"],
   "git.updateMethod": "ffOnly",
   "git.autoStash": false,
   "git.confirmForcePush": false,

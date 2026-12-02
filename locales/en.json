@@ -1568,6 +1568,30 @@
   "@settingGitAutofetchPeriodHint": {
     "description": "Explains the units and availability of the Git auto fetch interval preference."
   },
+  "settingGitRepositoryScanMaxDepth": "Repository Scan Depth",
+  "@settingGitRepositoryScanMaxDepth": {
+    "description": "The name of the setting for how deep to scan the folder for Git repositories."
+  },
+  "settingGitRepositoryScanMaxDepthHint": "How many folder levels below the open folder are searched for Git repositories. 0 uses only the repository containing the folder; -1 searches without limit.",
+  "@settingGitRepositoryScanMaxDepthHint": {
+    "description": "Explains the repository scan depth setting and its special values."
+  },
+  "settingGitDetectSubmodules": "Detect Submodules",
+  "@settingGitDetectSubmodules": {
+    "description": "The name of the setting that finds Git submodules as repositories."
+  },
+  "settingGitDetectSubmodulesHint": "Lists the submodules registered in .gitmodules as repositories you can switch to.",
+  "@settingGitDetectSubmodulesHint": {
+    "description": "Explains the detect submodules setting."
+  },
+  "settingGitIgnoredRepositories": "Ignored Repositories",
+  "@settingGitIgnoredRepositories": {
+    "description": "The name of the setting listing repositories never opened."
+  },
+  "settingGitIgnoredRepositoriesHint": "Repositories that are never listed or opened. Use paths relative to the open folder, or absolute paths.",
+  "@settingGitIgnoredRepositoriesHint": {
+    "description": "Explains the ignored repositories setting and the accepted path forms."
+  },
   "settingGitUpdateMethod": "Update Method",
   "@settingGitUpdateMethod": {
     "description": "The name of the Git branch update method setting."
