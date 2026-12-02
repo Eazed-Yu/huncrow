@@ -1503,5 +1503,21 @@
   "gitCreatePullOnProvider": "在 {provider} 上新建拉取请求",
   "gitCreateMergeOnProvider": "在 {provider} 上新建合并请求",
   "editorMinimapLabel": "缩略图",
-  "diffOverviewLabel": "变更概览"
+  "diffOverviewLabel": "变更概览",
+  "gitSwitchRepo": "切换仓库",
+  "gitSwitchRepoEllipsis": "切换仓库…",
+  "gitRepoFilterPlaceholder": "过滤仓库…",
+  "gitRepoNoMatch": "没有匹配的仓库",
+  "gitRepoBranchLabel": "{repo} · {branch}",
+  "gitRepoUninitialized": "未初始化",
+  "gitRepoSubmoduleInitFirst": "请先初始化子模块",
+  "gitRepoExternalMetadataTip": "Git 目录位于工作区之外",
+  "gitRepoConsentTitle": "打开 Git 目录位于工作区之外的仓库？",
+  "gitRepoConsentHint": "此仓库的 Git 目录位于工作区之外。请仅在信任该位置时打开。",
+  "gitRepoConsentConfirm": "打开仓库",
+  "gitRepoTruncatedHint": "仅显示前 {count} 个仓库，可在设置中调整扫描深度或忽略仓库",
+  "gitReposHint": "此文件夹包含 {count} 个仓库",
+  "gitReposHintSwitch": "切换",
+  "gitReposHintDismiss": "不再提示",
+  "outputGitRepoSwitched": "已切换到仓库 {name}"
 }

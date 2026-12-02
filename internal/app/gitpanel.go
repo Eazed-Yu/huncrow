@@ -102,17 +102,37 @@ func (w *Workbench) gitView(c *ui.Context, p *theme.Palette) {
 		})
 		return
 	case g.failure == gitBroken:
+		if g.hasMultipleRepos() {
+			ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+				w.gitRepoRow(c, p)
+				gitNotice(c, p, icons.Warning, locales.GitReadFailed(), g.failMsg, nil)
+			})
+			return
+		}
 		gitNotice(c, p, icons.Warning, locales.GitReadFailed(), g.failMsg, nil)
 		return
 	case g.repo == nil || !g.loaded:
-		if g.readErr != "" {
-			gitNotice(c, p, icons.Warning, locales.GitReadFailed(), g.readErr, nil)
+		notice := func() {
+			if g.readErr != "" {
+				gitNotice(c, p, icons.Warning, locales.GitReadFailed(), g.readErr, nil)
+				return
+			}
+			gitNotice(c, p, icons.Git, locales.GitLoading(), "", nil)
+		}
+		if g.hasMultipleRepos() {
+			ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+				w.gitReposHintBar(c, p)
+				w.gitRepoRow(c, p)
+				notice()
+			})
 			return
 		}
-		gitNotice(c, p, icons.Git, locales.GitLoading(), "", nil)
+		notice()
 		return
 	}
 	ui.Column(c).Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+		w.gitReposHintBar(c, p)
+		w.gitRepoRow(c, p)
 		w.branchCard(c, p)
 		w.gitOperationStrip(c, p, true)
 		w.gitSummary(c, p)

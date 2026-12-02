@@ -268,6 +268,7 @@ func (w *Workbench) closeWorkspace() {
 	w.stopLSP()
 	w.stopIndex()
 	w.dropResults()
+	w.stopRepoDiscovery()
 	w.closeRepo()
 	w.git.failure, w.git.failMsg = gitOK, ""
 	if w.wsStop != nil {

@@ -57,6 +57,7 @@ func (w *Workbench) hasModalOrOverlay() bool {
 		w.menu.id != "" ||
 		w.gitGutter != nil ||
 		w.branches.open ||
+		w.repoPicker.open ||
 		w.projects.open ||
 		w.lsp.defPicker.open
 }

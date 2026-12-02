@@ -145,25 +145,27 @@ func (w *Workbench) sessionState() session.State {
 		splitRatio = clampSplitRatio(w.splitRatio)
 	}
 	return session.State{
-		Version:             sessionStateVersion,
-		Root:                root,
-		Tabs:                tabs,
-		Active:              active,
-		Split:               w.splitOpen,
-		SplitRatio:          splitRatio,
-		SidebarW:            w.leftWidth,
-		SidebarOpen:         w.leftOpen,
-		PanelH:              w.bottomHeight,
-		PanelOpen:           w.bottomOpen,
-		PanelView:           panelViewName(w.section),
-		View:                viewName(w.view),
-		Expanded:            expanded,
-		SearchQuery:         w.search.query,
-		GitChangesTree:      w.git.changesTree,
-		GitLog:              cloneGitLogState(w.git.log.state),
-		GitBlame:            w.git.blame,
-		GitCommit:           w.git.commitOptions,
-		GitUpdateSkipDialog: w.git.skipUpdateDialog,
+		Version:               sessionStateVersion,
+		Root:                  root,
+		Tabs:                  tabs,
+		Active:                active,
+		Split:                 w.splitOpen,
+		SplitRatio:            splitRatio,
+		SidebarW:              w.leftWidth,
+		SidebarOpen:           w.leftOpen,
+		PanelH:                w.bottomHeight,
+		PanelOpen:             w.bottomOpen,
+		PanelView:             panelViewName(w.section),
+		View:                  viewName(w.view),
+		Expanded:              expanded,
+		SearchQuery:           w.search.query,
+		GitChangesTree:        w.git.changesTree,
+		GitRepo:               w.git.savedRepo,
+		GitReposHintDismissed: w.git.reposHintDismissed,
+		GitLog:                cloneGitLogState(w.git.log.state),
+		GitBlame:              w.git.blame,
+		GitCommit:             w.git.commitOptions,
+		GitUpdateSkipDialog:   w.git.skipUpdateDialog,
 	}
 }
 
@@ -181,6 +183,8 @@ func sessionEqual(a, b session.State) bool {
 		a.View == b.View &&
 		a.SearchQuery == b.SearchQuery &&
 		a.GitChangesTree == b.GitChangesTree &&
+		a.GitRepo == b.GitRepo &&
+		a.GitReposHintDismissed == b.GitReposHintDismissed &&
 		gitLogStatesEqual(a.GitLog, b.GitLog) &&
 		a.GitBlame == b.GitBlame &&
 		a.GitCommit == b.GitCommit &&
@@ -271,6 +275,8 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 	w.git.changesCollapsed = nil
 	w.git.changesTree = st.GitChangesTree
+	w.git.savedRepo = st.GitRepo
+	w.git.reposHintDismissed = st.GitReposHintDismissed
 	w.git.log.state = cloneGitLogState(st.GitLog)
 	w.git.blame = st.GitBlame
 	w.git.commitOptions = st.GitCommit
@@ -487,6 +493,8 @@ func (w *Workbench) finishCloseFolder() {
 	w.recent = nil
 	w.git.msg = ""
 	w.git.commitEditor = commitEditorState{}
+	w.git.savedRepo = ""
+	w.git.reposHintDismissed = false
 	w.search.query = ""
 	w.bottomMax = false
 	w.splitOpen = false
@@ -520,6 +528,7 @@ func (w *Workbench) noteFolderClosed() {
 func (w *Workbench) toggleProjects() {
 	w.projects.open = !w.projects.open
 	if w.projects.open {
+		w.repoPicker.open = false
 		w.projects.selected = 0
 		w.loadRecent(false)
 	}

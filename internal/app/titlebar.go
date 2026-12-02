@@ -46,7 +46,7 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		if g := &w.git; g.repo != nil && g.loaded || w.branches.open {
 			ui.Text(c, locales.TitlePathSeparator()).TextColor(p.Text3).Margin(0, theme.Space1)
 			branch := switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
-				name := branchDisplayLabel(g.status)
+				name := w.repoBranchEntryLabel(branchDisplayLabel(g.status))
 				if name == "" {
 					name = locales.TitleSwitchBranch()
 				}

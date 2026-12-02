@@ -247,6 +247,10 @@ func (w *Workbench) settingsChanged(old, s settings.Settings) {
 	}
 	if s.GitPath != old.GitPath {
 		w.detectGit()
+	} else if s.GitRepositoryScanMaxDepth != old.GitRepositoryScanMaxDepth ||
+		s.GitDetectSubmodules != old.GitDetectSubmodules ||
+		!slices.Equal(s.GitIgnoredRepositories, old.GitIgnoredRepositories) {
+		w.scheduleDiscoverRepos()
 	}
 	if s.UpdateAutoCheck != old.UpdateAutoCheck && w.opts.Updates != nil {
 		w.opts.Updates.SetAutomaticChecks(s.UpdateAutoCheck)

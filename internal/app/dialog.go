@@ -281,9 +281,10 @@ func (w *Workbench) confirmDialog(c *ui.Context, p *theme.Palette) {
 type askRequest struct {
 	title, body string
 	// confirm names the action's button, danger colors it as
-	// destructive; Cancel has the focus.
+	// destructive, normal keeps it unaccented; Cancel has the focus.
 	confirm string
 	danger  bool
+	normal  bool
 	do      func()
 	open    bool
 }
@@ -314,8 +315,11 @@ func (w *Workbench) askDialog(c *ui.Context, p *theme.Palette) {
 				textButton(c.Key("ask-cancel"), p, locales.ActionCancel(), buttonNormal).AutoFocus().
 					OnClick(func() { w.ask = nil })
 				kind := buttonPrimary
-				if req.danger {
+				switch {
+				case req.danger:
 					kind = buttonDanger
+				case req.normal:
+					kind = buttonNormal
 				}
 				textButton(c.Key("ask-confirm"), p, req.confirm, kind).OnClick(func() {
 					w.ask = nil

@@ -1,0 +1,775 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/Licoy/huncrow/internal/fsutil"
+	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/icons"
+	"github.com/Licoy/huncrow/internal/session"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+const (
+	actionGitSwitchRepo       = "git.switchRepo"
+	gitDiscoverDebounce       = 250 * time.Millisecond
+	repoPickerFilterThreshold = 8
+	repoPickerMaxIndentDepth  = 4
+)
+
+type gitRepoPicker struct {
+	open         bool
+	anchorToRow  bool
+	text, built  string
+	sel          int
+	input        ui.Handle
+	anchorHandle ui.Handle
+	list         ui.ListState
+}
+
+type repoPickerItem struct {
+	repo   gitx.DiscoveredRepo
+	depth  int
+	nameHL []int
+	relHL  []int
+}
+
+// repoDisplayName returns the short display name of a discovered repository.
+func repoDisplayName(r gitx.DiscoveredRepo) string {
+	if r.Root != "" {
+		return filepath.Base(r.Root)
+	}
+	if r.Name != "" {
+		return r.Name
+	}
+	return r.Rel
+}
+
+func repoRelLabel(r gitx.DiscoveredRepo) string {
+	if r.Kind == gitx.RepoEnclosing || r.Rel == "" || r.Rel == "." || r.Rel == repoDisplayName(r) {
+		return ""
+	}
+	return r.Rel
+}
+
+func repoIcon(r gitx.DiscoveredRepo) *ui.SVG {
+	if r.Kind == gitx.RepoSubmodule {
+		return icons.Submodule
+	}
+	return icons.Repo
+}
+
+func (g *gitState) hasMultipleRepos() bool {
+	return len(g.discovery.Repos) >= 2
+}
+
+func (g *gitState) activeRepoName() string {
+	if g.hasActiveRepo {
+		return repoDisplayName(g.activeRepo)
+	}
+	if g.real != "" {
+		return filepath.Base(g.real)
+	}
+	return ""
+}
+
+func (g *gitState) isCurrentRepo(r gitx.DiscoveredRepo) bool {
+	if !g.hasActiveRepo {
+		return false
+	}
+	return r.Rel == g.activeRepo.Rel && fsutil.EqualPath(r.Root, g.activeRepo.Root)
+}
+
+func (g *gitState) showReposHint() bool {
+	return !g.reposHintDismissed &&
+		g.hasActiveRepo &&
+		g.activeRepo.Kind == gitx.RepoEnclosing &&
+		len(g.discovery.Repos) >= 2
+}
+
+func canAutoOpenRepo(r gitx.DiscoveredRepo) bool {
+	return r.Initialized && !r.NeedsConsent
+}
+
+// selectDiscoveredRepo chooses the active repository according to priority:
+//  1. Saved session GitRepo (Rel), if initialized and requiring no consent;
+//  2. Enclosing repository;
+//  3. First initialized repository requiring no consent;
+//  4. None available.
+func selectDiscoveredRepo(repos []gitx.DiscoveredRepo, savedRel string) (gitx.DiscoveredRepo, bool) {
+	if savedRel != "" {
+		for _, r := range repos {
+			if r.Rel == savedRel && canAutoOpenRepo(r) {
+				return r, true
+			}
+		}
+	}
+	for _, r := range repos {
+		if r.Kind == gitx.RepoEnclosing && canAutoOpenRepo(r) {
+			return r, true
+		}
+	}
+	for _, r := range repos {
+		if canAutoOpenRepo(r) {
+			return r, true
+		}
+	}
+	return gitx.DiscoveredRepo{}, false
+}
+
+// keepCurrentRepo reports whether current is still present and unchanged in
+// repos after re-discovery.
+func keepCurrentRepo(repos []gitx.DiscoveredRepo, current gitx.DiscoveredRepo, hasCurrent bool) (gitx.DiscoveredRepo, bool) {
+	if !hasCurrent {
+		return gitx.DiscoveredRepo{}, false
+	}
+	for _, r := range repos {
+		if !r.Initialized {
+			continue
+		}
+		if r.Rel == current.Rel && fsutil.EqualPath(r.Root, current.Root) && r.Identity == current.Identity {
+			return r, true
+		}
+	}
+	return gitx.DiscoveredRepo{}, false
+}
+
+func findParentRepo(repos []gitx.DiscoveredRepo, child gitx.DiscoveredRepo) (gitx.DiscoveredRepo, bool) {
+	if child.Parent == "" {
+		return gitx.DiscoveredRepo{}, false
+	}
+	for _, r := range repos {
+		if fsutil.EqualPath(r.Root, child.Parent) {
+			return r, true
+		}
+	}
+	return gitx.DiscoveredRepo{}, false
+}
+
+// resetRepoGitLogFilters clears repository-specific Git log filters (branches,
+// refs, HEAD scope, and paths) while keeping author, text, date, and layout
+// settings intact.
+func resetRepoGitLogFilters(st *session.GitLog) {
+	st.Refs = nil
+	st.Head = false
+	st.Paths = nil
+	st.Follow = false
+}
+
+// discoverRepos scans the trusted workspace for Git repositories in the
+// background using the current settings, discarding stale results via
+// discoverGen.
+func (w *Workbench) discoverRepos() {
+	g := &w.git
+	if g.discoverTimer != nil {
+		g.discoverTimer.Stop()
+		g.discoverTimer = nil
+	}
+	if g.discoverCancel != nil {
+		g.discoverCancel()
+		g.discoverCancel = nil
+	}
+	if w.ws == nil || w.trust.ctx == nil || !w.gitReady {
+		return
+	}
+	if err := w.gitEnv.err; err != nil {
+		w.closeRepo()
+		g.discovery = gitx.Discovery{}
+		g.discovering = false
+		g.failure, g.failMsg = failureOf(err), gitMessage(err)
+		if g.failure == gitTooOld {
+			g.failMsg = w.gitEnv.bin.Version
+		}
+		return
+	}
+	g.discoverGen++
+	gen := g.discoverGen
+	ctx, cancel := context.WithCancel(w.trust.ctx)
+	g.discoverCancel = cancel
+	g.discovering = true
+
+	bin, id, check := w.gitEnv.bin, w.trust.id, w.trustGuard()
+	opts := gitx.DiscoverOptions{
+		MaxDepth:   w.set.GitRepositoryScanMaxDepth,
+		Submodules: w.set.GitDetectSubmodules,
+		Ignored:    slices.Clone(w.set.GitIgnoredRepositories),
+	}
+	go func() {
+		var disc gitx.Discovery
+		err := check()
+		if err == nil {
+			disc, err = bin.DiscoverRepositories(ctx, id, opts)
+		}
+		// The result is judged by gen alone: ctx is canceled by a newer discovery,
+		// which advances gen, or by trust ending, which clears w.trust.
+		w.updateLive(func() {
+			defer cancel()
+			if gen != w.git.discoverGen || w.trust.ctx == nil || w.trust.ctx.Err() != nil {
+				return
+			}
+			w.git.discovering = false
+			w.git.discoverCancel = nil
+			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					return
+				}
+				w.logf(outputGit, true, locales.OutputGitCommandFailed("discover", gitMessage(err)))
+				if w.git.repo == nil && !w.git.opening {
+					w.git.failure, w.git.failMsg = failureOf(err), gitMessage(err)
+				}
+				return
+			}
+			w.applyDiscovery(disc)
+		})
+	}()
+}
+
+// scheduleDiscoverRepos debounces a repository re-discovery triggered by
+// workspace file changes or settings edits.
+func (w *Workbench) scheduleDiscoverRepos() {
+	if w.ws == nil || w.trust.ctx == nil || !w.gitReady || w.shutDown {
+		return
+	}
+	g := &w.git
+	if g.discoverTimer != nil {
+		g.discoverTimer.Stop()
+	}
+	g.discoverGen++
+	gen := g.discoverGen
+	g.discoverTimer = time.AfterFunc(gitDiscoverDebounce, func() {
+		w.updateLive(func() {
+			if gen == w.git.discoverGen {
+				w.git.discoverTimer = nil
+				w.discoverRepos()
+			}
+		})
+	})
+}
+
+// stopRepoDiscovery cancels pending discovery work and clears discovered
+// repositories when the workspace closes or trust is revoked.
+func (w *Workbench) stopRepoDiscovery() {
+	g := &w.git
+	g.discoverGen++
+	if g.discoverTimer != nil {
+		g.discoverTimer.Stop()
+		g.discoverTimer = nil
+	}
+	if g.discoverCancel != nil {
+		g.discoverCancel()
+		g.discoverCancel = nil
+	}
+	g.discovery = gitx.Discovery{}
+	g.discovering = false
+	g.activeRepo, g.hasActiveRepo = gitx.DiscoveredRepo{}, false
+	w.repoPicker = gitRepoPicker{}
+}
+
+// applyDiscovery updates the discovered repository list and keeps the current
+// repository if it still exists, otherwise selects the next best repository.
+func (w *Workbench) applyDiscovery(disc gitx.Discovery) {
+	g := &w.git
+	g.discovery = disc
+	if len(disc.Repos) == 0 {
+		w.repoPicker.open = false
+	}
+	if matched, ok := keepCurrentRepo(disc.Repos, g.activeRepo, g.hasActiveRepo && (g.repo != nil || g.opening)); ok {
+		g.activeRepo = matched
+		for _, t := range w.tabs {
+			if t.st != nil && t.st.DiffBase != nil {
+				if _, inRepo := g.relPath(t.path); !inRepo {
+					w.setBase(t, nil)
+					t.baseHead = ""
+				}
+			}
+		}
+		return
+	}
+	chosen, ok := selectDiscoveredRepo(disc.Repos, g.savedRepo)
+	if !ok {
+		w.closeRepo()
+		g.failure, g.failMsg = gitNotRepo, ""
+		return
+	}
+	w.openDiscoveredRepo(chosen, false)
+}
+
+func (w *Workbench) toggleRepoPickerFromRow() {
+	if w.repoPicker.open {
+		w.repoPicker.open = false
+		return
+	}
+	w.openRepoPicker(true)
+}
+
+func (w *Workbench) openRepoPicker(anchorToRow bool) {
+	if len(w.git.discovery.Repos) == 0 {
+		return
+	}
+	w.closePopupMenu()
+	w.branches.open = false
+	w.projects.open = false
+	w.lsp.defPicker.open = false
+	rp := &w.repoPicker
+	rp.open = true
+	rp.anchorToRow = anchorToRow
+	rp.text, rp.built = "", ""
+	items := orderRepoPickerItems(w.git.discovery.Repos, "")
+	rp.sel = 0
+	for i, it := range items {
+		if w.git.isCurrentRepo(it.repo) {
+			rp.sel = i
+			break
+		}
+	}
+	if len(items) == 0 {
+		rp.sel = -1
+	} else {
+		rp.list.ScrollIntoView(rp.sel)
+	}
+}
+
+// chooseRepoEntry handles selecting a repository from the repository picker.
+func (w *Workbench) chooseRepoEntry(r gitx.DiscoveredRepo) {
+	w.repoPicker.open = false
+	if !r.Initialized {
+		w.toast(locales.GitRepoSubmoduleInitFirst())
+		if parent, ok := findParentRepo(w.git.discovery.Repos, r); ok && parent.Initialized {
+			w.activatePickedRepo(parent)
+		}
+		return
+	}
+	w.activatePickedRepo(r)
+}
+
+func (w *Workbench) activatePickedRepo(r gitx.DiscoveredRepo) {
+	if w.git.isCurrentRepo(r) && (w.git.repo != nil || w.git.opening) {
+		return
+	}
+	if r.NeedsConsent {
+		w.askRepoConsent(r)
+		return
+	}
+	w.switchToRepo(r)
+}
+
+func (w *Workbench) switchToRepo(r gitx.DiscoveredRepo) {
+	w.git.savedRepo = r.Rel
+	resetRepoGitLogFilters(&w.git.log.state)
+	w.openDiscoveredRepo(r, true)
+}
+
+func (w *Workbench) askRepoConsent(r gitx.DiscoveredRepo) {
+	ws := w.ws
+	target := r
+	w.ask = &askRequest{
+		title:   locales.GitRepoConsentTitle(),
+		body:    repoConsentDescription(r),
+		confirm: locales.GitRepoConsentConfirm(),
+		normal:  true,
+		open:    true,
+		do: func() {
+			if ws == w.ws && w.trust.ctx != nil {
+				w.switchToRepo(target)
+			}
+		},
+	}
+}
+
+func repoConsentDescription(r gitx.DiscoveredRepo) string {
+	lines := []string{
+		locales.GitRepoConsentHint(),
+		"",
+		locales.WorkspaceTrustWorktree(r.Identity.Worktree.Path),
+		locales.WorkspaceTrustMetadata(r.Identity.GitDir.Path),
+	}
+	if r.Identity.CommonDir != r.Identity.GitDir && r.Identity.CommonDir.Path != "" {
+		lines = append(lines, locales.WorkspaceTrustSharedMetadata(r.Identity.CommonDir.Path))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// orderRepoPickerItems orders repositories with submodules indented under
+// their parent repository, then optionally filters by query.
+func orderRepoPickerItems(repos []gitx.DiscoveredRepo, query string) []repoPickerItem {
+	if len(repos) == 0 {
+		return nil
+	}
+	parentOf := make([]int, len(repos))
+	childrenOf := make([][]int, len(repos))
+	for i := range repos {
+		parentOf[i] = -1
+	}
+	for i, r := range repos {
+		if r.Kind != gitx.RepoSubmodule || r.Parent == "" {
+			continue
+		}
+		for j, cand := range repos {
+			if i != j && fsutil.EqualPath(cand.Root, r.Parent) {
+				parentOf[i] = j
+				childrenOf[j] = append(childrenOf[j], i)
+				break
+			}
+		}
+	}
+	visited := make([]bool, len(repos))
+	ordered := make([]repoPickerItem, 0, len(repos))
+	var walk func(idx, depth int)
+	walk = func(idx, depth int) {
+		if visited[idx] {
+			return
+		}
+		visited[idx] = true
+		ordered = append(ordered, repoPickerItem{repo: repos[idx], depth: depth})
+		for _, child := range childrenOf[idx] {
+			walk(child, depth+1)
+		}
+	}
+	for i := range repos {
+		if parentOf[i] == -1 {
+			walk(i, 0)
+		}
+	}
+	for i := range repos {
+		if !visited[i] {
+			walk(i, 0)
+		}
+	}
+	q := strings.TrimSpace(query)
+	if q == "" {
+		return ordered
+	}
+	filtered := make([]repoPickerItem, 0, len(ordered))
+	depths := make([]struct {
+		root  string
+		depth int
+	}, 0, len(ordered))
+	for _, it := range ordered {
+		name := repoDisplayName(it.repo)
+		rel := repoRelLabel(it.repo)
+		nameHL, _, nameOK := fuzzy(q, name)
+		var relHL []int
+		relOK := false
+		if rel != "" {
+			relHL, _, relOK = fuzzy(q, rel)
+		}
+		subNameOK := false
+		if it.repo.Name != "" {
+			_, _, subNameOK = fuzzy(q, it.repo.Name)
+		}
+		if !nameOK && !relOK && !subNameOK {
+			continue
+		}
+		depth := 0
+		if it.repo.Kind == gitx.RepoSubmodule && it.repo.Parent != "" {
+			for _, d := range depths {
+				if fsutil.EqualPath(d.root, it.repo.Parent) {
+					depth = d.depth + 1
+					break
+				}
+			}
+		}
+		it.depth = depth
+		if nameOK {
+			it.nameHL = nameHL
+		}
+		if relOK {
+			it.relHL = relHL
+		}
+		depths = append(depths, struct {
+			root  string
+			depth int
+		}{root: it.repo.Root, depth: depth})
+		filtered = append(filtered, it)
+	}
+	return filtered
+}
+
+func (w *Workbench) gitReposHintBar(c *ui.Context, p *theme.Palette) {
+	if !w.git.showReposHint() {
+		return
+	}
+	ui.Column(c.Key("git-repos-hint")).Shrink(0).Margin(0, theme.Space10, theme.Space6, theme.Space10).
+		Padding(theme.Space6, theme.Space8).Gap(theme.Space6).AlignItems(ui.Stretch).
+		Background(p.InfoSoft).Border(theme.Hairline, p.Line).Radius(theme.RadiusL).
+		Role(ui.RoleStatus).Children(func() {
+		ui.Row(c).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, icons.Info).FontSize(theme.IconSmall).TextColor(p.Info).Shrink(0)
+			ui.Text(c, locales.GitReposHint(len(w.git.discovery.Repos))).FontSize(theme.FontSmall).TextColor(p.Text).
+				Grow(1).MinWidth(0)
+		})
+		ui.Row(c).Gap(theme.Space6).Justify(ui.End).AlignItems(ui.Center).Children(func() {
+			textButton(c.Key("git-repos-hint-dismiss"), p, locales.GitReposHintDismiss(), buttonSmall).
+				Cursor(ui.CursorPointer).OnClick(func() { w.git.reposHintDismissed = true })
+			textButton(c.Key("git-repos-hint-switch"), p, locales.GitReposHintSwitch(), buttonSmallPrimary).
+				Cursor(ui.CursorPointer).OnClick(func() { w.openRepoPicker(true) })
+		})
+	})
+}
+
+func (w *Workbench) gitRepoRow(c *ui.Context, p *theme.Palette) {
+	g := &w.git
+	if !g.hasMultipleRepos() {
+		return
+	}
+	name := g.activeRepoName()
+	if name == "" {
+		name = locales.GitSwitchRepo()
+	}
+	rel := ""
+	if g.hasActiveRepo {
+		rel = repoRelLabel(g.activeRepo)
+	}
+	icon := icons.Repo
+	if g.hasActiveRepo {
+		icon = repoIcon(g.activeRepo)
+	}
+	tip := locales.GitSwitchRepo()
+	if rel != "" {
+		tip = name + " (" + rel + ")"
+	}
+	btn := ui.ButtonBase(c.Key("git-repo-switcher")).Bind(&w.repoPicker.anchorHandle).Row().Shrink(0).
+		Margin(0, theme.Space10, theme.Space6, theme.Space10).
+		Padding(theme.GitCardPad, theme.Space8, theme.GitCardPad, theme.Space10).Gap(theme.Space6).
+		Justify(ui.Start).AlignItems(ui.Center).
+		Border(theme.Hairline, p.Line).Radius(theme.RadiusL).Background(p.Elev).
+		FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer).
+		Role(ui.RoleMenuButton).Label(locales.GitSwitchRepo()).Tooltip(tip).Expanded(w.repoPicker.open)
+	if btn.Hovered() || btn.Pressed() {
+		btn.Background(p.Hover.Over(p.Elev))
+	}
+	btn.Children(func() {
+		ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
+		if rel != "" {
+			ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
+			ui.Text(c, rel).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(2)
+		} else {
+			ui.Text(c, name).FontWeight(theme.WeightSemibold).SingleLine().MinWidth(0).Shrink(1)
+		}
+		ui.Spacer(c)
+		ui.Icon(c, icons.ChevronDown).FontSize(theme.SwitcherIcon).TextColor(p.Text3).Shrink(0)
+	})
+	btn.OnClick(w.toggleRepoPickerFromRow)
+}
+
+func (w *Workbench) repoPickerView(c *ui.Context, p *theme.Palette) {
+	rp := &w.repoPicker
+	if !rp.open || len(w.git.discovery.Repos) == 0 {
+		return
+	}
+	showFilter := len(w.git.discovery.Repos) > repoPickerFilterThreshold
+	query := ""
+	if showFilter {
+		query = rp.text
+	}
+	items := orderRepoPickerItems(w.git.discovery.Repos, query)
+	if rp.built != query {
+		rp.built = query
+		if len(items) > 0 {
+			rp.sel = 0
+			rp.list.ScrollTo(0, ui.Start)
+		} else {
+			rp.sel = -1
+		}
+	}
+	if len(items) == 0 {
+		rp.sel = -1
+	} else if rp.sel < 0 || rp.sel >= len(items) {
+		rp.sel = 0
+	}
+
+	move := func(step int) {
+		n := len(items)
+		if n == 0 {
+			return
+		}
+		rp.sel = ((rp.sel+step)%n + n) % n
+		rp.list.ScrollIntoView(rp.sel)
+	}
+	confirm := func() {
+		if rp.sel >= 0 && rp.sel < len(items) {
+			w.chooseRepoEntry(items[rp.sel].repo)
+		}
+	}
+
+	ui.Overlay(c, func() {
+		panel := ui.Column(c.Key("git-repo-popup")).
+			Width(theme.BranchPickerWidth).AlignItems(ui.Stretch).
+			Background(p.Elev).Border(theme.Hairline, p.Line).
+			Radius(theme.RadiusXL).Clip().Role(ui.RoleDialog).Label(locales.GitSwitchRepo())
+		if rp.anchorToRow {
+			if anchor := c.Resolve(rp.anchorHandle); anchor.Valid() {
+				panel.AttachTo(anchor, ui.AnchorBottomStart, ui.AnchorTopStart).Margin(theme.Space4, 0, 0, 0)
+			} else {
+				panel.AttachTo(c.Resolve(w.rootHandle), ui.AnchorTop, ui.AnchorTop).Margin(theme.TitleBarHeight+theme.Space8, 0, 0, 0)
+			}
+		} else {
+			panel.AttachTo(c.Resolve(w.rootHandle), ui.AnchorTop, ui.AnchorTop).Margin(theme.TitleBarHeight+theme.Space8, 0, 0, 0)
+		}
+		if !showFilter {
+			panel.Focusable().FocusRing(false).AutoFocus()
+		}
+		theme.ShadowPopover.On(panel, p)
+		panel.Children(func() {
+			if showFilter {
+				ui.Row(c).Height(theme.OmniInputHeight).Padding(0, theme.Space12).Gap(theme.Space8).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3).Shrink(0)
+					ph := locales.GitRepoFilterPlaceholder()
+					in := ui.TextInputBase(c.Key("repo-filter-input"), &rp.text).Bind(&rp.input).Grow(1).MinWidth(0).
+						FontSize(theme.FontBody).TextColor(p.Text).Placeholder(ph).PlaceholderColor(p.Text3).
+						Label(ph).AutoFocus()
+					in.OnShortcut(0, ui.KeyDown, func() { move(1) }).
+						OnShortcut(0, ui.KeyUp, func() { move(-1) }).
+						OnSubmit(confirm)
+				})
+				ui.Box(c).Height(theme.Hairline).Background(p.Line)
+			}
+			if len(items) == 0 {
+				ui.Text(c, locales.GitRepoNoMatch()).FontSize(theme.FontUI).TextColor(p.Text3).
+					Padding(theme.Space10, theme.Space14)
+			} else {
+				list := ui.List(c.Key("git-repo-list"), &rp.list, len(items)).
+					ItemKey(func(i int) any { return items[i].repo.Rel + "\x00" + items[i].repo.Root }).
+					MaxHeight(theme.BranchListMax).
+					Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
+					Label(locales.GitSwitchRepo())
+				if showFilter {
+					list.KeepFocus()
+				}
+				list.Rows(func(row ui.ListRow) {
+					w.repoPickerRow(row, p, items[row.Index], showFilter)
+				})
+			}
+			if w.git.discovery.Truncated {
+				ui.Box(c).Height(theme.Hairline).Background(p.Line)
+				ui.Row(c).Padding(theme.Space6, theme.Space12).Gap(theme.Space6).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, icons.Info).FontSize(theme.IconSmall).TextColor(p.Text3).Shrink(0)
+					ui.Text(c, locales.GitRepoTruncatedHint(len(w.git.discovery.Repos))).
+						FontSize(theme.FontCaption).TextColor(p.Text3).Grow(1).MinWidth(0)
+				})
+			}
+		})
+		switch {
+		case panel.PressedOutside() || panel.OverlayShortcut(0, ui.KeyEscape):
+			rp.open = false
+		case !showFilter && panel.OverlayShortcut(0, ui.KeyDown):
+			move(1)
+		case !showFilter && panel.OverlayShortcut(0, ui.KeyUp):
+			move(-1)
+		case !showFilter && panel.OverlayShortcut(0, ui.KeyEnter):
+			confirm()
+		}
+	})
+}
+
+func (w *Workbench) repoPickerRow(row ui.ListRow, p *theme.Palette, it repoPickerItem, keepFocus bool) {
+	c := row.Context
+	g := &w.git
+	r := it.repo
+	name := repoDisplayName(r)
+	rel := repoRelLabel(r)
+	current := g.isCurrentRepo(r)
+	selected := row.Index == w.repoPicker.sel
+	indent := float32(min(it.depth, repoPickerMaxIndentDepth)) * theme.TreeIndent
+
+	label := name
+	if rel != "" {
+		label += " " + rel
+	}
+	b := ui.ButtonBase(c.Key("repo-row")).FillWidth().Height(theme.OmniRowHeight).
+		Justify(ui.Start).AlignItems(ui.Center).
+		Padding(0, theme.Space10, 0, theme.Space10+indent).Gap(theme.Space6).
+		Radius(theme.RadiusM).FontSize(theme.FontUI).TextColor(p.Text).
+		FocusRing(false).Cursor(ui.CursorPointer).Selected(selected).Label(label)
+	if keepFocus {
+		b.KeepFocus()
+	}
+	if row.Hovered() || b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+	}
+	textColor, iconColor, relColor := p.Text, p.Text3, p.Text3
+	switch {
+	case !r.Initialized:
+		textColor, iconColor = p.Text3, p.Text3
+	case selected:
+		b.Background(p.Select)
+		textColor, iconColor = p.AccentText, p.AccentText
+	case current:
+		iconColor = p.AccentText
+	}
+	if !r.Initialized && selected {
+		b.Background(p.Select)
+	}
+	b.Children(func() {
+		ui.Icon(c, repoIcon(r)).FontSize(theme.IconSize).TextColor(iconColor).Shrink(0)
+		nameEl := ui.RichText(c, highlight(name, it.nameHL, p)...).TextColor(textColor).SingleLine().MinWidth(0)
+		if current {
+			nameEl.FontWeight(theme.WeightSemibold)
+		}
+		if rel != "" {
+			nameEl.Shrink(1)
+			ui.RichText(c, highlight(rel, it.relHL, p)...).FontSize(theme.FontCaption).TextColor(relColor).
+				SingleLine().MinWidth(0).Shrink(2)
+		} else {
+			nameEl.Shrink(1)
+		}
+		ui.Spacer(c)
+		if !r.Initialized {
+			ui.Text(c, locales.GitRepoUninitialized()).FontSize(theme.FontCaption).TextColor(p.Text3).
+				SingleLine().Shrink(0)
+			return
+		}
+		if r.NeedsConsent {
+			ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Warning).Shrink(0).
+				Tooltip(locales.GitRepoExternalMetadataTip())
+		}
+		if current && g.repo != nil && g.loaded {
+			branch := branchDisplayLabel(g.status)
+			branchColor := p.Text2
+			if selected {
+				branchColor = p.AccentText
+			}
+			if branch != "" {
+				ui.Icon(c, icons.Branch).FontSize(theme.IconSmall).TextColor(branchColor).Shrink(0)
+				ui.Text(c, branch).FontSize(theme.FontCaption).TextColor(branchColor).
+					SingleLine().MaxWidth(theme.GitRefMaxWidth).Shrink(0)
+			}
+			n := len(g.status.Files)
+			countColor := p.Text3
+			if n > 0 {
+				countColor = branchColor
+			}
+			ui.Row(c).MinWidth(theme.CountHeight).Height(theme.CountHeight).Padding(0, theme.Space5).
+				Center().Radius(theme.RadiusFull).Background(p.Hover).Shrink(0).
+				Label(locales.GitChanges(n)).Children(func() {
+				ui.Text(c, strconv.Itoa(n)).FontSize(theme.FontCount).FontWeight(theme.WeightSemibold).
+					TextColor(countColor).SingleLine()
+			})
+		}
+	})
+	b.OnClick(func() { w.chooseRepoEntry(r) })
+}
+
+func (w *Workbench) repoBranchEntryLabel(branch string) string {
+	g := &w.git
+	if !g.hasMultipleRepos() {
+		return branch
+	}
+	repoName := g.activeRepoName()
+	if repoName == "" {
+		return branch
+	}
+	if branch == "" {
+		return repoName
+	}
+	return locales.GitRepoBranchLabel(repoName, branch)
+}

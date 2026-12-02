@@ -92,6 +92,7 @@ type omniItem struct {
 func (w *Workbench) openOmni(text string) {
 	w.closePopupMenu()
 	w.branches.open = false
+	w.repoPicker.open = false
 	w.projects.open = false
 	w.lsp.defPicker.open = false
 	o := &w.omni

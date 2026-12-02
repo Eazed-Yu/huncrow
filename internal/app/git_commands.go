@@ -256,6 +256,8 @@ func (w *Workbench) gitActionDisabled(action string) (disabled bool, reason stri
 		return !ready || g.writeBlocked(), ""
 	case "git.manageRemotes", "git.worktrees":
 		return !ready, ""
+	case actionGitSwitchRepo:
+		return w.ws == nil || w.trust.ctx == nil || !w.gitReady || len(g.discovery.Repos) == 0, ""
 	}
 	return false, ""
 }

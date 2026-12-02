@@ -156,6 +156,7 @@ var (
 	Signoff          = load("feather")
 	Remote           = load("cloud")
 	Repo             = load("folder-git-2")
+	Submodule        = load("box")
 	NewBranch        = load("plus")
 	Diff             = load("file-diff")
 	List             = load("list")

@@ -271,8 +271,10 @@ type Workbench struct {
 	gitMenuAnchor    ui.Rect
 	gitQuickMenuOpen bool
 	recoveryDialog   *gitRecoveryState
-	// branches is the branch picker's state.
-	branches branchPicker
+	// branches is the branch picker's state; repoPicker is the Git repository
+	// switcher's state.
+	branches   branchPicker
+	repoPicker gitRepoPicker
 
 	// ask is a dialog asking to confirm an action, or telling of a
 	// failure.
@@ -452,6 +454,7 @@ func (w *Workbench) View(c *ui.Context) {
 	w.gitMenuAnchor = w.rootHandle.Bounds(c)
 	w.minimapPreviewView(c, p)
 	w.gitGutterView(c, p)
+	w.repoPickerView(c, p)
 	w.lspPresetPickerView(c, p)
 	w.formView(c, p)
 	w.gitConflictDialogView(c, p)

@@ -21625,3 +21625,247 @@ func DiffOverviewLabel() string { return In(i18n.Locale()).DiffOverviewLabel() }
 func (msgs Messages) DiffOverviewLabel() string {
 	return Catalog.Format(msgs.locale, "diffOverviewLabel", nil)
 }
+
+// GitSwitchRepo says "Switch Repository"
+// in the language the app shows.
+//
+// Label and tooltip for the Git repository switcher button.
+func GitSwitchRepo() string { return In(i18n.Locale()).GitSwitchRepo() }
+
+// GitSwitchRepo says "Switch Repository"
+// in the language of msgs.
+//
+// Label and tooltip for the Git repository switcher button.
+func (msgs Messages) GitSwitchRepo() string {
+	return Catalog.Format(msgs.locale, "gitSwitchRepo", nil)
+}
+
+// GitSwitchRepoEllipsis says "Switch Repository…"
+// in the language the app shows.
+//
+// Command label for opening the Git repository switcher.
+func GitSwitchRepoEllipsis() string { return In(i18n.Locale()).GitSwitchRepoEllipsis() }
+
+// GitSwitchRepoEllipsis says "Switch Repository…"
+// in the language of msgs.
+//
+// Command label for opening the Git repository switcher.
+func (msgs Messages) GitSwitchRepoEllipsis() string {
+	return Catalog.Format(msgs.locale, "gitSwitchRepoEllipsis", nil)
+}
+
+// GitRepoFilterPlaceholder says "Filter repositories…"
+// in the language the app shows.
+//
+// Placeholder text for the repository picker filter input.
+func GitRepoFilterPlaceholder() string { return In(i18n.Locale()).GitRepoFilterPlaceholder() }
+
+// GitRepoFilterPlaceholder says "Filter repositories…"
+// in the language of msgs.
+//
+// Placeholder text for the repository picker filter input.
+func (msgs Messages) GitRepoFilterPlaceholder() string {
+	return Catalog.Format(msgs.locale, "gitRepoFilterPlaceholder", nil)
+}
+
+// GitRepoNoMatch says "No matching repositories"
+// in the language the app shows.
+//
+// Shown in the repository picker when no repositories match the filter.
+func GitRepoNoMatch() string { return In(i18n.Locale()).GitRepoNoMatch() }
+
+// GitRepoNoMatch says "No matching repositories"
+// in the language of msgs.
+//
+// Shown in the repository picker when no repositories match the filter.
+func (msgs Messages) GitRepoNoMatch() string {
+	return Catalog.Format(msgs.locale, "gitRepoNoMatch", nil)
+}
+
+// GitRepoBranchLabel says "{repo} · {branch}"
+// in the language the app shows.
+//
+// Combined repository name and branch label shown when multiple
+// repositories are discovered.
+func GitRepoBranchLabel(repo string, branch string) string {
+	return In(i18n.Locale()).GitRepoBranchLabel(repo, branch)
+}
+
+// GitRepoBranchLabel says "{repo} · {branch}"
+// in the language of msgs.
+//
+// Combined repository name and branch label shown when multiple
+// repositories are discovered.
+func (msgs Messages) GitRepoBranchLabel(repo string, branch string) string {
+	return Catalog.Format(msgs.locale, "gitRepoBranchLabel", map[string]any{"repo": repo, "branch": branch})
+}
+
+// GitRepoUninitialized says "Uninitialized"
+// in the language the app shows.
+//
+// Label for an uninitialized Git submodule in the repository picker.
+func GitRepoUninitialized() string { return In(i18n.Locale()).GitRepoUninitialized() }
+
+// GitRepoUninitialized says "Uninitialized"
+// in the language of msgs.
+//
+// Label for an uninitialized Git submodule in the repository picker.
+func (msgs Messages) GitRepoUninitialized() string {
+	return Catalog.Format(msgs.locale, "gitRepoUninitialized", nil)
+}
+
+// GitRepoSubmoduleInitFirst says "Initialize the submodule first."
+// in the language the app shows.
+//
+// Toast shown when selecting an uninitialized submodule switches to its
+// parent repository.
+func GitRepoSubmoduleInitFirst() string { return In(i18n.Locale()).GitRepoSubmoduleInitFirst() }
+
+// GitRepoSubmoduleInitFirst says "Initialize the submodule first."
+// in the language of msgs.
+//
+// Toast shown when selecting an uninitialized submodule switches to its
+// parent repository.
+func (msgs Messages) GitRepoSubmoduleInitFirst() string {
+	return Catalog.Format(msgs.locale, "gitRepoSubmoduleInitFirst", nil)
+}
+
+// GitRepoExternalMetadataTip says "Git directory is outside the workspace"
+// in the language the app shows.
+//
+// Tooltip on the warning icon for a repository whose Git directory lies
+// outside the workspace.
+func GitRepoExternalMetadataTip() string { return In(i18n.Locale()).GitRepoExternalMetadataTip() }
+
+// GitRepoExternalMetadataTip says "Git directory is outside the workspace"
+// in the language of msgs.
+//
+// Tooltip on the warning icon for a repository whose Git directory lies
+// outside the workspace.
+func (msgs Messages) GitRepoExternalMetadataTip() string {
+	return Catalog.Format(msgs.locale, "gitRepoExternalMetadataTip", nil)
+}
+
+// GitRepoConsentTitle says "Open Repository with External Git Directory?"
+// in the language the app shows.
+//
+// Title of the confirmation dialog before opening a repository whose Git
+// directory lies outside the workspace.
+func GitRepoConsentTitle() string { return In(i18n.Locale()).GitRepoConsentTitle() }
+
+// GitRepoConsentTitle says "Open Repository with External Git Directory?"
+// in the language of msgs.
+//
+// Title of the confirmation dialog before opening a repository whose Git
+// directory lies outside the workspace.
+func (msgs Messages) GitRepoConsentTitle() string {
+	return Catalog.Format(msgs.locale, "gitRepoConsentTitle", nil)
+}
+
+// GitRepoConsentHint says "This repository's Git directory is located outside the workspace. Only open it if you trust that location."
+// in the language the app shows.
+//
+// Explanation in the confirmation dialog for a repository whose Git
+// directory lies outside the workspace.
+func GitRepoConsentHint() string { return In(i18n.Locale()).GitRepoConsentHint() }
+
+// GitRepoConsentHint says "This repository's Git directory is located outside the workspace. Only open it if you trust that location."
+// in the language of msgs.
+//
+// Explanation in the confirmation dialog for a repository whose Git
+// directory lies outside the workspace.
+func (msgs Messages) GitRepoConsentHint() string {
+	return Catalog.Format(msgs.locale, "gitRepoConsentHint", nil)
+}
+
+// GitRepoConsentConfirm says "Open Repository"
+// in the language the app shows.
+//
+// Confirmation button label when opening a repository whose Git directory
+// lies outside the workspace.
+func GitRepoConsentConfirm() string { return In(i18n.Locale()).GitRepoConsentConfirm() }
+
+// GitRepoConsentConfirm says "Open Repository"
+// in the language of msgs.
+//
+// Confirmation button label when opening a repository whose Git directory
+// lies outside the workspace.
+func (msgs Messages) GitRepoConsentConfirm() string {
+	return Catalog.Format(msgs.locale, "gitRepoConsentConfirm", nil)
+}
+
+// GitRepoTruncatedHint says "Showing only the first {count} repositories. Adjust scan depth or ignored repositories in Settings."
+// in the language the app shows.
+//
+// Footer note in the repository picker when discovery reached the
+// repository limit.
+func GitRepoTruncatedHint(count int) string { return In(i18n.Locale()).GitRepoTruncatedHint(count) }
+
+// GitRepoTruncatedHint says "Showing only the first {count} repositories. Adjust scan depth or ignored repositories in Settings."
+// in the language of msgs.
+//
+// Footer note in the repository picker when discovery reached the
+// repository limit.
+func (msgs Messages) GitRepoTruncatedHint(count int) string {
+	return Catalog.Format(msgs.locale, "gitRepoTruncatedHint", map[string]any{"count": count})
+}
+
+// GitReposHint says "This folder contains {count} repositories"
+// in the language the app shows.
+//
+// One-time notice in the Git panel when the enclosing repository is active
+// and additional repositories were discovered.
+func GitReposHint(count int) string { return In(i18n.Locale()).GitReposHint(count) }
+
+// GitReposHint says "This folder contains {count} repositories"
+// in the language of msgs.
+//
+// One-time notice in the Git panel when the enclosing repository is active
+// and additional repositories were discovered.
+func (msgs Messages) GitReposHint(count int) string {
+	return Catalog.Format(msgs.locale, "gitReposHint", map[string]any{"count": count})
+}
+
+// GitReposHintSwitch says "Switch"
+// in the language the app shows.
+//
+// Button on the multi-repository notice to open the repository picker.
+func GitReposHintSwitch() string { return In(i18n.Locale()).GitReposHintSwitch() }
+
+// GitReposHintSwitch says "Switch"
+// in the language of msgs.
+//
+// Button on the multi-repository notice to open the repository picker.
+func (msgs Messages) GitReposHintSwitch() string {
+	return Catalog.Format(msgs.locale, "gitReposHintSwitch", nil)
+}
+
+// GitReposHintDismiss says "Don't show again"
+// in the language the app shows.
+//
+// Button on the multi-repository notice to hide it permanently for this
+// workspace.
+func GitReposHintDismiss() string { return In(i18n.Locale()).GitReposHintDismiss() }
+
+// GitReposHintDismiss says "Don't show again"
+// in the language of msgs.
+//
+// Button on the multi-repository notice to hide it permanently for this
+// workspace.
+func (msgs Messages) GitReposHintDismiss() string {
+	return Catalog.Format(msgs.locale, "gitReposHintDismiss", nil)
+}
+
+// OutputGitRepoSwitched says "Switched to repository {name}"
+// in the language the app shows.
+//
+// Output panel Git channel log line after switching to another repository.
+func OutputGitRepoSwitched(name string) string { return In(i18n.Locale()).OutputGitRepoSwitched(name) }
+
+// OutputGitRepoSwitched says "Switched to repository {name}"
+// in the language of msgs.
+//
+// Output panel Git channel log line after switching to another repository.
+func (msgs Messages) OutputGitRepoSwitched(name string) string {
+	return Catalog.Format(msgs.locale, "outputGitRepoSwitched", map[string]any{"name": name})
+}

@@ -160,6 +160,7 @@ func (w *Workbench) revokeWorkspaceTrust() {
 	w.revokedTrust[ws.Root()] = true
 	w.stopWorkspaceTrust()
 	w.stopLSP()
+	w.stopRepoDiscovery()
 	w.closeRepo()
 	for _, term := range slices.Clone(w.term.sessions) {
 		if term.autoRoot == ws.Root() {

@@ -79,6 +79,7 @@ var actionDefaults = [...]struct {
 	{"git.commitMessagePrev", platformKeys{{"alt+up"}, {"alt+up"}}, platformKeys{{"alt+up"}, {"alt+up"}}, "gitCommitFocus", false},
 	{"git.commitMessageNext", platformKeys{{"alt+down"}, {"alt+down"}}, platformKeys{{"alt+down"}, {"alt+down"}}, "gitCommitFocus", false},
 	{"git.setIdentity", platformKeys{}, platformKeys{}, "", false},
+	{"git.switchRepo", platformKeys{}, platformKeys{}, "", false},
 	{"git.openCommitOnHosting", platformKeys{}, platformKeys{}, "", false},
 	{"git.createPullRequest", platformKeys{}, platformKeys{}, "", false},
 	{"git.push", platformKeys{}, platformKeys{{"mod+shift+k"}, {"ctrl+shift+k"}}, "", false},

@@ -77,6 +77,7 @@ func (w *Workbench) toggleBranches() {
 		b.open = false
 		return
 	}
+	w.repoPicker.open = false
 	b.open, b.text, b.built, b.sel, b.err = true, "", "", -1, ""
 	b.sub = branchItem{}
 	b.list.ScrollTo(0, ui.Start)

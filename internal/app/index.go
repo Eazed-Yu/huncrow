@@ -53,7 +53,7 @@ func (w *Workbench) detectGit() {
 			w.gitEnv, w.gitReady = g, true
 			if w.ws != nil {
 				w.startIndex()
-				w.openRepo()
+				w.discoverRepos()
 				if !w.configureLSPInstaller(env) {
 					w.startLSP()
 				}

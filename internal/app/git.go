@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/Licoy/huncrow/internal/fsutil"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/session"
 	"github.com/Licoy/huncrow/internal/workspace"
@@ -149,9 +151,24 @@ type gitState struct {
 	applied uint64
 
 	// wsRoot is the folder open, as the workbench names its files; real
-	// the repository's root, as Git names it; sub where the folder is in
-	// the repository ("." for its root).
-	wsRoot, real, sub string
+	// the repository's root, as Git names it; sub where wsRoot is in the
+	// repository ("." when wsRoot is the repo root or contains the repo);
+	// repoRel where the repository is in wsRoot in slash form ("" or "."
+	// when the repository contains or equals wsRoot).
+	wsRoot, real, sub, repoRel string
+
+	// Multi-repository discovery and selection state. These fields persist
+	// across closeRepo and are cleared when the workspace closes or trust is
+	// revoked.
+	discovery          gitx.Discovery
+	discoverGen        uint64
+	discovering        bool
+	discoverCancel     context.CancelFunc
+	discoverTimer      *time.Timer
+	activeRepo         gitx.DiscoveredRepo
+	hasActiveRepo      bool
+	savedRepo          string
+	reposHintDismissed bool
 
 	stash      gitStashViewState
 	status     gitx.Status
@@ -270,32 +287,184 @@ func (g *gitState) read(ctx context.Context, repo *gitx.Repo) statusResult {
 	return r
 }
 
+// pathAnchor returns the matching workbench-space directory wsBase and
+// repository-relative slash prefix repoBase that denote the same directory on
+// disk, unifying both containment relationships:
+//   - workspace inside or equal to repository: (wsRoot, sub)
+//   - repository strictly inside workspace:    (wsRoot/repoRel, ".")
+func (g *gitState) pathAnchor() (wsBase, repoBase string) {
+	if g.wsRoot == "" {
+		return "", "."
+	}
+	if g.repoRel != "" && g.repoRel != "." {
+		return filepath.Join(g.wsRoot, filepath.FromSlash(g.repoRel)), "."
+	}
+	sub := g.sub
+	if sub == "" {
+		sub = "."
+	}
+	return g.wsRoot, sub
+}
+
+func equalRel(a, b string) bool {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+func cutRelPrefix(rel, dir string) (string, bool) {
+	if dir == "" || dir == "." {
+		return rel, true
+	}
+	if equalRel(rel, dir) {
+		return ".", true
+	}
+	prefix := dir + "/"
+	if len(rel) > len(prefix) && equalRel(rel[:len(prefix)], prefix) {
+		return rel[len(prefix):], true
+	}
+	return "", false
+}
+
+// relWithin reports whether target is base or lexically inside base (ignoring
+// case on macOS and Windows), returning the slash-separated relative path.
+func relWithin(base, target string) (string, bool) {
+	if base == "" || target == "" {
+		return "", false
+	}
+	base = filepath.Clean(base)
+	target = filepath.Clean(target)
+	if fsutil.EqualPath(base, target) {
+		return ".", true
+	}
+	if rel, err := filepath.Rel(base, target); err == nil && filepath.IsLocal(rel) {
+		return filepath.ToSlash(rel), true
+	}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		sep := string(filepath.Separator)
+		prefix := base
+		if !strings.HasSuffix(prefix, sep) {
+			prefix += sep
+		}
+		if len(target) > len(prefix) && strings.EqualFold(target[:len(prefix)], prefix) {
+			return filepath.ToSlash(target[len(prefix):]), true
+		}
+	}
+	return "", false
+}
+
+// forEachChildRepo calls fn for each initialized discovered repository whose
+// root lies strictly inside the current repository.
+func (g *gitState) forEachChildRepo(fn func(wsRoot, realRoot, relInCurrent string) bool) {
+	if len(g.discovery.Repos) == 0 {
+		return
+	}
+	currentRel := g.repoRel
+	sub := g.sub
+	if sub == "" {
+		sub = "."
+	}
+	for _, r := range g.discovery.Repos {
+		if !r.Initialized || r.Rel == "" || r.Rel == "." {
+			continue
+		}
+		var relInCurrent string
+		if currentRel == "" || currentRel == "." {
+			if sub == "." {
+				relInCurrent = r.Rel
+			} else {
+				relInCurrent = sub + "/" + r.Rel
+			}
+		} else {
+			rest, ok := cutRelPrefix(r.Rel, currentRel)
+			if !ok || rest == "." {
+				continue
+			}
+			relInCurrent = rest
+		}
+		childWS := ""
+		if g.wsRoot != "" {
+			childWS = filepath.Join(g.wsRoot, filepath.FromSlash(r.Rel))
+		}
+		if !fn(childWS, r.Root, relInCurrent) {
+			return
+		}
+	}
+}
+
+func (g *gitState) inChildRepo(path string, includeRoot bool) bool {
+	matched := false
+	g.forEachChildRepo(func(childWS, childReal, _ string) bool {
+		if rel, ok := relWithin(childWS, path); ok && (includeRoot || rel != ".") {
+			matched = true
+			return false
+		}
+		if rel, ok := relWithin(childReal, path); ok && (includeRoot || rel != ".") {
+			matched = true
+			return false
+		}
+		return true
+	})
+	return matched
+}
+
+func (g *gitState) relInChildRepo(rel string, includeRoot bool) bool {
+	matched := false
+	g.forEachChildRepo(func(_, _, childRel string) bool {
+		if rest, ok := cutRelPrefix(rel, childRel); ok && (includeRoot || rest != ".") {
+			matched = true
+			return false
+		}
+		return true
+	})
+	return matched
+}
+
 // absPath is the path of rel, a path in the repository, as the workbench
 // names it: in the folder open when it is in it, else in the repository.
 func (g *gitState) absPath(rel string) string {
-	if g.sub == "." {
-		return filepath.Join(g.wsRoot, filepath.FromSlash(rel))
+	wsBase, repoBase := g.pathAnchor()
+	if wsBase != "" {
+		if rest, ok := cutRelPrefix(rel, repoBase); ok {
+			if rest == "." || rest == "" {
+				return wsBase
+			}
+			return filepath.Join(wsBase, filepath.FromSlash(rest))
+		}
 	}
-	if r, ok := strings.CutPrefix(rel, g.sub+"/"); ok {
-		return filepath.Join(g.wsRoot, filepath.FromSlash(r))
-	}
-	if abs, err := g.repo.Abs(rel); err == nil {
-		return abs
+	if g.repo != nil {
+		if abs, err := g.repo.Abs(rel); err == nil {
+			return abs
+		}
 	}
 	return filepath.Join(g.real, filepath.FromSlash(rel))
 }
 
 // relPath is the path in the repository of path, which the workbench
-// names; false for one outside it. A path in the folder open maps by its
-// place in the folder; any other is the repository's to resolve.
+// names; false for one outside it or inside a nested repository/submodule of
+// the current repository.
 func (g *gitState) relPath(path string) (string, bool) {
 	if g.repo == nil {
 		return "", false
 	}
-	if rel, err := filepath.Rel(g.wsRoot, path); err == nil && filepath.IsLocal(rel) {
-		return filepath.ToSlash(filepath.Join(g.sub, rel)), true
+	if g.inChildRepo(path, false) {
+		return "", false
+	}
+	wsBase, repoBase := g.pathAnchor()
+	if rel, ok := relWithin(wsBase, path); ok {
+		if repoBase == "." {
+			return rel, true
+		}
+		if rel == "." {
+			return repoBase, true
+		}
+		return repoBase + "/" + rel, true
 	}
 	if rel, err := g.repo.Rel(path); err == nil && rel != "." {
+		if g.relInChildRepo(rel, false) {
+			return "", false
+		}
 		return rel, true
 	}
 	return "", false
@@ -340,9 +509,9 @@ func shortMessage(err error) string {
 	return strings.Join(lines, " ")
 }
 
-// openRepo opens the repository of the folder open in the background,
-// in place of the one open, once Git is found.
-func (w *Workbench) openRepo() {
+// openDiscoveredRepo opens target in the background in place of the current
+// repository, revalidating workspace trust before opening target.Identity.
+func (w *Workbench) openDiscoveredRepo(target gitx.DiscoveredRepo, userSwitch bool) {
 	w.closeRepo()
 	g := &w.git
 	g.failure, g.failMsg = gitOK, ""
@@ -356,13 +525,18 @@ func (w *Workbench) openRepo() {
 		}
 		return
 	}
+	g.activeRepo, g.hasActiveRepo = target, true
 	g.opening = true
 	gen, bin, root := g.gen, w.gitEnv.bin, w.ws.Root()
-	ctx, id := w.trust.ctx, w.trust.id
+	ctx, check, id := w.trust.ctx, w.trustGuard(), target.Identity
 	trasher, quarantine, stateDir := w.opts.Trasher, w.opts.Quarantine, w.stateDir()
 	go func() {
-		repo, err := bin.OpenTrusted(ctx, id)
-		real, sub := "", "."
+		var repo *gitx.Repo
+		err := check()
+		if err == nil {
+			repo, err = bin.OpenTrusted(ctx, id)
+		}
+		real, sub, repoRel := "", ".", target.Rel
 		if err == nil {
 			if trasher != nil {
 				repo.SetTrasher(trasher)
@@ -374,8 +548,13 @@ func (w *Workbench) openRepo() {
 				repo.SetBackupDir(filepath.Join(stateDir, "discard"))
 			}
 			real = repo.Root()
-			if rel, err := repo.Rel(root); err == nil {
-				sub = rel
+			if target.Kind == gitx.RepoEnclosing {
+				repoRel = "."
+				if rel, relErr := repo.Rel(root); relErr == nil {
+					sub = rel
+				}
+			} else {
+				sub = "."
 			}
 		}
 		w.update(func() {
@@ -386,13 +565,19 @@ func (w *Workbench) openRepo() {
 			g.opening = false
 			if err != nil {
 				g.failure, g.failMsg = failureOf(err), gitMessage(err)
-				if g.failure != gitNotRepo {
+				if g.failure == gitNotRepo {
+					g.activeRepo, g.hasActiveRepo = gitx.DiscoveredRepo{}, false
+				} else {
 					w.logf(outputGit, true, locales.OutputGitCommandFailed("open", g.failMsg))
 				}
 				return
 			}
-			g.wsRoot, g.real, g.sub = root, real, sub
-			w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
+			g.wsRoot, g.real, g.sub, g.repoRel = root, real, sub, repoRel
+			if userSwitch {
+				w.logf(outputGit, false, locales.OutputGitRepoSwitched(repoDisplayName(target)))
+			} else {
+				w.logf(outputGit, false, locales.OutputGitRepoOpened(real))
+			}
 			w.setRepo(repo)
 		})
 	}()
@@ -443,6 +628,7 @@ func (w *Workbench) closeRepo() {
 		g.cancel = nil
 	}
 	g.repo, g.opening, g.loaded, g.hasLast = nil, false, false, false
+	g.activeRepo, g.hasActiveRepo = gitx.DiscoveredRepo{}, false
 	g.fileHosting = editorGitHosting{}
 	g.treeTracking = gitTracking{}
 	g.stash = gitStashViewState{}
@@ -493,7 +679,7 @@ func (w *Workbench) closeRepo() {
 			t.merge.saving = false
 		}
 		if t.st != nil {
-			t.st.DiffBase = nil
+			w.setBase(t, nil)
 			t.baseHead = ""
 			t.blame.open = false
 			t.blame.reset(blameKey{})
@@ -565,23 +751,108 @@ func (w *Workbench) watchGitDir(ctx context.Context, repo *gitx.Repo, s *gitx.Sc
 	}
 }
 
-// gitWorkspaceChanged refreshes the status, after a while, as files of
-// the folder change outside its Git directory, which watchGitDir follows.
+// gitWorkspaceChanged refreshes repository discovery when .git or .gitmodules
+// entries change, and refreshes status when files belonging to the current
+// repository change outside its Git directory, which watchGitDir follows.
 func (w *Workbench) gitWorkspaceChanged(changes []workspace.Change) {
+	if w.ws != nil && changesAffectDiscovery(w.ws.Root(), changes) {
+		w.scheduleDiscoverRepos()
+	}
 	g := &w.git
 	if g.sched == nil {
 		return
 	}
-	gitDir := g.absPath(".git")
-	if rel, err := filepath.Rel(g.real, g.repo.GitDir()); err == nil && filepath.IsLocal(rel) {
-		gitDir = g.absPath(filepath.ToSlash(rel))
+	if g.changesAffectRepo(changes) {
+		g.sched.WorkspaceChanged()
+	}
+}
+
+func changesAffectDiscovery(wsRoot string, changes []workspace.Change) bool {
+	if wsRoot == "" {
+		return false
 	}
 	for _, ch := range changes {
-		if ch.Op != workspace.Degraded && !inside(ch.Path, gitDir) {
-			g.sched.WorkspaceChanged()
-			return
+		if ch.Op == workspace.Degraded {
+			continue
+		}
+		for _, p := range []string{ch.Path, ch.OldPath} {
+			if p == "" {
+				continue
+			}
+			if rel, ok := relWithin(wsRoot, p); ok && gitx.DiscoveryAffected(rel) {
+				return true
+			}
 		}
 	}
+	return false
+}
+
+func (g *gitState) changesAffectRepo(changes []workspace.Change) bool {
+	gitDir := g.absPath(".git")
+	if g.repo != nil {
+		if rel, err := filepath.Rel(g.real, g.repo.GitDir()); err == nil && filepath.IsLocal(rel) {
+			gitDir = g.absPath(filepath.ToSlash(rel))
+		}
+	}
+	wsBase, _ := g.pathAnchor()
+	for _, ch := range changes {
+		if ch.Op == workspace.Degraded {
+			continue
+		}
+		if ch.Op == workspace.Hint {
+			if g.hintAffectsRepo(ch.Path, wsBase, gitDir) {
+				return true
+			}
+			continue
+		}
+		for _, p := range []string{ch.Path, ch.OldPath} {
+			if p == "" {
+				continue
+			}
+			if g.pathChangeAffectsRepo(p, wsBase, gitDir) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (g *gitState) pathChangeAffectsRepo(p, wsBase, gitDir string) bool {
+	if _, inGit := relWithin(gitDir, p); inGit {
+		return false
+	}
+	inCurrent := false
+	if wsBase != "" {
+		_, inCurrent = relWithin(wsBase, p)
+	}
+	if !inCurrent && g.real != "" {
+		_, inCurrent = relWithin(g.real, p)
+	}
+	if !inCurrent {
+		return false
+	}
+	return !g.inChildRepo(p, true)
+}
+
+func (g *gitState) hintAffectsRepo(dir, wsBase, gitDir string) bool {
+	if dir == "" {
+		return false
+	}
+	if _, inGit := relWithin(gitDir, dir); inGit {
+		return false
+	}
+	for _, base := range []string{wsBase, g.real} {
+		if base == "" {
+			continue
+		}
+		if _, anc := relWithin(dir, base); anc {
+			return true
+		}
+		if _, sub := relWithin(base, dir); sub {
+			return !g.inChildRepo(dir, true)
+		}
+	}
+	return false
 }
 
 // gitFocused refreshes the status as the window gets the focus.
@@ -593,6 +864,7 @@ func (w *Workbench) gitFocused() {
 
 // refreshGit reads the status and commit history again now.
 func (w *Workbench) refreshGit() {
+	w.scheduleDiscoverRepos()
 	if s := w.git.sched; s != nil {
 		w.git.historyDirty.Store(true)
 		s.GitDirChanged()
@@ -620,6 +892,9 @@ func (w *Workbench) applyStatus(res statusResult) {
 		case errors.Is(res.err, gitx.ErrNotRepo):
 			w.closeRepo()
 			g.failure = gitNotRepo
+			if w.ws != nil && w.trust.ctx != nil && w.gitReady {
+				w.discoverRepos()
+			}
 		default:
 			g.readErr = gitMessage(res.err)
 			w.logf(outputGit, true, locales.OutputGitCommandFailed("status", g.readErr))
@@ -956,7 +1231,11 @@ func (w *Workbench) indexStatus() {
 		abs := g.absPath(f.Path)
 		g.marks[abs] = m
 		g.byRel[f.Path] = f
-		for d := filepath.Dir(abs); inside(d, g.wsRoot) && d != g.wsRoot; d = filepath.Dir(d) {
+		wsRoot := ""
+		if g.wsRoot != "" {
+			wsRoot = filepath.Clean(g.wsRoot)
+		}
+		for d := filepath.Dir(abs); wsRoot != "" && inside(d, wsRoot) && d != wsRoot; {
 			switch old, ok := g.dirs[d]; {
 			case !ok, old == m.kind:
 				g.dirs[d] = m.kind
@@ -966,6 +1245,11 @@ func (w *Workbench) indexStatus() {
 			default:
 				g.dirs[d] = markModified
 			}
+			parent := filepath.Dir(d)
+			if parent == d {
+				break
+			}
+			d = parent
 		}
 		switch {
 		case f.Conflict:

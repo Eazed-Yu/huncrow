@@ -134,7 +134,7 @@ func (w *Workbench) statusGit(c *ui.Context, p *theme.Palette) {
 	if g.repo == nil || !g.loaded {
 		return
 	}
-	name := nonempty(branchDisplayLabel(g.status), locales.ViewGit())
+	name := nonempty(w.repoBranchEntryLabel(branchDisplayLabel(g.status)), locales.ViewGit())
 	button := statusButton(c.Key("status-git"), p, locales.ViewGit(), "", func() {
 		ui.Icon(c, icons.Branch).FontSize(theme.IconSmall)
 		ui.Text(c, name).SingleLine().MaxWidth(theme.MenuMinWidth)

@@ -77,6 +77,7 @@ func (w *Workbench) commands() map[string]func() {
 		"git.showLineDiff":      func() { w.gitCaretChange(w.openGutterChange) },
 		"git.quickMenu":         w.openGitQuickMenu,
 		"git.branches":          w.toggleBranches,
+		actionGitSwitchRepo:     func() { w.openRepoPicker(false) },
 		"git.updateWithOptions": func() { w.updateGit(true) },
 		"git.stash":             func() { w.openStashForm(nil) },
 		"git.merge":             w.openMergeForm,

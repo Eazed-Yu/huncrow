@@ -1503,5 +1503,21 @@
   "gitCreatePullOnProvider": "在 {provider} 上建立提取要求",
   "gitCreateMergeOnProvider": "在 {provider} 上建立合併請求",
   "editorMinimapLabel": "縮圖",
-  "diffOverviewLabel": "變更概覽"
+  "diffOverviewLabel": "變更概覽",
+  "gitSwitchRepo": "切換儲存庫",
+  "gitSwitchRepoEllipsis": "切換儲存庫…",
+  "gitRepoFilterPlaceholder": "篩選儲存庫…",
+  "gitRepoNoMatch": "沒有符合的儲存庫",
+  "gitRepoBranchLabel": "{repo} · {branch}",
+  "gitRepoUninitialized": "未初始化",
+  "gitRepoSubmoduleInitFirst": "請先初始化子模組",
+  "gitRepoExternalMetadataTip": "Git 目錄位於工作區之外",
+  "gitRepoConsentTitle": "開啟 Git 目錄位於工作區之外的儲存庫？",
+  "gitRepoConsentHint": "此儲存庫的 Git 目錄位於工作區之外。請僅在信任該位置時開啟。",
+  "gitRepoConsentConfirm": "開啟儲存庫",
+  "gitRepoTruncatedHint": "僅顯示前 {count} 個儲存庫，可在設定中調整掃描深度或忽略的儲存庫",
+  "gitReposHint": "此資料夾包含 {count} 個儲存庫",
+  "gitReposHintSwitch": "切換",
+  "gitReposHintDismiss": "不再提示",
+  "outputGitRepoSwitched": "已切換至儲存庫 {name}"
 }
