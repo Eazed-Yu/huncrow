@@ -23803,3 +23803,163 @@ func AiAgentInvalidCommand() string { return In(i18n.Locale()).AiAgentInvalidCom
 func (msgs Messages) AiAgentInvalidCommand() string {
 	return Catalog.Format(msgs.locale, "aiAgentInvalidCommand", nil)
 }
+
+// SettingsDefaultAppTitle says "Default Editor"
+// in the language the app shows.
+//
+// Title of the Default Editor setting in Files settings.
+func SettingsDefaultAppTitle() string { return In(i18n.Locale()).SettingsDefaultAppTitle() }
+
+// SettingsDefaultAppTitle says "Default Editor"
+// in the language of msgs.
+//
+// Title of the Default Editor setting in Files settings.
+func (msgs Messages) SettingsDefaultAppTitle() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppTitle", nil)
+}
+
+// SettingsDefaultAppAll says "Huncrow is the default editor for {total, plural, one {# code file type} other {all # code file types}}"
+// in the language the app shows.
+//
+// Status when Huncrow is the default editor for all supported code file
+// types.
+func SettingsDefaultAppAll(total int) string { return In(i18n.Locale()).SettingsDefaultAppAll(total) }
+
+// SettingsDefaultAppAll says "Huncrow is the default editor for {total, plural, one {# code file type} other {all # code file types}}"
+// in the language of msgs.
+//
+// Status when Huncrow is the default editor for all supported code file
+// types.
+func (msgs Messages) SettingsDefaultAppAll(total int) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppAll", map[string]any{"total": total})
+}
+
+// SettingsDefaultAppPartial says "Huncrow is the default editor for {count} of {total, plural, one {# code file type} other {# code file types}}"
+// in the language the app shows.
+//
+// Status when Huncrow is the default editor for some supported code file
+// types.
+func SettingsDefaultAppPartial(count int, total int) string {
+	return In(i18n.Locale()).SettingsDefaultAppPartial(count, total)
+}
+
+// SettingsDefaultAppPartial says "Huncrow is the default editor for {count} of {total, plural, one {# code file type} other {# code file types}}"
+// in the language of msgs.
+//
+// Status when Huncrow is the default editor for some supported code file
+// types.
+func (msgs Messages) SettingsDefaultAppPartial(count int, total int) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppPartial", map[string]any{"count": count, "total": total})
+}
+
+// SettingsDefaultAppNone says "Other apps currently open code files"
+// in the language the app shows.
+//
+// Status when Huncrow is not the default editor for any supported code file
+// type.
+func SettingsDefaultAppNone() string { return In(i18n.Locale()).SettingsDefaultAppNone() }
+
+// SettingsDefaultAppNone says "Other apps currently open code files"
+// in the language of msgs.
+//
+// Status when Huncrow is not the default editor for any supported code file
+// type.
+func (msgs Messages) SettingsDefaultAppNone() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppNone", nil)
+}
+
+// SettingsDefaultAppUnavailable says "This installation does not support setting the default editor"
+// in the language the app shows.
+//
+// Status when the current build or installation method cannot register
+// default file associations.
+func SettingsDefaultAppUnavailable() string { return In(i18n.Locale()).SettingsDefaultAppUnavailable() }
+
+// SettingsDefaultAppUnavailable says "This installation does not support setting the default editor"
+// in the language of msgs.
+//
+// Status when the current build or installation method cannot register
+// default file associations.
+func (msgs Messages) SettingsDefaultAppUnavailable() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppUnavailable", nil)
+}
+
+// SettingsDefaultAppChecking says "Checking…"
+// in the language the app shows.
+//
+// Status shown while checking whether Huncrow is the default editor.
+func SettingsDefaultAppChecking() string { return In(i18n.Locale()).SettingsDefaultAppChecking() }
+
+// SettingsDefaultAppChecking says "Checking…"
+// in the language of msgs.
+//
+// Status shown while checking whether Huncrow is the default editor.
+func (msgs Messages) SettingsDefaultAppChecking() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppChecking", nil)
+}
+
+// SettingsDefaultAppCheckFailed says "Could not check default editor: {error}"
+// in the language the app shows.
+//
+// Error shown when reading the default editor status fails.
+func SettingsDefaultAppCheckFailed(error string) string {
+	return In(i18n.Locale()).SettingsDefaultAppCheckFailed(error)
+}
+
+// SettingsDefaultAppCheckFailed says "Could not check default editor: {error}"
+// in the language of msgs.
+//
+// Error shown when reading the default editor status fails.
+func (msgs Messages) SettingsDefaultAppCheckFailed(error string) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppCheckFailed", map[string]any{"error": error})
+}
+
+// SettingsDefaultAppSetFailed says "Could not set default editor: {error}"
+// in the language the app shows.
+//
+// Error shown when setting Huncrow as the default editor fails.
+func SettingsDefaultAppSetFailed(error string) string {
+	return In(i18n.Locale()).SettingsDefaultAppSetFailed(error)
+}
+
+// SettingsDefaultAppSetFailed says "Could not set default editor: {error}"
+// in the language of msgs.
+//
+// Error shown when setting Huncrow as the default editor fails.
+func (msgs Messages) SettingsDefaultAppSetFailed(error string) string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppSetFailed", map[string]any{"error": error})
+}
+
+// SettingsDefaultAppButton says "Set as Default"
+// in the language the app shows.
+//
+// Primary button in Files settings to set Huncrow as the default editor for
+// code files.
+func SettingsDefaultAppButton() string { return In(i18n.Locale()).SettingsDefaultAppButton() }
+
+// SettingsDefaultAppButton says "Set as Default"
+// in the language of msgs.
+//
+// Primary button in Files settings to set Huncrow as the default editor for
+// code files.
+func (msgs Messages) SettingsDefaultAppButton() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppButton", nil)
+}
+
+// SettingsDefaultAppSystemSettings says "Opened System Settings. Please select Huncrow there."
+// in the language the app shows.
+//
+// Hint shown after opening Windows default apps settings so the user can
+// choose Huncrow.
+func SettingsDefaultAppSystemSettings() string {
+	return In(i18n.Locale()).SettingsDefaultAppSystemSettings()
+}
+
+// SettingsDefaultAppSystemSettings says "Opened System Settings. Please select Huncrow there."
+// in the language of msgs.
+//
+// Hint shown after opening Windows default apps settings so the user can
+// choose Huncrow.
+func (msgs Messages) SettingsDefaultAppSystemSettings() string {
+	return Catalog.Format(msgs.locale, "settingsDefaultAppSystemSettings", nil)
+}

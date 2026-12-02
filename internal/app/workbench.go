@@ -68,6 +68,8 @@ type Options struct {
 	AppVersion string
 	// Updates provides the native update window and its availability state.
 	Updates Updates
+	// FileAssoc reads and changes default file associations in Settings.
+	FileAssoc FileAssoc
 	// LangPacks contains the registered external catalogs and validation problems.
 	LangPacks   langpack.Result
 	LangPackDir string
@@ -122,7 +124,8 @@ type Workbench struct {
 	settingsResave bool
 	settingsWrites []func(string) error
 	// page is the state of the settings page.
-	page settingsPage
+	page       settingsPage
+	defaultApp defaultAppState
 
 	autoSaveJobs    map[*editor.Buffer]*autoSaveJob
 	autoSaveFocused *editor.Buffer
@@ -364,6 +367,7 @@ func (w *Workbench) Attach(win *mygo.Window) {
 		w.updateLive(func() {
 			w.autoSaveBlurred = false
 			w.gitFocused()
+			w.defaultAppFocused()
 		})
 	})
 	win.OnBlur(func() {

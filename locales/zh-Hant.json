@@ -1647,5 +1647,15 @@
   "aiAgentInvalidID": "請輸入代理 ID，只能包含小寫字母、數字與 . _ -。",
   "aiAgentIDTaken": "此代理 ID 已存在。",
   "aiAgentCommandRequired": "自訂代理必須填寫啟動指令。",
-  "aiAgentInvalidCommand": "請輸入有效的可執行檔與參數。"
+  "aiAgentInvalidCommand": "請輸入有效的可執行檔與參數。",
+  "settingsDefaultAppTitle": "預設編輯器",
+  "settingsDefaultAppAll": "Huncrow 是所有 {total} 種程式碼檔案的預設編輯器",
+  "settingsDefaultAppPartial": "Huncrow 是 {total} 種中 {count} 種程式碼檔案的預設編輯器",
+  "settingsDefaultAppNone": "其他應用程式正在開啟程式碼檔案",
+  "settingsDefaultAppUnavailable": "目前安裝方式不支援設定預設編輯器",
+  "settingsDefaultAppChecking": "正在檢查…",
+  "settingsDefaultAppCheckFailed": "無法檢查預設編輯器：{error}",
+  "settingsDefaultAppSetFailed": "無法設為預設編輯器：{error}",
+  "settingsDefaultAppButton": "設為預設",
+  "settingsDefaultAppSystemSettings": "已開啟系統設定，請在其中選擇 Huncrow"
 }

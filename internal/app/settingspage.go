@@ -414,7 +414,8 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 		}
 		about := cat == catAbout && matches(categoryName(cat), locales.AppName(), locales.SettingsAboutVersion(w.opts.AppVersion),
 			locales.SettingsAboutDescription(), menuActionGitHubRepo(), locales.SettingsReportIssue(), locales.SettingsLicense())
-		if !about && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
+		defaultApp := cat == catFiles && w.opts.FileAssoc != nil && matches(w.defaultAppSearchTexts(cat)...)
+		if !about && !defaultApp && len(keys) == 0 && len(actions) == 0 && len(guides) == 0 {
 			continue
 		}
 		found = true
@@ -422,6 +423,9 @@ func (w *Workbench) settingsContent(c *ui.Context, p *theme.Palette) {
 			Padding(theme.Space16, 0, theme.Space8, 0)
 		if cat == catUpdate && filter == "" {
 			w.updateSettingsStatus(c.Key("update-status"), p)
+		}
+		if defaultApp {
+			w.defaultAppSettings(c.Key("default-app"), p)
 		}
 		if cat == catAI {
 			w.ensureAIAgentsDetected()

@@ -5923,5 +5923,46 @@
   "aiAgentCommandRequired": "Enter a launch command for this custom agent.",
   "@aiAgentCommandRequired": {"description": "Field validation error when a custom AI agent has no command."},
   "aiAgentInvalidCommand": "Enter a valid executable and arguments without NUL characters.",
-  "@aiAgentInvalidCommand": {"description": "Field validation error when an AI agent command contains an empty executable or NUL byte."}
+  "@aiAgentInvalidCommand": {"description": "Field validation error when an AI agent command contains an empty executable or NUL byte."},
+  "settingsDefaultAppTitle": "Default Editor",
+  "@settingsDefaultAppTitle": {"description": "Title of the Default Editor setting in Files settings."},
+  "settingsDefaultAppAll": "Huncrow is the default editor for {total, plural, one {# code file type} other {all # code file types}}",
+  "@settingsDefaultAppAll": {
+    "description": "Status when Huncrow is the default editor for all supported code file types.",
+    "placeholders": {
+      "total": {"type": "int", "example": "20"}
+    }
+  },
+  "settingsDefaultAppPartial": "Huncrow is the default editor for {count} of {total, plural, one {# code file type} other {# code file types}}",
+  "@settingsDefaultAppPartial": {
+    "description": "Status when Huncrow is the default editor for some supported code file types.",
+    "placeholders": {
+      "count": {"type": "int", "example": "5"},
+      "total": {"type": "int", "example": "20"}
+    }
+  },
+  "settingsDefaultAppNone": "Other apps currently open code files",
+  "@settingsDefaultAppNone": {"description": "Status when Huncrow is not the default editor for any supported code file type."},
+  "settingsDefaultAppUnavailable": "This installation does not support setting the default editor",
+  "@settingsDefaultAppUnavailable": {"description": "Status when the current build or installation method cannot register default file associations."},
+  "settingsDefaultAppChecking": "Checking…",
+  "@settingsDefaultAppChecking": {"description": "Status shown while checking whether Huncrow is the default editor."},
+  "settingsDefaultAppCheckFailed": "Could not check default editor: {error}",
+  "@settingsDefaultAppCheckFailed": {
+    "description": "Error shown when reading the default editor status fails.",
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "settingsDefaultAppSetFailed": "Could not set default editor: {error}",
+  "@settingsDefaultAppSetFailed": {
+    "description": "Error shown when setting Huncrow as the default editor fails.",
+    "placeholders": {
+      "error": {"type": "String"}
+    }
+  },
+  "settingsDefaultAppButton": "Set as Default",
+  "@settingsDefaultAppButton": {"description": "Primary button in Files settings to set Huncrow as the default editor for code files."},
+  "settingsDefaultAppSystemSettings": "Opened System Settings. Please select Huncrow there.",
+  "@settingsDefaultAppSystemSettings": {"description": "Hint shown after opening Windows default apps settings so the user can choose Huncrow."}
 }
