@@ -54,57 +54,83 @@ func computeGitGraphSplitLayout(availH, graphRatio float32, changesOpen, graphOp
 	}
 }
 
-// gitGraphHeader renders the collapsible Graph section header with scope
-// switcher, locate-HEAD, and refresh actions.
+const (
+	gitGraphTab = iota
+	gitStashTab
+)
+
+// gitGraphHeader renders the header for commit history and stashes.
 func (w *Workbench) gitGraphHeader(c *ui.Context, p *theme.Palette) {
 	g := &w.git
+	title := locales.GitGroupGraph()
+	chev := icons.ChevronDown
+	if g.graphCollapsed {
+		chev = icons.ChevronRight
+	}
 	ui.Row(c.Key("git-head-graph-row")).Height(theme.GitGroupHeight).Shrink(0).
-		Padding(0, theme.Space6, 0, theme.Space8).Gap(theme.Space2).Children(func() {
+		Padding(0, theme.Space6, 0, theme.Space8).Gap(theme.Space2).AlignItems(ui.Center).Children(func() {
+		if n := len(g.stash.items); n > 0 {
+			IconButton{Icon: chev, Label: title}.Build(c.Key("git-head-graph")).Expanded(!g.graphCollapsed).
+				OnClick(func() { g.graphCollapsed = !g.graphCollapsed })
+			Pills(c.Key("git-graph-tabs"), title, &g.stash.tab, []Pill{
+				{Text: title},
+				{Text: locales.GitStashSectionCount(n)},
+			}).OnChange(func() { g.graphCollapsed = false })
+			if g.stash.tab == gitStashTab {
+				ui.Spacer(c)
+				more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: g.writeBlocked()}.
+					Build(c.Key("git-stash-more"))
+				w.popupMenu(c, p, more, popupMenuOptions{ID: "stash-commands", At: ui.AnchorBottomEnd, Self: ui.AnchorTopEnd}, func() []menuEntry {
+					return []menuEntry{{Icon: icons.Delete, Label: locales.GitStashClear(), Danger: true, Do: w.askClearStash}}
+				})
+			}
+			return
+		}
 		toggle := ui.ButtonBase(c.Key("git-head-graph")).Grow(1).MinWidth(0).Height(theme.GitGroupHeight).
 			Gap(theme.Space6).Justify(ui.Start).Cursor(ui.CursorPointer).
-			Role(ui.RoleHeading).Label(locales.GitGroupGraph()).Expanded(!g.graphCollapsed)
+			Role(ui.RoleHeading).Label(title).Expanded(!g.graphCollapsed)
 		if toggle.Hovered() || toggle.Pressed() {
 			toggle.Background(p.Hover).Radius(theme.RadiusS)
 		}
 		toggle.Children(func() {
-			chev := icons.ChevronDown
-			if g.graphCollapsed {
-				chev = icons.ChevronRight
-			}
 			ui.Icon(c, chev).FontSize(theme.TreeChevron).TextColor(p.Text3).Shrink(0)
-			ui.Text(c, locales.GitGroupGraph()).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
+			ui.Text(c, title).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).
 				TextColor(p.Text2).SingleLine().MinWidth(0).Shrink(1)
 		})
 		toggle.OnClick(func() { g.graphCollapsed = !g.graphCollapsed })
-
-		scopeLabel := locales.GitGraphScopeAll()
-		if g.historyScope == gitx.LogHead {
-			scopeLabel = locales.GitGraphScopeCurrent()
-		}
-		scopeBtn := ui.ButtonBase(c.Key("git-graph-scope")).Height(theme.IconButtonSmall).
-			Padding(0, theme.Space5).Gap(theme.Space4).Radius(theme.RadiusS).Shrink(0).
-			Cursor(ui.CursorPointer).Label(locales.GitGraphScopeToggle()).Tooltip(locales.GitGraphScopeToggle())
-		if scopeBtn.Hovered() || scopeBtn.Pressed() {
-			scopeBtn.Background(p.Hover)
-		}
-		scopeBtn.Children(func() {
-			ui.Icon(c, icons.Branch).FontSize(theme.IconSmall).TextColor(p.Text2).Shrink(0)
-			ui.Text(c, scopeLabel).FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine()
-		})
-		scopeBtn.OnClick(w.toggleHistoryScope)
-
-		IconButton{
-			Icon:     icons.Focus,
-			Label:    locales.GitGraphLocateHead(),
-			Disabled: len(g.history) == 0,
-		}.Build(c.Key("git-graph-locate")).OnClick(w.locateHeadCommit)
-
-		IconButton{
-			Icon:     icons.Refresh,
-			Label:    locales.GitGraphRefresh(),
-			Disabled: g.historyLoading,
-		}.Build(c.Key("git-graph-refresh")).OnClick(func() { w.loadGitHistory(true) })
+		w.gitGraphTools(c, p)
 	})
+}
+
+func (w *Workbench) gitGraphTools(c *ui.Context, p *theme.Palette) {
+	g := &w.git
+	scopeLabel := locales.GitGraphScopeAll()
+	if g.historyScope == gitx.LogHead {
+		scopeLabel = locales.GitGraphScopeCurrent()
+	}
+	scopeBtn := ui.ButtonBase(c.Key("git-graph-scope")).Height(theme.IconButtonSmall).
+		Padding(0, theme.Space5).Gap(theme.Space4).Radius(theme.RadiusS).Shrink(0).
+		Cursor(ui.CursorPointer).Label(locales.GitGraphScopeToggle()).Tooltip(locales.GitGraphScopeToggle())
+	if scopeBtn.Hovered() || scopeBtn.Pressed() {
+		scopeBtn.Background(p.Hover)
+	}
+	scopeBtn.Children(func() {
+		ui.Icon(c, icons.Branch).FontSize(theme.IconSmall).TextColor(p.Text2).Shrink(0)
+		ui.Text(c, scopeLabel).FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine()
+	})
+	scopeBtn.OnClick(w.toggleHistoryScope)
+
+	IconButton{
+		Icon:     icons.Focus,
+		Label:    locales.GitGraphLocateHead(),
+		Disabled: len(g.history) == 0,
+	}.Build(c.Key("git-graph-locate")).OnClick(w.locateHeadCommit)
+
+	IconButton{
+		Icon:     icons.Refresh,
+		Label:    locales.GitGraphRefresh(),
+		Disabled: g.historyLoading,
+	}.Build(c.Key("git-graph-refresh")).OnClick(func() { w.loadGitHistory(true) })
 }
 
 // gitGraphPane renders the expanded Git commit history graph section.
@@ -118,7 +144,14 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 	}
 	pane.Children(func() {
 		w.gitGraphHeader(c, p)
+		stash := len(g.stash.items) > 0 && g.stash.tab == gitStashTab
+		if len(g.stash.items) > 0 && !stash {
+			ui.Row(c.Key("git-graph-tools")).Height(theme.GitGroupHeight).Shrink(0).Justify(ui.End).
+				Padding(0, theme.Space6, 0, theme.Space8).Gap(theme.Space2).Children(func() { w.gitGraphTools(c, p) })
+		}
 		switch {
+		case stash:
+			w.gitStashPane(c, p)
 		case !g.historyLoaded && g.historyLoading:
 			ui.Column(c).Grow(1).MinHeight(0).Center().Padding(theme.Space8).Children(func() {
 				ui.Text(c, locales.GitGraphLoading()).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine()
@@ -135,6 +168,23 @@ func (w *Workbench) gitGraphPane(c *ui.Context, p *theme.Palette, fixedH float32
 			w.gitGraphList(c, p)
 		}
 	})
+}
+
+func gitChangedFileButton(c *ui.Context, p *theme.Palette, f gitx.CommitFile) ui.Element {
+	mark := commitFileMark(f.Status)
+	b := ui.ButtonBase(c).Height(theme.GitRowHeight).Padding(0, theme.Space6).Radius(theme.RadiusS).
+		Gap(theme.Space6).Cursor(ui.CursorPointer).Label(f.Path).Tooltip(f.Path)
+	if b.Hovered() || b.Pressed() {
+		b.Background(p.Hover)
+	}
+	b.Children(func() {
+		color := markColor(p, mark.kind)
+		ui.Image(c, fileicons.Lookup(path.Base(f.Path), false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
+		ui.Text(c, f.Path).FontSize(theme.FontUI).TextColor(color).SingleLine().MinWidth(0).Grow(1)
+		ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(color).
+			Width(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).Label(markName(mark)).Tooltip(markName(mark))
+	})
+	return b
 }
 
 func (w *Workbench) gitGraphList(c *ui.Context, p *theme.Palette) {
@@ -306,7 +356,7 @@ func (w *Workbench) commitContextMenuEntries(cm gitx.LogCommit) []menuEntry {
 			},
 		)
 	}
-	return entries
+	return append(entries, w.commitRefMenuEntries(cm)...)
 }
 
 func (w *Workbench) gitCommitLoadingRow(row ui.ListRow, p *theme.Palette) {

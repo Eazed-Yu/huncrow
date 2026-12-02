@@ -32,6 +32,9 @@ const (
 	diffDisk
 	// diffCommit compares a historical commit against its first parent.
 	diffCommit
+	diffCompare
+	diffStash
+	diffCompareFile
 )
 
 // diffPrefix starts the paths of diff tabs, which no file has.
@@ -39,7 +42,8 @@ const diffPrefix = "\x00diff"
 
 // diffDoc is what a diff tab compares, and its viewer's state.
 type diffDoc struct {
-	mode diffMode
+	mode       diffMode
+	comparison *gitComparison
 	// file is the file compared, as the workbench names it.
 	file string
 	// Commit metadata for diffCommit tabs.
@@ -82,6 +86,8 @@ func commitDiffPath(commitHash, relPath string) string {
 func diffName(mode diffMode, file string) string {
 	name := filepath.Base(file)
 	switch mode {
+	case diffStash:
+		return locales.GitStashDiff(name)
 	case diffStaged:
 		return locales.DiffStaged(name)
 	case diffDisk:
@@ -95,8 +101,15 @@ func diffTabName(d *diffDoc) string {
 	if d == nil {
 		return ""
 	}
+	if d.mode == diffCompare {
+		return locales.GitComparisonTitle(d.comparison.left, d.comparison.right)
+	}
 	if d.mode == diffCommit {
 		return locales.DiffCommit(filepath.Base(d.file), d.commitShort)
+	}
+	if d.mode == diffCompareFile {
+		left, right := d.parentHash, d.commitHash
+		return locales.GitComparisonDiffTitle(filepath.Base(d.file), left[:min(7, len(left))], right[:min(7, len(right))])
 	}
 	return diffName(d.mode, d.file)
 }
@@ -198,6 +211,19 @@ type diffSides struct {
 	err      error
 }
 
+func revisionDiffPaths(path, original string, status byte) (left, right string) {
+	if status != 'A' {
+		left = original
+		if left == "" {
+			left = path
+		}
+	}
+	if status != 'D' {
+		right = path
+	}
+	return left, right
+}
+
 // loadDiff reads the texts t compares in the background, and shows them:
 // its viewer keeps its place, as they are read again.
 func (w *Workbench) loadDiff(t *docTab) {
@@ -214,7 +240,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 			diskFile = ft.documentFile()
 		}
 	}
-	repo := w.git.repo
+	repo, repoGen := w.git.repo, w.git.gen
 	rel, inRepo := w.git.relPath(d.file)
 	mode, file := d.mode, d.file
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
@@ -238,7 +264,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 			}
 			b, err := repo.Show(ctx, rev, repoRel)
 			if err != nil {
-				if !errors.Is(err, fs.ErrNotExist) {
+				if mode == diffCompareFile || !errors.Is(err, fs.ErrNotExist) {
 					s.err = err
 				}
 				return ""
@@ -261,17 +287,22 @@ func (w *Workbench) loadDiff(t *docTab) {
 			return doc.Text
 		}
 		switch mode {
-		case diffCommit:
-			if parentHash != "" && fileStatus != 'A' {
-				oldRel := commitOrig
-				if oldRel == "" {
-					oldRel = commitRel
-				}
-				s.old = blobAt(parentHash, oldRel)
+		case diffStash:
+			if repo == nil {
+				s.err = fs.ErrNotExist
+				break
 			}
-			if fileStatus != 'D' {
-				s.new = blobAt(commitHash, commitRel)
+			s = readStashDiff(ctx, repo, commitHash, commitRel, commitOrig, file, fallback)
+		case diffCommit, diffCompareFile:
+			if repo == nil {
+				s.err = fs.ErrNotExist
+				break
 			}
+			left, right := revisionDiffPaths(commitRel, commitOrig, fileStatus)
+			if parentHash != "" {
+				s.old = blobAt(parentHash, left)
+			}
+			s.new = blobAt(commitHash, right)
 		case diffDisk:
 			s.old, s.editor = disk(), true
 		default:
@@ -299,7 +330,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 			}
 		}
 		w.update(func() {
-			if !w.hasTab(t) || t.diff != d || d.gen != gen {
+			if !w.hasTab(t) || t.diff != d || d.gen != gen || mode == diffCompareFile && repoGen != w.git.gen {
 				return
 			}
 			w.diffLoaded(t, s, buf)
@@ -356,7 +387,11 @@ func (w *Workbench) readOnly(file string) bool {
 // changes. Historical commit diffs are immutable and skipped.
 func (w *Workbench) refreshDiffs() {
 	for _, t := range w.tabs {
-		if t.diff != nil && t.diff.mode != diffCommit {
+		if t.diff == nil {
+			continue
+		}
+		switch t.diff.mode {
+		case diffWorking, diffStaged, diffDisk:
 			w.loadDiff(t)
 		}
 	}
@@ -374,6 +409,10 @@ func (t *docTab) pinEditedDiff() {
 // show.
 func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 	d := t.diff
+	if d.mode == diffCompare {
+		w.gitComparisonView(c, p, d.comparison)
+		return
+	}
 	t.pinEditedDiff()
 	d.resolveDiffSelectionPress()
 	if d.mode == diffWorking || d.mode == diffStaged {
@@ -411,6 +450,11 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 		ui.Box(c).Grow(1).MinHeight(0)
 		return
 	}
+	w.diffEditor(c, p, t)
+}
+
+func (w *Workbench) diffEditor(c *ui.Context, p *theme.Palette, t *docTab) {
+	d := t.diff
 	st := d.st
 	st.Font = w.codeFont()
 	st.TabSize, _ = w.indentOf(t)
@@ -431,9 +475,14 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 			})
 		}
 	}
-	view := editor.DiffView(c.Key("diff-"+strconv.Itoa(t.id)), st).Grow(1).MinHeight(0)
-	if st.LineSelection {
-		d.trackLineSelection(view, c.Services().Invalidate)
+	key := "diff-" + strconv.Itoa(t.id)
+	if d.mode == diffStash {
+		stashDiffView(c.Key(key), p, st)
+	} else {
+		view := editor.DiffView(c.Key(key), st).Grow(1).MinHeight(0)
+		if st.LineSelection {
+			d.trackLineSelection(view, c.Services().Invalidate)
+		}
 	}
 	if d.goLine >= 0 && !st.Comparing() {
 		if i := hunkAt(st.Hunks(), d.goLine); i >= 0 {

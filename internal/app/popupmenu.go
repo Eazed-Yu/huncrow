@@ -528,7 +528,16 @@ func (w *Workbench) menuItemRow(c *ui.Context, p *theme.Palette, e menuEntry, id
 				}
 			})
 		}
-		ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
+		label := ui.Text(c, e.Label).FontSize(theme.FontUI).TextColor(labelColor).SingleLine().MinWidth(0).Shrink(1)
+		if e.Disabled {
+			message := e.InlineNote
+			if message == "" {
+				message = e.Note
+			}
+			if message != "" {
+				label.Tooltip(message)
+			}
+		}
 		if e.InlineNote != "" {
 			ui.Text(c, e.InlineNote).FontSize(theme.FontCaption).TextColor(noteColor).SingleLine().MinWidth(0).Shrink(1)
 		}

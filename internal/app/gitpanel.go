@@ -201,8 +201,11 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 		}
 		b := ui.ButtonBase(c.Key("git-sync")).Height(theme.SyncButtonH).Padding(0, theme.Space8).Gap(theme.Space4).
 			Radius(theme.RadiusS).Border(theme.Hairline, p.Line).Background(p.Base).Shrink(0).Label(label)
-		if g.busy {
+		if g.writeBlocked() || g.integrationBlocked() {
 			b.Disabled(true).Cursor(ui.CursorDefault)
+			if g.integrationBlocked() {
+				card.Tooltip(locales.GitOperationInProgress())
+			}
 		} else {
 			b.Cursor(ui.CursorPointer)
 			if b.Hovered() || b.Pressed() {
@@ -213,7 +216,16 @@ func (w *Workbench) branchCard(c *ui.Context, p *theme.Palette) {
 			ui.Icon(c, icon).FontSize(theme.IconSmall).TextColor(p.Text2)
 			ui.Text(c, label).FontSize(theme.FontSmall).TextColor(p.Text).SingleLine()
 		})
-		b.OnClick(func() { w.runRemote(kind) })
+		b.OnClick(func() {
+			switch kind {
+			case remotePush:
+				w.run("git.push")
+			case remotePull:
+				w.run("git.update")
+			default:
+				w.runRemote(kind)
+			}
+		})
 	})
 }
 
@@ -615,50 +627,30 @@ func (w *Workbench) commitMenuEntries() []menuEntry {
 	}
 }
 
-// gitMenuEntries builds the menu of the Git view's More button: exchanging
-// with the remote, and discarding every change.
+// gitMenuEntries builds the Git view's More menu.
 func (w *Workbench) gitMenuEntries() []menuEntry {
 	g := &w.git
 	ok := g.repo != nil && g.loaded
-	remote := ok && g.remote == nil && !g.status.Detached
 	var files []string
 	for _, f := range g.status.Files {
 		if !f.Conflict {
 			files = append(files, f.Path)
 		}
 	}
-	return []menuEntry{
-		{
-			Icon:     icons.Sync,
-			Label:    locales.GitFetch(),
-			Disabled: !remote,
-			Do:       func() { w.runRemote(remoteFetch) },
-		},
-		{
-			Icon:     icons.Pull,
-			Label:    locales.GitPull(),
-			Disabled: !remote || g.status.Upstream == "",
-			Do:       func() { w.runRemote(remotePull) },
-		},
-		{
-			Icon:     icons.Push,
-			Label:    locales.GitPush(),
-			Disabled: !remote,
-			Do:       func() { w.runRemote(remotePush) },
-		},
-		{Sep: true},
-		{
+	return append(w.gitOperationMenuEntries(),
+		menuEntry{Sep: true},
+		menuEntry{
 			Icon:     icons.Recent,
 			Label:    locales.GitRecoveryTitle(),
 			Disabled: !w.canShowGitRecovery(),
 			Do:       w.openGitRecovery,
 		},
-		{
+		menuEntry{
 			Icon:     icons.Discard,
 			Label:    locales.GitDiscardAll(),
 			Danger:   true,
 			Disabled: !ok || g.busy || len(files) == 0,
 			Do:       func() { w.askDiscard(files) },
 		},
-	}
+	)
 }

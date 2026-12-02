@@ -52,6 +52,10 @@ type State struct {
 	SearchQuery string   `json:"searchQuery"`
 	// GitChangesTree shows the Git changes grouped by folder.
 	GitChangesTree bool `json:"gitChangesTree,omitempty"`
+	// GitUpdateMethod is empty until an update preference is saved.
+	GitUpdateMethod     string `json:"gitUpdateMethod,omitempty"`
+	GitUpdateAutoStash  bool   `json:"gitUpdateAutoStash,omitempty"`
+	GitUpdateSkipDialog bool   `json:"gitUpdateSkipDialog,omitempty"`
 }
 
 // Load reads a workspace snapshot, dropping tabs whose files have disappeared.

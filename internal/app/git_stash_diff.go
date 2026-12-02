@@ -1,0 +1,91 @@
+package app
+
+import (
+	"context"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
+
+	"github.com/Licoy/huncrow/internal/document"
+	"github.com/Licoy/huncrow/internal/gitx"
+	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/locales"
+)
+
+func stashDiffView(c *ui.Context, p *theme.Palette, st *editor.DiffState) {
+	st.RenderSeparator = func(c *ui.Context, sep ui.Element, s *editor.DiffSeparator) {
+		if s.Lines > 0 {
+			sep.Row().AlignItems(ui.Stretch).Background(p.Chrome)
+		}
+		editor.DefaultSeparator(c, sep, s)
+	}
+	ui.Column(c).FillWidth().Grow(1).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+		ui.Row(c.Key("stash-diff-labels")).Shrink(0).Children(func() {
+			for _, text := range []string{locales.GitStashBefore(), locales.GitStashAfter()} {
+				ui.Text(c, text).Basis(0).Grow(1).MinWidth(0).Padding(theme.Space4, theme.Space12).
+					FontSize(theme.FontCaption).TextColor(p.Text2).SingleLine()
+			}
+		})
+		editor.DiffView(c.Key("stash-diff-view"), st).FillWidth().Grow(1).MinHeight(0)
+	})
+}
+
+func (w *Workbench) askDropStash(item gitx.Stash) {
+	gen := w.git.gen
+	w.ask = &askRequest{title: locales.GitStashDropAsk(stashTitle(item)), confirm: locales.ActionDelete(),
+		danger: true, open: true, do: func() {
+			if gen != w.git.gen {
+				return
+			}
+			w.startGitMutation("stash drop", false, func(ctx context.Context, repo *gitx.Repo) error {
+				index, err := stashIndex(ctx, repo, item.Hash)
+				if err != nil {
+					return err
+				}
+				return repo.StashDrop(ctx, index)
+			}, func(err error) { w.gitIntegrationDone(err, "stash drop", locales.GitStashDropped()) })
+		}}
+}
+
+func (w *Workbench) askClearStash() {
+	gen := w.git.gen
+	w.ask = &askRequest{title: locales.GitStashClearAsk(), confirm: locales.GitStashClearSubmit(), danger: true, open: true, do: func() {
+		if gen == w.git.gen {
+			w.startGitMutation("stash clear", false, func(ctx context.Context, repo *gitx.Repo) error { return repo.StashClear(ctx) }, func(err error) {
+				w.gitIntegrationDone(err, "stash clear", locales.GitStashCleared())
+			})
+		}
+	}}
+}
+
+func (w *Workbench) openStashDiff(hash string, f gitx.CommitFile) {
+	file := w.git.absPath(f.Path)
+	d := &diffDoc{mode: diffStash, file: file, commitHash: hash, relPath: f.Path, origPath: f.OrigPath, fileStatus: f.Status}
+	w.openDiffDoc(diffPath(diffStash, hash+"\x00"+f.Path), d)
+}
+
+func readStashDiff(ctx context.Context, repo *gitx.Repo, hash, path, original, file string, fallback document.Encoding) diffSides {
+	index, err := stashIndex(ctx, repo, hash)
+	if err != nil {
+		return diffSides{err: err}
+	}
+	before, after, err := repo.StashShow(ctx, index, path)
+	if err != nil {
+		return diffSides{err: err}
+	}
+	if original != "" && original != path {
+		before, _, err = repo.StashShow(ctx, index, original)
+		if err != nil {
+			return diffSides{err: err}
+		}
+	}
+	var old, next string
+	validOld, validNext := true, true
+	if before != nil {
+		old, validOld = blobText(file, before, fallback)
+	}
+	if after != nil {
+		next, validNext = blobText(file, after, fallback)
+	}
+	return diffSides{old: old, new: next, notText: !validOld || !validNext}
+}

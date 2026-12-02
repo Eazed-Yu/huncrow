@@ -46,6 +46,9 @@ func (w *Workbench) gitChangeMenu(files []gitx.FileStatus) []menuEntry {
 		{Icon: icons.Minus, Label: locales.GitUnstage(), Disabled: busy || !cap.unstage, Do: func() { w.stageChanges(files, true) }},
 		{Icon: icons.Diff, Label: locales.GitShowDiff(), Shortcut: w.shortcut("git.showChangesDiff").Text, Disabled: !cap.diff, Do: func() { w.showGitChangeDiffs(files) }},
 		{Icon: icons.OpenFile, Label: locales.GitOpenFile(), Shortcut: w.shortcut("git.openChangesFile").Text, Disabled: !cap.open, Do: func() { w.openGitChangeFiles(files) }},
+		{Icon: icons.Recent, Label: locales.GitStashSelected(), Disabled: busy || len(files) == 0, Do: func() {
+			w.openStashForm(stashChangePaths(files))
+		}},
 		{Icon: icons.Discard, Label: locales.GitRollbackMenu(), Shortcut: w.shortcut("git.rollbackChanges").Text, Danger: true, Disabled: busy || !cap.rollback, Do: func() { w.rollbackGitChanges(files) }},
 		{Sep: true},
 		{Icon: icons.Copy, Label: locales.ActionCopyPath(), Disabled: len(files) == 0, Do: func() { w.copyGitChangePaths(files, true) }},
@@ -57,6 +60,18 @@ func (w *Workbench) gitChangeMenu(files []gitx.FileStatus) []menuEntry {
 		}},
 		{Icon: icons.Delete, Label: locales.ActionDelete(), Disabled: busy || !cap.delete, Danger: true, Do: func() { w.deleteGitChanges(files) }},
 	}
+}
+
+func stashChangePaths(files []gitx.FileStatus) []string {
+	var paths []string
+	for _, file := range files {
+		paths = append(paths, file.Path)
+		if file.OrigPath != "" {
+			paths = append(paths, file.OrigPath)
+		}
+	}
+	slices.Sort(paths)
+	return slices.Compact(paths)
 }
 
 func (w *Workbench) stageChanges(files []gitx.FileStatus, unstage bool) {

@@ -175,12 +175,25 @@ func TestPresetGitShortcuts(t *testing.T) {
 					{"git.showLineDiff", "", nil, nil, nil},
 					{"git.quickMenu", "", nil, []string{"ctrl+v"}, []string{"alt+`"}},
 					{"git.branches", "", nil, nil, []string{"ctrl+shift+`"}},
+					{"git.updateWithOptions", "", nil, nil, nil},
+					{"git.stash", "", nil, nil, nil},
+					{"git.merge", "", nil, nil, nil},
+					{"git.manageRemotes", "", nil, nil, nil},
+					{"git.clone", "", nil, nil, nil},
+					{"git.worktrees", "", nil, nil, nil},
+					{"git.fetch", "", nil, nil, nil},
+					{"git.pull", "", nil, nil, nil},
+					{"git.newBranch", "", nil, nil, nil},
+					{"git.submitPush", "gitPushDialog", []string{"mod+enter"}, []string{"mod+enter"}, []string{"ctrl+enter"}},
 					{"git.toggleStageChanges", changes, []string{"space"}, []string{"space"}, []string{"space"}},
 					{"git.showChangesDiff", changes, []string{"enter"}, []string{"enter"}, []string{"enter"}},
 					{"git.openChangesFile", changes, []string{"mod+down"}, []string{"f4", "mod+down"}, []string{"f4", "mod+down"}},
 					{"git.rollbackChanges", changes, []string{"delete", "backspace"}, []string{"delete", "backspace"}, []string{"delete", "backspace"}},
 				} {
 					keys := tc.vscode
+					if tc.action == "git.submitPush" && goos != "darwin" {
+						keys = []string{"ctrl+enter"}
+					}
 					if preset == PresetJetBrains {
 						keys = tc.jetbrainsOther
 						if goos == "darwin" {

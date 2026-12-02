@@ -69,7 +69,7 @@ func (w *Workbench) viewActions(c *ui.Context, p *theme.Palette) {
 	case viewGit:
 		IconButton{Icon: icons.Refresh, Label: locales.ActionRefresh(), Disabled: w.git.repo == nil}.
 			Build(c.Key("git-refresh")).OnClick(w.refreshGit)
-		moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: w.git.repo == nil && !w.canShowGitRecovery()}.Build(c.Key("git-more"))
+		moreBtn := IconButton{Icon: icons.More, Label: locales.ActionMore()}.Build(c.Key("git-more"))
 		w.popupMenu(c, p, moreBtn, popupMenuOptions{
 			ID:        "git-more",
 			At:        ui.AnchorBottomEnd,
@@ -154,6 +154,8 @@ func (w *Workbench) welcome(c *ui.Context, p *theme.Palette) {
 					b.KeyShortcuts(s.Mods, s.Key)
 				}
 			}
+			branchMenuButton(c.Key("welcome-clone"), p, menuEntry{Label: locales.GitClone(), Icon: icons.Pull}).
+				OnClick(func() { w.run("git.clone") })
 		}
 		ui.Column(c).Width(theme.WelcomeWidth).Gap(theme.Space8).Margin(theme.Space16, 0, 0, 0).AlignItems(ui.Stretch).
 			Children(func() {

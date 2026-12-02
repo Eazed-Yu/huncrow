@@ -443,7 +443,7 @@ func (w *Workbench) splitActiveEditor() {
 // closed, sharing *editor.Buffer for text files, and activating the other group.
 func (w *Workbench) splitTab(id int) {
 	src := w.tab(id)
-	if src == nil {
+	if src == nil || src.diff != nil && src.diff.mode == diffCompare {
 		return
 	}
 	dst := 1 - src.group

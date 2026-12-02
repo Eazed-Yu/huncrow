@@ -43,10 +43,14 @@ func (w *Workbench) titleBar(c *ui.Context, p *theme.Palette) {
 		})
 		project.OnClick(w.toggleProjects)
 		w.projectPanel(c, p, project)
-		if g := &w.git; g.repo != nil && g.loaded {
+		if g := &w.git; g.repo != nil && g.loaded || w.branches.open {
 			ui.Text(c, locales.TitlePathSeparator()).TextColor(p.Text3).Margin(0, theme.Space1)
 			branch := switcher(c.Key("branch"), p, icons.Branch, locales.TitleSwitchBranch(), func() {
-				ui.Text(c, branchLabel(g.status)).SingleLine()
+				name := branchLabel(g.status)
+				if name == "" {
+					name = locales.TitleSwitchBranch()
+				}
+				ui.Text(c, name).SingleLine()
 				if len(g.status.Files) > 0 {
 					ui.Text(c, locales.TitleUncommittedMarker()).FontSize(theme.FontCaption).TextColor(p.Text3)
 				}

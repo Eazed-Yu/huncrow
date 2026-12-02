@@ -1032,7 +1032,11 @@ func (w *Workbench) tabContents(c *ui.Context, p *theme.Palette, t *docTab, grou
 	case kindSettings:
 		b.Tooltip(name)
 	case kindDiff:
-		b.Tooltip(w.relPath(t.diff.file))
+		if t.diff.mode == diffCompare {
+			b.Tooltip(name)
+		} else {
+			b.Tooltip(w.relPath(t.diff.file))
+		}
 	default:
 		b.Tooltip(w.relPath(t.path))
 	}

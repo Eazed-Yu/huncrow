@@ -141,21 +141,24 @@ func (w *Workbench) sessionState() session.State {
 		splitRatio = clampSplitRatio(w.splitRatio)
 	}
 	return session.State{
-		Version:        sessionStateVersion,
-		Root:           root,
-		Tabs:           tabs,
-		Active:         active,
-		Split:          w.splitOpen,
-		SplitRatio:     splitRatio,
-		SidebarW:       w.leftWidth,
-		SidebarOpen:    w.leftOpen,
-		PanelH:         w.bottomHeight,
-		PanelOpen:      w.bottomOpen,
-		PanelView:      panelViewName(w.section),
-		View:           viewName(w.view),
-		Expanded:       expanded,
-		SearchQuery:    w.search.query,
-		GitChangesTree: w.git.changesTree,
+		Version:             sessionStateVersion,
+		Root:                root,
+		Tabs:                tabs,
+		Active:              active,
+		Split:               w.splitOpen,
+		SplitRatio:          splitRatio,
+		SidebarW:            w.leftWidth,
+		SidebarOpen:         w.leftOpen,
+		PanelH:              w.bottomHeight,
+		PanelOpen:           w.bottomOpen,
+		PanelView:           panelViewName(w.section),
+		View:                viewName(w.view),
+		Expanded:            expanded,
+		SearchQuery:         w.search.query,
+		GitChangesTree:      w.git.changesTree,
+		GitUpdateMethod:     w.git.updatePrefs.method,
+		GitUpdateAutoStash:  w.git.updatePrefs.autoStash,
+		GitUpdateSkipDialog: w.git.updatePrefs.skip,
 	}
 }
 
@@ -172,6 +175,10 @@ func sessionEqual(a, b session.State) bool {
 		a.PanelView == b.PanelView &&
 		a.View == b.View &&
 		a.SearchQuery == b.SearchQuery &&
+		a.GitChangesTree == b.GitChangesTree &&
+		a.GitUpdateMethod == b.GitUpdateMethod &&
+		a.GitUpdateAutoStash == b.GitUpdateAutoStash &&
+		a.GitUpdateSkipDialog == b.GitUpdateSkipDialog &&
 		slices.Equal(a.Tabs, b.Tabs) &&
 		slices.Equal(a.Expanded, b.Expanded)
 }
@@ -258,6 +265,7 @@ func (w *Workbench) restoreSession(st session.State) {
 	}
 	w.git.changesCollapsed = nil
 	w.git.changesTree = st.GitChangesTree
+	w.git.updatePrefs = gitUpdatePreferences{method: st.GitUpdateMethod, autoStash: st.GitUpdateAutoStash, skip: st.GitUpdateSkipDialog}
 	if !hasSavedSession(st) {
 		w.view = viewFiles
 		w.leftOpen = true

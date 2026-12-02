@@ -263,7 +263,8 @@ type Workbench struct {
 
 	// ask is a dialog asking to confirm an action, or telling of a
 	// failure.
-	ask *askRequest
+	ask  *askRequest
+	form *formDialog
 
 	// menu is the active custom-drawn popup or context menu.
 	menu popupMenuState
@@ -380,6 +381,9 @@ func (w *Workbench) becameActive() {
 }
 
 func (w *Workbench) stopWindowCallbacks() {
+	if d := w.form; d != nil && !d.repoBound && d.running && d.cancelRunning != nil {
+		d.cancelRunning()
+	}
 	if w.stop != nil {
 		w.stop()
 	}
@@ -431,6 +435,7 @@ func (w *Workbench) View(c *ui.Context) {
 	})
 	w.gitMenuAnchor = w.rootHandle.Bounds(c)
 	w.gitGutterView(c, p)
+	w.formView(c, p)
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
 	w.gitRecoveryView(c, p)

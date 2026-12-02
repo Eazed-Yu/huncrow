@@ -2,9 +2,10 @@ package app
 
 import (
 	"context"
-	"errors"
 	"slices"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -14,139 +15,192 @@ import (
 	"github.com/Licoy/huncrow/locales"
 )
 
-// branchPicker is the title bar's branch picker: open under the branch
-// switcher, the text typed, and the branches it finds in.
 type branchPicker struct {
-	open bool
-	text string
-	// creating tells that the text typed names a new branch.
-	creating bool
-	input    ui.Handle
-	// sel is the row chosen, for the text typed, built.
-	sel      int
-	built    string
-	list     ui.ListState
-	branches []gitx.Branch
-	loading  bool
-	err      string
-	gen      uint64
+	open, loading bool
+	text, built   string
+	input         ui.Handle
+	sel, subSel   int
+	list          ui.ListState
+	branches      []gitx.Branch
+	tags          []gitx.Tag
+	remotes       []gitx.Remote
+	recent        []string
+	collapsed     map[string]bool
+	sub           branchItem
+	err           string
+	gen           uint64
 }
 
-// branchItem is a row of the branch picker: a group's title, a branch, or
-// making a new one.
 type branchItem struct {
-	header string
-	branch gitx.Branch
-	hl     []int
-	// create is the name of the branch the row makes; newPrompt asks
-	// for one.
-	create    string
-	newPrompt bool
+	id, group, header, remote string
+	branch                    gitx.Branch
+	tag                       gitx.Tag
+	hl                        []int
 }
 
-// branchLabel is the branch the switcher shows: HEAD's, or its commit
-// when detached.
+func (it branchItem) name() string {
+	if it.tag.Name != "" {
+		return it.tag.Name
+	}
+	return it.branch.Name
+}
+
+func (it branchItem) ref() string {
+	switch {
+	case it.tag.Name != "":
+		return "refs/tags/" + it.tag.Name
+	case it.branch.Remote:
+		return "refs/remotes/" + it.branch.Name
+	default:
+		return "refs/heads/" + it.branch.Name
+	}
+}
+
 func branchLabel(st gitx.Status) string {
 	if st.Detached || st.Branch == "" {
-		if len(st.Head) > 7 {
-			return st.Head[:7]
-		}
-		return st.Head
+		return st.Head[:min(7, len(st.Head))]
 	}
 	return st.Branch
 }
 
-// toggleBranches opens the branch picker, reading the branches in the
-// background, or closes it.
 func (w *Workbench) toggleBranches() {
 	b := &w.branches
 	if b.open {
 		b.open = false
 		return
 	}
-	g := &w.git
+	b.open, b.text, b.built, b.sel, b.err = true, "", "", -1, ""
+	b.sub = branchItem{}
+	b.collapsed = map[string]bool{"tags": true}
+	w.loadBranches()
+}
+
+func (w *Workbench) loadBranches() {
+	b, g := &w.branches, &w.git
+	b.gen++
+	b.branches, b.tags, b.recent, b.remotes = nil, nil, nil, nil
+	b.loading = g.opening || g.repo != nil
 	if g.repo == nil {
 		return
 	}
-	b.open, b.text, b.creating, b.sel, b.err = true, "", false, 0, ""
-	b.loading = true
-	b.gen++
-	gen, repo, ctx := b.gen, g.repo, g.ctx
+	seq, gen, repo, ctx := b.gen, g.gen, g.repo, g.ctx
 	go func() {
-		branches, err := repo.Branches(ctx)
+		branches, tags, remotes, recent, err := readBranchPicker(ctx, repo)
 		w.update(func() {
-			if gen != w.branches.gen {
+			if seq != b.gen || gen != g.gen || !b.open {
 				return
 			}
-			b.loading, b.branches, b.err = false, branches, ""
+			b.loading, b.branches, b.tags, b.remotes, b.recent = false, branches, tags, remotes, recent
 			if err != nil {
-				b.err = shortMessage(err)
+				b.err = gitMessage(err)
 			}
 		})
 	}()
 }
 
-// branchItems are the picker's rows for the text typed: making a new
-// branch first while nothing is typed, the local branches, the remote
-// ones without a local branch tracking them, and making a branch of the
-// name typed last, as none has it.
-func (w *Workbench) branchItems() []branchItem {
-	b := &w.branches
-	name := strings.TrimSpace(b.text)
-	if b.creating {
-		if name == "" {
-			return nil
-		}
-		return []branchItem{{create: name}}
+func readBranchPicker(ctx context.Context, repo *gitx.Repo) ([]gitx.Branch, []gitx.Tag, []gitx.Remote, []string, error) {
+	branches, err := repo.Branches(ctx)
+	if err != nil {
+		return nil, nil, nil, nil, err
 	}
-	tracked := map[string]bool{}
-	exact := false
-	for _, br := range b.branches {
-		if !br.Remote {
-			tracked[br.Upstream] = true
-			exact = exact || br.Name == name
-		}
+	tags, err := repo.Tags(ctx)
+	if err != nil {
+		return nil, nil, nil, nil, err
 	}
-	var local, remote []branchItem
-	for _, br := range b.branches {
-		if br.Remote && tracked[br.Name] {
-			continue
-		}
-		hl, _, ok := fuzzy(name, br.Name)
-		if !ok {
-			continue
-		}
-		it := branchItem{branch: br, hl: hl}
-		if br.Remote {
-			remote = append(remote, it)
-		} else {
-			local = append(local, it)
+	remotes, err := repo.Remotes(ctx)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	recent, err := repo.RecentBranches(ctx, 5)
+	return branches, tags, remotes, recent, err
+}
+
+// splitRemoteBranch uses the longest configured remote name for refs with slashes.
+func splitRemoteBranch(ref string, remotes []gitx.Remote) (remote, branch string) {
+	ref = strings.TrimPrefix(ref, "refs/remotes/")
+	for _, r := range remotes {
+		if len(r.Name) > len(remote) && strings.HasPrefix(ref, r.Name+"/") {
+			remote = r.Name
 		}
 	}
+	if remote != "" {
+		return remote, strings.TrimPrefix(ref, remote+"/")
+	}
+	remote, branch, _ = strings.Cut(ref, "/")
+	return remote, branch
+}
+
+func (b *branchPicker) branchItems() []branchItem {
 	var items []branchItem
-	if name == "" {
-		items = append(items, branchItem{newPrompt: true})
+	query := strings.TrimSpace(b.text)
+	add := func(id, label string, children []branchItem) {
+		var matches []branchItem
+		for _, it := range children {
+			hl, _, ok := fuzzy(query, it.name())
+			if ok {
+				it.group, it.id, it.hl = id, id+":"+it.name(), hl
+				matches = append(matches, it)
+			}
+		}
+		if len(matches) > 0 {
+			items = append(items, branchItem{id: id, group: id, header: label})
+			if !b.collapsed[id] || query != "" {
+				items = append(items, matches...)
+			}
+		}
 	}
-	if len(local) > 0 {
-		items = append(items, branchItem{header: locales.BranchLocal()})
-		items = append(items, local...)
+	local := make(map[string]branchItem)
+	var locals, recent, tags []branchItem
+	remote := make(map[string][]branchItem)
+	for _, br := range b.branches {
+		it := branchItem{branch: br}
+		if br.Remote {
+			it.remote, _ = splitRemoteBranch(br.Name, b.remotes)
+			remote[it.remote] = append(remote[it.remote], it)
+		} else {
+			local[br.Name] = it
+			locals = append(locals, it)
+		}
 	}
-	if len(remote) > 0 {
-		items = append(items, branchItem{header: locales.BranchRemote()})
-		items = append(items, remote...)
+	for _, name := range b.recent {
+		if it, ok := local[name]; ok && !it.branch.Current && len(recent) < 5 {
+			recent = append(recent, it)
+		}
 	}
-	if name != "" && !exact {
-		items = append(items, branchItem{create: name})
+	add("recent", locales.GitBranchRecent(), recent)
+	add("local", locales.BranchLocal(), locals)
+	var remoteNames []string
+	for name, group := range remote {
+		if slices.ContainsFunc(group, func(it branchItem) bool {
+			_, _, ok := fuzzy(query, it.name())
+			return ok
+		}) {
+			remoteNames = append(remoteNames, name)
+		}
 	}
+	sort.Strings(remoteNames)
+	if len(remoteNames) != 0 {
+		items = append(items, branchItem{id: "remotes", group: "remotes", header: locales.BranchRemote()})
+	}
+	if !b.collapsed["remotes"] || query != "" {
+		for _, name := range remoteNames {
+			add("remote:"+name, locales.GitBranchGroup(name), remote[name])
+		}
+	}
+	for _, tag := range b.tags {
+		tags = append(tags, branchItem{tag: tag})
+	}
+	add("tags", locales.GitBranchTags(), tags)
 	return items
 }
 
-// moveBranch moves the row chosen by step, past the groups' titles.
-func (w *Workbench) moveBranch(items []branchItem, step int) {
-	b := &w.branches
-	n := len(items)
+func (b *branchPicker) move(items []branchItem, step int) {
+	n, at := len(items), b.sel
+	if at < 0 && step < 0 {
+		at = 0
+	}
 	for i := 1; i <= n; i++ {
-		next := ((b.sel+step*i)%n + n) % n
+		next := ((at+step*i)%n + n) % n
 		if items[next].header == "" {
 			b.sel = next
 			b.list.ScrollIntoView(next)
@@ -155,111 +209,67 @@ func (w *Workbench) moveBranch(items []branchItem, step int) {
 	}
 }
 
-// chooseBranch does what a row does: switch to its branch, make a new
-// one, or ask for its name.
-func (w *Workbench) chooseBranch(it branchItem) {
-	b := &w.branches
-	switch {
-	case it.header != "":
-		return
-	case it.newPrompt:
-		b.creating, b.text, b.sel = true, "", 0
-		b.input.Focus()
-		return
-	}
-	b.open = false
-	g := &w.git
-	if g.repo == nil || g.busy {
-		return
-	}
-	name, create := it.branch.Name, it.create != ""
-	if create {
-		name = it.create
-	} else if it.branch.Current {
-		return
-	}
-	g.busy = true
-	cmdName := "checkout " + name
-	if create {
-		cmdName = "checkout -b " + name
-	}
-	w.logf(outputGit, false, locales.OutputGitCommand(cmdName))
-	w.gitWrite(func(ctx context.Context, r *gitx.Repo) error {
-		if create {
-			return r.CreateBranch(ctx, name, "", true)
-		}
-		return r.Checkout(ctx, name)
-	}, func(err error) {
-		w.git.busy = false
-		switch {
-		case err == nil:
-			w.toast(locales.BranchSwitched(name))
-		case errors.Is(err, context.Canceled):
-		default:
-			w.logf(outputGit, true, locales.OutputGitCommandFailed(cmdName, gitMessage(err)))
-			title := locales.BranchCheckoutFailed(name)
-			if create {
-				title = locales.BranchCreateFailed(name)
-			}
-			w.ask = &askRequest{title: title, body: gitMessage(err), open: true}
-		}
-	})
-}
-
-// branchPanel is the branch picker open under the switcher: the input,
-// and the branches.
 func (w *Workbench) branchPanel(c *ui.Context, p *theme.Palette, entry ui.Element) {
 	b := &w.branches
 	if !b.open {
 		return
 	}
-	items := w.branchItems()
+	items := b.branchItems()
 	if b.built != b.text {
 		b.built, b.sel = b.text, -1
 	}
-	if b.sel >= len(items) || b.sel < 0 || len(items) > 0 && items[b.sel].header != "" {
+	if b.sel >= len(items) || b.sel < 0 || items[b.sel].header != "" {
 		b.sel = slices.IndexFunc(items, func(it branchItem) bool { return it.header == "" })
 	}
 	ui.Overlay(c, func() {
-		panel := ui.Column(c.Key("branch-panel")).AttachTo(entry, ui.AnchorBottomStart, ui.AnchorTopStart).
+		panel := ui.Column(c.Key("branch-popup")).AttachTo(entry, ui.AnchorBottomStart, ui.AnchorTopStart).
 			Width(theme.BranchPickerWidth).AlignItems(ui.Stretch).Background(p.Elev).Border(theme.Hairline, p.Line).
 			Radius(theme.RadiusXL).Clip().Role(ui.RoleDialog).Label(locales.TitleSwitchBranch())
 		theme.ShadowPopover.On(panel, p)
 		panel.Children(func() {
-			w.branchInput(c, p, items)
-			ui.Box(c).Height(theme.Hairline).Background(p.Line)
-			w.branchList(c, p, items)
+			if b.sub.id != "" {
+				w.branchSubmenu(c, p, panel)
+			} else {
+				w.branchInput(c, p, items)
+				w.branchActions(c, p)
+				ui.Box(c).Height(theme.Hairline).Background(p.Line)
+				w.branchList(c, p, items)
+			}
 		})
-		if panel.PressedOutside() || panel.OverlayShortcut(0, ui.KeyEscape) {
+		if panel.PressedOutside() {
 			b.open = false
+		} else if panel.OverlayShortcut(0, ui.KeyEscape) {
+			if b.sub.id == "" {
+				b.open = false
+			} else {
+				b.sub = branchItem{}
+				b.input.Focus(c)
+			}
 		}
 	})
 }
 
 func (w *Workbench) branchInput(c *ui.Context, p *theme.Palette, items []branchItem) {
 	b := &w.branches
-	placeholder := locales.BranchPlaceholder()
-	icon := icons.Search
-	if b.creating {
-		placeholder, icon = locales.BranchNewPlaceholder(), icons.NewBranch
-	}
 	ui.Row(c).Height(theme.OmniInputHeight).Padding(0, theme.Space12).Gap(theme.Space8).Children(func() {
-		ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(p.Text3)
+		ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3)
+		ph := locales.BranchPlaceholder()
 		in := ui.TextInputBase(c.Key("branch-input"), &b.text).Bind(&b.input).Grow(1).MinWidth(0).
-			FontSize(theme.FontBody).TextColor(p.Text).Placeholder(placeholder).PlaceholderColor(p.Text3).
-			Label(placeholder).AutoFocus()
-		switch {
-		case len(items) > 0 && in.Shortcut(0, ui.KeyDown):
-			w.moveBranch(items, 1)
-		case len(items) > 0 && in.Shortcut(0, ui.KeyUp):
-			w.moveBranch(items, -1)
-		case in.Submitted():
-			if b.sel >= 0 && b.sel < len(items) {
-				w.chooseBranch(items[b.sel])
+			FontSize(theme.FontBody).TextColor(p.Text).Placeholder(ph).PlaceholderColor(p.Text3).Label(ph).AutoFocus()
+		in.OnShortcut(0, ui.KeyDown, func() { b.move(items, 1) }).
+			OnShortcut(0, ui.KeyUp, func() { b.move(items, -1) }).
+			OnSubmit(func() {
+				if b.sel >= 0 && b.sel < len(items) {
+					w.chooseBranch(items[b.sel])
+				}
+			})
+		in.OnTextKey(func(key ui.TextKey) bool {
+			if key.Key == ui.KeyRight && key.Mods == 0 && b.sel >= 0 && b.sel < len(items) {
+				b.sub, b.subSel = items[b.sel], -1
+				return true
 			}
-		case in.Shortcut(0, ui.KeyEscape):
-			b.open = false
-		}
+			return false
+		})
 	})
 }
 
@@ -268,72 +278,97 @@ func (w *Workbench) branchList(c *ui.Context, p *theme.Palette, items []branchIt
 	if len(items) == 0 {
 		msg := locales.BranchNone()
 		switch {
-		case b.loading:
+		case b.loading && (w.git.repo != nil || w.git.opening):
 			msg = locales.BranchLoading()
 		case b.err != "":
 			msg = b.err
-		case b.creating:
-			msg = locales.BranchNewPlaceholder()
+		case w.git.readErr != "":
+			msg = w.git.readErr
+		case w.git.failMsg != "":
+			msg = w.git.failMsg
+		case w.git.repo == nil:
+			msg = locales.GitNotRepoTitle()
 		}
 		ui.Text(c, msg).FontSize(theme.FontUI).TextColor(p.Text3).Padding(theme.Space10, theme.Space14)
 		return
 	}
-	ui.List(c.Key("branch-list"), &b.list, len(items)).MaxHeight(theme.BranchListMax).
-		Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
+	ui.List(c.Key("branch-list"), &b.list, len(items)).ItemKey(func(i int) any { return items[i].id }).
+		MaxHeight(theme.BranchListMax).Padding(theme.Space4, theme.ScrollbarGutter, theme.Space4, theme.Space4).
 		Label(locales.TitleSwitchBranch()).Rows(func(row ui.ListRow) {
-		c := row.Context
 		it := items[row.Index]
 		if it.header != "" {
-			ui.Row(c).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Role(ui.RoleHeading).Children(func() {
-				ui.Text(c, it.header).FontSize(theme.FontCaption).FontWeight(theme.WeightSemibold).TextColor(p.Text3).
-					SingleLine()
-			})
-			return
-		}
-		title, icon, color := it.branch.Name, icons.Branch, p.Text3
-		switch {
-		case it.newPrompt:
-			title, icon = locales.BranchNew(), icons.NewBranch
-		case it.create != "":
-			title, icon = locales.BranchCreate(it.create), icons.NewBranch
-		case it.branch.Current:
-			icon, color = icons.Check, p.AccentText
-		case it.branch.Remote:
-			icon = icons.Remote
-		}
-		r := ui.Row(c).Height(theme.OmniRowHeight).Padding(0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
-			FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer)
-		if row.Hovered() {
-			r.Background(p.Hover)
-		}
-		if row.Index == b.sel {
-			color = p.AccentText
-			r.TextColor(p.AccentText).Background(p.Select)
-		}
-		r.Label(title).Children(func() {
-			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(color).Shrink(0)
-			ui.RichText(c, highlight(title, it.hl, p)...).SingleLine().MinWidth(0).Shrink(1)
-			ui.Spacer(c)
-			br := it.branch
-			if detail := branchDetail(br); it.header == "" && it.create == "" && !it.newPrompt && detail != "" {
-				ui.Text(c, detail).FontSize(theme.FontSmall).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
-			}
-			if br.Current {
-				ui.Text(c, locales.OmniCurrent()).FontSize(theme.FontSmall).TextColor(p.AccentText).SingleLine().
-					Shrink(0)
-			}
-		})
-		if r.RowClicked() {
-			w.chooseBranch(it)
+			w.branchHeader(row.Context, p, it)
+		} else {
+			w.branchRow(row, p, it)
 		}
 	})
 }
 
-// branchDetail is what a branch's row tells beside its name: how far it
-// is from its upstream.
-func branchDetail(br gitx.Branch) string {
-	if br.Remote || br.Upstream == "" || br.Ahead == 0 && br.Behind == 0 {
-		return ""
+func (w *Workbench) branchHeader(c *ui.Context, p *theme.Palette, it branchItem) {
+	b := &w.branches
+	icon := icons.ChevronDown
+	if b.collapsed[it.group] && strings.TrimSpace(b.text) == "" {
+		icon = icons.ChevronRight
 	}
-	return locales.GitAheadBehind(br.Ahead, br.Behind)
+	e := branchMenuButton(c.Key(it.id), p, menuEntry{Label: it.header, Icon: icon})
+	e.OnClick(func() {
+		b.collapsed[it.group] = !b.collapsed[it.group]
+		b.sel = -1
+		b.input.Focus(c)
+	})
+}
+
+func (w *Workbench) branchRow(row ui.ListRow, p *theme.Palette, it branchItem) {
+	c, b := row.Context, &w.branches
+	name, icon, subject, when := it.name(), icons.Branch, it.branch.Subject, it.branch.When
+	switch {
+	case it.tag.Name != "":
+		icon, subject, when = icons.Pin, it.tag.Subject, it.tag.When
+	case it.branch.Current:
+		icon = icons.Check
+	case it.branch.Remote:
+		icon = icons.Remote
+	}
+	selected := row.Index == b.sel
+	e := ui.Row(c.Key("branch-row")).Height(theme.OmniRowHeight).Padding(0, theme.Space4).Gap(theme.Space2).
+		Radius(theme.RadiusM).AlignItems(ui.Center).Selected(selected)
+	if row.Hovered() {
+		e.Background(p.Hover)
+	}
+	if selected {
+		e.Background(p.Select)
+	}
+	if !when.IsZero() {
+		e.Tooltip(locales.GitBranchTip(subject, relTime(when, time.Now())))
+	}
+	if w.git.integrationBlocked() && !it.branch.Current {
+		e.Tooltip(locales.GitOperationInProgress())
+	}
+	e.Children(func() {
+		disabled := !it.branch.Current && (w.git.integrationBlocked() || w.git.writeBlocked() || it.tag.Name != "" && it.tag.Commit == "")
+		r := ui.ButtonBase(c.Key("checkout")).Row().Grow(1).MinWidth(0).Justify(ui.Start).Gap(theme.Space8).
+			FontSize(theme.FontUI).TextColor(p.Text).Label(name)
+		setButtonDisabled(r, disabled).OnClick(func() { w.chooseBranch(it) })
+		r.Children(func() {
+			color := p.Text
+			if selected && !it.branch.Current {
+				color = p.AccentText
+			}
+			iconColor := color
+			if it.branch.Current {
+				iconColor = p.AccentText
+			}
+			ui.Icon(c, icon).FontSize(theme.IconSize).TextColor(iconColor).Shrink(0)
+			ui.RichText(c, highlight(name, it.hl, p)...).TextColor(color).SingleLine().MinWidth(0).Shrink(1)
+			ui.Spacer(c)
+			if br := it.branch; !br.Remote && br.Upstream != "" {
+				ui.Text(c, locales.GitBranchCounts(br.Ahead, br.Behind)).FontSize(theme.FontSmall).TextColor(color).SingleLine()
+			}
+			if it.branch.Gone {
+				ui.Icon(c, icons.Warning).FontSize(theme.IconSmall).TextColor(p.Deleted).Tooltip(locales.GitBranchGone())
+			}
+		})
+		IconButton{Icon: icons.ChevronRight, Label: locales.GitBranchActions(name), Size: Compact}.
+			Build(c.Key("actions")).OnClick(func() { b.sub, b.subSel = it, -1 })
+	})
 }

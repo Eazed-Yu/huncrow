@@ -1041,9 +1041,10 @@ func (w *Workbench) pathBarFor(c *ui.Context, p *theme.Palette, gi int) {
 			w.setActiveGroup(gi)
 			w.wrap = !w.wrap
 		})
-		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: t == nil || t.kind == kindSettings}.
+		hasFileMenu := t != nil && t.kind != kindSettings && (t.diff == nil || t.diff.mode != diffCompare)
+		more := IconButton{Icon: icons.More, Label: locales.ActionMore(), Disabled: !hasFileMenu}.
 			Build(c.Key("editor-tools-" + gs))
-		if t != nil && t.kind != kindSettings {
+		if hasFileMenu {
 			tab := t
 			w.popupMenu(c, p, more, popupMenuOptions{
 				ID:        "editor-more-" + gs,

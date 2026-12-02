@@ -74,6 +74,7 @@ const (
 	remoteFetch
 	// remoteSync fetches, then pulls (fast-forward only).
 	remoteSync
+	remoteUpdate
 )
 
 // remoteOp is an exchange with the remote under way: its last line of
@@ -146,6 +147,7 @@ type gitState struct {
 	// the repository ("." for its root).
 	wsRoot, real, sub string
 
+	stash   gitStashViewState
 	status  gitx.Status
 	loaded  bool
 	last    gitx.Commit
@@ -215,6 +217,8 @@ type gitState struct {
 	historyDirty    atomic.Bool
 	historyGen      uint64
 	historyList     ui.ListState
+	locateHash      string
+	updatePrefs     gitUpdatePreferences
 
 	// Expanded commit inspection state.
 	expandedHash  string
@@ -392,6 +396,9 @@ func (w *Workbench) setRepo(repo *gitx.Repo) {
 	w.watchGitDir(g.ctx, repo, g.sched)
 	g.sched.Focused()
 	w.loadGitHistory(true)
+	if w.branches.open {
+		w.loadBranches()
+	}
 }
 
 // closeRepo forgets the repository open, stopping what runs on it.
@@ -407,6 +414,7 @@ func (w *Workbench) closeRepo() {
 		g.cancel = nil
 	}
 	g.repo, g.opening, g.loaded, g.hasLast = nil, false, false, false
+	g.stash = gitStashViewState{}
 	g.status, g.last, g.readErr = gitx.Status{}, gitx.Commit{}, ""
 	g.marks, g.dirs, g.byRel, g.rows = nil, nil, nil, nil
 	g.conflictFiles, g.trackedFiles, g.untrackedFiles = nil, nil, nil
@@ -434,14 +442,34 @@ func (w *Workbench) closeRepo() {
 	g.historyErr, g.historyKey = "", ""
 	g.historyDirty.Store(false)
 	g.historyList.ScrollTo(0, ui.Start)
+	g.locateHash = ""
 	g.detailGen++
 	g.expandedHash, g.detailLoading, g.detailErr = "", false, ""
 	g.details = nil
 	g.graphSplitInit = false
 	w.branches.open = false
+	if w.form != nil && w.form.repoBound {
+		w.form = nil
+	}
 	for _, t := range w.tabs {
 		if t.st != nil {
 			t.st.DiffBase = nil
+		}
+		if d := t.diff; d != nil {
+			switch d.mode {
+			case diffCompare:
+				if compare := d.comparison; compare.loading {
+					compare.loading = false
+					if compare.result.left == "" {
+						compare.result.err = gitx.ErrNotRepo
+					}
+				}
+			case diffCompareFile:
+				if d.loading {
+					d.loading = false
+					d.err = locales.GitNotRepoTitle()
+				}
+			}
 		}
 	}
 }
@@ -558,6 +586,7 @@ func (w *Workbench) applyStatus(res statusResult) {
 	g.last, g.hasLast = res.last, res.lastErr == nil
 	w.indexStatus()
 	w.loadGitLineCounts()
+	w.loadGitStash()
 	if !g.headRead || g.head != res.st.Head {
 		g.headRead, g.head = true, res.st.Head
 		for _, t := range w.tabs {
@@ -592,6 +621,7 @@ func (w *Workbench) loadGitHistory(reset bool) {
 		g.historyLoading = true
 		g.historyMoreBusy = false
 		g.historyErr = ""
+		w.refreshGitComparison()
 	} else {
 		g.historyMoreBusy = true
 		skip = len(g.history)
@@ -614,6 +644,10 @@ func (w *Workbench) loadGitHistory(reset bool) {
 					return
 				}
 				g.historyErr = shortMessage(err)
+				if g.locateHash != "" {
+					g.locateHash = ""
+					w.toast(locales.GitComparisonCommitMissing())
+				}
 				w.logf(outputGit, true, locales.OutputGitCommandFailed("log", gitMessage(err)))
 				return
 			}
@@ -643,6 +677,7 @@ func (w *Workbench) loadGitHistory(reset bool) {
 				g.detailErr = ""
 			}
 			w.rebuildGraphRows()
+			w.continueGitCommitLocation()
 		})
 	}()
 }
@@ -878,7 +913,16 @@ func (w *Workbench) indexStatus() {
 
 // gitWrite runs op on the repository in the background, then reads the
 // status again and shows it, done having seen op's error first.
-func (w *Workbench) gitWrite(op func(ctx context.Context, r *gitx.Repo) error, done func(err error)) {
+func (w *Workbench) gitWrite(op gitMutation, done func(error)) {
+	w.gitWriteStatus(op, func(err error, status statusResult) {
+		if done != nil {
+			done(err)
+		}
+		w.applyStatus(status)
+	})
+}
+
+func (w *Workbench) gitWriteStatus(op gitMutation, done func(error, statusResult)) {
 	g := &w.git
 	repo, gen, ctx := g.repo, g.gen, g.ctx
 	if repo == nil {
@@ -891,10 +935,7 @@ func (w *Workbench) gitWrite(op func(ctx context.Context, r *gitx.Repo) error, d
 			if gen != w.git.gen {
 				return
 			}
-			if done != nil {
-				done(err)
-			}
-			w.applyStatus(res)
+			done(err, res)
 		})
 	}()
 }
@@ -1186,7 +1227,7 @@ func (w *Workbench) commit(mode commitMode) {
 		subject, _, _ := strings.Cut(strings.TrimSpace(msg), "\n")
 		w.toast(locales.GitCommitDone(subject))
 		if mode == commitAndPush {
-			w.runRemote(remotePush)
+			w.openPushForm("", false)
 		}
 	})
 }
@@ -1219,65 +1260,36 @@ func (w *Workbench) undoCommit() {
 // runRemote pushes, pulls, fetches or syncs in the background, showing
 // its progress in the branch card until it is done or canceled.
 func (w *Workbench) runRemote(kind remoteKind) {
-	g := &w.git
-	if g.repo == nil || g.remote != nil {
-		return
-	}
-	ctx, cancel := context.WithCancel(g.ctx)
-	op := &remoteOp{kind: kind, cancel: cancel}
-	g.remote = op
-	remoteCmd := "push"
+	command := "push"
 	switch kind {
 	case remotePull:
-		remoteCmd = "pull"
+		command = "pull"
 	case remoteFetch:
-		remoteCmd = "fetch"
+		command = "fetch"
 	case remoteSync:
-		remoteCmd = "fetch && pull"
+		command = "fetch && pull"
 	}
-	w.logf(outputGit, false, locales.OutputGitCommand(remoteCmd))
-	var last time.Time
-	progress := func(line string) {
-		if time.Since(last) < progressInterval {
-			return
-		}
-		last = time.Now()
-		w.update(func() {
-			if w.git.remote == op {
-				op.progress = line
-			}
-		})
-	}
-	failed := ""
-	w.gitWrite(func(_ context.Context, r *gitx.Repo) error {
+	w.startGitRemote(kind, command, kind != remoteFetch, func(ctx context.Context, r *gitx.Repo, progress func(string)) error {
 		o := gitx.RemoteOptions{}
 		switch kind {
 		case remotePush:
-			failed = "push"
 			return r.Push(ctx, o, progress)
 		case remotePull:
-			failed = "pull"
 			return r.Pull(ctx, o, progress)
 		case remoteFetch:
-			failed = "fetch"
 			return r.Fetch(ctx, o, progress)
 		}
-		failed = "fetch"
 		if err := r.Fetch(ctx, o, progress); err != nil {
+			command = "fetch"
 			return err
 		}
-		failed = "pull"
+		command = "pull"
 		return r.Pull(ctx, o, progress)
 	}, func(err error) {
-		if w.git.remote == op {
-			w.git.remote = nil
-		}
-		cancel()
 		if err != nil {
-			w.gitFailed(err, failed)
+			w.gitFailed(err, command)
 			return
 		}
-		w.git.historyDirty.Store(true)
 		w.toast(remoteDone(kind))
 	})
 }
@@ -1298,6 +1310,8 @@ func remoteDone(kind remoteKind) string {
 // remoteRunning is the branch card's text while an exchange starts.
 func remoteRunning(kind remoteKind) string {
 	switch kind {
+	case remoteUpdate:
+		return locales.GitUpdating()
 	case remotePull:
 		return locales.GitPulling()
 	case remoteFetch:

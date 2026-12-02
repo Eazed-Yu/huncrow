@@ -30,6 +30,7 @@ func TestStateRoundTrip(t *testing.T) {
 		SidebarW: 250, SidebarOpen: true, PanelH: 145, PanelOpen: true,
 		PanelView: "terminal", View: "search",
 		Expanded: []string{"internal/session", "test"}, SearchQuery: "workspace",
+		GitUpdateMethod: "rebase", GitUpdateAutoStash: true, GitUpdateSkipDialog: true,
 	}
 	if err := Save(dir, want); err != nil {
 		t.Fatal(err)

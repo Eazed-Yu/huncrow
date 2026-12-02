@@ -278,6 +278,7 @@ func (w *Workbench) recentItems() []omniItem {
 // one of its own.
 type omniCommand struct {
 	name, action string
+	detail       string
 	run          func()
 	disabled     bool
 }
@@ -287,10 +288,11 @@ type omniCommand struct {
 func (w *Workbench) omniCommands() []omniCommand {
 	var cmds []omniCommand
 	for _, a := range keymap.Actions() {
-		if !w.supportsAction(a) {
+		if !w.supportsAction(a) || a == "git.submitPush" {
 			continue
 		}
-		cmds = append(cmds, omniCommand{name: actionName(a), action: a, run: func() { w.run(a) }})
+		disabled, note := w.gitActionDisabled(a)
+		cmds = append(cmds, omniCommand{name: actionName(a), action: a, detail: note, disabled: disabled, run: func() { w.run(a) }})
 	}
 	if w.ws != nil {
 		cmds = append(cmds, omniCommand{name: locales.ActionCloseFolder(), run: w.closeFolder})
@@ -324,7 +326,7 @@ func (w *Workbench) commandItems(query string) []omniItem {
 		if !ok {
 			continue
 		}
-		it := omniItem{title: cmd.name, hl: pos, disabled: cmd.disabled, run: func(bool) { cmd.run() }}
+		it := omniItem{title: cmd.name, hl: pos, detail: cmd.detail, disabled: cmd.disabled, run: func(bool) { cmd.run() }}
 		if cmd.action != "" {
 			it.keys = w.shortcut(cmd.action).Text
 		}
