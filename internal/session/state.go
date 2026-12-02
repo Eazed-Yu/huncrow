@@ -58,6 +58,9 @@ type State struct {
 	SearchQuery string   `json:"searchQuery"`
 	// GitChangesTree shows the Git changes grouped by folder.
 	GitChangesTree bool `json:"gitChangesTree,omitempty"`
+	// GitChangesFlat lists the changes of several repositories together
+	// instead of under a heading for each repository.
+	GitChangesFlat bool `json:"gitChangesFlat,omitempty"`
 	// GitRepo is the Rel of the repository last chosen in the workspace;
 	// empty chooses the default.
 	GitRepo string `json:"gitRepo,omitempty"`
