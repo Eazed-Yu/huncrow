@@ -253,8 +253,11 @@ type Workbench struct {
 	gitGen   uint64
 	// git is the Git view's state: the folder's repository and its
 	// status.
-	git            gitState
-	recoveryDialog *gitRecoveryState
+	git              gitState
+	gitGutter        *gitGutterPopup
+	gitMenuAnchor    ui.Rect
+	gitQuickMenuOpen bool
+	recoveryDialog   *gitRecoveryState
 	// branches is the branch picker's state.
 	branches branchPicker
 
@@ -401,6 +404,7 @@ func (w *Workbench) View(c *ui.Context) {
 	}
 	w.toasts = w.toasts[:0]
 	w.termHasFocus = w.termFocused(c)
+	w.git.changesFocused = w.gitChangesFocused(c)
 	w.syncDoubleShiftMods(c)
 	w.declareKeys(c)
 	root := ui.Column(c).Fill().AlignItems(ui.Stretch).
@@ -425,6 +429,8 @@ func (w *Workbench) View(c *ui.Context) {
 		})
 		w.statusBar(c, p)
 	})
+	w.gitMenuAnchor = w.rootHandle.Bounds(c)
+	w.gitGutterView(c, p)
 	w.confirmDialog(c, p)
 	w.askDialog(c, p)
 	w.gitRecoveryView(c, p)

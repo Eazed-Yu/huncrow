@@ -50,6 +50,8 @@ type State struct {
 	View        string   `json:"view"`
 	Expanded    []string `json:"expanded"` // Slash-separated paths relative to Root.
 	SearchQuery string   `json:"searchQuery"`
+	// GitChangesTree shows the Git changes grouped by folder.
+	GitChangesTree bool `json:"gitChangesTree,omitempty"`
 }
 
 // Load reads a workspace snapshot, dropping tabs whose files have disappeared.

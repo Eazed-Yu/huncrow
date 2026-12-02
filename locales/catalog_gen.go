@@ -11881,3 +11881,541 @@ func VsCodeImportPartFailed(result string, error string) string {
 func (msgs Messages) VsCodeImportPartFailed(result string, error string) string {
 	return Catalog.Format(msgs.locale, "vsCodeImportPartFailed", map[string]any{"result": result, "error": error})
 }
+
+// GitDiffMode says "Git Diff Mode"
+// in the language the app shows.
+//
+// Git interface label or message for git diff mode.
+func GitDiffMode() string { return In(i18n.Locale()).GitDiffMode() }
+
+// GitDiffMode says "Git Diff Mode"
+// in the language of msgs.
+//
+// Git interface label or message for git diff mode.
+func (msgs Messages) GitDiffMode() string {
+	return Catalog.Format(msgs.locale, "gitDiffMode", nil)
+}
+
+// GitDiffUnstaged says "Unstaged"
+// in the language the app shows.
+//
+// Git interface label or message for unstaged.
+func GitDiffUnstaged() string { return In(i18n.Locale()).GitDiffUnstaged() }
+
+// GitDiffUnstaged says "Unstaged"
+// in the language of msgs.
+//
+// Git interface label or message for unstaged.
+func (msgs Messages) GitDiffUnstaged() string {
+	return Catalog.Format(msgs.locale, "gitDiffUnstaged", nil)
+}
+
+// GitDiffStaged says "Staged"
+// in the language the app shows.
+//
+// Git interface label or message for staged.
+func GitDiffStaged() string { return In(i18n.Locale()).GitDiffStaged() }
+
+// GitDiffStaged says "Staged"
+// in the language of msgs.
+//
+// Git interface label or message for staged.
+func (msgs Messages) GitDiffStaged() string {
+	return Catalog.Format(msgs.locale, "gitDiffStaged", nil)
+}
+
+// GitStage says "Stage"
+// in the language the app shows.
+//
+// Git interface label or message for stage.
+func GitStage() string { return In(i18n.Locale()).GitStage() }
+
+// GitStage says "Stage"
+// in the language of msgs.
+//
+// Git interface label or message for stage.
+func (msgs Messages) GitStage() string {
+	return Catalog.Format(msgs.locale, "gitStage", nil)
+}
+
+// GitUnstage says "Unstage"
+// in the language the app shows.
+//
+// Git interface label or message for unstage.
+func GitUnstage() string { return In(i18n.Locale()).GitUnstage() }
+
+// GitUnstage says "Unstage"
+// in the language of msgs.
+//
+// Git interface label or message for unstage.
+func (msgs Messages) GitUnstage() string {
+	return Catalog.Format(msgs.locale, "gitUnstage", nil)
+}
+
+// GitRollback says "Rollback"
+// in the language the app shows.
+//
+// Git interface label or message for rollback.
+func GitRollback() string { return In(i18n.Locale()).GitRollback() }
+
+// GitRollback says "Rollback"
+// in the language of msgs.
+//
+// Git interface label or message for rollback.
+func (msgs Messages) GitRollback() string {
+	return Catalog.Format(msgs.locale, "gitRollback", nil)
+}
+
+// GitStageSelectedLines says "Stage Selected Lines"
+// in the language the app shows.
+//
+// Git interface label or message for stage selected lines.
+func GitStageSelectedLines() string { return In(i18n.Locale()).GitStageSelectedLines() }
+
+// GitStageSelectedLines says "Stage Selected Lines"
+// in the language of msgs.
+//
+// Git interface label or message for stage selected lines.
+func (msgs Messages) GitStageSelectedLines() string {
+	return Catalog.Format(msgs.locale, "gitStageSelectedLines", nil)
+}
+
+// GitUnstageSelectedLines says "Unstage Selected Lines"
+// in the language the app shows.
+//
+// Git interface label or message for unstage selected lines.
+func GitUnstageSelectedLines() string { return In(i18n.Locale()).GitUnstageSelectedLines() }
+
+// GitUnstageSelectedLines says "Unstage Selected Lines"
+// in the language of msgs.
+//
+// Git interface label or message for unstage selected lines.
+func (msgs Messages) GitUnstageSelectedLines() string {
+	return Catalog.Format(msgs.locale, "gitUnstageSelectedLines", nil)
+}
+
+// GitRollbackSelectedLines says "Rollback Selected Lines"
+// in the language the app shows.
+//
+// Git interface label or message for rollback selected lines.
+func GitRollbackSelectedLines() string { return In(i18n.Locale()).GitRollbackSelectedLines() }
+
+// GitRollbackSelectedLines says "Rollback Selected Lines"
+// in the language of msgs.
+//
+// Git interface label or message for rollback selected lines.
+func (msgs Messages) GitRollbackSelectedLines() string {
+	return Catalog.Format(msgs.locale, "gitRollbackSelectedLines", nil)
+}
+
+// GitSaveBeforeLinesFailed says "Could not save the file. The Git operation was cancelled."
+// in the language the app shows.
+//
+// Git interface label or message for could not save the file. the git
+// operation was cancelled.
+func GitSaveBeforeLinesFailed() string { return In(i18n.Locale()).GitSaveBeforeLinesFailed() }
+
+// GitSaveBeforeLinesFailed says "Could not save the file. The Git operation was cancelled."
+// in the language of msgs.
+//
+// Git interface label or message for could not save the file. the git
+// operation was cancelled.
+func (msgs Messages) GitSaveBeforeLinesFailed() string {
+	return Catalog.Format(msgs.locale, "gitSaveBeforeLinesFailed", nil)
+}
+
+// GitStageWholeFile says "Stage Entire File"
+// in the language the app shows.
+//
+// Git interface label or message for stage entire file.
+func GitStageWholeFile() string { return In(i18n.Locale()).GitStageWholeFile() }
+
+// GitStageWholeFile says "Stage Entire File"
+// in the language of msgs.
+//
+// Git interface label or message for stage entire file.
+func (msgs Messages) GitStageWholeFile() string {
+	return Catalog.Format(msgs.locale, "gitStageWholeFile", nil)
+}
+
+// GitDiffChanged says "File changed. Diff refreshed."
+// in the language the app shows.
+//
+// Git interface label or message for file changed. diff refreshed.
+func GitDiffChanged() string { return In(i18n.Locale()).GitDiffChanged() }
+
+// GitDiffChanged says "File changed. Diff refreshed."
+// in the language of msgs.
+//
+// Git interface label or message for file changed. diff refreshed.
+func (msgs Messages) GitDiffChanged() string {
+	return Catalog.Format(msgs.locale, "gitDiffChanged", nil)
+}
+
+// GitLinesUnsupported says "This file does not support line operations."
+// in the language the app shows.
+//
+// Git interface label or message for this file does not support line
+// operations.
+func GitLinesUnsupported() string { return In(i18n.Locale()).GitLinesUnsupported() }
+
+// GitLinesUnsupported says "This file does not support line operations."
+// in the language of msgs.
+//
+// Git interface label or message for this file does not support line
+// operations.
+func (msgs Messages) GitLinesUnsupported() string {
+	return Catalog.Format(msgs.locale, "gitLinesUnsupported", nil)
+}
+
+// GitLinesRolledBack says "Selected changes rolled back."
+// in the language the app shows.
+//
+// Git interface label or message for selected changes rolled back.
+func GitLinesRolledBack() string { return In(i18n.Locale()).GitLinesRolledBack() }
+
+// GitLinesRolledBack says "Selected changes rolled back."
+// in the language of msgs.
+//
+// Git interface label or message for selected changes rolled back.
+func (msgs Messages) GitLinesRolledBack() string {
+	return Catalog.Format(msgs.locale, "gitLinesRolledBack", nil)
+}
+
+// GitNoUnstagedLines says "There are no unstaged lines in this change."
+// in the language the app shows.
+//
+// Git interface label or message for there are no unstaged lines in this
+// change.
+func GitNoUnstagedLines() string { return In(i18n.Locale()).GitNoUnstagedLines() }
+
+// GitNoUnstagedLines says "There are no unstaged lines in this change."
+// in the language of msgs.
+//
+// Git interface label or message for there are no unstaged lines in this
+// change.
+func (msgs Messages) GitNoUnstagedLines() string {
+	return Catalog.Format(msgs.locale, "gitNoUnstagedLines", nil)
+}
+
+// GitChangeActions says "Change Actions"
+// in the language the app shows.
+//
+// Git interface label or message for change actions.
+func GitChangeActions() string { return In(i18n.Locale()).GitChangeActions() }
+
+// GitChangeActions says "Change Actions"
+// in the language of msgs.
+//
+// Git interface label or message for change actions.
+func (msgs Messages) GitChangeActions() string {
+	return Catalog.Format(msgs.locale, "gitChangeActions", nil)
+}
+
+// GitOriginalContent says "Original Content"
+// in the language the app shows.
+//
+// Git interface label or message for original content.
+func GitOriginalContent() string { return In(i18n.Locale()).GitOriginalContent() }
+
+// GitOriginalContent says "Original Content"
+// in the language of msgs.
+//
+// Git interface label or message for original content.
+func (msgs Messages) GitOriginalContent() string {
+	return Catalog.Format(msgs.locale, "gitOriginalContent", nil)
+}
+
+// GitPrevChange says "Previous Change"
+// in the language the app shows.
+//
+// Git interface label or message for previous change.
+func GitPrevChange() string { return In(i18n.Locale()).GitPrevChange() }
+
+// GitPrevChange says "Previous Change"
+// in the language of msgs.
+//
+// Git interface label or message for previous change.
+func (msgs Messages) GitPrevChange() string {
+	return Catalog.Format(msgs.locale, "gitPrevChange", nil)
+}
+
+// GitNextChange says "Next Change"
+// in the language the app shows.
+//
+// Git interface label or message for next change.
+func GitNextChange() string { return In(i18n.Locale()).GitNextChange() }
+
+// GitNextChange says "Next Change"
+// in the language of msgs.
+//
+// Git interface label or message for next change.
+func (msgs Messages) GitNextChange() string {
+	return Catalog.Format(msgs.locale, "gitNextChange", nil)
+}
+
+// GitRollbackHunk says "Rollback This Hunk"
+// in the language the app shows.
+//
+// Git interface label or message for rollback this hunk.
+func GitRollbackHunk() string { return In(i18n.Locale()).GitRollbackHunk() }
+
+// GitRollbackHunk says "Rollback This Hunk"
+// in the language of msgs.
+//
+// Git interface label or message for rollback this hunk.
+func (msgs Messages) GitRollbackHunk() string {
+	return Catalog.Format(msgs.locale, "gitRollbackHunk", nil)
+}
+
+// GitStageHunk says "Stage This Hunk"
+// in the language the app shows.
+//
+// Git interface label or message for stage this hunk.
+func GitStageHunk() string { return In(i18n.Locale()).GitStageHunk() }
+
+// GitStageHunk says "Stage This Hunk"
+// in the language of msgs.
+//
+// Git interface label or message for stage this hunk.
+func (msgs Messages) GitStageHunk() string {
+	return Catalog.Format(msgs.locale, "gitStageHunk", nil)
+}
+
+// GitShowDiff says "Show Diff"
+// in the language the app shows.
+//
+// Git interface label or message for show diff.
+func GitShowDiff() string { return In(i18n.Locale()).GitShowDiff() }
+
+// GitShowDiff says "Show Diff"
+// in the language of msgs.
+//
+// Git interface label or message for show diff.
+func (msgs Messages) GitShowDiff() string {
+	return Catalog.Format(msgs.locale, "gitShowDiff", nil)
+}
+
+// GitCopyOriginal says "Copy Original Content"
+// in the language the app shows.
+//
+// Git interface label or message for copy original content.
+func GitCopyOriginal() string { return In(i18n.Locale()).GitCopyOriginal() }
+
+// GitCopyOriginal says "Copy Original Content"
+// in the language of msgs.
+//
+// Git interface label or message for copy original content.
+func (msgs Messages) GitCopyOriginal() string {
+	return Catalog.Format(msgs.locale, "gitCopyOriginal", nil)
+}
+
+// GitShowLineDiff says "Show Change Actions"
+// in the language the app shows.
+//
+// Git interface label or message for show change actions.
+func GitShowLineDiff() string { return In(i18n.Locale()).GitShowLineDiff() }
+
+// GitShowLineDiff says "Show Change Actions"
+// in the language of msgs.
+//
+// Git interface label or message for show change actions.
+func (msgs Messages) GitShowLineDiff() string {
+	return Catalog.Format(msgs.locale, "gitShowLineDiff", nil)
+}
+
+// GitChangesFlat says "Show Changes as a List"
+// in the language the app shows.
+//
+// Git interface label or message for show changes as a list.
+func GitChangesFlat() string { return In(i18n.Locale()).GitChangesFlat() }
+
+// GitChangesFlat says "Show Changes as a List"
+// in the language of msgs.
+//
+// Git interface label or message for show changes as a list.
+func (msgs Messages) GitChangesFlat() string {
+	return Catalog.Format(msgs.locale, "gitChangesFlat", nil)
+}
+
+// GitChangesTree says "Group Changes by Directory"
+// in the language the app shows.
+//
+// Git interface label or message for group changes by directory.
+func GitChangesTree() string { return In(i18n.Locale()).GitChangesTree() }
+
+// GitChangesTree says "Group Changes by Directory"
+// in the language of msgs.
+//
+// Git interface label or message for group changes by directory.
+func (msgs Messages) GitChangesTree() string {
+	return Catalog.Format(msgs.locale, "gitChangesTree", nil)
+}
+
+// GitIgnore says "Add to .gitignore"
+// in the language the app shows.
+//
+// Git interface label or message for add to .gitignore.
+func GitIgnore() string { return In(i18n.Locale()).GitIgnore() }
+
+// GitIgnore says "Add to .gitignore"
+// in the language of msgs.
+//
+// Git interface label or message for add to .gitignore.
+func (msgs Messages) GitIgnore() string {
+	return Catalog.Format(msgs.locale, "gitIgnore", nil)
+}
+
+// GitIgnoreFile says "By File"
+// in the language the app shows.
+//
+// Git interface label or message for by file.
+func GitIgnoreFile() string { return In(i18n.Locale()).GitIgnoreFile() }
+
+// GitIgnoreFile says "By File"
+// in the language of msgs.
+//
+// Git interface label or message for by file.
+func (msgs Messages) GitIgnoreFile() string {
+	return Catalog.Format(msgs.locale, "gitIgnoreFile", nil)
+}
+
+// GitIgnoreExtension says "By Extension"
+// in the language the app shows.
+//
+// Git interface label or message for by extension.
+func GitIgnoreExtension() string { return In(i18n.Locale()).GitIgnoreExtension() }
+
+// GitIgnoreExtension says "By Extension"
+// in the language of msgs.
+//
+// Git interface label or message for by extension.
+func (msgs Messages) GitIgnoreExtension() string {
+	return Catalog.Format(msgs.locale, "gitIgnoreExtension", nil)
+}
+
+// GitRollbackMenu says "Rollback…"
+// in the language the app shows.
+//
+// Git interface label or message for rollback.
+func GitRollbackMenu() string { return In(i18n.Locale()).GitRollbackMenu() }
+
+// GitRollbackMenu says "Rollback…"
+// in the language of msgs.
+//
+// Git interface label or message for rollback.
+func (msgs Messages) GitRollbackMenu() string {
+	return Catalog.Format(msgs.locale, "gitRollbackMenu", nil)
+}
+
+// GitCommitMenu says "Commit…"
+// in the language the app shows.
+//
+// Git interface label or message for commit.
+func GitCommitMenu() string { return In(i18n.Locale()).GitCommitMenu() }
+
+// GitCommitMenu says "Commit…"
+// in the language of msgs.
+//
+// Git interface label or message for commit.
+func (msgs Messages) GitCommitMenu() string {
+	return Catalog.Format(msgs.locale, "gitCommitMenu", nil)
+}
+
+// GitPushMenu says "Push…"
+// in the language the app shows.
+//
+// Git interface label or message for push.
+func GitPushMenu() string { return In(i18n.Locale()).GitPushMenu() }
+
+// GitPushMenu says "Push…"
+// in the language of msgs.
+//
+// Git interface label or message for push.
+func (msgs Messages) GitPushMenu() string {
+	return Catalog.Format(msgs.locale, "gitPushMenu", nil)
+}
+
+// GitUpdateMenu says "Update Project…"
+// in the language the app shows.
+//
+// Git interface label or message for update project.
+func GitUpdateMenu() string { return In(i18n.Locale()).GitUpdateMenu() }
+
+// GitUpdateMenu says "Update Project…"
+// in the language of msgs.
+//
+// Git interface label or message for update project.
+func (msgs Messages) GitUpdateMenu() string {
+	return Catalog.Format(msgs.locale, "gitUpdateMenu", nil)
+}
+
+// GitBranchesMenu says "Branches…"
+// in the language the app shows.
+//
+// Git interface label or message for branches.
+func GitBranchesMenu() string { return In(i18n.Locale()).GitBranchesMenu() }
+
+// GitBranchesMenu says "Branches…"
+// in the language of msgs.
+//
+// Git interface label or message for branches.
+func (msgs Messages) GitBranchesMenu() string {
+	return Catalog.Format(msgs.locale, "gitBranchesMenu", nil)
+}
+
+// GitQuickMenu says "Git Quick Menu"
+// in the language the app shows.
+//
+// Git interface label or message for git quick menu.
+func GitQuickMenu() string { return In(i18n.Locale()).GitQuickMenu() }
+
+// GitQuickMenu says "Git Quick Menu"
+// in the language of msgs.
+//
+// Git interface label or message for git quick menu.
+func (msgs Messages) GitQuickMenu() string {
+	return Catalog.Format(msgs.locale, "gitQuickMenu", nil)
+}
+
+// GitToggleStageChanges says "Toggle Stage for Selection"
+// in the language the app shows.
+//
+// Git interface label or message for toggle stage for selection.
+func GitToggleStageChanges() string { return In(i18n.Locale()).GitToggleStageChanges() }
+
+// GitToggleStageChanges says "Toggle Stage for Selection"
+// in the language of msgs.
+//
+// Git interface label or message for toggle stage for selection.
+func (msgs Messages) GitToggleStageChanges() string {
+	return Catalog.Format(msgs.locale, "gitToggleStageChanges", nil)
+}
+
+// GitActionLabel says "Git: {label}"
+// in the language the app shows.
+//
+// A Git command in the command palette.
+func GitActionLabel(label string) string { return In(i18n.Locale()).GitActionLabel(label) }
+
+// GitActionLabel says "Git: {label}"
+// in the language of msgs.
+//
+// A Git command in the command palette.
+func (msgs Messages) GitActionLabel(label string) string {
+	return Catalog.Format(msgs.locale, "gitActionLabel", map[string]any{"label": label})
+}
+
+// GitUnstageWholeFile says "Unstage Entire File"
+// in the language the app shows.
+//
+// The whole-file unstage action when individual lines cannot be unstaged.
+func GitUnstageWholeFile() string { return In(i18n.Locale()).GitUnstageWholeFile() }
+
+// GitUnstageWholeFile says "Unstage Entire File"
+// in the language of msgs.
+//
+// The whole-file unstage action when individual lines cannot be unstaged.
+func (msgs Messages) GitUnstageWholeFile() string {
+	return Catalog.Format(msgs.locale, "gitUnstageWholeFile", nil)
+}

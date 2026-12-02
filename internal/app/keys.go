@@ -150,17 +150,19 @@ type keyPress struct {
 // first keys of those of the file tree (treeFocus), commit those of the
 // commit box (commitFocus).
 type keyIndex struct {
-	firsts []keyPress
-	then   map[keymap.Key][]keyPress
-	tree   []keyPress
-	commit []keyPress
+	firsts     []keyPress
+	then       map[keymap.Key][]keyPress
+	tree       []keyPress
+	commit     []keyPress
+	gitChanges []keyPress
 }
 
 // treeFocus is the When condition of the file tree's bindings,
 // commitFocus the commit box's.
 const (
-	treeFocus   = "treeFocus"
-	commitFocus = "gitCommitFocus"
+	treeFocus       = "treeFocus"
+	commitFocus     = "gitCommitFocus"
+	gitChangesFocus = "gitChangesFocus"
 )
 
 func indexKeys(k *keymap.Keymap, goos string) keyIndex {
@@ -168,6 +170,7 @@ func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 	seen := map[keymap.Key]bool{}
 	seenTree := map[keymap.Key]bool{}
 	seenCommit := map[keymap.Key]bool{}
+	seenChanges := map[keymap.Key]bool{}
 	for _, b := range k.Bindings() {
 		chord, err := keymap.Parse(b.Keys, goos)
 		if err != nil || len(chord) == 0 {
@@ -183,6 +186,12 @@ func indexKeys(k *keymap.Keymap, goos string) keyIndex {
 			if len(chord) == 1 && !seenTree[chord[0]] {
 				seenTree[chord[0]] = true
 				idx.tree = append(idx.tree, keyPress{m, key, chord[0]})
+			}
+			continue
+		case gitChangesFocus:
+			if len(chord) == 1 && !seenChanges[chord[0]] {
+				seenChanges[chord[0]] = true
+				idx.gitChanges = append(idx.gitChanges, keyPress{m, key, chord[0]})
 			}
 			continue
 		case commitFocus:
@@ -366,6 +375,12 @@ func (w *Workbench) pressCommit(k keymap.Key) {
 // against the keymap's bindings of the tree.
 func (w *Workbench) pressTree(k keymap.Key) {
 	if action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{treeFocus: true}); action != "" {
+		w.run(action)
+	}
+}
+
+func (w *Workbench) pressGitChanges(k keymap.Key) {
+	if action, _ := w.keys.Resolve(keymap.Chord{k}, keymap.Context{gitChangesFocus: true}); action != "" {
 		w.run(action)
 	}
 }

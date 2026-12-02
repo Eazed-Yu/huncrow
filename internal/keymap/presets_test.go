@@ -135,7 +135,9 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		{PresetJetBrains, "darwin", "file.saveAll", []string{"mod+shift+s"}},
 		{PresetJetBrains, "windows", "file.saveAll", []string{"ctrl+shift+s"}},
 		{PresetJetBrains, "linux", "settings.open", []string{"ctrl+alt+s"}},
-		{PresetJetBrains, "windows", "editor.deleteLine", []string{"ctrl+shift+k"}},
+		{PresetJetBrains, "darwin", "editor.deleteLine", []string{"mod+backspace"}},
+		{PresetJetBrains, "windows", "editor.deleteLine", nil},
+		{PresetJetBrains, "linux", "editor.deleteLine", nil},
 		{PresetJetBrains, "darwin", "editor.indent", nil},
 		{PresetJetBrains, "linux", "editor.outdent", nil},
 	} {
@@ -146,6 +148,57 @@ func TestPresetPlatformShortcuts(t *testing.T) {
 		}
 		if got := km.KeysFor(tc.action); !slices.EqualFunc(got, want, slices.Equal) {
 			t.Errorf("%s/%s KeysFor(%q) = %v, want %v", tc.preset, tc.goos, tc.action, got, want)
+		}
+	}
+}
+
+func TestPresetGitShortcuts(t *testing.T) {
+	const changes = "gitChangesFocus"
+	for _, preset := range Presets() {
+		for _, goos := range []string{"darwin", "windows", "linux"} {
+			t.Run(string(preset)+"/"+goos, func(t *testing.T) {
+				byAction := make(map[string][]Binding)
+				for _, binding := range PresetDefaults(preset, goos) {
+					byAction[binding.Action] = append(byAction[binding.Action], binding)
+				}
+				for _, tc := range []struct {
+					action, when                         string
+					vscode, jetbrainsMac, jetbrainsOther []string
+				}{
+					{"git.focusCommit", "", nil, []string{"mod+k"}, []string{"ctrl+k"}},
+					{"git.push", "", nil, []string{"mod+shift+k"}, []string{"ctrl+shift+k"}},
+					{"git.update", "", nil, []string{"mod+t"}, []string{"ctrl+t"}},
+					{"git.rollback", "", nil, []string{"mod+alt+z"}, []string{"ctrl+alt+z"}},
+					{"git.nextChange", "", []string{"alt+f5"}, []string{"ctrl+alt+shift+down"}, []string{"ctrl+alt+shift+down"}},
+					{"git.prevChange", "", []string{"shift+alt+f5"}, []string{"ctrl+alt+shift+up"}, []string{"ctrl+alt+shift+up"}},
+					{"git.stageHunk", "", nil, nil, nil},
+					{"git.showLineDiff", "", nil, nil, nil},
+					{"git.quickMenu", "", nil, []string{"ctrl+v"}, []string{"alt+`"}},
+					{"git.branches", "", nil, nil, []string{"ctrl+shift+`"}},
+					{"git.toggleStageChanges", changes, []string{"space"}, []string{"space"}, []string{"space"}},
+					{"git.showChangesDiff", changes, []string{"enter"}, []string{"enter"}, []string{"enter"}},
+					{"git.openChangesFile", changes, []string{"mod+down"}, []string{"f4", "mod+down"}, []string{"f4", "mod+down"}},
+					{"git.rollbackChanges", changes, []string{"delete", "backspace"}, []string{"delete", "backspace"}, []string{"delete", "backspace"}},
+				} {
+					keys := tc.vscode
+					if preset == PresetJetBrains {
+						keys = tc.jetbrainsOther
+						if goos == "darwin" {
+							keys = tc.jetbrainsMac
+						}
+					}
+					if len(keys) == 0 {
+						keys = []string{""}
+					}
+					want := make([]Binding, 0, len(keys))
+					for _, key := range keys {
+						want = append(want, Binding{Action: tc.action, Keys: key, When: tc.when})
+					}
+					if got := byAction[tc.action]; !slices.Equal(got, want) {
+						t.Errorf("bindings for %q = %v, want %v", tc.action, got, want)
+					}
+				}
+			})
 		}
 	}
 }

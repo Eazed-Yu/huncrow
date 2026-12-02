@@ -25,7 +25,10 @@ const (
 // overrides, in that order.
 type platformKeys [3][]string
 
-const editorFocus = "editorFocus"
+const (
+	editorFocus     = "editorFocus"
+	gitChangesFocus = "gitChangesFocus"
+)
 
 var actionDefaults = [...]struct {
 	name              string
@@ -70,13 +73,29 @@ var actionDefaults = [...]struct {
 	{"tree.collapseAll", platformKeys{}, platformKeys{nil, {"ctrl+-"}}, "treeFocus", false},
 	{"shell.installCommand", platformKeys{}, platformKeys{}, "", false},
 	{"shell.uninstallCommand", platformKeys{}, platformKeys{}, "", false},
+
+	{"git.focusCommit", platformKeys{}, platformKeys{{"mod+k"}, {"ctrl+k"}}, "", false},
+	{"git.push", platformKeys{}, platformKeys{{"mod+shift+k"}, {"ctrl+shift+k"}}, "", false},
+	{"git.update", platformKeys{}, platformKeys{{"mod+t"}, {"ctrl+t"}}, "", false},
+	{"git.rollback", platformKeys{}, platformKeys{{"mod+alt+z"}, {"ctrl+alt+z"}}, "", false},
+	{"git.nextChange", platformKeys{{"alt+f5"}, {"alt+f5"}}, platformKeys{{"ctrl+alt+shift+down"}, {"ctrl+alt+shift+down"}}, "", false},
+	{"git.prevChange", platformKeys{{"shift+alt+f5"}, {"shift+alt+f5"}}, platformKeys{{"ctrl+alt+shift+up"}, {"ctrl+alt+shift+up"}}, "", false},
+	{"git.stageHunk", platformKeys{}, platformKeys{}, "", false},
+	{"git.showLineDiff", platformKeys{}, platformKeys{}, "", false},
+	{"git.quickMenu", platformKeys{}, platformKeys{{"ctrl+v"}, {"alt+`"}}, "", false},
+	{"git.branches", platformKeys{}, platformKeys{nil, {"ctrl+shift+`"}}, "", false},
+	{"git.toggleStageChanges", platformKeys{{"space"}, {"space"}}, platformKeys{{"space"}, {"space"}}, gitChangesFocus, false},
+	{"git.showChangesDiff", platformKeys{{"enter"}, {"enter"}}, platformKeys{{"enter"}, {"enter"}}, gitChangesFocus, false},
+	{"git.openChangesFile", platformKeys{{"mod+down"}, {"mod+down"}}, platformKeys{{"f4", "mod+down"}, {"f4", "mod+down"}}, gitChangesFocus, false},
+	{"git.rollbackChanges", platformKeys{{"delete", "backspace"}, {"delete", "backspace"}}, platformKeys{{"delete", "backspace"}, {"delete", "backspace"}}, gitChangesFocus, false},
+
 	{"onboarding.show", platformKeys{}, platformKeys{}, "", false},
 	{"import.vscode", platformKeys{}, platformKeys{}, "", false},
 
 	{"editor.toggleComment", platformKeys{{"mod+/"}, {"ctrl+/"}}, platformKeys{{"mod+/"}, {"ctrl+/"}}, editorFocus, false},
 	{"editor.toggleBlockComment", platformKeys{{"alt+shift+a"}, {"alt+shift+a"}, {"ctrl+shift+a"}}, platformKeys{{"alt+mod+/"}, {"ctrl+shift+/"}}, editorFocus, false},
-	// JetBrains uses Ctrl+Y for Delete Line on Windows. Keep it available for redo.
-	{"editor.deleteLine", platformKeys{{"mod+shift+k"}, {"ctrl+shift+k"}}, platformKeys{{"mod+backspace"}, {"ctrl+shift+k"}}, editorFocus, false},
+	// On non-macOS JetBrains, Ctrl+Shift+K pushes and Ctrl+Y remains redo.
+	{"editor.deleteLine", platformKeys{{"mod+shift+k"}, {"ctrl+shift+k"}}, platformKeys{{"mod+backspace"}}, editorFocus, false},
 	{"editor.duplicateLinesDown", platformKeys{{"alt+shift+down"}, {"alt+shift+down"}, {"ctrl+alt+shift+down"}}, platformKeys{{"mod+d"}, {"ctrl+d"}}, editorFocus, false},
 	{"editor.duplicateSelection", platformKeys{}, platformKeys{}, editorFocus, false},
 	{"editor.moveLinesUp", platformKeys{{"alt+up"}, {"alt+up"}}, platformKeys{{"alt+shift+up"}, {"alt+shift+up"}}, editorFocus, false},

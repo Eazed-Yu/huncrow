@@ -364,6 +364,7 @@ func (w *Workbench) populatePeerTab(dst, src *docTab) {
 		if src.diff != nil {
 			dst.diff = &diffDoc{
 				mode:        src.diff.mode,
+				modeChoice:  int(src.diff.mode),
 				file:        src.diff.file,
 				commitHash:  src.diff.commitHash,
 				commitShort: src.diff.commitShort,

@@ -141,20 +141,21 @@ func (w *Workbench) sessionState() session.State {
 		splitRatio = clampSplitRatio(w.splitRatio)
 	}
 	return session.State{
-		Version:     sessionStateVersion,
-		Root:        root,
-		Tabs:        tabs,
-		Active:      active,
-		Split:       w.splitOpen,
-		SplitRatio:  splitRatio,
-		SidebarW:    w.leftWidth,
-		SidebarOpen: w.leftOpen,
-		PanelH:      w.bottomHeight,
-		PanelOpen:   w.bottomOpen,
-		PanelView:   panelViewName(w.section),
-		View:        viewName(w.view),
-		Expanded:    expanded,
-		SearchQuery: w.search.query,
+		Version:        sessionStateVersion,
+		Root:           root,
+		Tabs:           tabs,
+		Active:         active,
+		Split:          w.splitOpen,
+		SplitRatio:     splitRatio,
+		SidebarW:       w.leftWidth,
+		SidebarOpen:    w.leftOpen,
+		PanelH:         w.bottomHeight,
+		PanelOpen:      w.bottomOpen,
+		PanelView:      panelViewName(w.section),
+		View:           viewName(w.view),
+		Expanded:       expanded,
+		SearchQuery:    w.search.query,
+		GitChangesTree: w.git.changesTree,
 	}
 }
 
@@ -255,6 +256,8 @@ func (w *Workbench) restoreSession(st session.State) {
 	if w.ws == nil {
 		return
 	}
+	w.git.changesCollapsed = nil
+	w.git.changesTree = st.GitChangesTree
 	if !hasSavedSession(st) {
 		w.view = viewFiles
 		w.leftOpen = true

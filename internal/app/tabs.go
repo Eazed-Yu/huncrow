@@ -86,6 +86,7 @@ type docTab struct {
 	tabHandle    ui.Handle
 	editorHandle ui.Handle
 	editorBounds ui.Rect
+	gutterGen    uint64
 	img          ui.ImageSource
 	animated     bool
 	media        tabMedia
@@ -134,6 +135,7 @@ type docTab struct {
 	// disk meanwhile.
 	saving, recheck, saveAgain bool
 	saveErr                    error
+	afterSave                  func(bool)
 	// deleted tells the file is gone from disk; conflict that it changed
 	// there while edited, which the banner asks about; force that the
 	// user keeps their version, which the next save writes over the disk's.
@@ -382,6 +384,7 @@ func (w *Workbench) openDocument(path string, preview bool, gi int, access docum
 	sharePeer := canSharePeer(peer)
 	if preview {
 		for _, t := range w.tabs {
+			t.pinEditedDiff()
 			if t.group == gi && t.preview && !t.needsClosePrompt() && w.savingTab(t) == nil && !w.tree.changingPath(t.path) {
 				releaseMedia(t)
 				if w.hasSurvivingPeer(t, map[int]bool{t.id: true}) {

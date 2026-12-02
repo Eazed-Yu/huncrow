@@ -1,14 +1,12 @@
 package app
 
 import (
-	"path"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/theme"
@@ -232,6 +230,15 @@ func (w *Workbench) gitSummary(c *ui.Context, p *theme.Palette) {
 		}
 		ui.Text(c, text).SingleLine().MinWidth(0).Shrink(1)
 		ui.Spacer(c)
+		icon, layoutLabel := icons.ListTree, locales.GitChangesTree()
+		if g.changesTree {
+			icon, layoutLabel = icons.List, locales.GitChangesFlat()
+		}
+		IconButton{Icon: icon, Label: layoutLabel, On: g.changesTree, Size: Compact}.
+			Build(c.Key("git-change-layout")).OnClick(func() {
+			g.changesTree = !g.changesTree
+			g.rebuildChangeRows()
+		})
 		if n == 0 {
 			linkButton(c.Key("git-edit-files"), p, locales.ActionGoToFile(), false).
 				Tooltip(w.withKeys(locales.ActionGoToFile(), "omnibar.files")).
@@ -435,7 +442,7 @@ func (w *Workbench) gitConflictSection(c *ui.Context, p *theme.Palette) {
 		if g.conflictCollapsed {
 			return
 		}
-		w.gitFileList(c.Key("git-list-conflicts"), p, g.conflictFiles, &g.conflictList, locales.GitGroupConflicts())
+		w.gitFileList(c.Key("git-list-conflicts"), p, g.changesRows[0], &g.conflictList, locales.GitGroupConflicts())
 	})
 }
 
@@ -454,7 +461,11 @@ func (w *Workbench) gitChangePane(c *ui.Context, p *theme.Palette, title string,
 			})
 			return
 		}
-		w.gitFileList(c.Key("list"), p, files, list, title)
+		rows := w.git.changesRows[1]
+		if list == &w.git.untrackedList {
+			rows = w.git.changesRows[2]
+		}
+		w.gitFileList(c.Key("list"), p, rows, list, title)
 	})
 }
 
@@ -485,115 +496,6 @@ func (w *Workbench) gitSectionHeader(c *ui.Context, p *theme.Palette, title stri
 		})
 	})
 	b.OnClick(func() { *collapsed = !*collapsed })
-}
-
-func (w *Workbench) gitFileList(c *ui.Context, p *theme.Palette, files []gitx.FileStatus, list *ui.ListState, label string) {
-	selected := keyboardRows(list)
-	list.Key = func(i int) any { return files[i].Path }
-	list.Label = func(i int) string { return files[i].Path }
-	listTheme(c, p).Children(func() {
-		el := ui.List(c, list, len(files)).Grow(1).MinHeight(0).
-			Padding(0, theme.ScrollbarGutter, theme.Space4, theme.Space6).
-			Label(label)
-		if el.Focused() && el.Shortcut(0, ui.KeyEnter) && *selected >= 0 && *selected < len(files) {
-			w.openGitFileDiff(files[*selected])
-		}
-		el.Rows(func(row ui.ListRow) {
-			w.gitFileRow(row, p, files[row.Index])
-		})
-	})
-}
-
-// gitFileRow is a changed file's row: its check box, staging it; its icon,
-// name and folder, which open its diff; the actions under the pointer;
-// and its letter.
-func (w *Workbench) gitFileRow(row ui.ListRow, p *theme.Palette, f gitx.FileStatus) {
-	c := row.Context
-	g := &w.git
-	mark := markOf(f)
-	abs := g.absPath(f.Path)
-	name, dir := path.Base(f.Path), path.Dir(f.Path)
-	if dir == "." {
-		dir = ""
-	}
-	e := ui.Row(c).Height(theme.GitRowHeight).Padding(0, theme.Space6, 0, theme.Space10).Gap(theme.Space6).
-		Radius(theme.RadiusS).FontSize(theme.FontUI).TextColor(p.Text).Cursor(ui.CursorPointer).Label(name)
-	hovered := row.Hovered()
-	if hovered {
-		e.Background(p.Hover)
-	}
-	e.Children(func() {
-		w.stageBox(c, p, f, name)
-		ui.Image(c, fileicons.Lookup(name, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
-		title := ui.Text(c, name).TextColor(markColor(p, mark.kind)).SingleLine().MinWidth(0).Shrink(0).
-			MaxWidth(theme.TabTitleMax)
-		if row.Selected() {
-			title.TextColor(p.AccentText)
-		}
-		if mark.kind == markDeleted {
-			title.Strikethrough()
-		}
-		ui.Text(c, dir).FontSize(theme.FontCaption).TextColor(p.Text3).SingleLine().MinWidth(0).Shrink(1)
-		ui.Spacer(c)
-		if hovered {
-			if mark.kind != markDeleted {
-				IconButton{Icon: icons.OpenFile, Label: locales.GitOpenFile()}.Build(c.Key("open")).
-					Cursor(ui.CursorPointer).OnClick(func() { w.openFile(abs, false) })
-			}
-			if !f.Conflict {
-				db := IconButton{Icon: icons.Discard, Label: locales.GitDiscard(), Danger: true, Disabled: g.busy}.
-					Build(c.Key("discard"))
-				if g.busy {
-					db.Cursor(ui.CursorDefault)
-				} else {
-					db.Cursor(ui.CursorPointer)
-				}
-				db.OnClick(func() { w.askDiscard([]string{f.Path}) })
-			}
-		}
-		ui.Text(c, mark.letter).Font(theme.CodeFont).FontSize(theme.FontLetter).TextColor(markColor(p, mark.kind)).
-			Width(theme.GitLetterWidth).TextAlign(ui.Center).Shrink(0).Label(markName(mark)).Tooltip(markName(mark))
-	})
-	if e.RowClicked() {
-		w.openGitFileDiff(f)
-	}
-}
-
-func (w *Workbench) openGitFileDiff(f gitx.FileStatus) {
-	mode := diffWorking
-	if checkOf(f) == ui.CheckOn {
-		mode = diffStaged
-	}
-	w.openDiff(mode, w.git.absPath(f.Path), 0)
-}
-
-// stageBox is a file's check box: checked once staged, mixed while part
-// of its changes are; a click stages or unstages it.
-func (w *Workbench) stageBox(c *ui.Context, p *theme.Palette, f gitx.FileStatus, name string) {
-	state := checkOf(f)
-	pending := w.git.pending[f.Path]
-	b := ui.CheckboxStateBase(c.Key("stage"), &state).Size(theme.CheckSize, theme.CheckSize).Shrink(0).Center().
-		Radius(theme.RadiusCheck).Border(theme.CheckBorder, p.Text3).Label(locales.GitStageFile(name)).
-		Tooltip(locales.GitStageFile(name)).Disabled(pending)
-	if pending {
-		b.Cursor(ui.CursorDefault)
-	} else {
-		b.Cursor(ui.CursorPointer)
-	}
-	if state != ui.CheckOff {
-		b.Background(p.Accent).BorderColor(p.Accent)
-	}
-	b.Children(func() {
-		switch state {
-		case ui.CheckOn:
-			ui.Icon(c, icons.Check).FontSize(theme.CheckIcon).TextColor(p.OnAccent)
-		case ui.CheckMixed:
-			ui.Icon(c, icons.Minus).FontSize(theme.CheckIcon).TextColor(p.OnAccent)
-		}
-	})
-	if b.Changed() {
-		w.toggleStage(f)
-	}
 }
 
 // commitBox is the commit message and the commit button with its options menu.

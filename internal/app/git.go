@@ -183,6 +183,14 @@ type gitState struct {
 	focusMsg bool
 
 	// Section viewports and resizable split state.
+	changesTree        bool
+	changesCollapsed   map[string]bool
+	changesRows        [3][]gitChangeRow
+	changesSelection   gitChangeSelection
+	changesFocused     bool
+	changesCounts      map[string]gitLineCount
+	changesCountSeq    uint64
+	changesCancel      context.CancelFunc
 	conflictList       ui.ListState
 	trackedList        ui.ListState
 	untrackedList      ui.ListState
@@ -402,6 +410,16 @@ func (w *Workbench) closeRepo() {
 	g.status, g.last, g.readErr = gitx.Status{}, gitx.Commit{}, ""
 	g.marks, g.dirs, g.byRel, g.rows = nil, nil, nil, nil
 	g.conflictFiles, g.trackedFiles, g.untrackedFiles = nil, nil, nil
+	g.changesRows = [3][]gitChangeRow{}
+	g.changesSelection = gitChangeSelection{}
+	g.changesFocused = false
+	g.changesCounts = nil
+	g.changesCountSeq++
+	if g.changesCancel != nil {
+		g.changesCancel()
+		g.changesCancel = nil
+	}
+	w.gitGutter = nil
 	g.staged, g.tracked, g.conflicts = 0, 0, 0
 	g.headRead, g.head = false, ""
 	g.pending = map[string]bool{}
@@ -539,6 +557,7 @@ func (w *Workbench) applyStatus(res statusResult) {
 	g.status, g.loaded = res.st, true
 	g.last, g.hasLast = res.last, res.lastErr == nil
 	w.indexStatus()
+	w.loadGitLineCounts()
 	if !g.headRead || g.head != res.st.Head {
 		g.headRead, g.head = true, res.st.Head
 		for _, t := range w.tabs {
@@ -853,6 +872,8 @@ func (w *Workbench) indexStatus() {
 			g.rows = append(g.rows, grp.rows...)
 		}
 	}
+	g.changesSelection.retain(g.byRel)
+	g.rebuildChangeRows()
 }
 
 // gitWrite runs op on the repository in the background, then reads the
@@ -1040,9 +1061,14 @@ func (w *Workbench) askDiscard(files []string) {
 	if len(files) == 1 {
 		title = locales.GitDiscardOne(filepath.Base(files[0]))
 	}
+	gen := w.git.gen
 	w.ask = &askRequest{
 		title: title, body: locales.GitDiscardHint(), confirm: locales.GitDiscardConfirm(), danger: true,
-		do: func() { w.discard(files) }, open: true,
+		do: func() {
+			if gen == w.git.gen {
+				w.discard(files)
+			}
+		}, open: true,
 	}
 }
 

@@ -481,23 +481,39 @@ func (w *Workbench) save(t *docTab) {
 // writes even when the buffer has no pending text edits (for example, after
 // choosing "Save with Encoding").
 func (w *Workbench) saveTab(t *docTab, forceWrite bool) {
+	w.saveTabAfter(t, forceWrite, nil)
+}
+
+func (w *Workbench) saveTabAfter(t *docTab, forceWrite bool, done func(bool)) {
+	fail := func() {
+		if done != nil {
+			done(false)
+		}
+	}
 	if t.lossy {
 		w.toast(locales.BannerLossyDecode())
+		fail()
 		return
 	}
 	if !t.canSaveOriginal() || (t.conflict && !t.deleted) ||
 		(!forceWrite && !t.dirty() && !t.deleted && !t.force) {
+		fail()
 		return
 	}
 	if w.tree.changingPath(t.path) {
 		w.toast(locales.FileOperationBusy())
+		fail()
 		return
 	}
 	if saving := w.savingTab(t); saving != nil {
 		saving.saveAgain = saving.saveAgain || forceWrite
+		if done != nil {
+			saving.afterSave = done
+		}
 		return
 	}
 	t.saving = true
+	t.afterSave = done
 	t.preview = false
 	before := snapshotReload(t)
 	result := w.prepareSave(t, before)
@@ -562,6 +578,12 @@ func (w *Workbench) saved(t *docTab, result saveResult) {
 		}()
 		return
 	}
+	done := t.afterSave
+	t.afterSave = nil
+	saved := false
+	if done != nil {
+		defer func() { done(saved) }()
+	}
 	again, recheck := t.saveAgain, t.recheck
 	t.saving, t.saveAgain, t.recheck = false, false, false
 	if !current {
@@ -590,6 +612,7 @@ func (w *Workbench) saved(t *docTab, result saveResult) {
 	case document.Modified:
 		w.markDiskConflict(t)
 	default:
+		saved = !t.dirty()
 		if again {
 			w.save(t)
 		}

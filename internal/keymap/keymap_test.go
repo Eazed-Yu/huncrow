@@ -184,10 +184,13 @@ func TestConflicts(t *testing.T) {
 	}
 }
 
-func TestTreeEnterConflictsWithUnconditionalBinding(t *testing.T) {
+func TestScopedEnterConflictsWithUnconditionalBinding(t *testing.T) {
 	global := Binding{"file.save", "ENTER", ""}
 	keymap := New("darwin", Defaults("darwin"), []Binding{global})
-	want := [][]Binding{{{"tree.rename", "enter", "treeFocus"}, global}}
+	want := [][]Binding{
+		{{"tree.rename", "enter", "treeFocus"}, global},
+		{{"git.showChangesDiff", "enter", "gitChangesFocus"}, global},
+	}
 	if got := keymap.Conflicts(); !reflect.DeepEqual(got, want) {
 		t.Errorf("Conflicts = %v, want %v", got, want)
 	}

@@ -872,13 +872,17 @@ func (w *Workbench) trash(path string) {
 }
 
 func (w *Workbench) moveToTrash(path string) {
-	finish := w.beginFileChange([]string{path})
+	w.movePathsToTrash([]string{path})
+}
+
+func (w *Workbench) movePathsToTrash(paths []string) {
+	finish := w.beginFileChange(paths)
 	if finish == nil {
 		return
 	}
 	ws, gen := w.ws, w.wsGen
 	go func() {
-		err := ws.Trash([]string{path})
+		err := ws.Trash(paths)
 		w.update(func() {
 			defer finish()
 			if gen != w.wsGen {
@@ -889,12 +893,14 @@ func (w *Workbench) moveToTrash(path string) {
 				return
 			}
 			w.toast(locales.MovedToTrash())
-			w.tree.forget(path)
-			w.listDir(filepath.Dir(path))
-			for _, t := range w.tabs {
-				if inside(t.path, path) {
-					w.markDiskDeleted(t, true)
-					w.check(t)
+			for _, path := range paths {
+				w.tree.forget(path)
+				w.listDir(filepath.Dir(path))
+				for _, t := range w.tabs {
+					if inside(t.path, path) {
+						w.markDiskDeleted(t, true)
+						w.check(t)
+					}
 				}
 			}
 		})

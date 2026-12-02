@@ -22,7 +22,7 @@ import (
 type diffMode int
 
 const (
-	// diffWorking compares HEAD with the working tree, or the editor's
+	// diffWorking compares the index with the working tree, or the editor's
 	// text while the file is open.
 	diffWorking diffMode = iota
 	// diffStaged compares HEAD with the index.
@@ -59,7 +59,13 @@ type diffDoc struct {
 	// diff is made, -1 for none.
 	goLine int
 	// linked tells that New is the buffer of the file's editor.
-	linked *editor.Buffer
+	linked     *editor.Buffer
+	newVersion uint64
+	modeChoice int
+	loading    bool
+	switching  bool
+	drag       diffLineDrag
+	lineGen    uint64
 }
 
 // diffPath is the path of the diff tab comparing file by mode.
@@ -111,7 +117,10 @@ func blobText(name string, b []byte, fallback document.Encoding) (string, bool) 
 // line of its new side (the first change for 0).
 func (w *Workbench) openDiff(mode diffMode, file string, line int) {
 	path := diffPath(mode, file)
-	d := &diffDoc{mode: mode, file: file, goLine: line}
+	if mode == diffStaged {
+		path = diffPath(diffWorking, file)
+	}
+	d := &diffDoc{mode: mode, file: file, goLine: line, modeChoice: int(mode)}
 	w.openDiffDoc(path, d)
 }
 
@@ -141,23 +150,33 @@ func (w *Workbench) openCommitDiff(detail gitx.CommitDetail, file gitx.CommitFil
 }
 
 func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
-	if t := w.tabFor(path); t != nil {
-		t.diff.goLine = d.goLine
+	if t := w.tabForInGroup(path, w.activeGroup); t != nil {
+		if d.goLine >= 0 {
+			t.diff.goLine = d.goLine
+		}
+		if t.diff.mode != d.mode {
+			w.switchDiff(t, d.mode)
+		}
 		w.activate(t.id, true)
 		return
 	}
 	w.nav.Visit(w.place())
 	var t *docTab
 	for _, p := range w.tabs {
-		if p.preview && !p.dirty() && !p.saving {
+		p.pinEditedDiff()
+		if p.group == w.activeGroup && p.preview && !p.needsClosePrompt() && w.savingTab(p) == nil && !w.tree.changingPath(p.path) {
+			if p.path == d.file && p.st != nil && (d.mode == diffWorking || d.mode == diffDisk) {
+				p.preview = false
+				continue
+			}
 			releaseMedia(p)
-			*p = docTab{id: p.id, path: path, preview: true}
+			*p = docTab{id: p.id, group: p.group, path: path, preview: true}
 			t = p
 			break
 		}
 	}
 	if t == nil {
-		t = &docTab{id: w.nextID, path: path, preview: true}
+		t = &docTab{id: w.nextID, group: w.activeGroup, path: path, preview: true}
 		w.nextID++
 		at := len(w.tabs)
 		if i := slices.Index(w.tabIDs(), w.active); i >= 0 {
@@ -166,7 +185,7 @@ func (w *Workbench) openDiffDoc(path string, d *diffDoc) {
 		w.tabs = slices.Insert(w.tabs, at, t)
 	}
 	t.kind, t.diff = kindDiff, d
-	w.active = t.id
+	w.activate(t.id, false)
 	w.loadDiff(t)
 }
 
@@ -186,9 +205,10 @@ func (w *Workbench) loadDiff(t *docTab) {
 	w.gen++
 	gen := w.gen
 	d.gen = gen
+	d.loading = true
 	var buf *editor.Buffer
 	diskFile := document.File{Path: d.file, Workspace: w.ws}
-	if ft := w.tabFor(d.file); ft != nil && ft.kind == kindText && ft.st != nil {
+	if ft := w.tabFor(d.file); ft != nil && ft.kind == kindText && ft.st != nil && (!ft.deleted || d.mode == diffDisk) {
 		buf = ft.st.Buffer
 		if d.mode == diffDisk {
 			diskFile = ft.documentFile()
@@ -199,6 +219,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 	mode, file := d.mode, d.file
 	commitHash, parentHash, commitRel, commitOrig, fileStatus := d.commitHash, d.parentHash, d.relPath, d.origPath, d.fileStatus
 	if mode == diffDisk && buf == nil {
+		d.loading = false
 		d.err = locales.FileReadMissing()
 		return
 	}
@@ -207,6 +228,8 @@ func (w *Workbench) loadDiff(t *docTab) {
 		ctx = context.Background()
 	}
 	fallback := w.fallbackEncoding()
+	fileStatusSnapshot := w.git.byRel[rel]
+	origRel := fileStatusSnapshot.OrigPath
 	go func() {
 		var s diffSides
 		blobAt := func(rev, repoRel string) string {
@@ -223,12 +246,6 @@ func (w *Workbench) loadDiff(t *docTab) {
 			text, ok := blobText(file, b, fallback)
 			s.notText = s.notText || !ok
 			return text
-		}
-		blob := func(rev string) string {
-			if !inRepo {
-				return ""
-			}
-			return blobAt(rev, rel)
 		}
 		disk := func() string {
 			doc, err := diskFile.Load(document.LoadOptions{Fallback: fallback})
@@ -255,16 +272,30 @@ func (w *Workbench) loadDiff(t *docTab) {
 			if fileStatus != 'D' {
 				s.new = blobAt(commitHash, commitRel)
 			}
-		case diffStaged:
-			s.old, s.new = blob("HEAD"), blob("")
 		case diffDisk:
 			s.old, s.editor = disk(), true
 		default:
-			s.old = blob("HEAD")
-			if buf != nil {
-				s.editor = true
-			} else {
-				s.new = disk()
+			if repo == nil || !inRepo {
+				s.err = fs.ErrNotExist
+				break
+			}
+			if mode == diffWorking && fileStatusSnapshot.Conflict {
+				s.old = blobAt("HEAD", rel)
+				if buf == nil {
+					s.new = disk()
+				} else {
+					s.editor = true
+				}
+				break
+			}
+			versions, err := repo.FileVersions(ctx, rel)
+			if err != nil {
+				s.err = err
+				break
+			}
+			s = decodeGitDiff(mode, file, versions, fallback, buf != nil)
+			if mode == diffStaged && origRel != "" {
+				s.old = blobAt("HEAD", origRel)
 			}
 		}
 		w.update(func() {
@@ -280,7 +311,7 @@ func (w *Workbench) loadDiff(t *docTab) {
 // place where the texts are as they were.
 func (w *Workbench) diffLoaded(t *docTab, s diffSides, buf *editor.Buffer) {
 	d := t.diff
-	d.err, d.notText = "", s.notText
+	d.err, d.notText, d.loading, d.switching = "", s.notText, false, false
 	if s.err != nil {
 		d.err = locales.DiffFailed(gitMessage(s.err))
 		return
@@ -289,6 +320,10 @@ func (w *Workbench) diffLoaded(t *docTab, s diffSides, buf *editor.Buffer) {
 		return
 	}
 	lang := editor.LanguageFor(d.file)
+	if d.st != nil && (d.st.Old.String() != s.old ||
+		(s.editor && d.linked != buf || !s.editor && d.st.New.String() != s.new)) {
+		d.st.SetSelectedLines(editor.DiffLineRange{}, false)
+	}
 	if d.st == nil {
 		d.st = &editor.DiffState{Old: editor.NewBuffer(s.old), ScrollPastEnd: true}
 		d.st.Old.SetLanguage(lang)
@@ -297,7 +332,11 @@ func (w *Workbench) diffLoaded(t *docTab, s diffSides, buf *editor.Buffer) {
 	}
 	switch {
 	case s.editor:
-		d.st.New, d.linked = buf, buf
+		d.st.New = buf
+		if d.linked != buf {
+			d.newVersion = buf.Version()
+		}
+		d.linked = buf
 	case d.st.New == nil || d.linked != nil:
 		d.st.New, d.linked = editor.NewBuffer(s.new), nil
 		d.st.New.SetLanguage(lang)
@@ -323,19 +362,35 @@ func (w *Workbench) refreshDiffs() {
 	}
 }
 
+// pinEditedDiff keeps the preview tab once its linked text has changed.
+func (t *docTab) pinEditedDiff() {
+	if d := t.diff; d != nil && d.linked != nil && d.linked.Version() != d.newVersion {
+		t.preview = false
+		d.newVersion = d.linked.Version()
+	}
+}
+
 // diffArea is the viewer of t's diff, or a page telling why it cannot
 // show.
 func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 	d := t.diff
+	t.pinEditedDiff()
+	d.resolveDiffSelectionPress()
+	if d.mode == diffWorking || d.mode == diffStaged {
+		w.gitDiffHeader(c, p, t)
+	}
 	if d.linked != nil {
 		// The file's editor closed, or loaded anew: compare with the file
 		// on disk, or with the editor's new text.
-		if ft := w.tabFor(d.file); ft == nil || ft.st == nil || ft.st.Buffer != d.linked {
+		if ft := w.tabFor(d.file); ft == nil || ft.st == nil || ft.deleted && d.mode != diffDisk || ft.st.Buffer != d.linked {
 			d.linked = nil
 			w.loadDiff(t)
 		}
 	}
 	switch {
+	case d.switching:
+		ui.Box(c).Grow(1).MinHeight(0)
+		return
 	case d.err != "":
 		notice(c, p, icons.Warning, locales.NoticeFailedTitle(), d.err, func() {
 			textButton(c.Key("diff-retry"), p, locales.ActionRetry(), buttonNormal).
@@ -343,7 +398,14 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 		})
 		return
 	case d.notText:
-		notice(c, p, icons.Binary, locales.DiffNotText(), "", nil)
+		var action func()
+		if d.mode == diffWorking {
+			action = func() {
+				setButtonDisabled(textButton(c.Key("diff-stage-file"), p, locales.GitStageWholeFile(), buttonNormal), w.git.busy).
+					OnClick(func() { w.stageDiffFile(d.file) })
+			}
+		}
+		notice(c, p, icons.Binary, locales.DiffNotText(), "", action)
 		return
 	case d.st == nil:
 		ui.Box(c).Grow(1).MinHeight(0)
@@ -354,7 +416,25 @@ func (w *Workbench) diffArea(c *ui.Context, p *theme.Palette, t *docTab) {
 	st.TabSize, _ = w.indentOf(t)
 	st.Wrap = w.wrap
 	st.Theme = w.editorTheme(p)
-	editor.DiffView(c.Key("diff-"+strconv.Itoa(t.id)), st).Grow(1).MinHeight(0)
+	gitDiff := d.mode == diffWorking || d.mode == diffStaged
+	rel, _ := w.git.relPath(d.file)
+	lineOps := gitDiff && !d.loading && !w.git.byRel[rel].Conflict
+	st.HunkActions, st.LineSelection = lineOps, lineOps
+	if lineOps {
+		st.OnLineSelection = d.drag.selectLines
+	}
+	if gitDiff {
+		st.RenderHunkActions = func(c *ui.Context, bar ui.Element, a *editor.DiffHunkActions) {
+			h := a.Hunk
+			bar.Row().Gap(theme.Space4).Children(func() {
+				w.gitLineButtons(c, p, t, hunkSelection(h), &h)
+			})
+		}
+	}
+	view := editor.DiffView(c.Key("diff-"+strconv.Itoa(t.id)), st).Grow(1).MinHeight(0)
+	if st.LineSelection {
+		d.trackLineSelection(view, c.Services().Invalidate)
+	}
 	if d.goLine >= 0 && !st.Comparing() {
 		if i := hunkAt(st.Hunks(), d.goLine); i >= 0 {
 			st.GoToHunk(i)
@@ -415,43 +495,13 @@ func (w *Workbench) loadBase(t *docTab) {
 }
 
 // setBase makes base what t's gutter marks changes against: a click on
-// a mark opens the diff at its change.
+// a mark opens the actions for that change.
 func (w *Workbench) setBase(t *docTab, base *editor.Buffer) {
 	t.st.DiffBase = base
 	t.st.OnGutterClick = nil
 	if base != nil {
 		t.st.OnGutterClick = func(line int) { w.gutterClick(t, line) }
 	}
-}
-
-// gutterClick is a click on line's number in t's gutter: on a mark of a
-// change, it opens the diff at it; elsewhere it selects the line, as the
-// editor does by itself.
-func (w *Workbench) gutterClick(t *docTab, line int) {
-	st := t.st
-	if st == nil || st.DiffBase == nil {
-		return
-	}
-	base, cur := st.DiffBase.String(), st.Buffer.String()
-	path, ver := t.path, st.Buffer.Version()
-	go func() {
-		hit := lineChanged(gitx.LineChanges(base, cur), line)
-		w.update(func() {
-			if !w.hasTab(t) || t.path != path || t.st != st {
-				return
-			}
-			if hit && st.Buffer.Version() == ver {
-				w.openDiff(diffWorking, path, line)
-				return
-			}
-			start := st.Buffer.Offset(editor.Pos{Line: line})
-			end := st.Buffer.Len()
-			if line+1 < st.Buffer.LineCount() {
-				end = st.Buffer.Offset(editor.Pos{Line: line + 1})
-			}
-			st.Select(start, end)
-		})
-	}()
 }
 
 // lineChanged tells whether the gutter marks line as changed: in an added

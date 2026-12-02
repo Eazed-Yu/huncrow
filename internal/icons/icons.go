@@ -62,6 +62,7 @@ var (
 var (
 	ChevronDown  = load("chevron-down")
 	ChevronRight = load("chevron-right")
+	ChevronUp    = load("chevron-up")
 	ArrowLeft    = load("arrow-left")
 	ArrowRight   = load("arrow-right")
 )
@@ -157,6 +158,8 @@ var (
 	Repo      = load("folder-git-2")
 	NewBranch = load("plus")
 	Diff      = load("file-diff")
+	List      = load("list")
+	ListTree  = load("list-tree")
 )
 
 // LSP and completion kinds.

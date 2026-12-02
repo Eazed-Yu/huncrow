@@ -199,14 +199,17 @@ const (
 	WindowMinHeight = 480
 	WindowOffset    = 24
 
-	TitleBarHeight  float32 = 40
-	TabBarHeight    float32 = 40
-	PathBarHeight   float32 = 28
-	StatusBarHeight float32 = 26
-	DockHeadHeight  float32 = 40
-	PanelHeadHeight float32 = 36
-	TreeRowHeight   float32 = 24
-	BannerHeight    float32 = 34
+	TitleBarHeight         float32 = 40
+	TabBarHeight           float32 = 40
+	GitDiffActionHeight    float32 = 18
+	GitGutterOffset        float32 = 62
+	GitGutterPreviewHeight float32 = 112
+	PathBarHeight          float32 = 28
+	StatusBarHeight        float32 = 26
+	DockHeadHeight         float32 = 40
+	PanelHeadHeight        float32 = 36
+	TreeRowHeight          float32 = 24
+	BannerHeight           float32 = 34
 
 	RailWidth  float32 = 36
 	RailButton float32 = 26

@@ -4030,5 +4030,163 @@
   "vsCodeImportThemeApplied": "Applied color theme {name}",
   "@vsCodeImportThemeApplied": {"description": "Summary line naming the color theme applied through the import.", "placeholders": {"name": {"type": "String"}}},
   "vsCodeImportPartFailed": "{result} · Import failed ({error})",
-  "@vsCodeImportPartFailed": {"description": "Adds the original error to the affected part's import summary.", "placeholders": {"result": {"type": "String"}, "error": {"type": "String"}}}
+  "@vsCodeImportPartFailed": {"description": "Adds the original error to the affected part's import summary.", "placeholders": {"result": {"type": "String"}, "error": {"type": "String"}}},
+  "gitDiffMode": "Git Diff Mode",
+  "@gitDiffMode": {
+    "description": "Git interface label or message for git diff mode."
+  },
+  "gitDiffUnstaged": "Unstaged",
+  "@gitDiffUnstaged": {
+    "description": "Git interface label or message for unstaged."
+  },
+  "gitDiffStaged": "Staged",
+  "@gitDiffStaged": {
+    "description": "Git interface label or message for staged."
+  },
+  "gitStage": "Stage",
+  "@gitStage": {
+    "description": "Git interface label or message for stage."
+  },
+  "gitUnstage": "Unstage",
+  "@gitUnstage": {
+    "description": "Git interface label or message for unstage."
+  },
+  "gitRollback": "Rollback",
+  "@gitRollback": {
+    "description": "Git interface label or message for rollback."
+  },
+  "gitStageSelectedLines": "Stage Selected Lines",
+  "@gitStageSelectedLines": {
+    "description": "Git interface label or message for stage selected lines."
+  },
+  "gitUnstageSelectedLines": "Unstage Selected Lines",
+  "@gitUnstageSelectedLines": {
+    "description": "Git interface label or message for unstage selected lines."
+  },
+  "gitRollbackSelectedLines": "Rollback Selected Lines",
+  "@gitRollbackSelectedLines": {
+    "description": "Git interface label or message for rollback selected lines."
+  },
+  "gitSaveBeforeLinesFailed": "Could not save the file. The Git operation was cancelled.",
+  "@gitSaveBeforeLinesFailed": {
+    "description": "Git interface label or message for could not save the file. the git operation was cancelled."
+  },
+  "gitStageWholeFile": "Stage Entire File",
+  "@gitStageWholeFile": {
+    "description": "Git interface label or message for stage entire file."
+  },
+  "gitDiffChanged": "File changed. Diff refreshed.",
+  "@gitDiffChanged": {
+    "description": "Git interface label or message for file changed. diff refreshed."
+  },
+  "gitLinesUnsupported": "This file does not support line operations.",
+  "@gitLinesUnsupported": {
+    "description": "Git interface label or message for this file does not support line operations."
+  },
+  "gitLinesRolledBack": "Selected changes rolled back.",
+  "@gitLinesRolledBack": {
+    "description": "Git interface label or message for selected changes rolled back."
+  },
+  "gitNoUnstagedLines": "There are no unstaged lines in this change.",
+  "@gitNoUnstagedLines": {
+    "description": "Git interface label or message for there are no unstaged lines in this change."
+  },
+  "gitChangeActions": "Change Actions",
+  "@gitChangeActions": {
+    "description": "Git interface label or message for change actions."
+  },
+  "gitOriginalContent": "Original Content",
+  "@gitOriginalContent": {
+    "description": "Git interface label or message for original content."
+  },
+  "gitPrevChange": "Previous Change",
+  "@gitPrevChange": {
+    "description": "Git interface label or message for previous change."
+  },
+  "gitNextChange": "Next Change",
+  "@gitNextChange": {
+    "description": "Git interface label or message for next change."
+  },
+  "gitRollbackHunk": "Rollback This Hunk",
+  "@gitRollbackHunk": {
+    "description": "Git interface label or message for rollback this hunk."
+  },
+  "gitStageHunk": "Stage This Hunk",
+  "@gitStageHunk": {
+    "description": "Git interface label or message for stage this hunk."
+  },
+  "gitShowDiff": "Show Diff",
+  "@gitShowDiff": {
+    "description": "Git interface label or message for show diff."
+  },
+  "gitCopyOriginal": "Copy Original Content",
+  "@gitCopyOriginal": {
+    "description": "Git interface label or message for copy original content."
+  },
+  "gitShowLineDiff": "Show Change Actions",
+  "@gitShowLineDiff": {
+    "description": "Git interface label or message for show change actions."
+  },
+  "gitChangesFlat": "Show Changes as a List",
+  "@gitChangesFlat": {
+    "description": "Git interface label or message for show changes as a list."
+  },
+  "gitChangesTree": "Group Changes by Directory",
+  "@gitChangesTree": {
+    "description": "Git interface label or message for group changes by directory."
+  },
+  "gitIgnore": "Add to .gitignore",
+  "@gitIgnore": {
+    "description": "Git interface label or message for add to .gitignore."
+  },
+  "gitIgnoreFile": "By File",
+  "@gitIgnoreFile": {
+    "description": "Git interface label or message for by file."
+  },
+  "gitIgnoreExtension": "By Extension",
+  "@gitIgnoreExtension": {
+    "description": "Git interface label or message for by extension."
+  },
+  "gitRollbackMenu": "Rollback…",
+  "@gitRollbackMenu": {
+    "description": "Git interface label or message for rollback."
+  },
+  "gitCommitMenu": "Commit…",
+  "@gitCommitMenu": {
+    "description": "Git interface label or message for commit."
+  },
+  "gitPushMenu": "Push…",
+  "@gitPushMenu": {
+    "description": "Git interface label or message for push."
+  },
+  "gitUpdateMenu": "Update Project…",
+  "@gitUpdateMenu": {
+    "description": "Git interface label or message for update project."
+  },
+  "gitBranchesMenu": "Branches…",
+  "@gitBranchesMenu": {
+    "description": "Git interface label or message for branches."
+  },
+  "gitQuickMenu": "Git Quick Menu",
+  "@gitQuickMenu": {
+    "description": "Git interface label or message for git quick menu."
+  },
+  "gitToggleStageChanges": "Toggle Stage for Selection",
+  "@gitToggleStageChanges": {
+    "description": "Git interface label or message for toggle stage for selection."
+  },
+  "gitActionLabel": "Git: {label}",
+  "@gitActionLabel": {
+    "description": "A Git command in the command palette.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Stage This Hunk"
+      }
+    }
+  },
+  "gitUnstageWholeFile": "Unstage Entire File",
+  "@gitUnstageWholeFile": {
+    "description": "The whole-file unstage action when individual lines cannot be unstaged."
+  }
 }
