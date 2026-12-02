@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
@@ -28,6 +29,10 @@ const (
 	noHighlightSize = 10 << 20
 	longLineSize    = 5 << 20
 )
+
+// openLoadWait is how long opening a file into view waits for its read
+// before showing the loading state.
+const openLoadWait = 60 * time.Millisecond
 
 // longestLine returns the length in bytes of text's longest line.
 func longestLine(text string) int {
@@ -102,6 +107,13 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 	}
 	before := snapshotReload(t)
 	o := document.LoadOptions{Encoding: enc, Fallback: w.fallbackEncoding()}
+	// A file opened into view is waited for briefly, so one read in time
+	// replaces the previous file in the same frame instead of flashing
+	// the empty loading state (and the status bar without its items).
+	var handoff chan func()
+	if !keep && w.openWait > 0 && w.activeTabIn(t.group) == t {
+		handoff = make(chan func(), 1)
+	}
 	go func() {
 		doc, err := before.file.Load(o)
 		long := false
@@ -116,10 +128,24 @@ func (w *Workbench) loadWithEncoding(t *docTab, keep bool, enc document.Encoding
 				}
 			}
 		}
-		w.update(func() {
-			w.finishReload(t, before, doc, err, long, img, keep)
-		})
+		finish := func() { w.finishReload(t, before, doc, err, long, img, keep) }
+		if handoff != nil {
+			handoff <- finish
+			return
+		}
+		w.update(finish)
 	}()
+	if handoff == nil {
+		return
+	}
+	timer := time.NewTimer(w.openWait)
+	defer timer.Stop()
+	select {
+	case finish := <-handoff:
+		finish()
+	case <-timer.C:
+		go func() { w.update(<-handoff) }()
+	}
 }
 
 func (w *Workbench) finishReload(t *docTab, before reloadSnapshot, doc *document.Doc, err error, long bool, img ui.ImageSource, keep bool) {

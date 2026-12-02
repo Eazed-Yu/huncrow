@@ -42,6 +42,7 @@ func TestCLIWorkspacePathClassifiesLinks(t *testing.T) {
 func TestCLIGotoWaitsForDocumentAndCountsCharacters(t *testing.T) {
 	w := New(Options{})
 	t.Cleanup(w.shutdown)
+	w.openWait = 0
 	path := filepath.Join(t.TempDir(), "file")
 	if err := os.WriteFile(path, []byte("first\n 猫abc\n"), 0o600); err != nil {
 		t.Fatal(err)
