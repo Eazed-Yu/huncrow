@@ -792,6 +792,14 @@ func formatIndexPath(path []int) string {
 	return b.String()
 }
 
+func structureSymbolSig(kind outline.Kind, name string) string {
+	return strconv.Itoa(int(kind)) + ":" + name
+}
+
+func structureNodeKey(parentKey, sig string, occ int) string {
+	return parentKey + "/" + sig + "#" + strconv.Itoa(occ)
+}
+
 func buildStructureTree(symbols []outline.Symbol) (roots []string, nodes map[string]*structureNode, pathToKey map[string]string, hasBranches bool) {
 	nodes = make(map[string]*structureNode)
 	pathToKey = make(map[string]string)
@@ -804,10 +812,10 @@ func buildStructureTree(symbols []outline.Symbol) (roots []string, nodes map[str
 		keys := make([]string, 0, len(level))
 		for i := range level {
 			sym := level[i]
-			sig := strconv.Itoa(int(sym.Kind)) + ":" + sym.Name
+			sig := structureSymbolSig(sym.Kind, sym.Name)
 			occ := seen[sig]
 			seen[sig] = occ + 1
-			key := parentKey + "/" + sig + "#" + strconv.Itoa(occ)
+			key := structureNodeKey(parentKey, sig, occ)
 			p := append(slices.Clone(parentPath), i)
 			kids := walk(sym.Children, key, p, depth+1)
 			if len(kids) > 0 {

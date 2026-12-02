@@ -915,9 +915,9 @@
   "@omniNoCommands": {
     "description": "The omnibar's row when no command matches."
   },
-  "omniSymbolsNeedLSP": "Symbols need a language service",
-  "@omniSymbolsNeedLSP": {
-    "description": "The omnibar's row in symbol mode, until language services land."
+  "omniNoSymbols": "No matching symbols",
+  "@omniNoSymbols": {
+    "description": "The omnibar's row when no symbol or heading matches."
   },
   "omniNoEditor": "Open a file to go to a line",
   "@omniNoEditor": {
@@ -979,7 +979,7 @@
   "@omniHelpCommands": {
     "description": "The omnibar's help row of the > prefix."
   },
-  "omniHelpSymbols": "Go to symbol",
+  "omniHelpSymbols": "Go to symbol or heading in file",
   "@omniHelpSymbols": {
     "description": "The omnibar's help row of the @ prefix."
   },
@@ -3094,10 +3094,6 @@
         "example": "2"
       }
     }
-  },
-  "omniSymbolsComingSoon": "Document symbols coming soon",
-  "@omniSymbolsComingSoon": {
-    "description": "Placeholder in the omnibar @ symbol mode when a language server is active."
   },
   "outputLSPStarting": "Starting {name}…",
   "@outputLSPStarting": {

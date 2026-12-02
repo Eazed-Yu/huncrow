@@ -1,10 +1,12 @@
 package app
 
 import (
+	"cmp"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
@@ -13,6 +15,7 @@ import (
 	"github.com/Licoy/huncrow/internal/fileicons"
 	"github.com/Licoy/huncrow/internal/icons"
 	"github.com/Licoy/huncrow/internal/keymap"
+	"github.com/Licoy/huncrow/internal/outline"
 	"github.com/Licoy/huncrow/internal/search"
 	"github.com/Licoy/huncrow/internal/theme"
 	"github.com/Licoy/huncrow/locales"
@@ -29,8 +32,9 @@ const (
 
 // Limits of the omnibar's lists.
 const (
-	omniFileLimit   = 60
-	omniRecentLimit = 8
+	omniFileLimit       = 60
+	omniRecentLimit     = 8
+	maxOmniSymbolIndent = 6
 )
 
 // omniPicker is a list of choices a command opened in the omnibar.
@@ -76,14 +80,21 @@ type omniItem struct {
 	detail string
 	dhl    []int
 	// file is the name of the file the row opens, for its icon; icon the
-	// icon of other rows; prefix the prefix a row of the help shows.
-	file   string
-	icon   *ui.SVG
-	prefix string
-	help   bool
-	keys   string
-	// on marks the choice in effect, as the theme; disabled a row that
-	// only tells something.
+	// icon of other rows; hasKind/kind color a symbol row via
+	// outlineKindColor; indent indents nested symbol rows; prefix the prefix
+	// a row of the help shows.
+	file    string
+	icon    *ui.SVG
+	hasKind bool
+	kind    outline.Kind
+	indent  int
+	loading bool
+	tooltip string
+	prefix  string
+	help    bool
+	keys    string
+	// on marks the choice in effect, as the theme or enclosing symbol;
+	// disabled a row that only tells something.
 	on, disabled bool
 	// run does what the row does; split asks for the side of the editor.
 	run func(split bool)
@@ -139,13 +150,35 @@ func (o *omniState) key() string {
 	return strconv.Itoa(int(o.picker)) + "\x00" + files + "\x00" + o.text
 }
 
+// omniBuildKey returns the key that the omnibar's rows depend on, including
+// active tab structure metadata while in "@" symbol mode.
+func (w *Workbench) omniBuildKey() string {
+	base := w.omni.key()
+	if w.omni.picker != pickNone || !strings.HasPrefix(w.omni.text, prefixSymbols) {
+		return base
+	}
+	t := w.activeTab()
+	if t == nil {
+		return base + "\x00nil"
+	}
+	if t.kind != kindText || t.st == nil || t.st.Buffer == nil {
+		return base + "\x00tab:" + strconv.Itoa(t.id) + ":" + strconv.Itoa(int(t.kind))
+	}
+	snap := w.tabStructure(t)
+	return base + "\x00tab:" + strconv.Itoa(t.id) + ":" + strconv.Itoa(int(t.kind)) + ":" +
+		strconv.Itoa(int(t.mdMode)) + ":" + strconv.Itoa(int(snap.Source)) + ":" +
+		strconv.Itoa(int(snap.Status)) + ":" + strconv.FormatBool(snap.Loading) + ":" +
+		strconv.FormatUint(snap.Version, 10) + ":" + strconv.FormatUint(t.structure.treeVer, 10)
+}
+
 // refreshOmni makes the rows of the text typed, as it changes.
 func (w *Workbench) refreshOmni() {
 	o := &w.omni
-	if !o.stale && o.built == o.key() {
+	key := w.omniBuildKey()
+	if !o.stale && o.built == key {
 		return
 	}
-	o.stale, o.built = false, o.key()
+	o.stale, o.built = false, key
 	o.gen++
 	text := o.text
 	var items []omniItem
@@ -158,11 +191,9 @@ func (w *Workbench) refreshOmni() {
 		items = w.commandItems(strings.TrimSpace(text[len(prefixCommands):]))
 	case strings.HasPrefix(text, prefixSymbols):
 		o.filesMode = false
-		title := locales.OmniSymbolsNeedLSP()
-		if w.activeHasLSP() {
-			title = locales.OmniSymbolsComingSoon()
-		}
-		items = []omniItem{{title: title, icon: icons.Info, disabled: true}}
+		items, sel := w.symbolItems(strings.TrimSpace(text[len(prefixSymbols):]))
+		w.setOmniItemsAt(items, sel)
+		return
 	case strings.HasPrefix(text, prefixLine):
 		o.filesMode = false
 		items = w.lineItems(strings.TrimSpace(text[len(prefixLine):]))
@@ -186,8 +217,17 @@ func (w *Workbench) refreshOmni() {
 }
 
 func (w *Workbench) setOmniItems(items []omniItem) {
+	w.setOmniItemsAt(items, 0)
+}
+
+func (w *Workbench) setOmniItemsAt(items []omniItem, sel int) {
 	o := &w.omni
 	o.items = items
+	if sel >= 0 && sel < len(items) && !items[sel].disabled {
+		o.sel = sel
+		o.list.ScrollIntoView(o.sel)
+		return
+	}
 	o.sel = 0
 	for o.sel < len(items) && items[o.sel].disabled {
 		o.sel++
@@ -195,7 +235,7 @@ func (w *Workbench) setOmniItems(items []omniItem) {
 	if o.sel == len(items) {
 		o.sel = 0
 	}
-	o.list.ScrollIntoView(0)
+	o.list.ScrollIntoView(o.sel)
 }
 
 // findFiles finds the files matching pattern in the index, in the
@@ -370,6 +410,210 @@ func (w *Workbench) pickerItems(query string) []omniItem {
 	return items
 }
 
+// omniSymbolEntry is one flattened symbol from the active document's structure
+// along with its tree depth, structure key, and display detail.
+type omniSymbolEntry struct {
+	sym    *outline.Symbol
+	depth  int
+	key    string
+	detail string
+}
+
+type omniSymbolMatch struct {
+	entry omniSymbolEntry
+	hl    []int
+	score int
+}
+
+type omniSymbolFrame struct {
+	key      string
+	childOcc map[string]int
+}
+
+func flattenOmniSymbols(symbols []outline.Symbol) []omniSymbolEntry {
+	flat := outline.Flatten(symbols)
+	if len(flat) == 0 {
+		return nil
+	}
+	entries := make([]omniSymbolEntry, 0, len(flat))
+	rootOcc := make(map[string]int)
+	var stack []omniSymbolFrame
+	var parents []string
+	for _, item := range flat {
+		sym := item.Symbol
+		depth := min(max(item.Depth, 0), len(stack))
+		stack = stack[:depth]
+		parents = parents[:depth]
+
+		var parentKey string
+		occMap := rootOcc
+		if depth > 0 {
+			parent := &stack[depth-1]
+			parentKey = parent.key
+			if parent.childOcc == nil {
+				parent.childOcc = make(map[string]int)
+			}
+			occMap = parent.childOcc
+		}
+		sig := structureSymbolSig(sym.Kind, sym.Name)
+		occ := occMap[sig]
+		occMap[sig] = occ + 1
+		key := structureNodeKey(parentKey, sig, occ)
+
+		parentPath := strings.Join(parents, " › ")
+		entries = append(entries, omniSymbolEntry{
+			sym:    sym,
+			depth:  depth,
+			key:    key,
+			detail: formatOmniSymbolDetail(parentPath, sym.Detail),
+		})
+
+		stack = append(stack, omniSymbolFrame{key: key})
+		parents = append(parents, sym.Name)
+	}
+	return entries
+}
+
+func formatOmniSymbolDetail(parentPath, rawDetail string) string {
+	detail := singleLineText(rawDetail)
+	switch {
+	case parentPath != "" && detail != "":
+		return parentPath + " · " + detail
+	case parentPath != "":
+		return parentPath
+	default:
+		return detail
+	}
+}
+
+func symbolAtPath(symbols []outline.Symbol, path []int) *outline.Symbol {
+	if len(path) == 0 {
+		return nil
+	}
+	level := symbols
+	var cur *outline.Symbol
+	for _, idx := range path {
+		if idx < 0 || idx >= len(level) {
+			return nil
+		}
+		cur = &level[idx]
+		level = cur.Children
+	}
+	return cur
+}
+
+func rankOmniSymbols(entries []omniSymbolEntry, query string) []omniSymbolMatch {
+	if query == "" {
+		out := make([]omniSymbolMatch, len(entries))
+		for i, e := range entries {
+			out[i] = omniSymbolMatch{entry: e}
+		}
+		return out
+	}
+	var found []omniSymbolMatch
+	for _, e := range entries {
+		pos, score, ok := fuzzy(query, e.sym.Name)
+		if !ok {
+			continue
+		}
+		found = append(found, omniSymbolMatch{entry: e, hl: pos, score: score})
+	}
+	slices.SortStableFunc(found, func(a, b omniSymbolMatch) int {
+		return cmp.Compare(b.score, a.score)
+	})
+	return found
+}
+
+func structureEmptyOmniItem(t *docTab, snap structureSnapshot) omniItem {
+	switch snap.Status {
+	case structureLoading:
+		return omniItem{title: locales.StructureLoading(), loading: true, disabled: true}
+	case structureNoLSP:
+		return omniItem{title: locales.StructureNoLSP(), icon: icons.Info, disabled: true}
+	case structureUnsupported:
+		return omniItem{title: locales.StructureUnsupported(), icon: icons.Info, disabled: true}
+	case structureError:
+		return omniItem{
+			title:    locales.StructureError(snap.Err),
+			icon:     icons.Warning,
+			tooltip:  t.structure.errFull,
+			disabled: true,
+		}
+	default:
+		if snap.Loading {
+			return omniItem{title: locales.StructureLoading(), loading: true, disabled: true}
+		}
+		if snap.Source == structureSourceMarkdown || isMarkdownTab(t) {
+			return omniItem{title: locales.StructureEmptyMarkdown(), icon: icons.Info, disabled: true}
+		}
+		return omniItem{title: locales.StructureEmptySymbols(), icon: icons.Info, disabled: true}
+	}
+}
+
+func (w *Workbench) symbolItems(query string) ([]omniItem, int) {
+	t := w.activeTab()
+	if t == nil {
+		return []omniItem{{title: locales.StructureEmptyNoFile(), icon: icons.Info, disabled: true}}, 0
+	}
+	if t.kind == kindLoading {
+		return []omniItem{{title: locales.StructureLoading(), loading: true, disabled: true}}, 0
+	}
+	if t.kind != kindText || t.st == nil || t.st.Buffer == nil {
+		return []omniItem{{title: locales.StructureEmptyNoFile(), icon: icons.Info, disabled: true}}, 0
+	}
+	snap := w.tabStructure(t)
+	if len(snap.Symbols) == 0 {
+		return []omniItem{structureEmptyOmniItem(t, snap)}, 0
+	}
+
+	entries := flattenOmniSymbols(snap.Symbols)
+	var enclosingSym *outline.Symbol
+	var enclosingKey string
+	if t.mdMode == mdModePreview && t.structure.previewKey != "" {
+		enclosingKey = t.structure.previewKey
+	} else {
+		enclosingSym = symbolAtPath(snap.Symbols, outline.Enclosing(snap.Symbols, t.st.Cursor()))
+	}
+
+	matches := rankOmniSymbols(entries, query)
+	if len(matches) == 0 {
+		return []omniItem{{title: locales.OmniNoSymbols(), icon: icons.Info, disabled: true}}, 0
+	}
+
+	items := make([]omniItem, 0, len(matches))
+	sel := 0
+	for i, m := range matches {
+		e := m.entry
+		sym := *e.sym
+		key := e.key
+		current := (enclosingKey != "" && key == enclosingKey) || (enclosingKey == "" && enclosingSym != nil && e.sym == enclosingSym)
+		indent := 0
+		if query == "" {
+			indent = min(e.depth, maxOmniSymbolIndent)
+			if current {
+				sel = i
+			}
+		}
+		items = append(items, omniItem{
+			title:   sym.Name,
+			hl:      m.hl,
+			detail:  e.detail,
+			icon:    outlineKindIcon(sym.Kind),
+			hasKind: true,
+			kind:    sym.Kind,
+			indent:  indent,
+			on:      current,
+			run: func(bool) {
+				if w.hasTab(t) {
+					t.structure.previewKey = key
+				}
+				w.jumpToOutlineSymbol(t, sym)
+			},
+		})
+	}
+	return items, sel
+}
+
 // lineItems is the row going to the line, and column, of arg, as "120" or
 // "120:5", in the active editor.
 func (w *Workbench) lineItems(arg string) []omniItem {
@@ -484,7 +728,8 @@ func fuzzy(query, text string) ([]int, int, bool) {
 			switch {
 			case last == i-utf8.RuneLen(prev) && last >= 0:
 				score += 3
-			case prev == ' ' || prev == '.' || prev == '/' || prev == '_' || prev == '-':
+			case prev == ' ' || prev == '.' || prev == '/' || prev == '_' || prev == '-' ||
+				(unicode.IsUpper(r) && (unicode.IsLower(prev) || unicode.IsDigit(prev))):
 				score += 2
 			}
 			last = i
@@ -540,7 +785,7 @@ func (w *Workbench) omniInput(c *ui.Context, p *theme.Palette) {
 		ui.Icon(c, icons.Search).FontSize(theme.IconSize).TextColor(p.Text3)
 		in := ui.TextInputBase(c.Key("omni-input"), &o.text).Bind(&o.input).Grow(1).MinWidth(0).
 			FontSize(theme.FontBody).TextColor(p.Text).Placeholder(placeholder).PlaceholderColor(p.Text3).
-			Label(placeholder).AutoFocus()
+			Label(placeholder)
 		if o.focusInput {
 			o.focusInput = false
 			o.input.Focus(c)
@@ -603,11 +848,18 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 		c := row.Context
 		idx := row.Index
 		it := items[idx]
+		padLeft := theme.Space10
+		if it.indent > 0 {
+			padLeft += float32(it.indent) * theme.TreeIndent
+		}
 		b := ui.ButtonBase(c.Key(idx)).FillWidth().Height(theme.OmniRowHeight).
 			Justify(ui.Start).AlignItems(ui.Center).
-			Padding(0, theme.Space10).Gap(theme.Space8).Radius(theme.RadiusM).
+			Padding(0, theme.Space10, 0, padLeft).Gap(theme.Space8).Radius(theme.RadiusM).
 			FontSize(theme.FontUI).TextColor(p.Text).FocusRing(false).KeepFocus().
 			Disabled(it.disabled).Label(it.title)
+		if it.tooltip != "" {
+			b.Tooltip(it.tooltip)
+		}
 		if !it.disabled {
 			b.Cursor(ui.CursorPointer)
 		}
@@ -621,12 +873,21 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 			b.Background(p.Select)
 			color, iconColor = p.AccentText, p.AccentText
 		}
+		if it.hasKind && !it.disabled && idx != o.sel {
+			iconColor = outlineKindColor(it.kind, p)
+		}
 		b.Children(func() {
 			switch {
+			case it.loading:
+				ui.Spinner(c).FontSize(theme.IconSize).TextColor(iconColor)
 			case it.file != "":
 				ui.Image(c, fileicons.Lookup(it.file, false, false)).Size(theme.FileIconSize, theme.FileIconSize).Shrink(0)
 			case it.icon != nil:
-				ui.Icon(c, it.icon).FontSize(theme.IconSize).TextColor(iconColor)
+				size := theme.IconSize
+				if it.hasKind {
+					size = theme.CompletionIconSize
+				}
+				ui.Icon(c, it.icon).FontSize(size).TextColor(iconColor).Shrink(0)
 			}
 			if it.help {
 				ui.Row(c).Width(theme.OmniPrefixWidth).Shrink(0).Children(func() {
@@ -637,10 +898,18 @@ func (w *Workbench) omniList(c *ui.Context, p *theme.Palette) {
 					kbd(c, p, prefix)
 				})
 			}
-			ui.RichText(c, highlight(it.title, it.hl, p)...).TextColor(color).SingleLine().MinWidth(0).Shrink(0)
+			titleShrink := float32(0)
+			if it.detail == "" || it.hasKind {
+				titleShrink = 1
+			}
+			ui.RichText(c, highlight(it.title, it.hl, p)...).TextColor(color).SingleLine().MinWidth(0).Shrink(titleShrink)
 			if it.detail != "" {
+				detailShrink := float32(1)
+				if it.hasKind {
+					detailShrink = 2
+				}
 				ui.RichText(c, highlight(it.detail, it.dhl, p)...).FontSize(theme.FontSmall).TextColor(p.Text3).
-					SingleLine().MinWidth(0).Shrink(1)
+					SingleLine().MinWidth(0).Shrink(detailShrink)
 			}
 			ui.Spacer(c)
 			if it.on {

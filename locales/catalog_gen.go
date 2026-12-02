@@ -2972,18 +2972,18 @@ func (msgs Messages) OmniNoCommands() string {
 	return Catalog.Format(msgs.locale, "omniNoCommands", nil)
 }
 
-// OmniSymbolsNeedLSP says "Symbols need a language service"
+// OmniNoSymbols says "No matching symbols"
 // in the language the app shows.
 //
-// The omnibar's row in symbol mode, until language services land.
-func OmniSymbolsNeedLSP() string { return In(i18n.Locale()).OmniSymbolsNeedLSP() }
+// The omnibar's row when no symbol or heading matches.
+func OmniNoSymbols() string { return In(i18n.Locale()).OmniNoSymbols() }
 
-// OmniSymbolsNeedLSP says "Symbols need a language service"
+// OmniNoSymbols says "No matching symbols"
 // in the language of msgs.
 //
-// The omnibar's row in symbol mode, until language services land.
-func (msgs Messages) OmniSymbolsNeedLSP() string {
-	return Catalog.Format(msgs.locale, "omniSymbolsNeedLSP", nil)
+// The omnibar's row when no symbol or heading matches.
+func (msgs Messages) OmniNoSymbols() string {
+	return Catalog.Format(msgs.locale, "omniNoSymbols", nil)
 }
 
 // OmniNoEditor says "Open a file to go to a line"
@@ -3100,13 +3100,13 @@ func (msgs Messages) OmniHelpCommands() string {
 	return Catalog.Format(msgs.locale, "omniHelpCommands", nil)
 }
 
-// OmniHelpSymbols says "Go to symbol"
+// OmniHelpSymbols says "Go to symbol or heading in file"
 // in the language the app shows.
 //
 // The omnibar's help row of the @ prefix.
 func OmniHelpSymbols() string { return In(i18n.Locale()).OmniHelpSymbols() }
 
-// OmniHelpSymbols says "Go to symbol"
+// OmniHelpSymbols says "Go to symbol or heading in file"
 // in the language of msgs.
 //
 // The omnibar's help row of the @ prefix.
@@ -9608,22 +9608,6 @@ func LspDefinitionsTitle(count int) string { return In(i18n.Locale()).LspDefinit
 // Header of the popover listing multiple definition targets.
 func (msgs Messages) LspDefinitionsTitle(count int) string {
 	return Catalog.Format(msgs.locale, "lspDefinitionsTitle", map[string]any{"count": count})
-}
-
-// OmniSymbolsComingSoon says "Document symbols coming soon"
-// in the language the app shows.
-//
-// Placeholder in the omnibar @ symbol mode when a language server is
-// active.
-func OmniSymbolsComingSoon() string { return In(i18n.Locale()).OmniSymbolsComingSoon() }
-
-// OmniSymbolsComingSoon says "Document symbols coming soon"
-// in the language of msgs.
-//
-// Placeholder in the omnibar @ symbol mode when a language server is
-// active.
-func (msgs Messages) OmniSymbolsComingSoon() string {
-	return Catalog.Format(msgs.locale, "omniSymbolsComingSoon", nil)
 }
 
 // OutputLSPStarting says "Starting {name}…"

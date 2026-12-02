@@ -256,8 +256,9 @@ type Workbench struct {
 	allowClose bool
 
 	// search is the search panel's state, omni the omnibar's.
-	search searchState
-	omni   omniState
+	search            searchState
+	omni              omniState
+	hadModalOrOverlay bool
 	// index is the index of the folder's files, nil before Git is found;
 	// indexGen orders the indexes made. recent is the folder's files
 	// opened lately, relative to it, the latest first.
@@ -440,8 +441,13 @@ func (w *Workbench) View(c *ui.Context) {
 	w.declareKeys(c)
 	root := ui.Column(c).Fill().AlignItems(ui.Stretch).
 		Bind(&w.rootHandle).Focusable().FocusRing(false).ObserveInput(w.observeWindowInput)
-	if !w.hasModalOrOverlay() && !w.rootHandle.FocusWithin(c) {
+	wasModalOrOverlay := w.hadModalOrOverlay
+	w.hadModalOrOverlay = w.hasModalOrOverlay()
+	if !w.hadModalOrOverlay && !wasModalOrOverlay && !w.rootHandle.FocusWithin(c) {
 		root.Focus(ui.FocusOptions{PreventScroll: true})
+	}
+	if wasModalOrOverlay && !w.hadModalOrOverlay {
+		c.Services().Invalidate()
 	}
 	root.Children(func() {
 		w.titleBar(c, p)
