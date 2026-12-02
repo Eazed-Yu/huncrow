@@ -137,7 +137,9 @@ type PushResult struct {
 }
 
 // PushAll pushes serially, with children before parents and input order among
-// each level, and returns results in input order. It can be called from any
+// each level, and returns results in input order. A parent is pushed even if
+// a child failed; Git's submodule check refuses it only when it records a
+// commit missing from the child's remotes. It can be called from any
 // goroutine. Keep targets unchanged during the call. Progress calls within
 // the batch are serialized.
 func PushAll(ctx context.Context, targets []PushTarget, progress Progress) []PushResult {
@@ -149,19 +151,22 @@ func PushAll(ctx context.Context, targets []PushTarget, progress Progress) []Pus
 	var mu sync.Mutex
 	for _, i := range order {
 		r := &results[i]
-		for _, child := range children[i] {
-			if results[child].Err != nil || results[child].Skipped {
-				r.Blocked = append(r.Blocked, targets[child].Path)
+		ctxErr := ctx.Err()
+		if ctxErr != nil {
+			for _, child := range children[i] {
+				if results[child].Err != nil || results[child].Skipped {
+					r.Blocked = append(r.Blocked, targets[child].Path)
+				}
 			}
 		}
-		ctxErr := ctx.Err()
+		// A failed child does not skip its parent: the parent may record a
+		// commit that is already on the child's remote. The parent's push runs
+		// with --recurse-submodules=check, so Git refuses only when a recorded
+		// commit is really missing.
 		switch {
 		case len(r.Blocked) != 0:
 			r.Skipped = true
-			r.Err = &gitx.SubmoduleNotPushedError{Paths: r.Blocked}
-			if ctxErr != nil {
-				r.Err = errors.Join(r.Err, ctxErr)
-			}
+			r.Err = errors.Join(&gitx.SubmoduleNotPushedError{Paths: r.Blocked}, ctxErr)
 		case ctxErr != nil:
 			r.Skipped, r.Err = true, ctxErr
 		case r.Target.Repo == nil:

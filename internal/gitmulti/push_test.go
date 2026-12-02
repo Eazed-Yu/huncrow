@@ -141,7 +141,7 @@ func TestPushAllOrdersSubmodulesAndProgress(t *testing.T) {
 	}
 }
 
-func TestPushAllBlocksParentAfterChildFailure(t *testing.T) {
+func TestPushAllRefusesParentNeedingFailedChild(t *testing.T) {
 	git := newTestGit(t)
 	f := newSubmodulePushFixture(t, git)
 	testGit(t, git, f.targets[1].Repo.Root(), "remote", "set-url", "origin", filepath.Join(t.TempDir(), "missing.git"))
@@ -149,10 +149,27 @@ func TestPushAllBlocksParentAfterChildFailure(t *testing.T) {
 	if results[1].Err == nil || results[1].Skipped {
 		t.Fatalf("child result = %+v", results[1])
 	}
-	checkBlockedPush(t, results[0], true)
+	checkBlockedPush(t, results[0], false)
 	for i, bare := range f.remotes {
 		checkPushRemote(t, git, bare, "main", f.before[i])
 	}
+}
+
+func TestPushAllPushesParentNotNeedingFailedChild(t *testing.T) {
+	git := newTestGit(t)
+	f := newSubmodulePushFixture(t, git)
+	testGit(t, git, f.targets[1].Repo.Root(), "remote", "set-url", "origin", filepath.Join(t.TempDir(), "missing.git"))
+	// The parent's earlier commit records a submodule commit already on the
+	// child's remote, so the child's failure must not keep it from pushing.
+	f.targets[0].Options = gitx.RemoteOptions{Source: f.before[0], Branch: "side"}
+	results := PushAll(t.Context(), f.targets, nil)
+	if results[1].Err == nil {
+		t.Fatalf("child result = %+v", results[1])
+	}
+	if results[0].Err != nil || results[0].Skipped || len(results[0].Blocked) != 0 {
+		t.Fatalf("parent result = %+v", results[0])
+	}
+	checkPushRemote(t, git, f.remotes[0], "side", f.before[0])
 }
 
 func TestPushAllChecksRequiredSubmoduleCommits(t *testing.T) {
