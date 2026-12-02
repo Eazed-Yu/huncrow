@@ -79,6 +79,11 @@ func (m *Manager) activate(ctx context.Context, s *server, session *serverSessio
 	if m.closing {
 		return nil
 	}
+	if s.settings != nil {
+		if err := session.notifyConfiguration(mergeConfiguration(m.configuration, s.settings)); err != nil {
+			return err
+		}
+	}
 	for _, event := range s.pending {
 		if err := session.send(event); err != nil {
 			return err

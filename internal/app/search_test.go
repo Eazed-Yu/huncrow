@@ -137,11 +137,17 @@ func TestSettingFields(t *testing.T) {
 func TestCloneSettings(t *testing.T) {
 	s := settings.Defaults()
 	s.FilesExclude = []string{"a"}
-	s.LSPServers = map[string][]string{"go": {"gopls"}}
+	s.LSPServers = map[string]settings.LSPServer{
+		"go": {Command: []string{"gopls"}, Env: map[string]string{"GOFLAGS": "-mod=vendor"}},
+	}
 	c := cloneSettings(s)
 	c.FilesExclude[0] = "b"
-	c.LSPServers["go"][0] = "x"
-	if s.FilesExclude[0] != "a" || s.LSPServers["go"][0] != "gopls" {
+	c.LSPServers["go"].Command[0] = "x"
+	c.LSPServers["go"].Env["GOFLAGS"] = "-mod=mod"
+	if s.FilesExclude[0] != "a" || s.LSPServers["go"].Command[0] != "gopls" {
 		t.Fatal("cloneSettings shares lists with the original")
+	}
+	if s.LSPServers["go"].Env["GOFLAGS"] != "-mod=vendor" {
+		t.Fatal("cloneSettings shares the server environment with the original")
 	}
 }

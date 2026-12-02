@@ -8,8 +8,11 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"github.com/Licoy/huncrow/internal/completion"
+	"github.com/Licoy/huncrow/internal/gitx"
 	"github.com/Licoy/huncrow/internal/lsp"
+	"github.com/Licoy/huncrow/internal/settings"
 	"github.com/Licoy/huncrow/internal/theme"
+	"github.com/Licoy/huncrow/internal/workspace"
 )
 
 func TestComputeLSPEdit(t *testing.T) {
@@ -52,10 +55,10 @@ func TestComputeLSPEdit(t *testing.T) {
 }
 
 func TestLSPSpecsOverrides(t *testing.T) {
-	specs := lspSpecs(map[string][]string{
-		"go":      {"/custom/gopls", "-remote=auto"},
-		"pyright": {"/custom/pyright-langserver", "--stdio"},
-		"zig":     {"zls"},
+	specs := lsp.Specs(map[string]settings.LSPServer{
+		"go":      {Command: []string{"/custom/gopls", "-remote=auto"}},
+		"pyright": {Command: []string{"/custom/pyright-langserver", "--stdio"}},
+		"zig":     {Command: []string{"zls"}},
 	})
 	byName := make(map[string]lsp.ServerSpec, len(specs))
 	for _, s := range specs {
@@ -107,6 +110,38 @@ func TestSelectLSPStatusForLang(t *testing.T) {
 	if _, ok := selectLSPStatusForLang(statuses, ""); ok {
 		t.Fatal("expected no match for empty language")
 	}
+}
+
+func TestCompletionLanguageUsesActiveLSPSpecsUntilStopped(t *testing.T) {
+	ws, err := workspace.Open(t.TempDir(), workspace.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := gitx.InspectWorkspace(ws.Root())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &Workbench{ws: ws, set: settings.Defaults(), gitReady: true, trust: workspaceTrust{id: id, ctx: t.Context()}}
+	w.set.LSPServers["custom-markdown"] = settings.LSPServer{
+		Command:   []string{"markdown-lsp"},
+		FileTypes: []string{".md"},
+	}
+	const path = "README.md"
+	check := func(want string) {
+		t.Helper()
+		if got := completionLanguageForPath(path, w.lspLanguageForPath(path)); got != want {
+			t.Fatalf("completion language = %q, want %q", got, want)
+		}
+	}
+	check("custom-markdown")
+
+	w.startLSP()
+	t.Cleanup(w.stopLSP)
+	delete(w.set.LSPServers, "custom-markdown")
+	check("custom-markdown")
+
+	w.stopLSP()
+	check("markdown")
 }
 
 func TestShouldTriggerCompletion(t *testing.T) {
@@ -353,8 +388,5 @@ func TestDedupLocationsAndLinePreview(t *testing.T) {
 
 	if got := formatDiagSource("compiler", "UndeclaredName"); got != "compiler [UndeclaredName]" {
 		t.Fatalf("formatDiagSource = %q", got)
-	}
-	if got := completionLanguageForPath("README.md"); got != "markdown" {
-		t.Fatalf("completionLanguageForPath = %q, want markdown", got)
 	}
 }

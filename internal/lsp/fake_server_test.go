@@ -16,17 +16,19 @@ const fakeServerEnv = "HUNCROW_TEST_LSP_SERVER"
 const fakeConfigurationResult = "workspace/configuration/result"
 
 type fakeConfig struct {
-	Transcript         string
-	Gate               string
-	Sync               json.RawMessage
-	Encoding           PosEncoding
-	DefinitionURI      string
-	Diagnostic         *int
-	ConfigurationItems json.RawMessage `json:",omitempty"`
-	CrashImmediately   bool
-	CrashAt            int
-	CrashFirstOnly     bool
-	IgnoreShutdown     bool
+	Transcript                    string
+	Gate                          string
+	Sync                          json.RawMessage
+	Encoding                      PosEncoding
+	DefinitionURI                 string
+	Diagnostic                    *int
+	ConfigurationItems            json.RawMessage `json:",omitempty"`
+	ConfigurationDuringInitialize bool            `json:",omitempty"`
+	EnvironmentKeys               []string        `json:",omitempty"`
+	CrashImmediately              bool
+	CrashAt                       int
+	CrashFirstOnly                bool
+	IgnoreShutdown                bool
 }
 
 type fakeEvent struct {
@@ -64,7 +66,11 @@ func runFakeServer(config fakeConfig) error {
 	}
 	first := info.Size() == 0
 	server := fakeServer{config: config, log: json.NewEncoder(log), wire: bufio.NewWriter(os.Stdout)}
-	if err := server.record("start", nil); err != nil {
+	env, err := fakeEnvironment(config.EnvironmentKeys)
+	if err != nil {
+		return err
+	}
+	if err := server.record("start", env); err != nil {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "fake server stderr")
@@ -105,6 +111,17 @@ func runFakeServer(config fakeConfig) error {
 	}
 }
 
+func fakeEnvironment(keys []string) (json.RawMessage, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	values := make(map[string]string, len(keys))
+	for _, key := range keys {
+		values[key] = os.Getenv(key)
+	}
+	return json.Marshal(values)
+}
+
 type fakeServer struct {
 	config  fakeConfig
 	log     *json.Encoder
@@ -141,13 +158,8 @@ func (s *fakeServer) handle(method string, id, raw json.RawMessage) error {
 	case "textDocument/didChange":
 		return s.publishDiagnostics(params.TextDocument.URI)
 	case completion:
-		if items := s.config.ConfigurationItems; len(items) != 0 {
-			if err := s.send(map[string]any{
-				"jsonrpc": "2.0", "id": fmt.Sprintf("configuration-%d", s.queries),
-				"method": "workspace/configuration", "params": map[string]json.RawMessage{"items": items},
-			}); err != nil {
-				return err
-			}
+		if err := s.requestConfiguration(fmt.Sprintf("configuration-%d", s.queries)); err != nil {
+			return err
 		}
 		return s.respond(id, []map[string]any{{"label": "fake", "insertText": "fake()"}})
 	case hover:
@@ -181,10 +193,25 @@ func (s *fakeServer) initialize(id json.RawMessage) error {
 	if len(sync) == 0 || string(sync) == "null" {
 		sync = json.RawMessage("2")
 	}
+	if s.config.ConfigurationDuringInitialize {
+		if err := s.requestConfiguration("configuration-initialize"); err != nil {
+			return err
+		}
+	}
 	return s.respond(id, map[string]any{
 		"capabilities": map[string]any{"textDocumentSync": sync, "positionEncoding": s.config.Encoding},
 		"serverInfo":   map[string]string{"name": "test", "version": "1.2.3"},
 	})
+}
+
+func (s *fakeServer) requestConfiguration(id string) error {
+	if items := s.config.ConfigurationItems; len(items) != 0 {
+		return s.send(map[string]any{
+			"jsonrpc": "2.0", "id": id, "method": "workspace/configuration",
+			"params": map[string]json.RawMessage{"items": items},
+		})
+	}
+	return nil
 }
 
 func (s *fakeServer) publishDiagnostics(uri string) error {

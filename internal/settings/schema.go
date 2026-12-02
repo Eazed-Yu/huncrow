@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -15,6 +14,7 @@ const (
 	colorThemeKey              = "workbench.colorTheme"
 	colorCustomizationsKey     = "workbench.colorCustomizations"
 	gitHostingKindKey          = "git.hostingKind"
+	lspServersKey              = "lsp.servers"
 	defaultUpdateCheckInterval = "6h"
 )
 
@@ -71,7 +71,7 @@ var fields = [...]settingField{
 	field("terminal.shell", func(s *Settings) *string { return &s.TerminalShell }, nil),
 	field("terminal.fontSize", func(s *Settings) *float32 { return &s.TerminalFontSize }, validateFontSize),
 	field("terminal.env", func(s *Settings) *map[string]string { return &s.TerminalEnv }, validateTerminalEnv),
-	field("lsp.servers", func(s *Settings) *map[string][]string { return &s.LSPServers }, nil),
+	field(lspServersKey, func(s *Settings) *map[string]LSPServer { return &s.LSPServers }, validateLSPServers),
 	field("lsp.enabled", func(s *Settings) *bool { return &s.LSPEnabled }, nil),
 	field("update.autoCheck", func(s *Settings) *bool { return &s.UpdateAutoCheck }, nil),
 	enumField("update.checkInterval", func(s *Settings) *string { return &s.UpdateCheckInterval }, updateCheckIntervals...),
@@ -89,7 +89,7 @@ func field[T any](key string, access func(*Settings) *T, validate func(T, []byte
 	return settingField{
 		key: key,
 		decode: func(settings *Settings, raw []byte) error {
-			if containsNull(raw) {
+			if key != lspServersKey && containsNull(raw) {
 				return errors.New("null is not supported")
 			}
 			var value T
@@ -146,21 +146,9 @@ func normalizeCollections(value any) any {
 		if value == nil {
 			return map[string]string{}
 		}
-	case map[string][]string:
+	case map[string]LSPServer:
 		if value == nil {
-			return map[string][]string{}
-		}
-		var normalized map[string][]string
-		for language, command := range value {
-			if command == nil {
-				if normalized == nil {
-					normalized = maps.Clone(value)
-				}
-				normalized[language] = []string{}
-			}
-		}
-		if normalized != nil {
-			return normalized
+			return map[string]LSPServer{}
 		}
 	}
 	return value

@@ -53,7 +53,7 @@ func (m *Manager) Open(path, lang string, version int, text string) {
 	}
 	path = m.documentPath(path)
 	if lang == "" {
-		lang = LanguageForPath(path)
+		lang = LanguageFor(m.specs, path)
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()

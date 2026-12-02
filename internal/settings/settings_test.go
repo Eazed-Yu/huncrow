@@ -64,7 +64,7 @@ func TestDefaultsAndKeys(t *testing.T) {
 	}
 	settings.FilesExclude[0] = "mutated"
 	settings.SearchExclude[0] = "mutated"
-	settings.LSPServers["go"] = []string{"gopls"}
+	settings.LSPServers["go"] = LSPServer{Command: []string{"gopls"}}
 	settings.ColorCustomizations["editor.background"] = "#123456"
 	settings.TerminalEnv["PATH"] = "changed"
 	settings.GitHostingKind["git.example"] = "gitea"
@@ -105,12 +105,12 @@ func TestLoadJSONC(t *testing.T) {
 	want.EditorFontFamily = `https://example.test/"/*mono*/`
 	want.EditorFontSize = 14.5
 	want.FilesExclude = []string{"**/out", "literal null"}
-	want.LSPServers["go"] = []string{"gopls"}
+	want.LSPServers["go"] = LSPServer{Command: []string{"gopls"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Load = %+v, want %+v", got, want)
 	}
 	got.FilesExclude[0] = "changed"
-	got.LSPServers["go"][0] = "changed"
+	got.LSPServers["go"].Command[0] = "changed"
 	got.ColorCustomizations["editor.background"] = "changed"
 	if again, _, _ := Load(path); !reflect.DeepEqual(again, want) {
 		t.Fatalf("Load returned shared data: %+v", again)

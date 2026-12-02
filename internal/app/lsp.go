@@ -27,6 +27,7 @@ const lspShutdownTimeout = 3 * time.Second
 // multi-definition picker, and missing-server install dialog.
 type lspState struct {
 	mgr           *lsp.Manager
+	specs         []lsp.ServerSpec
 	gen           uint64
 	statuses      []lsp.ServerStatus
 	words         *completion.Words
@@ -184,44 +185,12 @@ func (l *lspLogWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// lspSpecs builds the language server specifications from lsp.Builtin(),
-// applying command overrides from settings.LSPServers keyed by server name or
-// language ID, and adding custom language overrides not covered by built-ins.
-func lspSpecs(overrides map[string][]string) []lsp.ServerSpec {
-	specs := lsp.Builtin()
-	if len(overrides) == 0 {
-		return specs
+func (w *Workbench) lspLanguageForPath(path string) string {
+	specs := w.lsp.specs
+	if w.lsp.mgr == nil {
+		specs = lsp.Specs(w.set.LSPServers)
 	}
-	matched := make(map[string]bool, len(overrides))
-	for i := range specs {
-		if cmd, ok := overrides[specs[i].Name]; ok {
-			specs[i].Command = slices.Clone(cmd)
-			matched[specs[i].Name] = true
-			continue
-		}
-		for _, lang := range specs[i].Languages {
-			if cmd, ok := overrides[lang]; ok {
-				specs[i].Command = slices.Clone(cmd)
-				matched[lang] = true
-				break
-			}
-		}
-	}
-	extraKeys := make([]string, 0, len(overrides))
-	for key, cmd := range overrides {
-		if !matched[key] && len(cmd) > 0 {
-			extraKeys = append(extraKeys, key)
-		}
-	}
-	slices.Sort(extraKeys)
-	for _, key := range extraKeys {
-		specs = append(specs, lsp.ServerSpec{
-			Name:      key,
-			Languages: []string{key},
-			Command:   slices.Clone(overrides[key]),
-		})
-	}
-	return specs
+	return lsp.LanguageFor(specs, path)
 }
 
 // lspVersion converts a 0-based editor buffer version into a positive LSP
@@ -290,11 +259,10 @@ func shortLSPVersion(raw string) string {
 	return s
 }
 
-// completionLanguageForPath returns the built-in completion language ID for
-// path, covering both LSP languages and additional built-in keyword/snippet
-// languages.
-func completionLanguageForPath(path string) string {
-	if lang := lsp.LanguageForPath(path); lang != "" {
+// completionLanguageForPath uses the LSP language when available and otherwise
+// recognizes additional built-in keyword and snippet languages.
+func completionLanguageForPath(path, lang string) string {
+	if lang != "" {
 		return lang
 	}
 	switch strings.ToLower(filepath.Ext(path)) {
@@ -339,12 +307,14 @@ func (w *Workbench) startLSP() {
 	if len(env) == 0 {
 		env = w.processEnv()
 	}
-	mgr := lsp.NewManager(w.ws.Root(), env, lspSpecs(w.set.LSPServers))
+	specs := lsp.Specs(w.set.LSPServers)
+	mgr := lsp.NewManager(w.ws.Root(), env, specs)
 	mgr.SetStartGuard(w.trustGuard())
 	mgr.SetWorkspaceFiles(w.ws)
 	w.lsp.gen++
 	gen := w.lsp.gen
 	w.lsp.mgr = mgr
+	w.lsp.specs = specs
 	w.lsp.statuses = mgr.Status()
 
 	mgr.SetLog(newLSPLogWriter(w, gen))
@@ -375,6 +345,7 @@ func (w *Workbench) stopLSP() {
 	w.cancelDefinition()
 	w.lsp.defPicker.open = false
 	w.lsp.installDialog = nil
+	w.lsp.specs = nil
 	w.lsp.statuses = nil
 	w.lsp.settingsLoaded, w.lsp.hasConfiguration = false, false
 	w.lsp.restartServers = nil
@@ -532,7 +503,7 @@ func (w *Workbench) lspOpenTab(t *docTab) {
 	if w.lsp.mgr == nil || !w.lsp.settingsLoaded || t.lspOpen || t.access != workspaceDocument {
 		return
 	}
-	lang := lsp.LanguageForPath(t.path)
+	lang := w.lspLanguageForPath(t.path)
 	if lang == "" {
 		return
 	}
@@ -651,7 +622,7 @@ func (w *Workbench) activeLSPStatus() (lsp.ServerStatus, bool) {
 	if !lspEligible(t) {
 		return lsp.ServerStatus{}, false
 	}
-	st, ok := selectLSPStatusForLang(w.lsp.statuses, lsp.LanguageForPath(t.path))
+	st, ok := selectLSPStatusForLang(w.lsp.statuses, w.lspLanguageForPath(t.path))
 	if !ok || st.State == lsp.Stopped {
 		return lsp.ServerStatus{}, false
 	}

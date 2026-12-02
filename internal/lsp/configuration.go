@@ -6,49 +6,56 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"reflect"
 	"strings"
 )
+
+const didChangeConfiguration = "workspace/didChangeConfiguration"
 
 // SetConfiguration replaces the settings tree that answers
 // workspace/configuration. settings must be a JSON object such as
 // {"python":{"pythonPath":"/x/bin/python"}}; nil clears it. Running servers
-// receive workspace/didChangeConfiguration. Safe for concurrent use and may
-// be called before or after servers start.
+// receive workspace/didChangeConfiguration with their own settings applied.
+// Safe for concurrent use before or after servers start.
 func (m *Manager) SetConfiguration(settings json.RawMessage) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closing {
 		return nil
 	}
-	normalized, err := normalizeConfiguration(settings)
+	object, err := decodeConfiguration(settings)
 	if err != nil {
 		return err
 	}
-	if bytes.Equal(m.configuration, normalized) {
+	if reflect.DeepEqual(m.configuration, object) {
 		return nil
 	}
-	m.configuration = normalized
-	const method = "workspace/didChangeConfiguration"
-	params := map[string]json.RawMessage{"settings": normalized}
+	m.configuration = object
 	for _, s := range m.servers {
 		if s.session == nil {
 			continue
 		}
-		if err := s.session.rpc.notify(method, params); err != nil {
-			m.enqueueEvent(func() { m.report(fmt.Errorf("lsp: %s: %w", method, err)) })
+		if err := s.session.notifyConfiguration(mergeConfiguration(object, s.settings)); err != nil {
+			m.enqueueEvent(func() { m.report(fmt.Errorf("lsp: %s: %w", didChangeConfiguration, err)) })
 		}
 	}
 	return nil
 }
 
-// configurationSnapshot returns a shared, immutable copy of the current settings.
-func (m *Manager) configurationSnapshot() json.RawMessage {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.configuration
+func (s *serverSession) notifyConfiguration(settings map[string]any) error {
+	return s.rpc.notify(didChangeConfiguration, map[string]any{"settings": settings})
 }
 
-func normalizeConfiguration(settings json.RawMessage) (json.RawMessage, error) {
+// configurationSnapshot returns an immutable effective tree for one request.
+func (m *Manager) configurationSnapshot(s *server) map[string]any {
+	m.mu.Lock()
+	object := m.configuration
+	m.mu.Unlock()
+	return mergeConfiguration(object, s.settings)
+}
+
+func decodeConfiguration(settings json.RawMessage) (map[string]any, error) {
 	if settings == nil {
 		return nil, nil
 	}
@@ -61,23 +68,39 @@ func normalizeConfiguration(settings json.RawMessage) (json.RawMessage, error) {
 	if object == nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
 		return nil, errors.New("lsp: configuration must be a single JSON object")
 	}
-	return json.Marshal(object)
+	return object, nil
 }
 
-func configurationSection(settings json.RawMessage, section string) json.RawMessage {
-	if section == "" || settings == nil {
+func mergeConfiguration(global, overlay map[string]any) map[string]any {
+	if global == nil {
+		return overlay
+	}
+	if len(overlay) == 0 {
+		return global
+	}
+	merged := maps.Clone(global)
+	for key, value := range overlay {
+		base, baseObject := global[key].(map[string]any)
+		patch, overlayObject := value.(map[string]any)
+		if baseObject && overlayObject {
+			value = mergeConfiguration(base, patch)
+		}
+		merged[key] = value
+	}
+	return merged
+}
+
+func configurationSection(settings map[string]any, section string) any {
+	if section == "" {
 		return settings
 	}
-	value := settings
+	var value any = settings
 	for key := range strings.SplitSeq(section, ".") {
-		var object map[string]json.RawMessage
-		if err := json.Unmarshal(value, &object); err != nil {
+		object, ok := value.(map[string]any)
+		if !ok {
 			return nil
 		}
 		value = object[key]
-		if value == nil {
-			return nil
-		}
 	}
 	return value
 }

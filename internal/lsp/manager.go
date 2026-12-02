@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -19,7 +18,7 @@ import (
 type Manager struct {
 	root    string
 	rootErr error
-	env     []string
+	specs   []ServerSpec
 	servers []*server
 
 	mu             sync.Mutex
@@ -32,7 +31,7 @@ type Manager struct {
 	shutdownErr    error
 	startGuard     func() error
 	workspaceFiles *workspace.Workspace
-	configuration  json.RawMessage
+	configuration  map[string]any
 
 	diagFn   func(string, int, []Diagnostic)
 	statusFn func([]ServerStatus)
@@ -44,13 +43,16 @@ type Manager struct {
 }
 
 type server struct {
-	spec    ServerSpec
-	status  ServerStatus
-	path    string
-	run     *serverRun
-	session *serverSession
-	pending []documentEvent
-	changed chan struct{}
+	spec        ServerSpec
+	env         []string
+	settings    map[string]any
+	settingsErr error
+	status      ServerStatus
+	path        string
+	run         *serverRun
+	session     *serverSession
+	pending     []documentEvent
+	changed     chan struct{}
 }
 
 // NewManager takes an independent copy of env and specs. Nil env uses the
@@ -60,23 +62,30 @@ func NewManager(root string, env []string, specs []ServerSpec) *Manager {
 		env = os.Environ()
 	}
 	if specs == nil {
-		specs = Builtin()
+		specs = builtinSpecs[:]
 	}
+	env = slices.Clone(env)
 	root, rootErr := filepath.Abs(root)
 	force, forceStop := context.WithCancel(context.Background())
 	m := &Manager{
-		root: root, rootErr: rootErr, env: slices.Clone(env),
+		root: root, rootErr: rootErr, specs: make([]ServerSpec, len(specs)),
 		docs: make(map[string]*document), stopped: make(chan struct{}),
 		force: force, forceStop: forceStop,
 	}
-	for _, spec := range specs {
-		spec.Languages = slices.Clone(spec.Languages)
-		spec.RootMarkers = slices.Clone(spec.RootMarkers)
-		spec.Command = slices.Clone(spec.Command)
-		spec.InitOptions = slices.Clone(spec.InitOptions)
-		m.servers = append(m.servers, &server{spec: spec, changed: make(chan struct{}), status: ServerStatus{
-			Name: spec.Name, Languages: spec.Languages, InstallHint: spec.InstallHint, State: Stopped,
-		}})
+	for i, spec := range specs {
+		spec = spec.clone()
+		m.specs[i] = spec
+		if spec.Disabled || len(spec.Command) == 0 {
+			continue
+		}
+		s := &server{
+			spec: spec, env: serverEnv(env, spec.Env), changed: make(chan struct{}),
+			status: ServerStatus{Name: spec.Name, Languages: spec.Languages, InstallHint: spec.InstallHint, State: Stopped},
+		}
+		if len(spec.Settings) != 0 {
+			s.settings, s.settingsErr = decodeConfiguration(spec.Settings)
+		}
+		m.servers = append(m.servers, s)
 	}
 	m.event = sync.NewCond(&m.mu)
 	go m.dispatch()

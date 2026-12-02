@@ -22,19 +22,35 @@ func (file document) editCommentedSetting(property property, value json.RawMessa
 	if value == nil {
 		return file.removePropertyKeepingComments(property), true
 	}
-	if (property.key == colorCustomizationsKey || property.key == gitHostingKindKey) && property.value[0] == '{' {
-		edited, ok := editStringMap(file.source[property.valueStart:property.end], value)
-		return []textEdit{{property.valueStart, property.end, edited}}, ok
+	if property.value[0] == '{' {
+		var equivalent func([]byte, []byte) bool
+		switch property.key {
+		case colorCustomizationsKey, gitHostingKindKey:
+			equivalent = equivalentString
+		case lspServersKey:
+			equivalent = equivalentLSPServer
+		}
+		if equivalent != nil {
+			edited, ok := editMapEntries(file.source[property.valueStart:property.end], value, equivalent)
+			return []textEdit{{property.valueStart, property.end, edited}}, ok
+		}
 	}
 	return []textEdit{file.keepComments(textEdit{property.valueStart, property.end, value})}, true
 }
 
-func editStringMap(source, value []byte) ([]byte, bool) {
+func equivalentString(raw, value []byte) bool {
+	var previous *string
+	var current string
+	return json.Unmarshal(raw, &previous) == nil && previous != nil &&
+		json.Unmarshal(value, &current) == nil && *previous == current
+}
+
+func editMapEntries(source, value []byte, equivalent func([]byte, []byte) bool) ([]byte, bool) {
 	file, warning := parseDocument(source)
 	if warning != nil {
 		return nil, false
 	}
-	var entries map[string]string
+	var entries map[string]json.RawMessage
 	if err := json.Unmarshal(value, &entries); err != nil {
 		return nil, false
 	}
@@ -50,31 +66,28 @@ func editStringMap(source, value []byte) ([]byte, bool) {
 		}
 		lastRemaining = property
 		seen[property.key] = true
-		var previous *string
-		if json.Unmarshal(property.value, &previous) == nil && previous != nil && *previous == entry {
+		if equivalent(property.value, entry) {
 			continue
 		}
-		encoded, _ := json.Marshal(entry) // Strings always marshal successfully.
-		edits = append(edits, file.keepComments(textEdit{property.valueStart, property.end, encoded}))
+		edits = append(edits, file.keepComments(textEdit{property.valueStart, property.end, entry}))
 	}
 	var additions []string
 	for _, key := range slices.Sorted(maps.Keys(entries)) {
 		if !seen[key] {
 			encodedKey, _ := json.Marshal(key)
-			encodedEntry, _ := json.Marshal(entries[key])
-			additions = append(additions, string(encodedKey)+": "+string(encodedEntry))
+			additions = append(additions, string(encodedKey)+": "+string(entries[key]))
 		}
 	}
 	if lastRemaining != nil {
 		edits = append(edits, editComma(*lastRemaining, len(additions) > 0 || file.hasTrailingComma())...)
 	}
 	if len(additions) > 0 {
-		edits = append(edits, file.insertStringMapProperties(additions))
+		edits = append(edits, file.insertMapEntries(additions))
 	}
 	return applyEdits(source, edits)
 }
 
-func (file document) insertStringMapProperties(additions []string) textEdit {
+func (file document) insertMapEntries(additions []string) textEdit {
 	source := file.source
 	trailing := file.hasTrailingComma()
 	if !bytes.ContainsAny(source, lineBreaks) {

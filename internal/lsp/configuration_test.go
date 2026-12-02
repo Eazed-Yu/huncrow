@@ -14,10 +14,13 @@ import (
 
 func TestConfigurationSection(t *testing.T) {
 	const settings = `{"python":{"analysis":{"extraPaths":["/lib"]},"enabled":false,"empty":null}}`
-	input := json.RawMessage(settings)
+	input, err := decodeConfiguration(json.RawMessage(settings))
+	if err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		name, section string
-		input         json.RawMessage
+		input         map[string]any
 		want          string
 	}{
 		{"whole tree", "", input, settings},
@@ -33,9 +36,10 @@ func TestConfigurationSection(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got, err := json.Marshal(configurationSection(c.input, c.section))
-			if err != nil || string(got) != c.want {
-				t.Fatalf("section %q: got %s with %v, want %s", c.section, got, err, c.want)
+			if err != nil {
+				t.Fatal(err)
 			}
+			assertConfigurationJSON(t, got, c.want)
 		})
 	}
 }

@@ -63,7 +63,7 @@ func cloneSettings(s settings.Settings) settings.Settings {
 	s.TerminalEnv = maps.Clone(s.TerminalEnv)
 	s.LSPServers = maps.Clone(s.LSPServers)
 	for k, v := range s.LSPServers {
-		s.LSPServers[k] = slices.Clone(v)
+		s.LSPServers[k] = v.Clone()
 	}
 	return s
 }

@@ -24,7 +24,7 @@ type logWriter struct{ manager *Manager }
 
 func (w logWriter) Write(data []byte) (int, error) { return w.manager.writeLog(data) }
 
-func startProcess(m *Manager, dir, executable string, args []string) (*serverProcess, error) {
+func startProcess(m *Manager, s *server, dir, executable string) (*serverProcess, error) {
 	// Use parent-owned pipes so Wait can detect a crash without closing stdout
 	// ahead of the RPC reader. A descendant retaining stdout cannot delay Wait.
 	var pipes [3][2]*os.File
@@ -36,8 +36,8 @@ func startProcess(m *Manager, dir, executable string, args []string) (*serverPro
 		}
 		pipes[i] = [2]*os.File{read, write}
 	}
-	cmd := exec.Command(executable, args...)
-	cmd.Dir, cmd.Env = dir, m.env
+	cmd := exec.Command(executable, s.spec.Command[1:]...)
+	cmd.Dir, cmd.Env = dir, s.env
 	hideConsole(cmd)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = pipes[0][0], pipes[1][1], pipes[2][1]
 	if err := cmd.Start(); err != nil {

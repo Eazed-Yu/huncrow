@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"time"
-
-	"github.com/Licoy/huncrow/internal/shellenv"
 )
 
 var restartBackoff = [...]time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
@@ -32,6 +30,10 @@ type serverSession struct {
 func (m *Manager) startLocked(s *server) {
 	if m.rootErr != nil {
 		m.setStatus(s, Crashed, "", fmt.Errorf("lsp: resolve workspace root: %w", m.rootErr))
+		return
+	}
+	if s.settingsErr != nil {
+		m.setStatus(s, Crashed, "", fmt.Errorf("lsp: %s settings: %w", s.spec.Name, s.settingsErr))
 		return
 	}
 	ctx, stop := context.WithCancel(context.Background())
@@ -72,7 +74,7 @@ func (m *Manager) reopenLocked(s *server) {
 func (m *Manager) supervise(s *server, run *serverRun) {
 	defer m.finishRun(s, run)
 
-	executable, err := m.executable(s.spec.Command)
+	executable, err := lookCommand(s.env, s.spec.Command)
 	if err != nil {
 		m.mu.Lock()
 		if run.ctx.Err() == nil {
@@ -105,17 +107,6 @@ func (m *Manager) supervise(s *server, run *serverRun) {
 			return
 		}
 	}
-}
-
-func (m *Manager) executable(command []string) (string, error) {
-	if len(command) == 0 {
-		return "", errors.New("lsp: empty server command")
-	}
-	executable, err := shellenv.LookPath(m.env, command[0])
-	if err != nil {
-		return "", err
-	}
-	return filepath.Abs(executable)
 }
 
 func (m *Manager) finishRun(s *server, run *serverRun) {
@@ -162,7 +153,7 @@ func (m *Manager) retry(s *server, run *serverRun, attempt int, cause error) boo
 }
 
 func (m *Manager) serve(s *server, run *serverRun, executable, root string) (crashErr, shutdownErr error) {
-	p, err := startProcess(m, root, executable, s.spec.Command[1:])
+	p, err := startProcess(m, s, root, executable)
 	if err != nil {
 		return err, nil
 	}
@@ -170,7 +161,7 @@ func (m *Manager) serve(s *server, run *serverRun, executable, root string) (cra
 	session := &serverSession{}
 	session.rpc = newRPC(p.out, p.in, func(method string, params json.RawMessage) {
 		m.notification(s, session, method, params)
-	}, m.configurationSnapshot)
+	}, func() map[string]any { return m.configurationSnapshot(s) })
 	// A graceful stop still completes the initialize/initialized handshake.
 	// An explicit restart or shutdown deadline cancels it via run.forced.
 	ctx, cancel := context.WithCancel(run.forced)

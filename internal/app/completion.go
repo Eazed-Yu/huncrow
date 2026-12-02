@@ -92,10 +92,11 @@ func (w *Workbench) requestCompletion(t *docTab, req editor.CompletionRequest) {
 	mgr := w.lsp.mgr
 	lspOpen := t.lspOpen
 	path := t.path
-	lang := completionLanguageForPath(path)
+	lspLang := w.lspLanguageForPath(path)
+	lang := completionLanguageForPath(path, lspLang)
 	words := w.lsp.words
 	serverName := ""
-	if st, ok := selectLSPStatusForLang(w.lsp.statuses, lsp.LanguageForPath(path)); ok && (st.State == lsp.Ready || st.State == lsp.Starting) {
+	if st, ok := selectLSPStatusForLang(w.lsp.statuses, lspLang); ok && (st.State == lsp.Ready || st.State == lsp.Starting) {
 		serverName = st.Name
 	}
 	wordDetail := locales.CompletionWordInFile()

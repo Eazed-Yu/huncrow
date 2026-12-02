@@ -58,7 +58,7 @@ type rpcTestPeer struct {
 	w    *bufio.Writer
 }
 
-func newRPCPipe(t *testing.T, onNotification func(string, json.RawMessage), configuration func() json.RawMessage) (*rpcClient, rpcTestPeer) {
+func newRPCPipe(t *testing.T, onNotification func(string, json.RawMessage), configuration func() map[string]any) (*rpcClient, rpcTestPeer) {
 	t.Helper()
 	client, server := net.Pipe()
 	t.Cleanup(func() {
@@ -171,7 +171,11 @@ func TestRPCServerRequestDefaults(t *testing.T) {
 
 func TestRPCWorkspaceConfiguration(t *testing.T) {
 	const settings = `{"python":{"defaultInterpreterPath":"/venv/bin/python"}}`
-	_, server := newRPCPipe(t, nil, func() json.RawMessage { return json.RawMessage(settings) })
+	configuration, err := decodeConfiguration(json.RawMessage(settings))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, server := newRPCPipe(t, nil, func() map[string]any { return configuration })
 	id := json.RawMessage(`"configuration"`)
 	server.send(t, rpcMessage{
 		ID:     id,

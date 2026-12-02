@@ -106,7 +106,9 @@ func (file document) editDocument(values map[string]json.RawMessage) ([]byte, bo
 	var lastRemaining *property
 	seen := make(map[string]bool, len(values))
 	defaults := Defaults()
-	keepDefaults := file.hasColorSettings(values)
+	keepDefaults := file.hasColorSettings(values) || values[lspServersKey] != nil || slices.ContainsFunc(file.properties, func(property property) bool {
+		return property.key == lspServersKey
+	})
 	for i := range file.properties {
 		property := &file.properties[i]
 		field, known := fieldsByKey[property.key]
@@ -150,7 +152,7 @@ func (file document) editProperty(property property, field settingField, value j
 	if value != nil && equivalentValue(property.value, field, value) {
 		return nil, true
 	}
-	if isColorSetting(property.key) || property.key == gitHostingKindKey {
+	if isColorSetting(property.key) || property.key == gitHostingKindKey || property.key == lspServersKey {
 		return file.editCommentedSetting(property, value)
 	}
 	start := property.start
@@ -175,7 +177,7 @@ func equivalentValue(raw []byte, field settingField, value []byte) bool {
 		return false
 	}
 	encoded, err := field.encode(&parsed)
-	return err == nil && bytes.Equal(value, encoded)
+	return err == nil && (bytes.Equal(value, encoded) || field.key == lspServersKey && equivalentJSON(value, encoded))
 }
 
 func removeProperty(file document, property property) ([]textEdit, bool) {

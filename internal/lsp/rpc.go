@@ -13,7 +13,7 @@ import (
 type rpcClient struct {
 	done          chan struct{}
 	nextID        atomic.Uint64
-	configuration func() json.RawMessage
+	configuration func() map[string]any
 
 	mu       sync.Mutex
 	ready    *sync.Cond
@@ -48,7 +48,7 @@ func (e *rpcError) Error() string {
 	return fmt.Sprintf("LSP error %d: %s", e.Code, e.Message)
 }
 
-func newRPC(r io.Reader, w io.Writer, onNotification func(string, json.RawMessage), configuration func() json.RawMessage) *rpcClient {
+func newRPC(r io.Reader, w io.Writer, onNotification func(string, json.RawMessage), configuration func() map[string]any) *rpcClient {
 	c := &rpcClient{
 		done: make(chan struct{}), pending: make(map[uint64]chan rpcMessage), configuration: configuration,
 	}
@@ -250,8 +250,8 @@ func (c *rpcClient) replyTo(msg rpcMessage) error {
 	return c.enqueue(reply, 0, nil)
 }
 
-func (c *rpcClient) configurationResults(items []json.RawMessage) []json.RawMessage {
-	results := make([]json.RawMessage, len(items))
+func (c *rpcClient) configurationResults(items []json.RawMessage) []any {
+	results := make([]any, len(items))
 	if c.configuration == nil {
 		return results
 	}

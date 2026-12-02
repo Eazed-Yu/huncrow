@@ -18,21 +18,33 @@ func fakeManager(t *testing.T, root string, config fakeConfig) (*Manager, string
 	if err != nil {
 		t.Fatal(err)
 	}
+	value, transcript := fakeServerConfig(t, config)
+	m := NewManager(root, append(os.Environ(), fakeServerEnv+"="+value), []ServerSpec{{
+		Name: "fake", Languages: []string{"go", "javascript"}, Command: []string{executable},
+		RootMarkers: []string{"marker"}, InitOptions: json.RawMessage(`{"test":true}`), InstallHint: "install fake",
+		FileTypes: map[string]string{".go": "go", ".js": "javascript"},
+	}})
+	cleanupManager(t, m)
+	return m, transcript
+}
+
+func fakeServerConfig(t *testing.T, config fakeConfig) (value, transcript string) {
+	t.Helper()
 	config.Transcript = filepath.Join(t.TempDir(), "transcript.jsonl")
-	value, err := json.Marshal(config)
+	data, err := json.Marshal(config)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := NewManager(root, append(os.Environ(), fakeServerEnv+"="+string(value)), []ServerSpec{{
-		Name: "fake", Languages: []string{"go", "javascript"}, Command: []string{executable},
-		RootMarkers: []string{"marker"}, InitOptions: json.RawMessage(`{"test":true}`), InstallHint: "install fake",
-	}})
+	return string(data), config.Transcript
+}
+
+func cleanupManager(t *testing.T, m *Manager) {
+	t.Helper()
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_ = m.Shutdown(ctx)
 	})
-	return m, config.Transcript
 }
 
 func waitFor(t *testing.T, timeout time.Duration, description string, ready func() bool) {

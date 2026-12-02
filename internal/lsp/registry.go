@@ -2,11 +2,18 @@ package lsp
 
 import (
 	"encoding/json"
+	"errors"
+	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/Licoy/huncrow/internal/settings"
+	"github.com/Licoy/huncrow/internal/shellenv"
 )
 
-// ServerSpec describes a language server and how to launch it.
+// ServerSpec describes a language server and how to launch it. Callers must
+// synchronize changes to a spec shared across goroutines.
 type ServerSpec struct {
 	Name        string
 	Languages   []string
@@ -14,57 +21,197 @@ type ServerSpec struct {
 	RootMarkers []string
 	InitOptions json.RawMessage
 	InstallHint string
+	// FileTypes maps lowercase extensions and exact base names to language IDs.
+	FileTypes  map[string]string
+	Settings   json.RawMessage // Overlay on the workspace configuration for this server.
+	Env        []string        // KEY=VALUE entries applied over the manager's env.
+	Disabled   bool
+	Builtin    bool // Defined by Builtin.
+	Overridden bool // A built-in server changed by the user's settings.
+
+	configuredFileTypes map[string]struct{}
 }
 
-// Builtin returns the default language server specifications.
+var builtinSpecs = [...]ServerSpec{
+	{
+		Name: "gopls", Languages: []string{"go"}, Command: []string{"gopls"},
+		RootMarkers: []string{"go.mod"}, InstallHint: "go install golang.org/x/tools/gopls@latest",
+		FileTypes: map[string]string{".go": "go"}, Builtin: true,
+	},
+	{
+		Name: "typescript-language-server", Languages: []string{"typescript", "typescriptreact", "javascript", "javascriptreact"},
+		Command: []string{"typescript-language-server", "--stdio"}, RootMarkers: []string{"package.json", "tsconfig.json"},
+		InstallHint: "npm install -g typescript typescript-language-server", Builtin: true,
+		FileTypes: map[string]string{
+			".ts": "typescript", ".tsx": "typescriptreact", ".jsx": "javascriptreact",
+			".js": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+		},
+	},
+	{
+		Name: "pyright", Languages: []string{"python"}, Command: []string{"pyright-langserver", "--stdio"},
+		RootMarkers: []string{"pyproject.toml", "setup.py"}, InstallHint: "npm install -g pyright",
+		FileTypes: map[string]string{".py": "python"}, Builtin: true,
+	},
+	{
+		Name: "rust-analyzer", Languages: []string{"rust"}, Command: []string{"rust-analyzer"},
+		RootMarkers: []string{"Cargo.toml"}, InstallHint: "rustup component add rust-analyzer",
+		FileTypes: map[string]string{".rs": "rust"}, Builtin: true,
+	},
+	{
+		Name: "clangd", Languages: []string{"c", "cpp"}, Command: []string{"clangd"},
+		RootMarkers: []string{"compile_commands.json", ".clangd"}, InstallHint: "brew install llvm", Builtin: true,
+		FileTypes: map[string]string{
+			".c": "c", ".h": "c", ".cc": "cpp", ".cpp": "cpp", ".cxx": "cpp", ".hpp": "cpp", ".hh": "cpp",
+		},
+	},
+}
+
+func (s ServerSpec) clone() ServerSpec {
+	s.Languages = slices.Clone(s.Languages)
+	s.Command = slices.Clone(s.Command)
+	s.RootMarkers = slices.Clone(s.RootMarkers)
+	s.InitOptions = slices.Clone(s.InitOptions)
+	s.FileTypes = maps.Clone(s.FileTypes)
+	s.Settings = slices.Clone(s.Settings)
+	s.Env = slices.Clone(s.Env)
+	s.configuredFileTypes = maps.Clone(s.configuredFileTypes)
+	return s
+}
+
+// Builtin returns independent copies of the default language server specifications.
 func Builtin() []ServerSpec {
-	return []ServerSpec{
-		{
-			Name: "gopls", Languages: []string{"go"}, Command: []string{"gopls"},
-			RootMarkers: []string{"go.mod"}, InstallHint: "go install golang.org/x/tools/gopls@latest",
-		},
-		{
-			Name: "typescript-language-server", Languages: []string{"typescript", "typescriptreact", "javascript", "javascriptreact"},
-			Command: []string{"typescript-language-server", "--stdio"}, RootMarkers: []string{"package.json", "tsconfig.json"},
-			InstallHint: "npm install -g typescript typescript-language-server",
-		},
-		{
-			Name: "pyright", Languages: []string{"python"}, Command: []string{"pyright-langserver", "--stdio"},
-			RootMarkers: []string{"pyproject.toml", "setup.py"}, InstallHint: "npm install -g pyright",
-		},
-		{
-			Name: "rust-analyzer", Languages: []string{"rust"}, Command: []string{"rust-analyzer"},
-			RootMarkers: []string{"Cargo.toml"}, InstallHint: "rustup component add rust-analyzer",
-		},
-		{
-			Name: "clangd", Languages: []string{"c", "cpp"}, Command: []string{"clangd"},
-			RootMarkers: []string{"compile_commands.json", ".clangd"}, InstallHint: "brew install llvm",
-		},
-	}
+	return Specs(nil)
 }
 
-// LanguageForPath returns the LSP language ID inferred from a file extension.
-func LanguageForPath(path string) string {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".go":
-		return "go"
-	case ".ts":
-		return "typescript"
-	case ".tsx":
-		return "typescriptreact"
-	case ".js", ".mjs", ".cjs":
-		return "javascript"
-	case ".jsx":
-		return "javascriptreact"
-	case ".py":
-		return "python"
-	case ".rs":
-		return "rust"
-	case ".c", ".h":
-		return "c"
-	case ".cc", ".cpp", ".cxx", ".hpp", ".hh":
-		return "cpp"
-	default:
-		return ""
+// Specs returns the built-in servers with user overrides, followed by custom
+// servers in name order. Disabled and incomplete servers are included.
+func Specs(user map[string]settings.LSPServer) []ServerSpec {
+	specs := make([]ServerSpec, len(builtinSpecs))
+	for i, spec := range builtinSpecs {
+		if entry, ok := builtinOverride(spec, user); ok {
+			spec.Overridden = true
+			specs[i] = applyServerSettings(spec, entry)
+		} else {
+			specs[i] = spec.clone()
+		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(user)) {
+		if !isBuiltinKey(name) {
+			spec := ServerSpec{Name: name, Languages: []string{name}}
+			specs = append(specs, applyServerSettings(spec, user[name]))
+		}
+	}
+	return specs
+}
+
+func builtinOverride(spec ServerSpec, user map[string]settings.LSPServer) (settings.LSPServer, bool) {
+	if entry, ok := user[spec.Name]; ok {
+		return entry, true
+	}
+	for _, lang := range spec.Languages {
+		if entry, ok := user[lang]; ok {
+			return entry, true
+		}
+	}
+	return settings.LSPServer{}, false
+}
+
+func isBuiltinKey(name string) bool {
+	return slices.ContainsFunc(builtinSpecs[:], func(spec ServerSpec) bool {
+		return spec.Name == name || slices.Contains(spec.Languages, name)
+	})
+}
+
+func applyServerSettings(spec ServerSpec, entry settings.LSPServer) ServerSpec {
+	spec = spec.clone()
+	if len(entry.Command) != 0 {
+		spec.Command = slices.Clone(entry.Command)
+	}
+	if len(entry.Languages) != 0 {
+		spec.Languages = slices.Clone(entry.Languages)
+	}
+	if len(entry.RootMarkers) != 0 {
+		spec.RootMarkers = slices.Clone(entry.RootMarkers)
+	}
+	if len(entry.InitializationOptions) != 0 {
+		spec.InitOptions = slices.Clone(entry.InitializationOptions)
+	}
+	if len(entry.Settings) != 0 {
+		spec.Settings = slices.Clone(entry.Settings)
+	}
+	spec.Disabled = entry.Disabled
+	for _, key := range slices.Sorted(maps.Keys(entry.Env)) {
+		spec.Env = append(spec.Env, key+"="+entry.Env[key])
+	}
+	if len(entry.FileTypes) != 0 {
+		if spec.FileTypes == nil {
+			spec.FileTypes = make(map[string]string, len(entry.FileTypes))
+		}
+		spec.configuredFileTypes = make(map[string]struct{}, len(entry.FileTypes))
+		for _, name := range entry.FileTypes {
+			if strings.HasPrefix(name, ".") {
+				name = strings.ToLower(name)
+			}
+			spec.FileTypes[name] = spec.Languages[0]
+			spec.configuredFileTypes[name] = struct{}{}
+		}
+	}
+	return spec
+}
+
+// LanguageFor returns the language ID for path under specs. Exact base names
+// precede extensions, and configured mappings precede built-in mappings.
+func LanguageFor(specs []ServerSpec, path string) string {
+	if base := filepath.Base(path); !strings.HasPrefix(base, ".") {
+		if lang := languageForFileType(specs, base); lang != "" {
+			return lang
+		}
+	}
+	if ext := filepath.Ext(path); ext != "" {
+		return languageForFileType(specs, strings.ToLower(ext))
+	}
+	return ""
+}
+
+func languageForFileType(specs []ServerSpec, name string) string {
+	var builtin string
+	for _, spec := range specs {
+		lang := spec.FileTypes[name]
+		if lang == "" {
+			continue
+		}
+		if _, configured := spec.configuredFileTypes[name]; configured || !spec.Builtin {
+			return lang
+		}
+		if builtin == "" {
+			builtin = lang
+		}
+	}
+	return builtin
+}
+
+// LanguageForPath returns the language ID for path under the built-in mappings.
+func LanguageForPath(path string) string {
+	return LanguageFor(builtinSpecs[:], path)
+}
+
+// LookCommand resolves spec's executable against env with spec.Env applied.
+func LookCommand(env []string, spec ServerSpec) (string, error) {
+	return lookCommand(serverEnv(env, spec.Env), spec.Command)
+}
+
+func serverEnv(base, overlay []string) []string {
+	// LookPath and os/exec both use the last entry for a key, folding case on Windows.
+	return append(slices.Clip(base), overlay...)
+}
+
+func lookCommand(env, command []string) (string, error) {
+	if len(command) == 0 {
+		return "", errors.New("lsp: empty server command")
+	}
+	executable, err := shellenv.LookPath(env, command[0])
+	if err != nil {
+		return "", err
+	}
+	return filepath.Abs(executable)
 }

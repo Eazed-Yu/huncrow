@@ -15,7 +15,7 @@ func TestSaveNewFile(t *testing.T) {
 	settings := Defaults()
 	settings.EditorLineNumbers = false
 	settings.GitAutoFetch = true
-	settings.LSPServers["go"] = []string{"gopls", "serve"}
+	settings.LSPServers["go"] = LSPServer{Command: []string{"gopls", "serve"}}
 	settings.Theme = ThemeDark
 	settings.WorkbenchTabsWrap = true
 	saveAndCheck(t, path, settings, `{
@@ -224,7 +224,7 @@ func TestSaveCommaAndLineBoundaries(t *testing.T) {
 func TestSaveMultilineValues(t *testing.T) {
 	const source = `{
   "lsp.servers": {
-    "ts": ["typescript-language-server"], // keep unless the map changes
+    "ts": ["typescript-language-server"], // keep server note
     "go": ["gopls"],
   },
   "future.option": [ "preserved", ],
@@ -232,20 +232,16 @@ func TestSaveMultilineValues(t *testing.T) {
 `
 	path := writeSettings(t, source)
 	settings := Defaults()
-	settings.LSPServers["go"] = []string{"gopls"}
-	settings.LSPServers["ts"] = []string{"typescript-language-server"}
+	settings.LSPServers["go"] = LSPServer{Command: []string{"gopls"}}
+	settings.LSPServers["ts"] = LSPServer{Command: []string{"typescript-language-server"}}
 	saveAndCheck(t, path, settings, source)
-	settings.LSPServers = map[string][]string{"go": {"gopls", "serve"}}
+	settings.LSPServers = map[string]LSPServer{"go": {Command: []string{"gopls", "serve"}}}
 	saveAndCheck(t, path, settings, `{
-  "future.option": [
-    "preserved"
-  ],
   "lsp.servers": {
-    "go": [
-      "gopls",
-      "serve"
-    ]
-  }
+     // keep server note
+    "go": ["gopls","serve"],
+  },
+  "future.option": [ "preserved", ],
 }
 `)
 	assertLoadedSettings(t, path, settings, []string{"future.option"})
@@ -298,6 +294,9 @@ func TestSaveValidatesValuesBeforeWriting(t *testing.T) {
 		"git.updateMethod":        func(s *Settings) { s.GitUpdateMethod = "ff-only" },
 		"git.hostingKind":         func(s *Settings) { s.GitHostingKind["git.example"] = "unknown" },
 		"terminal.env":            func(s *Settings) { s.TerminalEnv["BAD=NAME"] = "value" },
+		"lsp.servers": func(s *Settings) {
+			s.LSPServers["go"] = LSPServer{InitializationOptions: []byte(`{`)}
+		},
 	}
 	for key, change := range tests {
 		t.Run(key, func(t *testing.T) {
@@ -317,15 +316,14 @@ func TestSaveNilCollections(t *testing.T) {
 	settings := Defaults()
 	settings.FilesExclude = nil
 	settings.TerminalEnv = nil
-	settings.LSPServers["go"] = nil
+	settings.LSPServers["go"] = LSPServer{}
 	path := filepath.Join(t.TempDir(), "settings.jsonc")
-	saveAndCheck(t, path, settings, "{\n  \"files.exclude\": [],\n  \"lsp.servers\": {\n    \"go\": []\n  }\n}\n")
-	if settings.FilesExclude != nil || settings.TerminalEnv != nil || settings.LSPServers["go"] != nil {
+	saveAndCheck(t, path, settings, "{\n  \"files.exclude\": [],\n  \"lsp.servers\": {\n    \"go\": {}\n  }\n}\n")
+	if settings.FilesExclude != nil || settings.TerminalEnv != nil || settings.LSPServers["go"].Command != nil {
 		t.Fatal("Save mutated input collections")
 	}
 	settings.FilesExclude = []string{}
 	settings.TerminalEnv = map[string]string{}
-	settings.LSPServers["go"] = []string{}
 	assertLoadedSettings(t, path, settings, nil)
 }
 
